@@ -1,0 +1,704 @@
+"""
+PROJECT: AGI-X
+FULL DEVELOPMENT HISTORY & ARCHITECTURAL ROADMAP
+
+CLASSIFICATION:
+    Experimental Autonomous General Intelligence Research Platform
+
+SCIENTIFIC STATUS:
+    Research platform.
+    Not a claim of proven Artificial General Intelligence.
+
+CORE PRINCIPLE:
+    Demonstrate intelligence through measurable, reproducible
+    capabilities rather than architectural claims.
+"""
+
+AGI_X = {
+
+    "IDENTITY": {
+        "name": "AGI-X",
+        "full_name": "Autonomous General Intelligence Research Platform",
+        "objective": "Develop an autonomous, adaptive, persistent, "
+                     "scientific research intelligence system.",
+        "philosophy": "I AM WHO I AM AND I AM TRYING TO BE "
+                      "WHAT I ALWAYS CAPABLE OF BEING."
+    },
+
+    "DEVELOPMENT_HISTORY": {
+
+        "PHASE_1_ORIGINAL_VISION": {
+            "period": "September 2026",
+            "objective": "Establish the foundational AGI-X architecture.",
+            "components": [
+                "HAGI neural-symbolic architecture",
+                "NARS-inspired reasoning",
+                "BabyAGI-style orchestration",
+                "Foundation model abstraction",
+                "Cognitive state",
+                "Working memory",
+                "Persistent memory",
+                "Hierarchical planning",
+                "Tool execution",
+                "Safety architecture",
+                "Evaluation framework"
+            ],
+            "prototype": {
+                "model": "HAGIFoundationModel",
+                "d_model": 512,
+                "num_experts": 4,
+                "architecture": [
+                    "Toy encoding",
+                    "Mixture of experts",
+                    "Latent vector projection"
+                ]
+            }
+        },
+
+        "PHASE_2_CORE_AUTONOMOUS_ARCHITECTURE": {
+            "objective": "Transform the prototype into a modular research platform.",
+            "architecture": {
+                "core": [
+                    "agent",
+                    "cognitive_state",
+                    "workspace",
+                    "scheduler",
+                    "events",
+                    "lifecycle",
+                    "runtime"
+                ],
+                "models": [
+                    "foundation_model_interface",
+                    "model_router",
+                    "fast_model",
+                    "reasoning_model",
+                    "coding_model",
+                    "critic_model",
+                    "planner_model"
+                ],
+                "cognition": [
+                    "reasoning",
+                    "planning",
+                    "belief_management",
+                    "hypothesis_generation",
+                    "decision_making"
+                ],
+                "memory": [
+                    "working_memory",
+                    "episodic_memory",
+                    "semantic_memory",
+                    "knowledge_graph",
+                    "memory_consolidation"
+                ],
+                "tools": [
+                    "tool_registry",
+                    "tool_sandbox",
+                    "deterministic_execution",
+                    "resource_limits"
+                ],
+                "safety": [
+                    "permission_system",
+                    "risk_assessment",
+                    "execution_limits",
+                    "audit_logging"
+                ],
+                "evaluation": [
+                    "benchmarks",
+                    "regression_tests",
+                    "capability_evaluation",
+                    "performance_tracking"
+                ]
+            },
+            "runtime_operations": [
+                "create",
+                "run",
+                "pause",
+                "resume",
+                "cancel",
+                "inspect",
+                "checkpoint",
+                "restore",
+                "evaluate",
+                "shutdown"
+            ],
+            "task_states": [
+                "PENDING",
+                "PLANNING",
+                "EXECUTING",
+                "WAITING",
+                "BLOCKED",
+                "VERIFYING",
+                "COMPLETED",
+                "FAILED",
+                "CANCELLED",
+                "PAUSED"
+            ],
+            "belief_states": [
+                "UNKNOWN",
+                "POSSIBLE",
+                "LIKELY",
+                "SUPPORTED",
+                "CONFIRMED",
+                "CONTRADICTED",
+                "STALE"
+            ],
+            "agent_roles": [
+                "FAST",
+                "REASONING",
+                "CODING",
+                "VISION",
+                "AUDIO",
+                "EMBEDDING",
+                "CRITIC",
+                "PLANNER",
+                "SPECIALIST"
+            ]
+        },
+
+        "PHASE_3_SCIENTIFIC_RESEARCH_AND_MATH_LAB": {
+            "objective": "Give AGI-X scientific reasoning and experimentation capabilities.",
+            "components": [
+                "Scientific research loop",
+                "Mathematical problem decomposition",
+                "Hypothesis generation",
+                "Symbolic computation",
+                "Numerical simulation",
+                "Adversarial analysis",
+                "Counterexample generation",
+                "Independent verification",
+                "Formal proof integration"
+            ],
+            "math_lab": {
+                "research_domain": "Three-dimensional incompressible "
+                                   "Navier-Stokes equations",
+                "modules": [
+                    "schema.py",
+                    "roles.py",
+                    "pde_sandbox.py",
+                    "lean_bridge.py",
+                    "orchestrator.py",
+                    "pde/scaling.py"
+                ],
+                "technologies": [
+                    "Python",
+                    "SymPy",
+                    "Spectral CFD",
+                    "Lean 4",
+                    "Mathlib",
+                    "Lake"
+                ],
+                "evidence_levels": [
+                    "CONJECTURAL",
+                    "NUMERICAL",
+                    "SYMBOLIC",
+                    "FORMAL",
+                    "FORMAL_KERNEL_VERIFIED",
+                    "FORMAL_WITH_AXIOMS",
+                    "UNVERIFIED"
+                ],
+                "research_principle": (
+                    "Numerical evidence, symbolic identities and "
+                    "kernel-verified formal proofs must remain distinct."
+                )
+            }
+        },
+
+        "PHASE_4_AUTONOMOUS_RESEARCH_EVOLUTION": {
+            "objective": "Develop independent scientific research capabilities.",
+            "stages": {
+                "8.1": "Research reliability and knowledge graph",
+                "8.2": "Evidence discovery and cross-source verification",
+                "8.3": "Autonomous research execution",
+                "8.4": "Hypothesis generation and experimental science",
+                "8.5": "Specialized research agent architecture",
+                "8.6": "Actual autonomous execution and measurable research performance",
+                "8.8": "Persistent autonomous research operations",
+                "8.9": "Distributed multi-agent research and compute orchestration",
+                "8.10": "Autonomous distributed scientific research network",
+                "8.12": "Autonomous metacognitive and verification capabilities",
+                "8.13": "Autonomous research network scaling",
+                "8.14": "AGIR authenticated remote interoperability"
+            },
+            "research_agents": [
+                "DiscoveryAgent",
+                "HypothesisAgent",
+                "ExperimentDesignerAgent",
+                "ExperimentAgent",
+                "AdversarialAgent",
+                "ReplicationAgent",
+                "VerificationAgent",
+                "KnowledgeAgent"
+            ]
+        }
+    },
+
+    "STAGE_8_12": {
+
+        "8.12.1": {
+            "name": "Autonomous Metacognitive Control",
+            "capabilities": [
+                "Self-monitoring",
+                "Limitation classification",
+                "Constraint-aware planning",
+                "Alternative strategy generation",
+                "Independent safety verification",
+                "Failure analysis"
+            ]
+        },
+
+        "8.12.2": {
+            "name": "Autonomous Failure Diagnosis and Recovery",
+            "capabilities": [
+                "Failure detection",
+                "Root-cause analysis",
+                "Recovery planning",
+                "Retry management",
+                "Checkpoint restoration",
+                "Recovery verification"
+            ]
+        },
+
+        "8.12.3": {
+            "name": "Multi-Agent Strategy Competition",
+            "capabilities": [
+                "Independent strategy generation",
+                "Parallel strategy evaluation",
+                "Adversarial criticism",
+                "Evidence-based selection",
+                "Performance comparison"
+            ]
+        },
+
+        "8.12.4": {
+            "name": "Independent Research Verification",
+            "capabilities": [
+                "Independent reproduction",
+                "Evidence validation",
+                "Contradiction detection",
+                "Result verification",
+                "Confidence assessment"
+            ]
+        }
+    },
+
+    "STAGE_8_13": {
+
+        "objective": "Scale AGI-X into a distributed autonomous research network.",
+
+        "capabilities": [
+            "Distributed research execution",
+            "Independent research nodes",
+            "Authenticated delegation",
+            "Shared research memory",
+            "Evidence synchronization",
+            "Distributed verification",
+            "Dynamic compute allocation",
+            "Failure recovery",
+            "Network monitoring",
+            "Resource utilization metrics"
+        ],
+
+        "historical_release_evidence": {
+
+            "8.13.6": {
+                "role": "Cumulative baseline",
+                "tests_passed": 206,
+                "status": "Historical baseline test pass"
+            },
+
+            "8.13.7": {
+                "role": "Distributed independent verification integration",
+                "status": "Integration incompatibilities documented"
+            },
+
+            "8.13.8": {
+                "role": "Research node and security integration",
+                "status": "Security candidate development"
+            },
+
+            "8.13.8.1": {
+                "role": "Cumulative integration release gate",
+                "status": "FAILED",
+                "tests": {
+                    "baseline_passed": 206,
+                    "node_component_cases_passed": 92,
+                    "integration_collection_errors": 6
+                },
+                "verified_cumulative_zip": False
+            },
+
+            "8.13.8.2": {
+                "role": "Hardened execution sandbox and container validation",
+                "capabilities": [
+                    "Bubblewrap isolation backend",
+                    "Filesystem isolation checks",
+                    "Network isolation checks",
+                    "Resource limits",
+                    "Read-only source mounts",
+                    "Fail-closed strict execution",
+                    "Container security configuration"
+                ],
+                "limitations": [
+                    "Docker runtime unavailable during recorded validation",
+                    "Bubblewrap unavailable on validation host",
+                    "Live hardened container execution not verified"
+                ]
+            }
+        }
+    },
+
+    "STAGE_8_14_AGIR": {
+
+        "name": "Authenticated AGI Research Interoperability Network",
+
+        "objective": (
+            "Enable separately operated AGI-X research nodes to "
+            "communicate, delegate work, exchange evidence and "
+            "independently verify scientific results."
+        ),
+
+        "security_architecture": [
+            "Ed25519 identities",
+            "Cryptographic signatures",
+            "Local certificate authority",
+            "Mutual TLS",
+            "Peer trust registry",
+            "Trust fingerprint verification",
+            "Permission-scoped grants",
+            "Nonce replay protection",
+            "Recipient validation",
+            "Timestamp validation",
+            "Schema validation",
+            "Payload size limits",
+            "Signed audit records"
+        ],
+
+        "network_components": [
+            "AGIRNode",
+            "NodeIdentity",
+            "PeerRegistry",
+            "TrustManager",
+            "CertificateManager",
+            "GrantManager",
+            "RemoteDocumentExchange",
+            "PersistentNodeDatabase",
+            "SignedEnvelope",
+            "AuditChain",
+            "NodeCLI",
+            "RemoteAPIRouter"
+        ],
+
+        "historical_milestones": {
+
+            "8.14.1": {
+                "name": "Independent Two-Node Security Pilot Kit",
+                "status": "Historical release record"
+            },
+
+            "8.14.2": {
+                "name": "In-Chat Dual-Node Loopback Verification",
+                "capabilities": [
+                    "Two local node services",
+                    "Separate SQLite databases",
+                    "Persistent Ed25519 identities",
+                    "Bidirectional signed exchange",
+                    "Restart testing",
+                    "Untrusted TLS rejection",
+                    "Signed hash-chained report"
+                ],
+                "status": "Historical local verification"
+            },
+
+            "8.14.3": {
+                "name": "Durable AGIR Shadow Projection",
+                "status": "WIP archive recorded"
+            },
+
+            "8.14.4": {
+                "name": "Authenticated AGIR Remote Interoperability",
+                "capabilities": [
+                    "Authenticated remote protocol",
+                    "Signed envelopes",
+                    "Peer trust",
+                    "Permission grants",
+                    "Replay protection",
+                    "Remote API integration"
+                ]
+            },
+
+            "8.14.4.1": {
+                "name": "Independent Two-Node Security Pilot Kit",
+                "status": "Historical verification record"
+            },
+
+            "8.14.4.2": {
+                "name": "In-Chat Dual-Node Loopback Verification",
+                "status": "Archive recorded"
+            },
+
+            "8.14.4.3": {
+                "name": "Persistent Dual-Node Local Interoperability",
+                "capabilities": [
+                    "Two Uvicorn services",
+                    "Separate databases",
+                    "Persistent identities",
+                    "Bidirectional exchange",
+                    "Restart persistence",
+                    "Untrusted TLS rejection"
+                ],
+                "status": "Historical local-only validation"
+            },
+
+            "8.14.4.4": {
+                "name": "Independent Two-Operator Verification",
+                "capabilities": [
+                    "Two-operator runbook",
+                    "Two-signature manifest verification"
+                ],
+                "status": "PREPARED_NOT_EXECUTED"
+            },
+
+            "8.14.4.5": {
+                "name": "Dependency-Independent SQLite Persistence",
+                "capabilities": [
+                    "Standard-library SQLite",
+                    "Asyncio thread offloading",
+                    "Removal of mandatory aiosqlite dependency"
+                ],
+                "status": "Historical release record"
+            },
+
+            "8.14.4.6": {
+                "name": "Self-Contained AGIR Node Deployment",
+                "capabilities": [
+                    "Node provisioning",
+                    "Persistent identities",
+                    "Local certificate authority",
+                    "Mutual TLS",
+                    "Peer trust pins",
+                    "Permission grants",
+                    "SQLite persistence",
+                    "Docker deployment templates",
+                    "Local two-node pilot"
+                ],
+                "historical_validation": {
+                    "archive_manifest_entries": 316,
+                    "full_tests_passed": 252,
+                    "warnings": 20,
+                    "compileall": "PASS",
+                    "wheel_build": "PASS",
+                    "local_pilot": "PASS_LOCAL_ONLY"
+                },
+                "limitations": [
+                    "Separate cloud-host deployment not established",
+                    "Independent administration not established",
+                    "External attestation not established"
+                ]
+            }
+        }
+    },
+
+    "STAGE_8_14_4_7": {
+
+        "name": "Independent Host Deployment, Peer Discovery and Remote Recovery",
+
+        "objective": (
+            "Move AGIR from local interoperability to "
+            "genuinely distributed independently operated nodes."
+        ),
+
+        "implementation_targets": [
+            "Deploy Node A on Host A",
+            "Deploy Node B on Host B",
+            "Independently provision private keys",
+            "Authenticated peer discovery",
+            "Fingerprint verification",
+            "Persistent remote document exchange",
+            "Restart recovery",
+            "Network partition simulation",
+            "Partition recovery",
+            "External timestamped evidence",
+            "Independent attestation"
+        ],
+
+        "acceptance_criteria": {
+            "separate_hosts": True,
+            "independent_private_keys": True,
+            "authenticated_discovery": True,
+            "persistent_exchange": True,
+            "restart_recovery": True,
+            "partition_recovery": True,
+            "external_timestamping": True,
+            "independent_attestation": True
+        },
+
+        "deployment_status": "NOT_YET_VERIFIED"
+    },
+
+    "AUTONOMOUS_RESEARCH_EXECUTION_LOOP": {
+
+        "steps": [
+            "RECEIVE_OBJECTIVE",
+            "ANALYZE_OBJECTIVE",
+            "DECOMPOSE_PROBLEM",
+            "RETRIEVE_KNOWLEDGE",
+            "GENERATE_HYPOTHESES",
+            "DESIGN_EXPERIMENTS",
+            "ALLOCATE_AGENTS",
+            "EXECUTE_EXPERIMENTS",
+            "COLLECT_EVIDENCE",
+            "ANALYZE_RESULTS",
+            "CHALLENGE_RESULTS",
+            "REPLICATE_RESULTS",
+            "INDEPENDENTLY_VERIFY",
+            "UPDATE_BELIEFS",
+            "UPDATE_KNOWLEDGE_GRAPH",
+            "GENERATE_RESEARCH_REPORT",
+            "CHECKPOINT_STATE",
+            "SELECT_NEXT_OBJECTIVE"
+        ]
+    },
+
+    "CONTROLLED_SELF_IMPROVEMENT": {
+
+        "pipeline": [
+            "IDENTIFY_WEAKNESS",
+            "GENERATE_IMPROVEMENT_HYPOTHESIS",
+            "CREATE_IMPLEMENTATION",
+            "RUN_IN_SANDBOX",
+            "EXECUTE_REGRESSION_TESTS",
+            "RUN_BENCHMARKS",
+            "COMPARE_WITH_BASELINE",
+            "ADVERSARIAL_REVIEW",
+            "INDEPENDENT_VERIFICATION",
+            "HUMAN_OR_CONTROLLER_APPROVAL",
+            "DEPLOY",
+            "MONITOR",
+            "ROLLBACK_IF_REQUIRED"
+        ],
+
+        "constraints": [
+            "No uncontrolled production self-modification",
+            "No silent architectural changes",
+            "All changes versioned",
+            "All changes reversible",
+            "No promotion without measurable evidence"
+        ]
+    },
+
+    "SCIENTIFIC_EVIDENCE_POLICY": {
+
+        "evidence_categories": [
+            "CONJECTURAL",
+            "SIMULATED",
+            "NUMERICAL",
+            "SYMBOLIC",
+            "EXPERIMENTALLY_REPRODUCED",
+            "FORMAL_WITH_AXIOMS",
+            "FORMAL_KERNEL_VERIFIED",
+            "INDEPENDENTLY_ATTESTED"
+        ],
+
+        "rules": [
+            "Never represent simulation as proof",
+            "Never represent symbolic computation as formal proof",
+            "Never represent local testing as distributed deployment",
+            "Never represent a successful archive checksum as code correctness",
+            "Never represent an unexecuted test as a passing test",
+            "Preserve source and evidence provenance",
+            "Record contradictions and uncertainty"
+        ]
+    },
+
+    "CURRENT_DEVELOPMENT_PRIORITIES": [
+
+        "Restore one authoritative AGI-X master source tree",
+
+        "Reconcile Stage 8.13.6 baseline with Stage 8.13.7 integration",
+
+        "Resolve the documented distributed-verifier API incompatibilities",
+
+        "Rebuild and validate the cumulative Stage 8.13 release",
+
+        "Integrate the hardened execution sandbox",
+
+        "Preserve Stage 8.14.4.6 as the historical AGIR node deployment baseline",
+
+        "Implement authenticated remote peer discovery",
+
+        "Implement durable outbox and inbox delivery",
+
+        "Implement idempotent document exchange",
+
+        "Implement retry and backoff",
+
+        "Implement restart replay and reconciliation",
+
+        "Implement external timestamp provider abstraction",
+
+        "Deploy two nodes on separate independently administered hosts",
+
+        "Run remote interoperability and partition-recovery tests",
+
+        "Collect independently witnessed evidence"
+    ],
+
+    "DEVELOPMENT_RULES": {
+
+        "architecture": "Modular monorepo",
+        "model_providers": "Provider independent",
+        "configuration": "Configuration driven",
+        "execution": "Bounded and observable",
+        "tools": "Deterministic where possible",
+        "memory": "Persistent and auditable",
+        "verification": "Independent",
+        "safety": "Fail closed for critical operations",
+        "testing": "Automated regression and integration tests",
+        "releases": "Versioned, checksummed and reproducible",
+
+        "release_requirements": [
+            "Source inspection",
+            "Dependency inspection",
+            "ZIP integrity validation",
+            "Manifest verification",
+            "Compile validation",
+            "Unit tests",
+            "Integration tests",
+            "Security tests",
+            "Regression tests",
+            "Release notes",
+            "SHA256 checksum",
+            "Explicit deployment status"
+        ]
+    },
+
+    "FINAL_OBJECTIVE": {
+
+        "name": "AGI-X Autonomous Scientific Research Intelligence",
+
+        "capabilities_to_demonstrate": [
+            "General-purpose problem solving",
+            "Long-horizon autonomous planning",
+            "Persistent learning",
+            "Scientific discovery",
+            "Independent reasoning",
+            "Experimental design",
+            "Evidence-based verification",
+            "Multi-agent collaboration",
+            "Distributed research execution",
+            "Failure diagnosis and recovery",
+            "Controlled self-improvement",
+            "Knowledge evolution"
+        ],
+
+        "success_criteria": [
+            "Measurable capability improvements",
+            "Reliable autonomous execution",
+            "Reproducible research outcomes",
+            "Independent verification",
+            "Secure distributed collaboration",
+            "Transparent limitations",
+            "No unsupported AGI claims"
+        ]
+    }
+}
