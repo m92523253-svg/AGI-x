@@ -1,0 +1,35 @@
+[build-system]
+requires=["setuptools>=68", "wheel"]
+build-backend="setuptools.build_meta"
+[project]
+name="agi-x"
+version="2.5.6"
+description="AGI-X: experimental modular autonomous intelligence research platform"
+requires-python=">=3.11"
+dependencies=[
+ "fastapi>=0.115,<1","uvicorn[standard]>=0.30,<1","pydantic>=2.8,<3","pydantic-settings>=2.4,<3",
+"networkx>=3.3,<4","tenacity>=9,<10","typer>=0.12,<1",
+ "httpx>=0.27,<1","cryptography>=42,<47","numpy>=1.26,<3","sympy>=1.12,<2"
+]
+[project.optional-dependencies]
+pdf=["pypdf>=5,<7"]
+semantic=["sentence-transformers>=3,<6"]
+postgres=["asyncpg>=0.29,<1"]
+openai=["openai>=1.50,<2"]
+anthropic=["anthropic>=0.40,<1"]
+google=["google-genai>=1,<2"]
+qdrant=["qdrant-client>=1.12,<2"]
+temporal=["temporalio>=1.7,<2"]
+telemetry=["opentelemetry-api>=1.27,<2","opentelemetry-sdk>=1.27,<2","opentelemetry-instrumentation-fastapi>=0.48b0"]
+dev=["pytest>=8.3,<9","pytest-asyncio>=0.24,<1","httpx>=0.27,<1","ruff>=0.6,<1","mypy>=1.11,<2","hypothesis>=6.112,<7"]
+all=["agi-x[postgres,openai,anthropic,google,qdrant,temporal,telemetry,dev]"]
+[project.scripts]
+agix="agix.cli:main"
+agix-recovery-chaos = "agix.infrastructure.recovery_chaos:main"
+agix-node = "agix.agir.node_cli:main"
+agix-peer = "agix.agir.peer_cli:main"
+[tool.setuptools.packages.find]
+where = ["src"]
+[tool.pytest.ini_options]
+asyncio_mode="auto"
+
