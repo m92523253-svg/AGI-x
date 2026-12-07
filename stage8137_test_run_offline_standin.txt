@@ -1,0 +1,11 @@
+ok  tests/test_stage8136_independent_verification.py: passed=6 failed=0 skipped=0
+COLLECT-ERROR tests/test_stage8137_api.py (5 tests): _Skip: could not import 'fastapi'
+ok  tests/test_stage8137_compat.py: passed=5 failed=0 skipped=0
+ok  tests/test_stage8137_federation.py: passed=17 failed=0 skipped=0
+ok  tests/test_stage8137_metrics.py: passed=10 failed=0 skipped=0
+ok  tests/test_stage8137_provenance.py: passed=18 failed=0 skipped=0
+ok  tests/test_stage8137_replication.py: passed=16 failed=0 skipped=0
+ok  tests/test_stage8137_review_promotion.py: passed=17 failed=0 skipped=0
+ok  tests/test_stage8137_transport.py: passed=4 failed=0 skipped=0
+
+SUMMARY (offline stand-in runner, NOT pytest): {'passed': 93, 'failed': 0, 'skipped': 0, 'uncollected': 5}  in 3.77s

@@ -1,0 +1,36 @@
+And that's where things get really interesting.
+You could use an existing open-source model as the "brain" and build the rest around it.
+For example:
+LLM → reasoning
+→ memory
+→ planning
+→ tool use
+→ computer interaction
+→ coding
+→ self-evaluation
+→ persistent goals
+→ learning from outcomes
+→ creation of new tools
+→ repeat.
+Frameworks such as OpenHands are already tackling sophisticated pieces of this architecture, including tools, memory, sandboxed execution and multi-model routing.
+There are also GitHub collections specifically tracking AGI research projects; GitHub's current agi-research topic has projects experimenting with things like autonomous agents, self-improvement, memory architectures and world models.
+
+GitHub
+The catch
+The missing piece isn't simply "more code."
+Current LLM-based agents still have fundamental limitations involving things like:
+reliable continual learning
+robust world models
+long-horizon planning
+autonomous goal formation
+transferring knowledge between domains
+avoiding catastrophic errors
+learning from real-world experience
+maintaining coherent memory over very long periods
+improving their own underlying intelligence rather than merely generating new code
+So you can build something that looks remarkably AGI-like, but that doesn't mean you've solved AGI.
+If you want to actually attempt this
+I can go much further than just listing repositories.
+I can search GitHub and assemble a current 2026 "AGI stack" for you — e.g. 10–20 of the most interesting open-source projects, categorized into:
+🧠 brain/model → 🧩 reasoning → 🗄️ memory → 🌎 world model → 🤖 agents → 👁️ vision → 💻 computer use → 🧬 self-improvement → 🧪 evaluation
+and then design an architecture showing exactly how we could combine them into one experimental AGI-like system, including what you could realistically run on your own PC versus what requires serious GPU infrastructure.
