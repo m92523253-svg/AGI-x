@@ -1,0 +1,144 @@
+AGI-X
+│
+├── STAGE 1–3: FOUNDATION
+│   ├── Core architecture
+│   ├── Modular Python platform
+│   ├── Model interfaces and routing
+│   ├── Configuration and runtime
+│   └── Initial API and persistence
+│
+├── STAGE 4–7: AUTONOMOUS RESEARCH FOUNDATION
+│   ├── Stage 4: Autonomous scientific experimentation
+│   ├── Stage 5: Independent verification and proof engine
+│   │   ├── SymPy symbolic verification
+│   │   ├── Lean 4 formal verification
+│   │   └── Numerical / symbolic / formal separation
+│   ├── Stage 6: Agent lifecycle management
+│   └── Stage 7: Recursive learning and adaptation
+│
+├── STAGE 8: INTELLIGENCE AND RESEARCH EVOLUTION
+│   ├── 8.1–8.5: Knowledge graph, evidence and research agents
+│   ├── 8.6: Actual autonomous research execution
+│   ├── 8.8–8.10: Persistent operations and distributed research
+│   ├── 8.12: Metacognition, recovery and verification
+│   └── 8.13: Distributed research network scaling
+│
+├── STAGE 8.14: DURABLE AGIR INFRASTRUCTURE
+│   ├── 8.14.1–8.14.2: Architecture and asynchronous execution
+│   ├── 8.14.3: Durable shadow projection
+│   ├── 8.14.4: Independent node infrastructure
+│   └── 8.14.4.7: Offline release candidate
+│
+├── STAGE 8.14.4.8: NODE HEALTH MONITORING AND RECOVERY
+│   ├── Heartbeat monitoring
+│   ├── Node failure classification
+│   ├── Autonomous recovery decisions
+│   ├── Restart coordination
+│   └── Recovery audit records
+│
+├── STAGE 8.14.4.9: LOCAL MULTI-NODE ACCEPTANCE
+│   ├── Two independent local node processes
+│   ├── Message exchange and authentication
+│   ├── Failure and restart simulations
+│   ├── Duplicate-message and replay testing
+│   └── Acceptance benchmark
+│
+├── STAGE 8.14.5: RELEASE STABILIZATION
+│   ├── Full regression testing
+│   ├── Database and recovery validation
+│   ├── Security review
+│   ├── Documentation
+│   └── Verified offline release archive
+│
+├── STAGE 8.15: DEPLOYMENT FOUNDATION
+│   ├── Installation and provisioning
+│   ├── Environment configuration
+│   ├── Secrets and identity management
+│   ├── Secure node communication
+│   ├── Backup and restoration
+│   └── Deployment automation
+│
+├── STAGE 8.16: AUTONOMOUS RESEARCH OPERATIONS
+│   ├── Independent research planning
+│   ├── Research task allocation
+│   ├── Agent collaboration
+│   ├── Hypothesis generation
+│   ├── Experiment execution
+│   ├── Adversarial verification
+│   └── Reproducible research reports
+│
+├── STAGE 8.17: ADVANCED LEARNING SYSTEM
+│   ├── Long-term episodic memory
+│   ├── Semantic knowledge evolution
+│   ├── Strategy selection and competition
+│   ├── Failure analysis
+│   ├── Learning from verified outcomes
+│   └── Controlled recursive improvement
+│
+├── STAGE 8.18: AUTONOMOUS TOOL ECOSYSTEM
+│   ├── Tool discovery
+│   ├── Capability evaluation
+│   ├── Dependency management
+│   ├── Sandboxed tool installation
+│   ├── Tool testing and verification
+│   └── Permission-controlled execution
+│
+├── STAGE 8.19: DISTRIBUTED AGIR NETWORK
+│   ├── Independent node registration
+│   ├── Secure node-to-node communication
+│   ├── Authenticated task delegation
+│   ├── Shared evidence and knowledge
+│   ├── Distributed workload scheduling
+│   └── Network recovery and resilience
+│
+├── STAGE 8.20: PERFORMANCE AND SCALABILITY
+│   ├── Parallel research execution
+│   ├── Compute-resource allocation
+│   ├── Queue optimization
+│   ├── Memory and storage optimization
+│   ├── Distributed benchmarks
+│   └── Performance monitoring
+│
+├── STAGE 8.21: INDEPENDENT EVALUATION
+│   ├── External benchmark suites
+│   ├── Independent replication
+│   ├── Adversarial testing
+│   ├── Reliability measurements
+│   ├── Capability comparisons
+│   └── Publicly reproducible results
+│
+└── STAGE 9: REAL-WORLD DEPLOYMENT
+    │
+    ├── 9.1: PRIVATE LOCAL DEPLOYMENT
+    │   ├── Single-machine installation
+    │   ├── Local model integration
+    │   └── Private research workspace
+    │
+    ├── 9.2: MULTI-NODE PILOT
+    │   ├── Two or more independent hosts
+    │   ├── External node attestation
+    │   ├── Real-world network testing
+    │   └── Independent operator participation
+    │
+    ├── 9.3: CONTROLLED CLOUD DEPLOYMENT
+    │   ├── Cloud infrastructure
+    │   ├── Container orchestration
+    │   ├── Monitoring and alerting
+    │   ├── Disaster recovery
+    │   └── Cost and resource controls
+    │
+    ├── 9.4: PRODUCTION READINESS
+    │   ├── Security and penetration testing
+    │   ├── Privacy and access controls
+    │   ├── Human approval boundaries
+    │   ├── Incident response
+    │   ├── Rollback and shutdown
+    │   └── Independent deployment audit
+    │
+    └── 9.5: PUBLIC RELEASE
+        ├── Stable installation package
+        ├── API and developer documentation
+        ├── User interface
+        ├── Deployment documentation
+        ├── Research performance reports
+        └── Public release and maintenance
