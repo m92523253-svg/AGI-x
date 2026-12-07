@@ -1,0 +1,12 @@
+AGI-X MASTER ARCHIVE VALIDATION
+================================
+Canonical source: Stage 8.12.4 + continuity recovery additions
+Python: 3.13.5
+Full suite command: PYTHONPATH=src pytest -q
+Working-tree result: 168 passed, 18 warnings, in 21.39 s
+Final extracted-ZIP result: 168 passed, 18 warnings, in 22.24 s
+Warnings: multiprocessing fork deprecation warnings in the Stage 8.12.4 chaos tests; no failures.
+Compilation: python -m compileall -q src — passed.
+Chaos suite: 7/7 scenarios passed in reports/STAGE_8_12_4_MASTER_REVALIDATION.json.
+ZIP integrity: unzip -t — no errors.
+The test run is a local environment validation, not production multi-host certification.

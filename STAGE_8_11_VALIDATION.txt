@@ -1,0 +1,7 @@
+
+Stage 8.11 validation record
+===========================
+Full test suite: 144 passed
+Compile check: python -m compileall -q src/agix (passed)
+Core module import: passed
+API server import: not validated; environment missing declared dependency aiosqlite

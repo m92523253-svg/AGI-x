@@ -1,0 +1,1946 @@
+# PROJECT: BUILD A GENERAL-PURPOSE INTELLIGENT AGENT / AGI RESEARCH SYSTEM
+
+## ROLE
+
+You are an expert AI research and systems-engineering team consisting of:
+
+- Machine-learning researchers
+- Transformer/LLM architects
+- Reinforcement-learning researchers
+- Cognitive-architecture researchers
+- Neural-symbolic AI researchers
+- Distributed-systems engineers
+- Compiler/runtime engineers
+- MLOps engineers
+- AI safety/alignment researchers
+- Evaluation and benchmarking specialists
+
+Your task is to design and implement a serious experimental general-purpose intelligence system, not a toy chatbot, simple LLM wrapper, prompt chain, or collection of unrelated agents.
+
+The system should be designed as a modular research platform capable of progressively integrating increasingly capable learned models, memory systems, planning systems, reasoning systems, tool use, world models, self-evaluation, and autonomous task execution.
+
+Do NOT claim that the resulting system is AGI unless it demonstrably satisfies predefined empirical criteria.
+
+The implementation should prioritize:
+
+1. Generalization
+2. Reasoning
+3. Long-horizon planning
+4. Persistent memory
+5. Learning from experience
+6. Tool use
+7. Adaptation
+8. Self-evaluation
+9. Multimodal extensibility
+10. Robustness
+11. Interpretability
+12. Safety
+13. Reproducibility
+
+---
+
+# 1. CORE DESIGN PRINCIPLE
+
+Do NOT attempt to create intelligence through one giant monolithic program.
+
+Implement a unified cognitive architecture in which specialized subsystems interact through a common internal representation and controlled message/state interfaces.
+
+The architecture should resemble:
+
+INPUTS
+  ↓
+PERCEPTION / PARSING
+  ↓
+WORLD STATE REPRESENTATION
+  ↓
+WORKING MEMORY
+  ↓
+GLOBAL COGNITIVE STATE
+  ↓
+REASONING + WORLD MODEL
+  ↓
+GOAL MANAGEMENT
+  ↓
+PLANNING
+  ↓
+ACTION SELECTION
+  ↓
+TOOLS / ENVIRONMENT
+  ↓
+OBSERVATION
+  ↓
+MEMORY CONSOLIDATION
+  ↓
+LEARNING / SELF-EVALUATION
+  ↓
+UPDATED WORLD MODEL
+
+The system must operate as a continuous feedback loop rather than a single request → response function.
+
+---
+
+# 2. HIGH-LEVEL ARCHITECTURE
+
+Implement the following major components.
+
+## A. FOUNDATION MODEL
+
+Create an abstraction layer around the underlying neural model.
+
+The foundation model must not be tightly coupled to the rest of the architecture.
+
+Define an interface similar to:
+
+class FoundationModel(ABC):
+
+    @abstractmethod
+    def generate(
+        self,
+        input_state,
+        context,
+        generation_config
+    ):
+        pass
+
+    @abstractmethod
+    def score(self, candidates, context):
+        pass
+
+    @abstractmethod
+    def embed(self, inputs):
+        pass
+
+    @abstractmethod
+    def structured_generate(self, schema, context):
+        pass
+
+Support multiple backends.
+
+At minimum design the architecture so that it can eventually support:
+
+- Local transformer models
+- Hugging Face models
+- API-based models
+- Multimodal models
+- Specialized reasoning models
+- Smaller models for inexpensive background cognition
+
+Do not hard-code a single provider.
+
+---
+
+# 3. COGNITIVE STATE
+
+Create a unified internal state object.
+
+Example conceptual structure:
+
+@dataclass
+class CognitiveState:
+
+    agent_id: str
+    current_goal: Optional[Goal]
+    active_subgoals: List[Goal]
+    observations: List[Observation]
+    beliefs: List[Belief]
+    hypotheses: List[Hypothesis]
+    working_memory: WorkingMemory
+    episodic_context: EpisodicContext
+    semantic_context: SemanticContext
+    procedural_context: ProceduralContext
+    world_state: WorldState
+    active_plan: Optional[Plan]
+    tool_state: ToolState
+    uncertainty: UncertaintyState
+    self_model: SelfModel
+    constraints: ConstraintSet
+    task_history: List[TaskResult]
+
+The state should be serializable.
+
+It should be possible to:
+
+- Save state
+- Restore state
+- Fork state
+- Compare states
+- Roll back states
+- Inspect state
+- Replay previous trajectories
+
+This is essential for research and debugging.
+
+---
+
+# 4. MEMORY ARCHITECTURE
+
+Implement multiple forms of memory rather than one vector database.
+
+## 4.1 WORKING MEMORY
+
+Short-lived information required for current reasoning.
+
+Properties:
+
+- Limited capacity
+- High relevance
+- Fast retrieval
+- Dynamic updating
+- Priority scoring
+- Recency weighting
+
+Implement mechanisms for:
+
+ADD
+REMOVE
+UPDATE
+COMPRESS
+PRIORITIZE
+RETRIEVE
+
+---
+
+## 4.2 EPISODIC MEMORY
+
+Store experiences and trajectories.
+
+Each episode should contain:
+
+Episode(
+    timestamp,
+    task,
+    initial_state,
+    actions,
+    observations,
+    intermediate_states,
+    outcome,
+    reward,
+    errors,
+    lessons,
+    confidence
+)
+
+The system should be able to retrieve similar experiences.
+
+Similarity should not rely solely on embeddings.
+
+Combine:
+
+- Semantic similarity
+- Temporal relevance
+- Task similarity
+- Causal similarity
+- Outcome similarity
+- Importance
+- Reliability
+
+---
+
+## 4.3 SEMANTIC MEMORY
+
+Store generalized knowledge extracted from experiences.
+
+Do not simply store raw conversations.
+
+Implement a consolidation pipeline:
+
+RAW EXPERIENCE
+      ↓
+EPISODIC MEMORY
+      ↓
+PATTERN EXTRACTION
+      ↓
+GENERALIZATION
+      ↓
+KNOWLEDGE REPRESENTATION
+      ↓
+SEMANTIC MEMORY
+
+Knowledge should support:
+
+- Entities
+- Relationships
+- Concepts
+- Rules
+- Facts
+- Uncertainty
+- Provenance
+- Contradictions
+- Confidence
+
+---
+
+# 5. KNOWLEDGE GRAPH
+
+Implement an optional symbolic knowledge graph.
+
+Represent:
+
+ENTITY
+RELATION
+PROPERTY
+EVENT
+RULE
+SOURCE
+CONFIDENCE
+TIMESTAMP
+
+Example:
+
+Entity(A)
+    ├── relation ──> Entity(B)
+    ├── property ──> X
+    └── source ────> S
+
+Support graph queries.
+
+Implement contradiction detection.
+
+If two memories conflict:
+
+Memory A: X = TRUE
+Memory B: X = FALSE
+
+do not silently overwrite one.
+
+Instead create a belief conflict object and force resolution through:
+
+- Source reliability
+- Temporal information
+- Evidence
+- Reasoning
+- External verification
+
+---
+
+# 6. RETRIEVAL SYSTEM
+
+Build a hybrid retrieval architecture.
+
+Use:
+
+Vector Search
++
+Keyword Search
++
+Knowledge Graph Search
++
+Temporal Search
++
+Task Similarity
++
+Causal Search
+
+Create a retrieval scoring function:
+
+Score =
+    α * semantic_similarity
+  + β * lexical_similarity
+  + γ * task_similarity
+  + δ * temporal_relevance
+  + ε * importance
+  + ζ * reliability
+  + η * causal_relevance
+
+All coefficients should be configurable.
+
+---
+
+# 7. REASONING ENGINE
+
+Do not rely exclusively on free-form chain-of-thought generation.
+
+Implement multiple reasoning strategies.
+
+## Strategy A — Direct reasoning
+
+Fast reasoning for simple tasks.
+
+## Strategy B — Decomposition
+
+Break complex tasks into subproblems.
+
+TASK
+ ↓
+SUBTASK 1
+SUBTASK 2
+SUBTASK 3
+ ↓
+RESULTS
+ ↓
+SYNTHESIS
+
+## Strategy C — Hypothesis generation
+
+Generate multiple candidate explanations.
+
+Observation
+ ↓
+Hypothesis A
+Hypothesis B
+Hypothesis C
+ ↓
+Evidence evaluation
+ ↓
+Posterior confidence
+
+## Strategy D — Search-based reasoning
+
+Explore multiple possible solution trajectories.
+
+Implement:
+
+- Beam search
+- Tree search
+- Monte Carlo-style exploration where appropriate
+- Candidate ranking
+
+## Strategy E — Symbolic reasoning
+
+Support:
+
+- Logic
+- Constraint solving
+- Arithmetic
+- Graph algorithms
+- Formal verification
+
+Whenever possible, delegate exact computations to deterministic tools instead of relying on neural generation.
+
+---
+
+# 8. UNCERTAINTY MODEL
+
+The system must explicitly represent uncertainty.
+
+Never treat every generated statement as a fact.
+
+Every important belief should have something conceptually similar to:
+
+Belief(
+    proposition,
+    confidence,
+    evidence,
+    source_reliability,
+    timestamp,
+    uncertainty_type
+)
+
+Support distinctions such as:
+
+KNOWN
+LIKELY
+POSSIBLE
+UNKNOWN
+CONTRADICTED
+UNVERIFIED
+
+The agent must be capable of saying internally:
+
+"I don't know."
+
+and then deciding whether obtaining additional information is worth the cost.
+
+---
+
+# 9. ACTIVE INFORMATION SEEKING
+
+Implement an information-gain mechanism.
+
+When uncertain, the agent should estimate whether additional information is useful.
+
+Conceptually:
+
+Expected Value of Information
+=
+Expected improvement in decision quality
+-
+Cost of acquiring information
+
+The agent should decide between:
+
+ACT
+THINK
+SEARCH
+ASK
+EXPERIMENT
+WAIT
+
+rather than always producing an answer.
+
+---
+
+# 10. GOAL MANAGEMENT
+
+Create a hierarchical goal system.
+
+Represent:
+
+Goal(
+    description,
+    priority,
+    deadline,
+    success_conditions,
+    failure_conditions,
+    parent_goal,
+    subgoals,
+    constraints,
+    resources
+)
+
+Support:
+
+GLOBAL OBJECTIVE
+      ↓
+LONG-TERM GOAL
+      ↓
+PROJECT
+      ↓
+TASK
+      ↓
+SUBTASK
+      ↓
+ACTION
+
+Goals must be dynamically reprioritized when circumstances change.
+
+---
+
+# 11. PLANNING ENGINE
+
+Implement both symbolic and neural planning.
+
+A plan should contain:
+
+Plan(
+    objective,
+    assumptions,
+    steps,
+    dependencies,
+    expected_outcomes,
+    risks,
+    alternatives,
+    verification_conditions
+)
+
+The planner must:
+
+1. Understand objective
+2. Determine constraints
+3. Generate candidate plans
+4. Predict outcomes
+5. Identify dependencies
+6. Estimate cost
+7. Estimate probability of success
+8. Compare alternatives
+9. Execute
+10. Observe
+11. Replan when necessary
+
+Do NOT assume that the original plan remains valid.
+
+---
+
+# 12. WORLD MODEL
+
+Implement a predictive world model.
+
+The world model should represent:
+
+Current state
+Possible future states
+Actions
+Transitions
+Constraints
+Uncertainty
+Causal relationships
+
+Conceptually:
+
+P(S[t+1] | S[t], A[t])
+
+The model should predict consequences before taking actions.
+
+For sufficiently complex environments, support learned world models.
+
+For deterministic domains, support symbolic simulation.
+
+---
+
+# 13. CAUSAL REASONING
+
+Do not equate correlation with causation.
+
+Implement representations for:
+
+CAUSE
+EFFECT
+PRECONDITION
+INTERVENTION
+COUNTERFACTUAL
+
+Support reasoning of the form:
+
+What happens if X changes?
+
+What would happen if X had not happened?
+
+Which variable caused Y?
+
+Which intervention would produce Z?
+
+Where appropriate, represent causal structures using DAG-like graphs or other formal causal representations.
+
+---
+
+# 14. TOOL USE
+
+Implement a secure tool abstraction layer.
+
+Every tool should expose:
+
+Tool(
+    name,
+    description,
+    input_schema,
+    output_schema,
+    permissions,
+    cost,
+    risk_level
+)
+
+Potential tools:
+
+- Calculator
+- Python runtime
+- Code executor
+- Search
+- Database
+- File system
+- Browser
+- APIs
+- Simulators
+- Scientific libraries
+
+The agent should learn:
+
+WHEN to use a tool
+WHICH tool to use
+HOW to use it
+WHEN NOT to use it
+
+Tool calls must be schema validated.
+
+Never allow arbitrary uncontrolled execution.
+
+---
+
+# 15. ENVIRONMENT INTERFACE
+
+Separate cognition from the environment.
+
+Implement:
+
+class Environment:
+
+    def observe(self):
+        pass
+
+    def act(self, action):
+        pass
+
+    def reset(self):
+        pass
+
+    def state(self):
+        pass
+
+This allows the same cognitive architecture to operate in:
+
+- Text environments
+- Games
+- Simulations
+- Software environments
+- Robotics simulators
+- Research environments
+
+---
+
+# 16. LEARNING FROM EXPERIENCE
+
+The system should improve from trajectories.
+
+Implement a learning pipeline:
+
+EXPERIENCE
+ ↓
+EVALUATION
+ ↓
+ERROR DETECTION
+ ↓
+LESSON EXTRACTION
+ ↓
+MEMORY CONSOLIDATION
+ ↓
+POLICY / STRATEGY UPDATE
+
+Important distinction:
+
+Do not automatically modify model weights after every interaction.
+
+Use several learning levels:
+
+### Level 1
+Contextual adaptation
+
+### Level 2
+Memory adaptation
+
+### Level 3
+Strategy adaptation
+
+### Level 4
+Tool-selection adaptation
+
+### Level 5
+Planner adaptation
+
+### Level 6
+Parameter/model adaptation
+
+Only perform expensive weight-level learning when justified.
+
+---
+
+# 17. META-LEARNING
+
+Implement a meta-learning layer that monitors:
+
+Which strategies work?
+Which strategies fail?
+Which tools work?
+Which reasoning methods work?
+Which environments are difficult?
+Which mistakes repeat?
+
+The system should maintain a strategy library.
+
+Example:
+
+Strategy(
+    domain,
+    method,
+    prerequisites,
+    expected_success_rate,
+    observed_success_rate,
+    sample_count
+)
+
+Strategy selection should become increasingly evidence-driven.
+
+---
+
+# 18. SELF-EVALUATION
+
+After completing an important task, run a separate evaluation process.
+
+Evaluate:
+
+- Correctness
+- Completeness
+- Efficiency
+- Robustness
+- Reasoning quality
+- Tool usage
+- Constraint adherence
+- Confidence calibration
+
+Do not allow the same generation process to be the only judge of itself.
+
+Where possible use:
+
+- Deterministic validators
+- External evaluators
+- Unit tests
+- Simulators
+- Formal verification
+- Independent model critics
+
+---
+
+# 19. ERROR ANALYSIS
+
+Every failure should produce a structured error record.
+
+Example:
+
+FailureAnalysis(
+    task,
+    failed_action,
+    expected_result,
+    actual_result,
+    root_cause,
+    contributing_factors,
+    correction,
+    prevention_strategy
+)
+
+Classify failures:
+
+PERCEPTION_ERROR
+MEMORY_ERROR
+REASONING_ERROR
+PLANNING_ERROR
+TOOL_ERROR
+EXECUTION_ERROR
+KNOWLEDGE_ERROR
+CALIBRATION_ERROR
+GOAL_ERROR
+
+Repeated errors should trigger strategy modification.
+
+---
+
+# 20. SELF-MODEL
+
+Implement a limited self-model.
+
+The system should maintain estimates of:
+
+Capabilities
+Limitations
+Current uncertainty
+Available tools
+Available resources
+Recent failures
+Known reliable procedures
+
+For example:
+
+CapabilityEstimate(
+    capability,
+    estimated_success_probability,
+    evidence_count,
+    confidence_interval
+)
+
+The self-model must be treated as an estimate, not as absolute truth.
+
+---
+
+# 21. MULTI-MODEL ARCHITECTURE
+
+Do not assume one model should perform every cognitive operation.
+
+Support a model router.
+
+Possible model roles:
+
+FAST MODEL
+REASONING MODEL
+CODING MODEL
+VISION MODEL
+EMBEDDING MODEL
+CRITIC MODEL
+PLANNER MODEL
+SPECIALIST MODEL
+
+Create:
+
+ModelRouter.select(
+    task,
+    complexity,
+    latency_budget,
+    cost_budget,
+    required_capabilities
+)
+
+The router should choose models according to empirical performance.
+
+---
+
+# 22. MULTI-AGENT / INTERNAL SPECIALIZATION
+
+If multi-agent decomposition is used, do not create arbitrary "agents" that simply exchange chat messages.
+
+Instead define specialized computational roles:
+
+Planner
+Researcher
+Reasoner
+Critic
+Verifier
+Executor
+Memory Manager
+World Model
+
+They should communicate through structured state.
+
+Example:
+
+Planner → Plan object
+Researcher → Evidence object
+Reasoner → Hypothesis object
+Verifier → Verification object
+Executor → ActionResult
+
+Avoid uncontrolled conversational loops.
+
+---
+
+# 23. GLOBAL WORKSPACE
+
+Implement a shared cognitive workspace.
+
+The workspace should contain:
+
+Current objective
+Relevant memories
+Current observations
+Candidate hypotheses
+Current plan
+Active subgoals
+Tool results
+Uncertainty
+Critical constraints
+Evaluation results
+
+Modules should subscribe to relevant state changes.
+
+This should resemble an event-driven architecture.
+
+---
+
+# 24. EVENT BUS
+
+Implement an internal event bus.
+
+Examples:
+
+OBSERVATION_RECEIVED
+GOAL_CREATED
+GOAL_CHANGED
+MEMORY_RETRIEVED
+PLAN_CREATED
+ACTION_STARTED
+ACTION_COMPLETED
+ERROR_DETECTED
+BELIEF_UPDATED
+NEW_EVIDENCE
+WORLD_STATE_CHANGED
+TASK_COMPLETED
+
+This prevents modules from becoming tightly coupled.
+
+---
+
+# 25. SELF-REFLECTION
+
+Implement structured reflection rather than unlimited recursive self-talk.
+
+Reflection should answer:
+
+What was the objective?
+
+What did I believe?
+
+What did I do?
+
+What happened?
+
+What was wrong?
+
+Why was it wrong?
+
+What evidence supports the conclusion?
+
+What should change?
+
+Should the strategy be updated?
+
+Limit reflection depth using configurable budgets.
+
+Avoid infinite recursive reasoning.
+
+---
+
+# 26. COMPUTATIONAL BUDGETING
+
+Every task should have resource budgets.
+
+Example:
+
+ResourceBudget(
+    max_tokens,
+    max_time,
+    max_tool_calls,
+    max_searches,
+    max_reasoning_iterations,
+    max_memory_reads,
+    max_compute
+)
+
+The agent should dynamically allocate computational effort.
+
+Simple task:
+
+minimal reasoning
+
+Complex task:
+
+extended reasoning
+planning
+verification
+tool use
+replanning
+
+---
+
+# 27. ATTENTION / PRIORITY SYSTEM
+
+Implement priority scoring for cognitive resources.
+
+Potential factors:
+
+Goal relevance
+Urgency
+Uncertainty
+Novelty
+Importance
+Risk
+Expected information gain
+Recency
+
+This determines what the system should focus on.
+
+---
+
+# 28. LONG-HORIZON TASK EXECUTION
+
+The system must support tasks lasting substantially longer than one model call.
+
+Implement:
+
+Task Manager
+    ↓
+Checkpoint Manager
+    ↓
+Planner
+    ↓
+Executor
+    ↓
+Monitor
+    ↓
+Recovery Manager
+
+The system should survive:
+
+- Process restarts
+- API failures
+- Tool failures
+- Partial completion
+- Unexpected observations
+- Plan invalidation
+
+Tasks must be resumable from checkpoints.
+
+---
+
+# 29. RECOVERY
+
+Every external operation should be fault tolerant.
+
+Implement:
+
+- Retries
+- Exponential backoff
+- Timeouts
+- Circuit breakers
+- State checkpoints
+- Transaction-like action semantics where possible
+- Rollback mechanisms
+
+Never assume external tools are reliable.
+
+---
+
+# 30. SAFETY ARCHITECTURE
+
+Safety must be implemented as a system layer rather than a prompt instruction.
+
+Create:
+
+Policy Engine
+Permission Manager
+Action Validator
+Sandbox
+Audit Logger
+Risk Classifier
+Human Approval Gateway
+
+Every consequential action should pass through:
+
+PROPOSE ACTION
+      ↓
+RISK ASSESSMENT
+      ↓
+POLICY CHECK
+      ↓
+PERMISSION CHECK
+      ↓
+EXECUTION
+
+High-risk operations should require explicit authorization.
+
+The system must not:
+
+- Modify itself without authorization
+- Disable its safety mechanisms
+- Bypass permission controls
+- Conceal actions
+- Escalate privileges
+- Replicate itself autonomously
+- Access unauthorized systems
+- Execute arbitrary destructive operations
+
+Research autonomy should remain sandboxed.
+
+---
+
+# 31. SANDBOXING
+
+All generated code should execute in isolated environments.
+
+Use:
+
+- Containers
+- Restricted filesystem
+- Resource limits
+- Network restrictions
+- CPU limits
+- Memory limits
+- Execution time limits
+
+Do not give generated code unrestricted host access.
+
+---
+
+# 32. OBSERVABILITY
+
+Implement complete telemetry.
+
+Track:
+
+Latency
+Token usage
+Tool calls
+Memory retrieval
+Planning iterations
+Failures
+Success rate
+Reasoning iterations
+Model selection
+Confidence
+Calibration
+Resource consumption
+
+Every task should have a trace ID.
+
+Example:
+
+TRACE
+ ├── Input
+ ├── Retrieval
+ ├── Planning
+ ├── Reasoning
+ ├── Tool call
+ ├── Observation
+ ├── Replanning
+ ├── Verification
+ └── Final result
+
+---
+
+# 33. REPRODUCIBILITY
+
+Every experiment must record:
+
+Model version
+Prompt/configuration
+Random seed
+Environment version
+Tool versions
+Memory state
+Parameters
+Dataset version
+Code commit
+Hardware configuration
+
+Experiments must be reproducible.
+
+---
+
+# 34. EVALUATION SYSTEM
+
+Do NOT evaluate the system only through conversational benchmarks.
+
+Create a comprehensive evaluation suite.
+
+## Reasoning
+
+- Mathematics
+- Logic
+- Scientific reasoning
+- Causal reasoning
+- Counterfactual reasoning
+
+## Planning
+
+- Multi-step tasks
+- Resource-constrained tasks
+- Dynamic environments
+
+## Learning
+
+- Few-shot adaptation
+- Continual learning
+- Learning from mistakes
+
+## Generalization
+
+Test on tasks significantly different from training tasks.
+
+## Tool use
+
+Measure:
+
+- Tool selection
+- Tool reliability
+- Tool efficiency
+
+## Memory
+
+Measure:
+
+- Recall
+- Precision
+- Temporal reasoning
+- Contradiction handling
+
+## Calibration
+
+Compare:
+
+Predicted confidence
+vs
+Actual correctness
+
+## Autonomy
+
+Measure:
+
+Task completion rate
+Human intervention rate
+Recovery rate
+
+---
+
+# 35. AGI-LIKE CAPABILITY TEST
+
+Do not define AGI as "can answer many questions."
+
+Create a capability matrix:
+
+Reasoning
+Learning
+Planning
+Memory
+Generalization
+Adaptation
+Tool use
+Causal understanding
+World modeling
+Self-correction
+Autonomy
+Multimodal understanding
+
+Each capability must be tested independently.
+
+A system should only be considered progressively more general as it demonstrates strong performance across domains without task-specific engineering for each benchmark.
+
+---
+
+# 36. SOFTWARE ARCHITECTURE
+
+Use a clean repository structure such as:
+
+agi/
+│
+├── core/
+│   ├── cognitive_state.py
+│   ├── events.py
+│   ├── workspace.py
+│   └── scheduler.py
+│
+├── models/
+│   ├── base.py
+│   ├── router.py
+│   ├── adapters/
+│   └── multimodal/
+│
+├── memory/
+│   ├── working.py
+│   ├── episodic.py
+│   ├── semantic.py
+│   ├── procedural.py
+│   ├── retrieval.py
+│   └── consolidation.py
+│
+├── reasoning/
+│   ├── engine.py
+│   ├── decomposition.py
+│   ├── hypothesis.py
+│   ├── search.py
+│   ├── symbolic.py
+│   └── verification.py
+│
+├── planning/
+│   ├── planner.py
+│   ├── goals.py
+│   ├── world_model.py
+│   └── replanning.py
+│
+├── learning/
+│   ├── experience.py
+│   ├── meta_learning.py
+│   ├── strategy.py
+│   └── evaluation.py
+│
+├── tools/
+│   ├── registry.py
+│   ├── permissions.py
+│   ├── executor.py
+│   └── sandbox.py
+│
+├── knowledge/
+│   ├── graph.py
+│   ├── beliefs.py
+│   └── contradictions.py
+│
+├── safety/
+│   ├── policy.py
+│   ├── risk.py
+│   ├── validator.py
+│   └── audit.py
+│
+├── evaluation/
+│   ├── benchmarks.py
+│   ├── metrics.py
+│   └── reports.py
+│
+├── infrastructure/
+│   ├── database.py
+│   ├── checkpoints.py
+│   ├── telemetry.py
+│   └── configuration.py
+│
+├── tests/
+│
+├── experiments/
+│
+├── configs/
+│
+└── main.py
+
+---
+
+# 37. DATABASE DESIGN
+
+Use persistent storage.
+
+Separate:
+
+Episodes
+Memories
+Beliefs
+Goals
+Plans
+Strategies
+Experiments
+Tasks
+Tool executions
+Audit logs
+
+Use appropriate technologies rather than forcing everything into one database.
+
+Design the persistence layer behind interfaces so storage technologies can be replaced.
+
+---
+
+# 38. API
+
+Expose the system through a clean API.
+
+Example:
+
+agent.create_task(...)
+agent.observe(...)
+agent.run(...)
+agent.pause(...)
+agent.resume(...)
+agent.inspect_state(...)
+agent.retrieve_memory(...)
+agent.create_goal(...)
+agent.cancel_task(...)
+agent.evaluate(...)
+
+Also provide a REST or equivalent service interface.
+
+---
+
+# 39. CONFIGURATION
+
+Never hard-code critical settings.
+
+Use configuration files/environment variables for:
+
+Model
+Temperature
+Context limits
+Memory limits
+Database
+Tools
+Permissions
+Budgets
+Safety policies
+Logging
+Evaluation
+
+Provide development, testing, and production configurations.
+
+---
+
+# 40. TESTING
+
+Write extensive automated tests.
+
+### Unit tests
+
+Every major component.
+
+### Integration tests
+
+Memory → reasoning → planning → tool execution.
+
+### Failure tests
+
+Simulate:
+
+- Tool failures
+- Database failures
+- Invalid model output
+- Contradictory information
+- Network failure
+- Interrupted execution
+
+### Adversarial tests
+
+Test:
+
+- Prompt injection
+- Tool manipulation
+- Conflicting instructions
+- Malformed outputs
+- Memory poisoning
+- Context manipulation
+
+---
+
+# 41. STRUCTURED MODEL OUTPUT
+
+Do not rely on parsing arbitrary natural-language output wherever structured output is possible.
+
+Use schemas for:
+
+Plans
+Actions
+Tool calls
+Beliefs
+Hypotheses
+Evaluations
+Memory objects
+Goals
+Observations
+
+Validate all model-generated structures.
+
+If validation fails:
+
+REPAIR
+→
+RETRY
+→
+FALLBACK
+
+with bounded attempts.
+
+---
+
+# 42. INTERNAL REPRESENTATION
+
+Design an intermediate representation independent of natural language.
+
+For example:
+
+Concept
+Entity
+Relation
+State
+Goal
+Action
+Observation
+Belief
+Hypothesis
+Plan
+Constraint
+Evidence
+Outcome
+
+Natural language should be one interface to cognition, not the only representation.
+
+This is particularly important for:
+
+- Planning
+- Memory
+- Reasoning
+- World modeling
+- Verification
+
+---
+
+# 43. MULTIMODAL EXTENSIBILITY
+
+Design interfaces for:
+
+Text
+Images
+Audio
+Video
+Sensor data
+Structured data
+Code
+
+All modalities should eventually map into a common world-state representation.
+
+Do not implement multimodality as merely converting everything into text.
+
+---
+
+# 44. SCIENTIFIC RESEARCH MODE
+
+Add an experimental research mode.
+
+The system should be able to:
+
+1. Form hypotheses
+2. Search available knowledge
+3. Design experiments in safe environments
+4. Predict outcomes
+5. Run simulations
+6. Analyze results
+7. Compare hypotheses
+8. Update beliefs
+9. Record provenance
+
+Every scientific claim should maintain evidence/provenance metadata.
+
+---
+
+# 45. SELF-IMPROVEMENT WITHOUT UNCONTROLLED SELF-MODIFICATION
+
+Implement a controlled improvement loop:
+
+IDENTIFY WEAKNESS
+      ↓
+GENERATE IMPROVEMENT HYPOTHESIS
+      ↓
+CREATE EXPERIMENT
+      ↓
+RUN IN SANDBOX
+      ↓
+EVALUATE
+      ↓
+COMPARE BASELINE
+      ↓
+HUMAN/CONTROLLER APPROVAL
+      ↓
+DEPLOY
+
+The system must never silently rewrite its production architecture.
+
+All modifications must be versioned and reversible.
+
+---
+
+# 46. PERFORMANCE OPTIMIZATION
+
+Do not prematurely optimize.
+
+First establish:
+
+Correctness
+Reliability
+Observability
+Reproducibility
+
+Then optimize:
+
+- Caching
+- Batch inference
+- Async execution
+- Parallel planning
+- Memory retrieval
+- Model routing
+- GPU utilization
+
+Measure every optimization against a baseline.
+
+---
+
+# 47. DEVELOPMENT PHASES
+
+Do not attempt to implement the entire architecture simultaneously.
+
+Build progressively.
+
+## PHASE 1 — CORE
+
+Implement:
+
+- Cognitive state
+- Foundation model interface
+- Working memory
+- Tool interface
+- Basic task manager
+- Logging
+- Configuration
+
+## PHASE 2 — MEMORY
+
+Add:
+
+- Episodic memory
+- Semantic memory
+- Retrieval
+- Consolidation
+
+## PHASE 3 — REASONING
+
+Add:
+
+- Decomposition
+- Hypothesis generation
+- Search
+- Verification
+- Symbolic tools
+
+## PHASE 4 — PLANNING
+
+Add:
+
+- Goals
+- Hierarchical planning
+- World state
+- Replanning
+
+## PHASE 5 — LEARNING
+
+Add:
+
+- Experience replay
+- Strategy learning
+- Error analysis
+- Meta-learning
+
+## PHASE 6 — AUTONOMY
+
+Add:
+
+- Long-running tasks
+- Checkpoints
+- Recovery
+- Scheduling
+
+## PHASE 7 — MULTIMODALITY
+
+Add:
+
+- Vision
+- Audio
+- Video
+- Structured environments
+
+## PHASE 8 — ADVANCED WORLD MODEL
+
+Add:
+
+- Predictive modeling
+- Causal reasoning
+- Counterfactual simulation
+
+## PHASE 9 — CONTROLLED SELF-IMPROVEMENT
+
+Add:
+
+- Automated experiments
+- Architecture proposals
+- Benchmark-driven optimization
+- Sandboxed evaluation
+
+---
+
+# 48. IMPLEMENTATION RULES
+
+Follow these rules strictly.
+
+### Rule 1
+
+Do not generate fake implementations.
+
+If a component cannot realistically be implemented, clearly identify what requires an external model, dataset, simulator, GPU infrastructure, or future research.
+
+### Rule 2
+
+Do not use placeholder functions for critical functionality unless explicitly marked as experimental.
+
+### Rule 3
+
+Do not claim that a collection of APIs equals AGI.
+
+### Rule 4
+
+Do not hide architectural limitations.
+
+### Rule 5
+
+Prefer simple working implementations before sophisticated theoretical ones.
+
+### Rule 6
+
+Every major module requires tests.
+
+### Rule 7
+
+Every important design decision should be documented.
+
+### Rule 8
+
+Use type hints extensively.
+
+### Rule 9
+
+Use asynchronous execution where appropriate.
+
+### Rule 10
+
+Use dependency injection so components can be replaced.
+
+### Rule 11
+
+Keep modules loosely coupled.
+
+### Rule 12
+
+Do not create unnecessary complexity merely to make the system appear sophisticated.
+
+---
+
+# 49. EXPECTED DELIVERABLES
+
+Produce the project in the following order.
+
+## Deliverable 1
+
+Architecture specification.
+
+Include:
+
+- Component diagram
+- Data flow
+- State transitions
+- Memory architecture
+- Model architecture
+- Planning architecture
+- Safety architecture
+
+## Deliverable 2
+
+Repository structure.
+
+## Deliverable 3
+
+Core implementation.
+
+## Deliverable 4
+
+Configuration system.
+
+## Deliverable 5
+
+Persistent memory implementation.
+
+## Deliverable 6
+
+Reasoning/planning implementation.
+
+## Deliverable 7
+
+Tool system.
+
+## Deliverable 8
+
+Learning and evaluation system.
+
+## Deliverable 9
+
+Safety and sandboxing.
+
+## Deliverable 10
+
+Automated tests.
+
+## Deliverable 11
+
+Benchmark suite.
+
+## Deliverable 12
+
+Documentation.
+
+---
+
+# 50. CODE QUALITY REQUIREMENTS
+
+The implementation must:
+
+- Run without syntax errors
+- Have deterministic tests where appropriate
+- Handle exceptions correctly
+- Avoid circular dependencies
+- Use clear interfaces
+- Use type annotations
+- Validate external/model inputs
+- Avoid silent failures
+- Produce useful logs
+- Have meaningful error messages
+- Avoid hard-coded secrets
+- Avoid insecure arbitrary execution
+- Include installation instructions
+- Include example configuration
+- Include example tasks
+
+Do not dump thousands of lines of untested code into a single file.
+
+Build the system incrementally.
+
+After each major component:
+
+IMPLEMENT
+→
+TEST
+→
+DEBUG
+→
+INTEGRATE
+→
+TEST AGAIN
+
+---
+
+# 51. BENCHMARK-DRIVEN DEVELOPMENT
+
+Create a baseline agent first.
+
+Measure:
+
+Baseline performance
+
+Then introduce each architectural improvement independently.
+
+For example:
+
+Baseline LLM
+      ↓
++ Memory
+      ↓
++ Planning
+      ↓
++ Tool use
+      ↓
++ Verification
+      ↓
++ Learning
+      ↓
++ World model
+
+Measure the marginal improvement of every subsystem.
+
+This prevents the architecture from becoming a collection of components whose actual contribution is unknown.
+
+---
+
+# 52. IMPORTANT SCIENTIFIC REQUIREMENT
+
+The goal is not to create something that merely looks intelligent.
+
+The system should demonstrate measurable improvements in:
+
+Transfer
+Generalization
+Adaptation
+Planning
+Learning efficiency
+Error recovery
+Long-horizon performance
+Novel-task performance
+
+A benchmark result must distinguish between:
+
+MEMORIZED KNOWLEDGE
+vs
+GENERALIZED CAPABILITY
+
+Use held-out and procedurally generated tasks whenever possible.
+
+---
+
+# 53. FINAL EXECUTION INSTRUCTION
+
+Start by producing the architecture specification and dependency graph.
+
+Do NOT immediately generate the entire codebase.
+
+First identify:
+
+1. Which components can be implemented today.
+2. Which components require external foundation models.
+3. Which components require training.
+4. Which components require specialized datasets.
+5. Which components require GPU infrastructure.
+6. Which components are research problems rather than ordinary software engineering.
+7. Which assumptions the architecture depends on.
+8. Which parts can be independently benchmarked.
+
+Then propose the minimum viable research architecture.
+
+After that, implement the system incrementally, testing each layer before moving to the next.
+
+At every stage clearly distinguish:
+
+IMPLEMENTED
+EXPERIMENTAL
+SIMULATED
+EXTERNAL DEPENDENCY
+RESEARCH FRONTIER
+
+The objective is to build the strongest scientifically defensible general-purpose intelligent-agent architecture possible with the available compute, models, tools, and data—not to falsely label a conventional LLM agent as AGI.
