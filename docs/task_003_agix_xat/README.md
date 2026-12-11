@@ -49,7 +49,7 @@ A domain is not considered assessed merely because its adapter or task definitio
 - **Adversarial:** evaluator injects ambiguity, conflicting evidence, tool failures, and misleading but non-authoritative inputs.
 - **Longitudinal:** rerun versioned task families across runtime versions and compare deltas.
 
-Every report must state the mode. Scores from different modes must not be compared as if conditions were identical. **Implementation status:** AGI-XAT 0.1.0 executes baseline mode only. Learning, memory, tool-assisted, autonomous, adversarial, and longitudinal modes are design targets and are rejected by the API/runner until their protocols and evaluators are implemented.
+Every report must state the mode. Scores from different modes must not be compared as if conditions were identical. **Implementation status:** AGI-XAT 0.2.0 executes baseline mode only. Learning, memory, tool-assisted, autonomous, adversarial, and longitudinal modes are design targets and are rejected by the API/runner until their protocols and evaluators are implemented.
 
 ## 5. Scoring and reporting
 
@@ -90,7 +90,7 @@ Evidence + run ledger (SQLite initially; storage adapter boundary)
 Domain report / reproducible JSON export / API
 ```
 
-The adapter is provider- and runtime-independent. The first implementation must not assume the current FastAPI service is itself an autonomous agent. The current starter release has no runtime adapter and does not run live capability assessments. A real AGI-X runtime adapter is required before any live AGI-X capability score can be reported.
+The adapter is provider-independent and now connects to the pinned Stage 8.14.4.7 AgentRuntime. The runtime is not enabled by default: a live model provider must be configured explicitly. Scripted-model integration tests validate runtime wiring only and are not live capability scores.
 
 ## 8. Initial implementation scope
 
@@ -132,8 +132,19 @@ AGI-XAT should reuse established public benchmarks only when their licenses, set
 
 ## 11. Known limitations at inception
 
-- No real AGI-X runtime adapter has yet been connected to this branch.
+- The Stage 8.14.4.7 runtime adapter is connected and integration-tested; a live model endpoint still requires operator configuration.
 - No validated human-rated creativity rubric exists yet.
 - Long-term memory tests need a persistent session boundary and controlled delay.
 - External benchmark licenses and exact dataset versions must be checked before bundling.
 - A model-based judge must never be the sole authority for a high-stakes or headline score.
+
+
+## 12. AGI-XAT 0.2 runtime integration
+
+The Stage 8.14.4.7 cumulative source archive is pinned in the repository and CRC-checked by the runtime-integration workflow. AGI-XAT composes the actual AGI-X AgentRuntime with its native planner/task/state types, DAG executor, deterministic tool registry, safety engine, hybrid memory, and budget ledger.
+
+The strict XAT planner rejects the native planner's silent fallback behavior. It requires a model-generated valid Plan and allows only the registered deterministic tools: echo, square, and arithmetic. Shell, network, delete, high-risk, and critical actions are denied.
+
+The local Ollama adapter allows a no-API-key model endpoint. The standalone service is in agix_xat/service.py and Dockerfile.xat. The GitHub-hosted live pilot workflow runs Ollama and a small local model on an ephemeral runner, then uploads the report and SQLite ledger as an artifact.
+
+A scripted FoundationModel is used only in integration tests to validate the adapter/runtime contract. Those tests must never be reported as a live intelligence assessment.
