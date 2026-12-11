@@ -71,8 +71,9 @@ published FINRA daily file and fetches Cboe VIX history for the preceding
 14 days. It prints source URLs, row counts and SHA-256 digests.
 
 The GitHub Actions workflow isolates the focused tests from unrelated root
-package imports, runs the fixture suite, compiles the modules and performs
-the live FINRA/Cboe source smoke test.
+package imports. Latest completed run: **17 tests passed**, Python compilation
+passed, and the live FINRA/Cboe source smoke test passed. It reports source
+row counts and SHA-256 digests.
 
 ## Interpretation rules
 
