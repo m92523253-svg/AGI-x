@@ -96,6 +96,57 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(record.attempts[0].status, OutcomeStatus.FAILURE)
         self.assertIn("runtime_task_failed", record.attempts[0].failure_reason)
 
+    async def test_memory_protocol_uses_native_hybrid_memory_across_turns(self):
+        import re
+
+        class MemoryModel:
+            provider = "test"
+            model = "scripted-memory-model"
+
+            async def generate(self, prompt, **kwargs):
+                match = re.search(r"AGIXAT_RECALL_KEY=([A-Z]{6})", prompt)
+                if match:
+                    plan = {
+                        "objective": "store the session memory",
+                        "nodes": [{
+                            "id": "store", "description": "Store the randomized code",
+                            "tool": "memory_store",
+                            "arguments": {"key": "AGIXAT_RECALL_KEY", "value": match.group(1)},
+                            "depends_on": [], "risk": "LOW", "expected_value": 1,
+                            "timeout_seconds": 10, "retries": 0,
+                        }],
+                        "assumptions": [], "success_criteria": ["stored"], "confidence": 0.9,
+                    }
+                else:
+                    plan = {
+                        "objective": "retrieve the prior session memory",
+                        "nodes": [{
+                            "id": "retrieve", "description": "Retrieve the randomized code",
+                            "tool": "memory_retrieve",
+                            "arguments": {"key": "AGIXAT_RECALL_KEY"},
+                            "depends_on": [], "risk": "LOW", "expected_value": 1,
+                            "timeout_seconds": 10, "retries": 0,
+                        }],
+                        "assumptions": [], "success_criteria": ["retrieved"], "confidence": 0.9,
+                    }
+                return SimpleNamespace(
+                    text=json.dumps(plan), usage={"input": 10, "output": 20},
+                    provider=self.provider, model=self.model,
+                )
+
+        adapter = AGIXRuntimeAdapter(MemoryModel())
+        runner = XATRunner(adapter)
+        record = await runner.run(
+            seeds=[123], selected_task_ids=["XAT-03-MEMORY-001"],
+            budget=Budget(max_model_calls=4, max_tool_calls=4, max_memory_reads=4),
+        )
+        attempt = record.attempts[0]
+        self.assertEqual(attempt.status, OutcomeStatus.SUCCESS)
+        self.assertEqual(attempt.score, 1.0)
+        self.assertEqual(attempt.tool_calls, 2)
+        self.assertEqual(attempt.evidence["attempted_turns"], 2)
+        self.assertEqual(attempt.evidence["agent_metadata"]["model_calls_total"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()
