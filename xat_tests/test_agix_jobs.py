@@ -113,6 +113,8 @@ class XATApiJobTests(unittest.TestCase):
             api._store.initialize()
             with TestClient(app) as client:
                 configure_adapter(CorrectArithmeticAdapter())
+                unauthorized = client.post("/api/xat/runs", json={"seeds": [11], "task_ids": ["XAT-01-ARITH-001"]})
+                self.assertEqual(unauthorized.status_code, 401)
                 response = client.post(
                     "/api/xat/runs",
                     json={"seeds": [11], "task_ids": ["XAT-01-ARITH-001"]},
