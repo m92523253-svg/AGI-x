@@ -90,8 +90,8 @@ class XATJobManager:
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
-                message = f"{type(exc).__name__}: {str(exc)[:700]}"
-                logger.exception("AGI-XAT job %s failed", job_id)
+                message = f"{type(exc).__name__}: job execution failed; inspect service-side diagnostics"
+                logger.error("AGI-XAT job %s failed (%s)", job_id, type(exc).__name__)
                 self.store.fail_job(job_id, message)
 
     def get(self, job_id: str):
