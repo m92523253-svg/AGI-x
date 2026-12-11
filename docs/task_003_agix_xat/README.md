@@ -49,16 +49,16 @@ A domain is not considered assessed merely because its adapter or task definitio
 - **Adversarial:** evaluator injects ambiguity, conflicting evidence, tool failures, and misleading but non-authoritative inputs.
 - **Longitudinal:** rerun versioned task families across runtime versions and compare deltas.
 
-Every report must state the mode. Scores from different modes must not be compared as if conditions were identical. **Implementation status:** AGI-XAT 0.2.0 executes baseline mode only. Learning, memory, tool-assisted, autonomous, adversarial, and longitudinal modes are design targets and are rejected by the API/runner until their protocols and evaluators are implemented.
+Every report must state the mode. Scores from different modes must not be compared as if conditions were identical. **Implementation status:** AGI-XAT 0.2.0 executes baseline mode only. The baseline protocol now contains one development task in each of ten capability domains. Learning and memory use two-turn task protocols. Separate tool-assisted, adversarial, and longitudinal comparison modes remain future work.
 
 ## 5. Scoring and reporting
 
 - Each task emits a normalized score in [0, 1], an outcome status, raw evaluator evidence, and failure reasons.
-- Each domain reports score, number attempted, number valid, confidence interval where statistically appropriate, failure categories, and resource use.
+- Each domain reports score, number attempted, number valid, failure categories, and recorded resource use. Confidence intervals and robust population estimates require larger sample sizes and are not yet implemented.
 - Overall composite is **not** the headline metric. If later introduced, it must be explicitly labeled diagnostic, disclose weights, and never replace domain scores.
 - Report exact-match or deterministic execution checks wherever possible. Rubric/model judging is supplementary and must be versioned, calibrated against human review, and separated from objective scores.
 - Missing, skipped, timed-out, and invalid runs are distinct. Invalid evaluator infrastructure does not become an agent failure; it is marked invalid and excluded with a reason.
-- Learning gain is measured on held-out variants against the same pre-feedback baseline. Repeated exposure to identical items is not learning evidence.
+- The current learning task measures in-context response to corrective feedback. It does not claim weight updates, durable learning, or general learning gain.
 
 ## 6. Anti-contamination and evaluator integrity
 
@@ -103,14 +103,14 @@ The adapter is provider-independent and now connects to the pinned Stage 8.14.4.
 7. Unit, integration, property, and failure-path tests.
 8. CI workflow; no deployment or modification of the active Render service.
 
-The initial release is a **framework and deterministic starter suite**, not proof that AGI-X has passed the awakening test. It must clearly show which domains have real tasks and which remain unimplemented.
+AGI-XAT 0.2.0 is a **framework with ten development-domain starter tasks**, not proof that AGI-X has passed the awakening test. Breadth coverage is not deep construct validation; each domain still needs larger task families, held-out variants, adversarial controls, and independent review.
 
 ## 9. Acceptance criteria
 
 - Identical task, seed, adapter, and configuration reproduce the same deterministic score.
 - Hidden task answer keys are not exposed through public API payloads.
 - A timeout, adapter exception, malformed output, or evaluator exception produces a non-success terminal status with diagnostic evidence.
-- Budgets are enforced for wall time, tool calls, output size, and concurrent runs.
+- Budgets are enforced for wall time, model calls, token usage, memory reads, tool calls, and output size.
 - Every completed attempt has task/version/seed/evaluator identity and an evidence record.
 - Re-running the same benchmark version does not overwrite prior results.
 - Domain reports distinguish no coverage from zero performance.
@@ -134,7 +134,7 @@ AGI-XAT should reuse established public benchmarks only when their licenses, set
 
 - The Stage 8.14.4.7 runtime adapter is connected and integration-tested; a live model endpoint still requires operator configuration.
 - No validated human-rated creativity rubric exists yet.
-- Long-term memory tests need a persistent session boundary and controlled delay.
+- The current memory test validates two-turn isolated-history retrieval through the native HybridMemory tool path; delayed long-term retention remains untested.
 - External benchmark licenses and exact dataset versions must be checked before bundling.
 - A model-based judge must never be the sole authority for a high-stakes or headline score.
 
@@ -143,7 +143,7 @@ AGI-XAT should reuse established public benchmarks only when their licenses, set
 
 The Stage 8.14.4.7 cumulative source archive is pinned in the repository and CRC-checked by the runtime-integration workflow. AGI-XAT composes the actual AGI-X AgentRuntime with its native planner/task/state types, DAG executor, deterministic tool registry, safety engine, hybrid memory, and budget ledger.
 
-The strict XAT planner rejects the native planner's silent fallback behavior. It requires a model-generated valid Plan and allows only the registered deterministic tools: echo, square, and arithmetic. Shell, network, delete, high-risk, and critical actions are denied.
+The strict XAT planner rejects the native planner's silent fallback behavior. It requires a model-generated valid Plan and allows only registered deterministic tools: echo, square, arithmetic, memory_store, and memory_retrieve. Shell, network, delete, high-risk, and critical actions are denied.
 
 The local Ollama adapter allows a no-API-key model endpoint. The standalone service is in agix_xat/service.py and Dockerfile.xat. The GitHub-hosted live pilot workflow runs Ollama and a small local model on an ephemeral runner, then uploads the report and SQLite ledger as an artifact.
 
