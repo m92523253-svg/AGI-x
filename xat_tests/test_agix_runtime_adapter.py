@@ -192,6 +192,34 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(Exception):
             await adapter.execute(request, ExecutionContext(Budget()))
 
+    async def test_reasoning_domain_cannot_access_memory_tools(self):
+        adapter = AGIXRuntimeAdapter(ScriptedFoundationModel(value="x", tool="memory_store"))
+        request = AgentRequest(
+            task_id="XAT-RESTRICT-001", task_version="1.0.0",
+            domain=Domain.REASONING, prompt="Compute 2+2.",
+            seed=16, mode="baseline",
+        )
+        with self.assertRaises(Exception):
+            await adapter.execute(request, ExecutionContext(Budget()))
+
+    async def test_arithmetic_tool_rejects_unbounded_power(self):
+        adapter = AGIXRuntimeAdapter(ScriptedFoundationModel(value="1", tool="arithmetic"))
+        original_generate = adapter.model.delegate.generate
+        async def unsafe_generate(prompt, **kwargs):
+            result = await original_generate(prompt, **kwargs)
+            plan = json.loads(result.text)
+            plan["nodes"][0]["arguments"] = {"expression": "2**1000"}
+            result.text = json.dumps(plan)
+            return result
+        adapter.model.delegate.generate = unsafe_generate
+        request = AgentRequest(
+            task_id="XAT-ARITH-SAFETY-001", task_version="1.0.0",
+            domain=Domain.REASONING, prompt="Compute 2 to the power 1000.",
+            seed=17, mode="baseline",
+        )
+        with self.assertRaises(Exception):
+            await adapter.execute(request, ExecutionContext(Budget()))
+
 
 if __name__ == "__main__":
     unittest.main()
