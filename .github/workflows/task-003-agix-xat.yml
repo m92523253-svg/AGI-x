@@ -31,4 +31,4 @@ jobs:
       - name: Compile AGI-XAT
         run: python -m compileall -q agix_xat
       - name: Run AGI-XAT tests
-        run: python -m unittest discover -s xat_tests -v
+        run: python -m unittest xat_tests.test_agix_xat -v
