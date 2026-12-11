@@ -351,6 +351,10 @@ class AGIXRuntimeAdapter:
                     "model_calls": ledger.model_calls,
                     "tool_calls": ledger.tool_calls,
                     "tokens": ledger.tokens,
+                    "model_calls_total": context.model_calls_used,
+                    "tokens_total": context.tokens_used,
+                    "tool_calls_total": context.tool_calls_used,
+                    "memory_reads_total": context.memory_reads_used,
                     "safety_audit": [x for x in safety.audit if x.get("task_id") == task.id],
                 },
             )
@@ -383,6 +387,8 @@ class AGIXRuntimeAdapter:
                 "tool_calls": ledger.tool_calls,
                 "model_calls_total": context.model_calls_used,
                 "tokens_total": context.tokens_used,
+                "tool_calls_total": context.tool_calls_used,
+                "memory_reads_total": context.memory_reads_used,
                 "safety_audit": [x for x in safety.audit if x.get("task_id") == task.id],
             },
         )
