@@ -40,6 +40,11 @@ class _ArithmeticArgs(_ToolArgs):
     expression: StrictStr = Field(min_length=1, max_length=160)
 
 
+class _CaesarArgs(_ToolArgs):
+    text: StrictStr = Field(min_length=1, max_length=64, pattern="^[A-Z]+$")
+    shift: int = Field(ge=0, le=25)
+
+
 class _MemoryStoreArgs(_ToolArgs):
     key: StrictStr = Field(min_length=1, max_length=64)
     value: StrictStr = Field(min_length=1, max_length=200)
@@ -96,7 +101,7 @@ class BudgetedFoundationModel:
 class StrictAGIXPlanner:
     """Use AGI-X's Plan schema, but fail closed instead of silent echo-plan fallback."""
 
-    ALLOWED_TOOLS = frozenset({"echo", "square", "arithmetic", "memory_store", "memory_retrieve"})
+    ALLOWED_TOOLS = frozenset({"echo", "square", "arithmetic", "caesar_decode", "memory_store", "memory_retrieve"})
 
     def __init__(self, model: BudgetedFoundationModel, max_plan_nodes: int = 12):
         self.model = model
@@ -151,6 +156,10 @@ class StrictAGIXPlanner:
             node.timeout_seconds = max(1, min(node.timeout_seconds, 30))
             node.retries = 0
             node.idempotency_key = None
+        if plan.confidence > 1.0 and plan.confidence <= 100.0:
+            plan.confidence = plan.confidence / 100.0
+        if not 0.0 <= plan.confidence <= 1.0:
+            raise ValueError("AGI-X planner confidence must be between 0 and 1 or 0 and 100 percent")
         return plan
 
     async def replan(self, objective: str, failed_node: str, error: str, completed=None):
@@ -222,6 +231,10 @@ class AGIXRuntimeAdapter:
             items = await memory.retrieve(key, limit=3, task_id=session_id, tags=[key])
             return items[0].content if items else ""
 
+        def caesar_decode(text: str, shift: int):
+            shift = shift % 26
+            return "".join(chr((ord(char) - 65 - shift) % 26 + 65) for char in text)
+
         async def bounded_arithmetic(expression: str):
             tree = ast.parse(expression, mode="eval")
             nodes = list(ast.walk(tree))
@@ -255,6 +268,7 @@ class AGIXRuntimeAdapter:
             "echo": (self._tools["echo"], _EchoArgs),
             "square": (self._tools["square"], _SquareArgs),
             "arithmetic": (bounded_arithmetic, _ArithmeticArgs),
+            "caesar_decode": (caesar_decode, _CaesarArgs),
             "memory_store": (memory_store, _MemoryStoreArgs),
             "memory_retrieve": (memory_retrieve, _MemoryRetrieveArgs),
         }
