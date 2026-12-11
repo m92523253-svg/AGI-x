@@ -73,6 +73,8 @@ class XATAsyncTests(unittest.IsolatedAsyncioTestCase):
             await runner.run(selected_task_ids=["XAT-DOES-NOT-EXIST"])
         with self.assertRaisesRegex(ValueError, "between 1 and 20"):
             await runner.run(seeds=list(range(1, 22)))
+        with self.assertRaisesRegex(ValueError, "Only baseline mode"):
+            await runner.run(mode="autonomous")
 
 
 class XATApiTests(unittest.TestCase):
