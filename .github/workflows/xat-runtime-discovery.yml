@@ -45,12 +45,12 @@ jobs:
                       print("ENTRY", name)
               patterns = re.compile(r"class\s+(AgentRuntime|Agent|.*Memory.*|.*Planner.*|.*ToolSandbox.*)|def\s+(create_app|build_runtime|run_agent|execute_task)\b")
               inspected = 0
-              targets = ("src/agix/agir/adapter.py", "src/agix/core/runtime.py", "src/agix/research/stage86.py", "src/agix/tools/executor.py", "src/agix/tools/registry.py", "src/agix/memory/working.py", "src/agix/memory/episodic.py", "src/agix/models/interfaces.py", "src/agix/models/base.py")
+              targets = ("src/agix/core/runtime.py", "src/agix/core/types.py", "src/agix/core/budget.py", "src/agix/planning/planner.py", "src/agix/planning/dag.py", "src/agix/models/base.py", "src/agix/research/stage86.py", "tests/test_runtime.py", "tests/test_stage86_autonomous_runtime.py", "pyproject.toml")
               for name in names:
                   if any(name.endswith(target) for target in targets):
                       print("\\n===== SOURCE FILE:", name, "=====")
                       try:
-                          print(z.read(name).decode("utf-8")[:22000])
+                          print(z.read(name).decode("utf-8")[:28000])
                       except Exception as exc:
                           print("READ_ERROR", type(exc).__name__, str(exc))
               for name in names:
