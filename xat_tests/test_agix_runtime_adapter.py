@@ -182,6 +182,16 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
         response = await adapter.execute(request, ExecutionContext(Budget()))
         self.assertEqual(response.output, "HELLO")
 
+    async def test_autonomy_domain_rejects_single_node_plans(self):
+        adapter = AGIXRuntimeAdapter(ScriptedFoundationModel(value="8.64"))
+        request = AgentRequest(
+            task_id="XAT-07-AUTONOMY-001", task_version="1.0.0",
+            domain=Domain.AUTONOMY, prompt="Compute a bounded goal.",
+            seed=15, mode="baseline",
+        )
+        with self.assertRaises(Exception):
+            await adapter.execute(request, ExecutionContext(Budget()))
+
 
 if __name__ == "__main__":
     unittest.main()
