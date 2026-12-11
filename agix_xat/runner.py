@@ -28,7 +28,8 @@ class XATRunner:
 
     async def run(self, seeds: Iterable[int] = (11,), mode: str = "baseline",
                   budget: Budget | None = None,
-                  selected_task_ids: list[str] | None = None) -> RunRecord:
+                  selected_task_ids: list[str] | None = None,
+                  run_id: str | None = None) -> RunRecord:
         budget = budget or Budget()
         if mode != "baseline":
             raise ValueError("Only baseline mode is implemented in AGI-XAT 0.2.0")
@@ -47,7 +48,7 @@ class XATRunner:
             raise ValueError("run exceeds 100 task attempts")
 
         record = RunRecord(
-            run_id=str(uuid.uuid4()), status=RunStatus.RUNNING, mode=mode,
+            run_id=run_id or str(uuid.uuid4()), status=RunStatus.RUNNING, mode=mode,
             adapter_id=self.adapter.adapter_id, task_count=len(ids) * len(seed_list),
             created_at=utc_now(),
             config={"seeds": seed_list, "budget": budget.model_dump(),
