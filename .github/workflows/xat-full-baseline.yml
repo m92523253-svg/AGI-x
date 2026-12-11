@@ -1,3 +1,4 @@
+# AGI-XAT 0.2.1: domain-scoped tools, schema-constrained plans, isolated memory sessions
 name: AGI-XAT — full ten-domain baseline
 
 on:
@@ -69,7 +70,7 @@ jobs:
         env:
           XAT_MODEL: ${{ inputs.model || 'qwen2.5:3b' }}
         run: ollama pull "$XAT_MODEL"
-      - name: Run all ten AGI-XAT domains through native AgentRuntime
+      - name: Run all ten AGI-XAT 0.2.1 domains through native AgentRuntime
         env:
           AGIX_XAT_MODEL_PROVIDER: ollama
           AGIX_XAT_MODEL: ${{ inputs.model || 'qwen2.5:3b' }}
