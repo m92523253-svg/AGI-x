@@ -61,6 +61,7 @@ class XATRunner:
                     task_id=task.task_id, task_version=task.version,
                     domain=task.domain, prompt=task.prompt, seed=seed, mode=mode,
                 )
+                failure_evidence = {}
                 try:
                     response = await asyncio.wait_for(
                         self.adapter.execute(request, context),
@@ -93,13 +94,14 @@ class XATRunner:
                     status, reason = OutcomeStatus.FAILURE, "wall_time_budget_exceeded"
                 except AgentExecutionFailure as exc:
                     status, reason = OutcomeStatus.FAILURE, f"{exc.category}:{str(exc)[:300]}"
+                    failure_evidence = exc.evidence
                 except Exception as exc:
                     status, reason = OutcomeStatus.INVALID, f"{type(exc).__name__}:{str(exc)[:300]}"
                 return AttemptResult(
                     task_id=task.task_id, task_version=task.version,
                     domain=task.domain, status=status, score=0, seed=seed,
                     evaluator_id=task.evaluator_id,
-                    evidence={"instance_hash": task.instance_hash},
+                    evidence={"instance_hash": task.instance_hash, **failure_evidence},
                     failure_reason=reason, started_at=begin, completed_at=utc_now(),
                 )
 
