@@ -424,7 +424,7 @@ def run_experiment(start_date: date, end_date: date) -> dict[str, Any]:
 
     analysis = analyze_rows(all_rows)
     retrieved = [x for x in sources if x["status"] == "retrieved"]
-    return {
+    result = {
         "experiment_id": "AGIX-RE-002",
         "title": "U.S. Equity Market Structure: FINRA Short-Volume and Volatility Context",
         "status": "completed" if all_rows else "insufficient_data",
@@ -458,3 +458,7 @@ def run_experiment(start_date: date, end_date: date) -> dict[str, Any]:
             "source_hashes": "SHA-256 recorded per retrieved FINRA daily file and Cboe VIX history file",
         },
     }
+    # Independent specialist agents review the assembled result concurrently.
+    from research_agents import ResearchReviewCoordinator
+    result["agent_review"] = ResearchReviewCoordinator(max_workers=4).review(result)
+    return result
