@@ -113,7 +113,7 @@ class AttemptResult(BaseModel):
 class RunRecord(BaseModel):
     run_id: str
     benchmark_id: str = "AGI-XAT"
-    benchmark_version: str = "0.2.0"
+    benchmark_version: str = "0.2.1"
     status: RunStatus
     mode: str
     adapter_id: str
