@@ -1,10 +1,10 @@
-"""One-shot live-source smoke test; run manually or in CI when external sources are reachable."""
+"""Live smoke test for FINRA Reg SHO and Cboe VIX public data sources."""
 from datetime import date, timedelta
 
 from agix_experiment_002 import (
     DataSourceError,
+    fetch_cboe_vix,
     fetch_finra_day,
-    fetch_sec_market_structure_quarter,
 )
 
 
@@ -34,15 +34,15 @@ def main() -> None:
         "url=", finra_result[3],
     )
 
-    sec = fetch_sec_market_structure_quarter(2026, 3, ["AAPL", "MSFT"])
-    if not sec["rows"]:
-        raise RuntimeError("SEC MIDAS archive loaded but returned no AAPL/MSFT observations")
+    start = today - timedelta(days=14)
+    vix = fetch_cboe_vix(start, today)
+    if not vix["rows"]:
+        raise RuntimeError("Cboe VIX history loaded but returned no recent observations")
     print(
-        "SEC MIDAS LIVE OK:",
-        "rows=", sec["matched_rows"],
-        "sha256=", sec["sha256"],
-        "archive_bytes=", sec["archive_bytes"],
-        "csv=", sec["csv_member"],
+        "CBOE VIX LIVE OK:",
+        "rows=", vix["row_count"],
+        "sha256=", vix["sha256"],
+        "url=", vix["url"],
     )
 
 
