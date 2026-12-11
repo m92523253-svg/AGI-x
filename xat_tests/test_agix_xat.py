@@ -73,6 +73,9 @@ class XATAsyncTests(unittest.IsolatedAsyncioTestCase):
         catalog = list_tasks()
         self.assertEqual(len(catalog), 10)
         self.assertEqual(len({item["domain"] for item in catalog}), 10)
+        versions = {item["task_id"]: item["version"] for item in catalog}
+        self.assertEqual(versions["XAT-04-CIPHER-001"], "1.1.0")
+        self.assertEqual(versions["XAT-01-ARITH-001"], "1.0.0")
         self.assertTrue(all("prompt" not in item and "answer" not in item for item in catalog))
         memory = next(item for item in catalog if item["domain"] == "memory")
         learning = next(item for item in catalog if item["domain"] == "learning")
