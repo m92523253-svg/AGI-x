@@ -19,7 +19,7 @@ _adapter = None
 
 class RunRequest(BaseModel):
     seeds: list[int] = Field(default_factory=lambda: [11], min_length=1, max_length=20)
-    mode: str = Field(default="baseline", pattern="^(baseline|learning|memory|tool_assisted|autonomous|adversarial|longitudinal)$")
+    mode: str = Field(default="baseline", pattern="^baseline$")
     task_ids: list[str] | None = Field(default=None, max_length=100)
     budget: Budget = Field(default_factory=Budget)
 
