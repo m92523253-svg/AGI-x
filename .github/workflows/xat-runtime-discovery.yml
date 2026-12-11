@@ -45,7 +45,7 @@ jobs:
                       print("ENTRY", name)
               patterns = re.compile(r"class\s+(AgentRuntime|Agent|.*Memory.*|.*Planner.*|.*ToolSandbox.*)|def\s+(create_app|build_runtime|run_agent|execute_task)\b")
               inspected = 0
-              targets = ("src/agix/core/runtime.py", "src/agix/core/types.py", "src/agix/core/budget.py", "src/agix/planning/planner.py", "src/agix/planning/dag.py", "src/agix/models/base.py", "src/agix/research/stage86.py", "tests/test_runtime.py", "tests/test_stage86_autonomous_runtime.py", "pyproject.toml")
+              targets = ("src/agix/models/mock.py", "src/agix/models/adapters/openai.py", "src/agix/models/adapters/anthropic.py", "src/agix/models/adapters/google.py", "src/agix/safety/policy.py", "src/agix/tools/builtin/basic.py", "src/agix/memory/hybrid.py", "src/agix/core/runtime.py", "src/agix/core/types.py", "src/agix/planning/planner.py", "tests/test_runtime.py", "pyproject.toml")
               for name in names:
                   if any(name.endswith(target) for target in targets):
                       print("\\n===== SOURCE FILE:", name, "=====")
