@@ -113,7 +113,7 @@ class StrictAGIXPlanner:
         prompt = (
             "Create an executable plan for the supplied AGI-XAT objective. "
             "Return only JSON matching the Plan schema. Use only these registered "
-            "tools: echo(value), square(value), arithmetic(expression). "
+            "tools: echo(value), square(value), arithmetic(expression), caesar_decode(text,shift), memory_store(key,value), memory_retrieve(key). "
             "The final tool result must contain the answer to the objective. "
             "Do not claim a tool was run; the runtime will execute the plan.\n"
             f"OBJECTIVE:\n{objective}\nCONTEXT:\n{context}\n"
@@ -127,7 +127,7 @@ class StrictAGIXPlanner:
         response = await self.model.generate(
             prompt,
             system=(
-                "You are AGI-X\\u2019s strict planning engine. Return one JSON object only. "
+                "You are AGI-X strict planning engine. Return one JSON object only. "
                 "Use a JSON array for nodes and depends_on, an object for arguments, "
                 "and a valid risk enum. Never use markdown or explanatory prose."
             ),
