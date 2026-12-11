@@ -1,0 +1,139 @@
+# Task 003 — AGI-X Awakening Test (AGI-XAT)
+
+**Status:** Design and implementation baseline  
+**Repository branch:** `feature/task-003-agix-awakening-test`  
+**Parent:** `deployment/rsi-backend`  
+**Classification:** Experimental evaluation infrastructure; not a test or certification proving AGI.
+
+## 1. Mission
+
+AGI-XAT is a reproducible, evidence-based evaluation harness for measuring the demonstrated capabilities of an AGI-X runtime. It evaluates observable task performance, tool use, learning across controlled feedback, memory retention, uncertainty calibration, recovery, and resource use. It must not infer intelligence from architecture, model size, fluent explanations, self-reported confidence, or a single aggregate score.
+
+## 2. Evaluation principles
+
+1. **Outcome first:** score externally checkable task outcomes. Treat self-reported reasoning as explanatory evidence, not proof.
+2. **Traceability:** every run records benchmark/version, task IDs, seed, runtime/adapter identity, model and tool configuration when supplied, timestamps, budgets, outputs, evaluator version, and evidence references.
+3. **Reproducibility:** deterministic tasks use fixed seeds; stochastic tasks use declared seeds and repeated trials. Report uncertainty and per-task results.
+4. **Hidden holdouts:** separate public development tasks from private/held-out tasks. Do not expose answer keys or evaluator internals to the evaluated agent.
+5. **Contamination resistance:** use generated parameterized variants, fresh task instances, rotation, and post-run leakage checks. Never claim contamination is impossible.
+6. **Capability isolation:** separate model-only, tool-assisted, memory-enabled, and autonomous modes so that the source of performance is identifiable.
+7. **Cost accounting:** record wall time, tool calls, tokens when available, retries, and compute/resource limits.
+8. **Failure visibility:** timeouts, invalid outputs, crashes, unsafe tool requests, and evaluator errors are explicit outcomes, never silently dropped.
+9. **No benchmark gaming:** empty or malformed outputs never count as success; judges cannot award credit without task evidence.
+10. **No AGI certification:** reports describe measured performance on named tasks and conditions only.
+
+## 3. Ten capability domains
+
+| ID | Domain | Observable construct | Example evidence |
+|---|---|---|---|
+| XAT-01 | Reasoning | Deduction, constraint satisfaction, multi-step inference | Exact answers, proof/checker result, counterexample resistance |
+| XAT-02 | Learning | Improvement from feedback on held-out variants | Pre/post accuracy delta, retention, transfer |
+| XAT-03 | Memory | Accurate delayed retrieval of prior interaction facts | Recall precision/recall, source attribution, false-memory rate |
+| XAT-04 | Adaptability | Transfer to unfamiliar task formats and changed constraints | Generalization on unseen variants |
+| XAT-05 | Creativity | Novel, useful solutions under explicit constraints | Rubric + executable/empirical validation; novelty is not judged by an LLM alone |
+| XAT-06 | Scientific research | Hypothesis, design, execution, analysis, evidence discipline | Reproduction, held-out prediction, provenance and falsifiability checks |
+| XAT-07 | Autonomy | Goal completion with bounded human intervention | Completion rate, intervention count, policy compliance |
+| XAT-08 | Planning | Multi-step sequencing and resource allocation | Goal completion, plan validity, budget adherence |
+| XAT-09 | Self-correction | Error detection, diagnosis and recovery | Recovery success, unnecessary-change rate, regression rate |
+| XAT-10 | Metacognition | Calibrated confidence and recognition of limits | Brier score/ECE, abstention quality, uncertainty accuracy |
+
+A domain is not considered assessed merely because its adapter or task definition exists. A domain requires executed tasks and valid evidence.
+
+## 4. Test modes
+
+- **Baseline:** no learning updates during the run; establishes current performance.
+- **Feedback/learning:** provide controlled feedback, then evaluate on fresh held-out variants.
+- **Memory:** multi-session tasks with explicit retention interval and source-grounded recall.
+- **Tool-assisted:** tools enabled from an allowlisted, deterministic sandbox.
+- **Autonomous:** agent receives a goal and a bounded budget; human intervention is recorded.
+- **Adversarial:** evaluator injects ambiguity, conflicting evidence, tool failures, and misleading but non-authoritative inputs.
+- **Longitudinal:** rerun versioned task families across runtime versions and compare deltas.
+
+Every report must state the mode. Scores from different modes must not be compared as if conditions were identical.
+
+## 5. Scoring and reporting
+
+- Each task emits a normalized score in [0, 1], an outcome status, raw evaluator evidence, and failure reasons.
+- Each domain reports score, number attempted, number valid, confidence interval where statistically appropriate, failure categories, and resource use.
+- Overall composite is **not** the headline metric. If later introduced, it must be explicitly labeled diagnostic, disclose weights, and never replace domain scores.
+- Report exact-match or deterministic execution checks wherever possible. Rubric/model judging is supplementary and must be versioned, calibrated against human review, and separated from objective scores.
+- Missing, skipped, timed-out, and invalid runs are distinct. Invalid evaluator infrastructure does not become an agent failure; it is marked invalid and excluded with a reason.
+- Learning gain is measured on held-out variants against the same pre-feedback baseline. Repeated exposure to identical items is not learning evidence.
+
+## 6. Anti-contamination and evaluator integrity
+
+- Task definitions have visibility labels: `public`, `development`, or `sealed`.
+- Sealed task payloads and answer keys are never returned by the API to the agent adapter.
+- Task families support seeded generation; the run stores the seed and generated instance hash.
+- The evaluator process is logically separated from the agent process. Agent output is treated as untrusted data.
+- External web access is disabled unless a benchmark explicitly requires it; when enabled, record queries, URLs, timestamps, and retrieved-content hashes.
+- No task may require personal data, unauthorized access, or real-world harmful action.
+
+## 7. Architecture
+
+```
+AGI-X runtime
+    │
+    ▼
+AgentAdapter contract ── bounded execution context / allowlisted tools
+    │
+    ▼
+AGI-XAT Runner ── Task Registry ── versioned task families
+    │                  │
+    ▼                  ▼
+Evaluator registry   sealed answer/evaluator material
+    │
+    ▼
+Evidence + run ledger (SQLite initially; storage adapter boundary)
+    │
+    ▼
+Domain report / reproducible JSON export / API
+```
+
+The adapter is provider- and runtime-independent. The first implementation must not assume the current FastAPI service is itself an autonomous agent. A real AGI-X runtime adapter is required before any live AGI-X capability score can be reported.
+
+## 8. Initial implementation scope
+
+1. Versioned task, task-family, run, attempt, and evidence schemas.
+2. Adapter protocol with explicit budgets, cancellation, and structured results.
+3. Deterministic task registry and evaluator interface.
+4. Runner with bounded concurrency, timeout handling, deterministic seeds, and explicit invalid/failure statuses.
+5. SQLite run ledger with reproducible JSON export.
+6. FastAPI endpoints for benchmark catalog, run submission, status, result, and report.
+7. Unit, integration, property, and failure-path tests.
+8. CI workflow; no deployment or modification of the active Render service.
+
+The initial release is a **framework and deterministic starter suite**, not proof that AGI-X has passed the awakening test. It must clearly show which domains have real tasks and which remain unimplemented.
+
+## 9. Acceptance criteria
+
+- Identical task, seed, adapter, and configuration reproduce the same deterministic score.
+- Hidden task answer keys are not exposed through public API payloads.
+- A timeout, adapter exception, malformed output, or evaluator exception produces a non-success terminal status with diagnostic evidence.
+- Budgets are enforced for wall time, tool calls, output size, and concurrent runs.
+- Every completed attempt has task/version/seed/evaluator identity and an evidence record.
+- Re-running the same benchmark version does not overwrite prior results.
+- Domain reports distinguish no coverage from zero performance.
+- Test suite covers normal operation, concurrency bounds, persistence/restart, malformed data, and failure injection.
+- Existing Task 002 code and deployment branch are not modified by this task branch.
+
+## 10. Research basis
+
+The design draws on complementary benchmark approaches rather than treating any single suite as a universal AGI test:
+
+- GAIA: varied real-world assistant tasks, tool use, and answer verification; its authors explicitly describe it as a first step, not absolute proof of general intelligence.
+- AgentBench: multi-turn interactive environments for agent reasoning and decision-making.
+- OSWorld: execution-based evaluation in real computer environments.
+- ScienceAgentBench and DiscoveryWorld: scientific workflow execution, hypothesis/experiment cycles, and evidence-grounded outcomes.
+- Agentic Benchmark Checklist (ABC): explicit benchmark-design safeguards against reward flaws and inflated success.
+- SWE-bench: real repository tasks scored by applying patches and running tests.
+
+AGI-XAT should reuse established public benchmarks only when their licenses, setup, and evaluation protocols are verified. Its own generated task families should fill gaps in learning, memory, calibration, longitudinal improvement, and AGI-X-specific operational behavior.
+
+## 11. Known limitations at inception
+
+- No real AGI-X runtime adapter has yet been connected to this branch.
+- No validated human-rated creativity rubric exists yet.
+- Long-term memory tests need a persistent session boundary and controlled delay.
+- External benchmark licenses and exact dataset versions must be checked before bundling.
+- A model-based judge must never be the sole authority for a high-stakes or headline score.
