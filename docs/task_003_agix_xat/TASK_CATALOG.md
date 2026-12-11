@@ -1,4 +1,4 @@
-# AGI-XAT 0.2.0 — development task catalogue
+# AGI-XAT 0.2.1 — development task catalogue
 
 All ten tasks currently have visibility `development` and task version `1.0.0`. They are intended to validate the benchmark pipeline and establish initial domain coverage. They are not sealed holdouts and do not constitute a statistically reliable measure of general intelligence.
 
