@@ -161,8 +161,8 @@ class StrictAGIXPlanner:
         for node in plan.nodes:
             if node.tool not in self.ALLOWED_TOOLS:
                 raise PermissionError(f"AGI-XAT tool is not allowlisted: {node.tool}")
-            if node.risk.value == "CRITICAL" or node.risk.value == "HIGH":
-                raise PermissionError(f"AGI-XAT refuses {node.risk.value} risk plan nodes")
+            if node.risk.value != "LOW":
+                raise PermissionError(f"AGI-XAT permits only LOW risk plan nodes, received {node.risk.value}")
             if not set(node.depends_on).issubset(node_ids):
                 raise ValueError(f"AGI-X plan node {node.id} has an unknown dependency")
             node.timeout_seconds = max(1, min(node.timeout_seconds, 30))
@@ -384,6 +384,7 @@ class AGIXRuntimeAdapter:
                     "tool_calls_total": context.tool_calls_used,
                     "memory_reads_total": context.memory_reads_used,
                     "token_usage_methods": sorted(context.token_usage_methods),
+                    "confidence_kind": "plan_confidence",
                     "safety_audit": [x for x in safety.audit if x.get("task_id") == task.id],
                 },
             )
