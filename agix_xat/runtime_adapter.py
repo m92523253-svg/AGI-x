@@ -419,6 +419,7 @@ class AGIXRuntimeAdapter:
                 "tokens_total": context.tokens_used,
                 "tool_calls_total": context.tool_calls_used,
                 "memory_reads_total": context.memory_reads_used,
+                "confidence_kind": "plan_confidence",
                 "token_usage_methods": sorted(context.token_usage_methods),
                 "safety_audit": [x for x in safety.audit if x.get("task_id") == task.id],
             },
