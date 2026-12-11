@@ -60,3 +60,22 @@ jobs:
         run: python -m compileall -q agix_xat xat_tests
       - name: Run AGI-XAT and real-runtime integration tests
         run: python -m unittest discover -s xat_tests -v
+      - name: Build the independent AGI-XAT container
+        run: docker build -f Dockerfile.xat -t agix-xat:ci .
+      - name: Smoke-test standalone service without a paid model key
+        run: |
+          docker run -d --name agix-xat-ci -p 8000:8000 agix-xat:ci
+          trap 'docker rm -f agix-xat-ci >/dev/null 2>&1 || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/health >/tmp/xat-health.json; then break; fi
+            sleep 2
+          done
+          python - <<'PY'
+          import json, urllib.request
+          health = json.load(open("/tmp/xat-health.json"))
+          runtime = json.load(urllib.request.urlopen("http://127.0.0.1:8000/api/xat/runtime"))
+          assert health["service"] == "agix-xat"
+          assert runtime["runtime_status"] == "not_configured"
+          assert runtime["live_evaluation_enabled"] is False
+          print("Standalone container health and fail-closed runtime status: PASS")
+          PY
