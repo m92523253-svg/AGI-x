@@ -46,3 +46,37 @@ $$;
 
 revoke all on function public.claim_next_agix_experiment_job() from public, anon, authenticated;
 grant execute on function public.claim_next_agix_experiment_job() to service_role;
+
+create or replace function public.submit_agix_experiment_job(
+  p_job_id uuid,
+  p_request jsonb,
+  p_max_outstanding integer
+)
+returns public.agix_experiment_jobs
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  current_count integer;
+  inserted public.agix_experiment_jobs;
+begin
+  perform pg_advisory_xact_lock(hashtextextended('agix_experiment_job_queue', 0));
+  select count(*) into current_count
+  from public.agix_experiment_jobs
+  where status in ('queued', 'running');
+  if current_count >= p_max_outstanding then
+    raise exception 'Experiment queue is full (% outstanding jobs)', p_max_outstanding
+      using errcode = 'P0001';
+  end if;
+  insert into public.agix_experiment_jobs (
+    job_id, experiment_type, status, request, created_at, updated_at
+  ) values (
+    p_job_id, 'experiment-002', 'queued', p_request, now(), now()
+  ) returning * into inserted;
+  return inserted;
+end;
+$$;
+
+revoke all on function public.submit_agix_experiment_job(uuid, jsonb, integer) from public, anon, authenticated;
+grant execute on function public.submit_agix_experiment_job(uuid, jsonb, integer) to service_role;
