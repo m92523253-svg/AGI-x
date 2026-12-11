@@ -54,7 +54,7 @@ No provider is enabled by default. Missing packages, credentials, or runtime sou
 
 ## GitHub Actions as the no-server alternative
 
-The repository includes a dedicated integration workflow. GitHub-hosted runners download and CRC-check the pinned source archive, install the exact AGI-X package, and run integration tests against its real runtime. This validates integration without Render or a persistent web host.
+The repository includes dedicated integration and full-baseline workflows. GitHub-hosted runners download and CRC-check the pinned source archive, install the exact AGI-X package, run integration tests against its real runtime, build the Docker image, smoke-test the standalone API, and can run the full ten-domain baseline without Render or a persistent web host.
 
 A workflow runner is ephemeral. It is suitable for CI and batch experiments, not a continuously available API. Persist benchmark results as workflow artifacts or mount a durable database volume when using a long-running container host.
 
@@ -72,5 +72,5 @@ A workflow runner is ephemeral. It is suitable for CI and batch experiments, not
 - The adapter integration tests use a scripted FoundationModel to validate the actual AGI-X runtime wiring. They are integration tests, not live intelligence scores.
 - A live assessment requires an operator-configured model endpoint/provider.
 - The development catalog now contains one task in each of the ten domains. Learning and memory use two-turn protocols; memory retrieval uses the native AGI-X HybridMemory path. This is breadth coverage only: each domain needs larger task families, held-out variants, adversarial controls, and construct-validity review.
-- The current API run endpoint is synchronous; durable queued job execution is a subsequent milestone.
+- The API now submits durable asynchronous jobs: POST /api/xat/runs returns a job ID and HTTP 202; GET /api/xat/jobs/{job_id} reports status; GET /api/xat/jobs/{job_id}/result returns the persisted run and report. The SQLite queue is bounded to 20 pending/running jobs, uses one worker per service instance, and requeues an interrupted job once before marking repeated interruption failed.
 - Docker is a portable deployment artifact, not a claim that any provider's free tier offers persistent always-on hosting.
