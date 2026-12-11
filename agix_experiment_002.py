@@ -1,66 +1,130 @@
-"""AGI-X Research Experiment 002: reproducible FINRA short-volume data study.
+"""AGI-X Research Experiment 002 public market-structure data adapters.
 
-This first vertical slice is a descriptive market-structure investigation, not
-a vulnerability verdict. FINRA Reg SHO daily files cover volume reported to
-FINRA facilities; they are not consolidated market-wide short interest.
+FINRA daily CNMS short-volume files are the primary daily source. SEC MIDAS
+individual-security quarterly metrics provide an independent historical
+market-activity cross-check. Neither source alone proves manipulation or a
+structural vulnerability.
 """
 from __future__ import annotations
 
 import csv
 import hashlib
 import io
+import math
 import statistics
 import urllib.error
 import urllib.request
+import zipfile
 from collections import defaultdict
 from datetime import date, timedelta
-from typing import Any
+from typing import Any, TextIO
 
 FINRA_DAILY_URL = "https://cdn.finra.org/equity/regsho/daily/CNMSshvol{date}.txt"
-USER_AGENT = "AGI-X-Research/0.1 (reproducible public-data research)"
+SEC_QUARTER_URL = (
+    "https://www.sec.gov/files/opa/data/market-structure/"
+    "metrics-individual-security/individual_security_{year}_q{quarter}.zip"
+)
+USER_AGENT = "AGI-X-Research/0.2 public-data research"
+SEC_MAX_DOWNLOAD_BYTES = 32 * 1024 * 1024
+SEC_MAX_UNCOMPRESSED_BYTES = 512 * 1024 * 1024
 
 
 class DataSourceError(RuntimeError):
-    pass
+    """Raised when a public data source cannot be safely interpreted."""
 
 
-def _number(value: str) -> float:
+def _normalise_header(value: str) -> str:
+    return "".join(ch.lower() for ch in value if ch.isalnum())
+
+
+def _number(value: str, field: str, symbol: str) -> float:
+    try:
+        number = float(value.strip().replace(",", "")) if value.strip() else 0.0
+    except (TypeError, ValueError) as exc:
+        raise DataSourceError(f"Invalid {field} for {symbol}: {value!r}") from exc
+    if not math.isfinite(number) or number < 0:
+        raise DataSourceError(f"Invalid non-finite or negative {field} for {symbol}")
+    return number
+
+
+def _parse_trade_date(value: str, symbol: str) -> str:
     value = value.strip()
-    return float(value) if value else 0.0
+    try:
+        if len(value) == 8 and value.isdigit():
+            parsed = date(int(value[:4]), int(value[4:6]), int(value[6:8]))
+        else:
+            parsed = date.fromisoformat(value[:10])
+    except ValueError as exc:
+        raise DataSourceError(f"Invalid trade date for {symbol}: {value!r}") from exc
+    return parsed.isoformat()
 
 
 def parse_finra_file(raw: str) -> list[dict[str, Any]]:
-    """Parse FINRA pipe-delimited CNMS daily file, ignoring its trailer row."""
-    lines = [line for line in raw.splitlines() if line.strip()]
-    if not lines:
-        raise DataSourceError("FINRA file was empty")
-    reader = csv.DictReader(io.StringIO("\n".join(lines)), delimiter="|")
-    required = {"Date", "Symbol", "ShortVolume", "ShortExemptVolume", "TotalVolume"}
-    if not reader.fieldnames or not required.issubset(set(reader.fieldnames)):
-        raise DataSourceError(f"Unexpected FINRA file header: {reader.fieldnames!r}")
+    """Parse a FINRA pipe-delimited file and verify its mandatory row-count trailer."""
+    lines = [line.strip("\r") for line in raw.lstrip("\ufeff").splitlines() if line.strip()]
+    if len(lines) < 2:
+        raise DataSourceError("FINRA file must contain a header and record-count trailer")
 
-    parsed = []
-    for row in reader:
-        symbol = (row.get("Symbol") or "").strip().upper()
-        trade_date = (row.get("Date") or "").strip()
-        # FINRA's final trailer line is not a security record.
-        if not symbol or not trade_date.isdigit() or len(trade_date) != 8:
-            continue
-        short_volume = _number(row.get("ShortVolume") or "0")
-        exempt_volume = _number(row.get("ShortExemptVolume") or "0")
-        total_volume = _number(row.get("TotalVolume") or "0")
-        if min(short_volume, exempt_volume, total_volume) < 0:
-            raise DataSourceError(f"Negative volume in FINRA record for {symbol}")
+    headers = lines[0].split("|")
+    positions = {_normalise_header(name): index for index, name in enumerate(headers)}
+    aliases = {
+        "date": ("date",),
+        "symbol": ("symbol",),
+        "short_volume": ("shortvolume",),
+        "short_exempt_volume": ("shortexemptvolume",),
+        "total_volume": ("totalvolume",),
+        "market": ("market",),
+    }
+    required = ("date", "symbol", "short_volume", "short_exempt_volume", "total_volume")
+    indexes: dict[str, int] = {}
+    for field, names in aliases.items():
+        for name in names:
+            if name in positions:
+                indexes[field] = positions[name]
+                break
+    missing = [field for field in required if field not in indexes]
+    if missing:
+        raise DataSourceError(f"FINRA file missing required columns: {missing}")
+
+    trailer = lines[-1].strip()
+    if "|" in trailer or not trailer.isdigit():
+        raise DataSourceError("FINRA file is missing a valid numeric record-count trailer")
+    expected_count = int(trailer)
+
+    parsed: list[dict[str, Any]] = []
+    for line_number, line in enumerate(lines[1:-1], start=2):
+        cells = line.split("|")
+        if len(cells) != len(headers):
+            raise DataSourceError(
+                f"FINRA row {line_number} has {len(cells)} columns; expected {len(headers)}"
+            )
+        symbol = cells[indexes["symbol"]].strip().upper()
+        if not symbol:
+            raise DataSourceError(f"FINRA row {line_number} has an empty symbol")
+        trade_date = _parse_trade_date(cells[indexes["date"]], symbol)
+        short_volume = _number(cells[indexes["short_volume"]], "short volume", symbol)
+        exempt_volume = _number(
+            cells[indexes["short_exempt_volume"]], "short-exempt volume", symbol
+        )
+        total_volume = _number(cells[indexes["total_volume"]], "total volume", symbol)
         if exempt_volume > short_volume:
             raise DataSourceError(f"Short-exempt volume exceeds short volume for {symbol}")
+        if short_volume > total_volume:
+            raise DataSourceError(f"Short volume exceeds total volume for {symbol}")
+        market = cells[indexes["market"]].strip().upper() if "market" in indexes else ""
         parsed.append({
-            "date": f"{trade_date[0:4]}-{trade_date[4:6]}-{trade_date[6:8]}",
+            "date": trade_date,
             "symbol": symbol,
             "short_volume": short_volume,
             "short_exempt_volume": exempt_volume,
             "total_volume": total_volume,
-            "market": (row.get("Market") or "").strip(),
+            "market": market,
         })
+
+    if len(parsed) != expected_count:
+        raise DataSourceError(
+            f"FINRA trailer declares {expected_count} records but parsed {len(parsed)}"
+        )
     return parsed
 
 
@@ -87,7 +151,7 @@ def fetch_finra_day(day: date, timeout: int = 20) -> tuple[list[dict[str, Any]],
 
 
 def analyze_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    """Aggregate facility rows and compute descriptive per-symbol ratios."""
+    """Aggregate reporting-facility rows by symbol and date before calculating ratios."""
     by_symbol_day: dict[tuple[str, str], dict[str, float]] = defaultdict(
         lambda: {"short_volume": 0.0, "short_exempt_volume": 0.0, "total_volume": 0.0}
     )
@@ -111,7 +175,10 @@ def analyze_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
 
     summaries = []
     for symbol, observations in by_symbol.items():
-        ratios = [x["short_volume_ratio"] for x in observations if x["short_volume_ratio"] is not None]
+        ratios = [
+            x["short_volume_ratio"] for x in observations
+            if x["short_volume_ratio"] is not None
+        ]
         if not ratios:
             continue
         summaries.append({
@@ -133,19 +200,124 @@ def analyze_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
             "aggregation": "Sum FINRA CNMS rows by symbol and trade date before computing ratios.",
             "ratio": "reported short volume / FINRA-reported total volume",
             "interpretation": (
-                "Descriptive off-exchange/FINRA-facility reporting statistic only. "
-                "It is not short interest, net short positioning, proof of manipulation, "
-                "or a market-wide consolidated short-sale ratio."
+                "Descriptive FINRA reporting-facility statistic only. It is not short interest, "
+                "net short positioning, proof of manipulation, or a consolidated all-venue ratio."
             ),
         },
+    }
+
+
+def _sec_number(value: str, field: str, symbol: str) -> float:
+    return _number(value, field, symbol)
+
+
+def parse_sec_market_structure_csv(
+    source: str | TextIO, symbols: list[str]
+) -> list[dict[str, Any]]:
+    """Parse SEC MIDAS individual-security CSV, returning only requested tickers."""
+    stream = io.StringIO(source) if isinstance(source, str) else source
+    reader = csv.DictReader(stream)
+    if not reader.fieldnames:
+        raise DataSourceError("SEC market-structure CSV has no header")
+    fields = {_normalise_header(name): name for name in reader.fieldnames}
+    required = (
+        "ticker", "date", "trades", "littrades", "oddlots", "hidden",
+        "ordervol", "tradevol", "litvol", "oddlotvol", "hiddenvol",
+    )
+    missing = [name for name in required if name not in fields]
+    if missing:
+        raise DataSourceError(f"SEC market-structure CSV missing columns: {missing}")
+
+    wanted = {symbol.strip().upper() for symbol in symbols}
+    output = []
+    for row in reader:
+        symbol = (row.get(fields["ticker"]) or "").strip().upper()
+        if symbol not in wanted:
+            continue
+        item: dict[str, Any] = {
+            "symbol": symbol,
+            "date": _parse_trade_date(row.get(fields["date"]) or "", symbol),
+        }
+        for field in required[2:]:
+            item[field] = _sec_number(row.get(fields[field]) or "", field, symbol)
+        output.append(item)
+    output.sort(key=lambda item: (item["symbol"], item["date"]))
+    return output
+
+
+def fetch_sec_market_structure_quarter(
+    year: int, quarter: int, symbols: list[str], timeout: int = 45
+) -> dict[str, Any]:
+    """Fetch and safely parse one SEC quarterly archive for at most 25 symbols."""
+    if year < 2012 or year > date.today().year:
+        raise ValueError("SEC data year must be between 2012 and the current year")
+    if quarter not in (1, 2, 3, 4):
+        raise ValueError("quarter must be 1, 2, 3, or 4")
+    normalised_symbols = sorted({s.strip().upper() for s in symbols if s.strip()})
+    if not normalised_symbols or len(normalised_symbols) > 25:
+        raise ValueError("Provide between 1 and 25 non-empty ticker symbols")
+
+    url = SEC_QUARTER_URL.format(year=year, quarter=quarter)
+    request = urllib.request.Request(
+        url, headers={"User-Agent": USER_AGENT, "Accept-Encoding": "identity"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            payload = response.read(SEC_MAX_DOWNLOAD_BYTES + 1)
+    except urllib.error.HTTPError as exc:
+        raise DataSourceError(
+            f"SEC quarterly archive unavailable (HTTP {exc.code}): {year} Q{quarter}"
+        ) from exc
+    except Exception as exc:
+        raise DataSourceError(f"Could not retrieve SEC archive {year} Q{quarter}: {exc}") from exc
+
+    if len(payload) > SEC_MAX_DOWNLOAD_BYTES:
+        raise DataSourceError("SEC archive exceeds the 32 MiB compressed-download limit")
+    digest = hashlib.sha256(payload).hexdigest()
+
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(payload))
+    except zipfile.BadZipFile as exc:
+        raise DataSourceError("SEC response was not a valid ZIP archive") from exc
+    with archive:
+        members = [
+            info for info in archive.infolist()
+            if not info.is_dir() and info.filename.lower().endswith(".csv")
+        ]
+        if len(members) != 1:
+            raise DataSourceError(
+                f"Expected exactly one CSV in SEC archive; found {len(members)}"
+            )
+        member = members[0]
+        if member.file_size > SEC_MAX_UNCOMPRESSED_BYTES:
+            raise DataSourceError("SEC CSV exceeds the 512 MiB uncompressed-size limit")
+        with archive.open(member, "r") as binary:
+            with io.TextIOWrapper(binary, encoding="utf-8-sig", newline="") as text_stream:
+                rows = parse_sec_market_structure_csv(text_stream, normalised_symbols)
+
+    return {
+        "source": "SEC MIDAS Metrics by Individual Security",
+        "url": url,
+        "sha256": digest,
+        "archive_bytes": len(payload),
+        "csv_member": member.filename,
+        "requested_symbols": normalised_symbols,
+        "matched_rows": len(rows),
+        "rows": rows,
+        "interpretation": (
+            "Independent market-activity context. SEC trade/order metrics are not short-sale "
+            "position data and do not establish causation or misconduct."
+        ),
     }
 
 
 def run_experiment(start_date: date, end_date: date) -> dict[str, Any]:
     if end_date < start_date:
         raise ValueError("end_date must be on or after start_date")
+    if end_date > date.today():
+        raise ValueError("end_date cannot be in the future")
     if (end_date - start_date).days > 13:
-        raise ValueError("A single run is limited to a 14-calendar-day window")
+        raise ValueError("A single FINRA run is limited to a 14-calendar-day window")
 
     all_rows: list[dict[str, Any]] = []
     sources = []
@@ -156,14 +328,15 @@ def run_experiment(start_date: date, end_date: date) -> dict[str, Any]:
             rows, url, digest_or_status = fetch_finra_day(current)
             if digest_or_status == "not_published_or_unavailable":
                 unavailable.append(current.isoformat())
-                sources.append({"date": current.isoformat(), "url": url, "status": digest_or_status})
+                sources.append({
+                    "date": current.isoformat(), "url": url,
+                    "status": digest_or_status,
+                })
             else:
                 all_rows.extend(rows)
                 sources.append({
-                    "date": current.isoformat(),
-                    "url": url,
-                    "sha256": digest_or_status,
-                    "rows": len(rows),
+                    "date": current.isoformat(), "url": url,
+                    "sha256": digest_or_status, "rows": len(rows),
                     "status": "retrieved",
                 })
         current += timedelta(days=1)
@@ -188,7 +361,7 @@ def run_experiment(start_date: date, end_date: date) -> dict[str, Any]:
         "evidence_level": "DESCRIPTIVE_PUBLIC_DATA",
         "limitations": [
             "FINRA daily short-sale volume is not short interest or net short positioning.",
-            "The files cover FINRA reporting facilities and are not a complete consolidated view of every U.S. venue.",
+            "FINRA files do not include all non-publicly disseminated trades and are not consolidated with exchange short-sale data.",
             "Short-volume ratios alone do not establish abusive trading, manipulation, or a structural vulnerability.",
             "No causal inference is made; follow-up requires independent datasets and adversarial review.",
             "Unavailable files may reflect holidays, publication timing, or source access behavior.",
