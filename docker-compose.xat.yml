@@ -34,12 +34,13 @@ services:
     environment:
       PORT: "8000"
       AGIX_XAT_MODEL_PROVIDER: ollama
+      AGIX_XAT_ALLOW_UNAUTHENTICATED: "true"
       AGIX_XAT_MODEL: ${AGIX_XAT_MODEL:-qwen2.5:3b}
       OLLAMA_BASE_URL: http://ollama:11434
       AGIX_XAT_DB_PATH: /data/agix_xat.sqlite3
       AGIX_XAT_MODEL_TIMEOUT: "180"
     ports:
-      - "${AGIX_XAT_PORT:-8000}:8000"
+      - "127.0.0.1:${AGIX_XAT_PORT:-8000}:8000"
     volumes:
       - xat_results:/data
     restart: unless-stopped
