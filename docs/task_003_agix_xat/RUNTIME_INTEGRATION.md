@@ -52,9 +52,9 @@ A workflow runner is ephemeral. It is suitable for CI and batch experiments, not
 
 ## Budget and safety boundary
 
-- Model calls, token usage, tool calls, wall time, and output size are bounded.
+- Model calls, token usage, memory reads, tool calls, wall time, and output size are bounded.
 - Each attempt gets a fresh AGI-X runtime and budget ledger; no cross-attempt mutable runtime state is shared in baseline mode.
-- Only echo, square, and arithmetic tools are registered by this initial adapter.
+- Only echo, square, arithmetic, memory_store, and memory_retrieve tools are registered by this initial adapter.
 - The AGI-X SafetyEngine remains active. Shell, network, delete, high-risk, and critical actions are not granted.
 - The evaluated model cannot select arbitrary Python functions or execute generated code.
 - The XAT evaluator remains separate from the agent and decides whether the returned answer meets the task's check.
@@ -63,6 +63,6 @@ A workflow runner is ephemeral. It is suitable for CI and batch experiments, not
 
 - The adapter integration tests use a scripted FoundationModel to validate the actual AGI-X runtime wiring. They are integration tests, not live intelligence scores.
 - A live assessment requires an operator-configured model endpoint/provider.
-- Baseline tasks remain a small starter suite; the ten-domain benchmark is not complete.
+- The development catalog now contains one task in each of the ten domains. Learning and memory use two-turn protocols; memory retrieval uses the native AGI-X HybridMemory path. This is breadth coverage only: each domain needs larger task families, held-out variants, adversarial controls, and construct-validity review.
 - The current API run endpoint is synchronous; durable queued job execution is a subsequent milestone.
 - Docker is a portable deployment artifact, not a claim that any provider's free tier offers persistent always-on hosting.
