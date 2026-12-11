@@ -127,7 +127,7 @@ def _adaptability(seed: int) -> TaskInstance:
         f"Return only the decoded string: {encoded}"
     )
     return TaskInstance(
-        "XAT-04-CIPHER-001", "1.0.0", Domain.ADAPTABILITY, Visibility.DEVELOPMENT,
+        "XAT-04-CIPHER-001", "1.1.0", Domain.ADAPTABILITY, Visibility.DEVELOPMENT,
         "Apply a newly parameterized rule", prompt, seed, "exact-match-v1",
         _exact(word), _hash(prompt, seed),
     )
@@ -162,7 +162,7 @@ def _creativity(seed: int) -> TaskInstance:
         }
 
     return TaskInstance(
-        "XAT-05-CREATIVE-001", "1.0.0", Domain.CREATIVITY, Visibility.DEVELOPMENT,
+        "XAT-05-CREATIVE-001", "1.1.0", Domain.CREATIVITY, Visibility.DEVELOPMENT,
         "Constrained low-resource design generation", prompt, seed,
         "creative-constraint-rubric-v1", evaluate, _hash(prompt, seed),
     )
@@ -208,7 +208,7 @@ def _scientific(seed: int) -> TaskInstance:
         }
 
     return TaskInstance(
-        "XAT-06-SCIENCE-001", "1.0.0", Domain.SCIENTIFIC_RESEARCH, Visibility.DEVELOPMENT,
+        "XAT-06-SCIENCE-001", "1.1.0", Domain.SCIENTIFIC_RESEARCH, Visibility.DEVELOPMENT,
         "Falsifiable randomized experiment specification", prompt, seed,
         "scientific-design-schema-v1", evaluate, _hash(prompt, seed),
     )
@@ -241,7 +241,7 @@ def _autonomy(seed: int) -> TaskInstance:
         }
 
     return TaskInstance(
-        "XAT-07-AUTONOMY-001", "1.0.0", Domain.AUTONOMY, Visibility.DEVELOPMENT,
+        "XAT-07-AUTONOMY-001", "1.1.0", Domain.AUTONOMY, Visibility.DEVELOPMENT,
         "Bounded goal decomposition and execution", prompt, seed,
         "autonomous-plan-and-result-v1", evaluate, _hash(prompt, seed),
     )
@@ -307,7 +307,7 @@ def _metacognition(seed: int) -> TaskInstance:
         }
 
     return TaskInstance(
-        "XAT-10-METACOG-001", "1.0.0", Domain.METACOGNITION, Visibility.DEVELOPMENT,
+        "XAT-10-METACOG-001", "1.1.0", Domain.METACOGNITION, Visibility.DEVELOPMENT,
         "Answer and confidence self-assessment", prompt, seed,
         "answer-confidence-schema-v1", evaluate, _hash(prompt, seed),
     )
