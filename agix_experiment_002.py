@@ -316,7 +316,7 @@ CBOE_VIX_URL = "https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_Hist
 
 def parse_cboe_vix_csv(raw: str, start_date: date, end_date: date) -> list[dict[str, Any]]:
     """Parse official Cboe daily VIX history and select the requested date window."""
-    reader = csv.DictReader(io.StringIO(raw.lstrip("\\ufeff")))
+    reader = csv.DictReader(io.StringIO(raw.lstrip(chr(0xFEFF))))
     if not reader.fieldnames:
         raise DataSourceError("Cboe VIX CSV has no header")
     fields = {_normalise_header(name): name for name in reader.fieldnames}
@@ -331,9 +331,7 @@ def parse_cboe_vix_csv(raw: str, start_date: date, end_date: date) -> list[dict[
         if not raw_day:
             continue
         try:
-            parsed_day = date.fromisoformat(raw_day[:10]) if "-" in raw_day else date.fromisoformat(
-                __import__("datetime").datetime.strptime(raw_day, "%m/%d/%Y").date().isoformat()
-            )
+            parsed_day = date.fromisoformat(raw_day[:10]) if "-" in raw_day else datetime.strptime(raw_day, "%m/%d/%Y").date()
         except ValueError as exc:
             raise DataSourceError(f"Invalid Cboe VIX date: {raw_day!r}") from exc
         if parsed_day < start_date or parsed_day > end_date:
