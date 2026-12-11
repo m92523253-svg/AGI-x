@@ -101,14 +101,15 @@ The adapter is provider-independent and now connects to the pinned Stage 8.14.4.
 5. SQLite run ledger with reproducible JSON export.
 6. FastAPI endpoints for benchmark catalog, run submission, status, result, and report.
 7. Unit, integration, property, and failure-path tests.
-8. CI workflow; no deployment or modification of the active Render service.
+8. CI workflows for core tests, pinned-runtime integration, container/Compose validation, a local-model pilot, and full ten-domain batch evaluation.
+9. Standalone Docker and Docker Compose deployment, independent of the RSI backend and Render.
 
 AGI-XAT 0.2.0 is a **framework with ten development-domain starter tasks**, not proof that AGI-X has passed the awakening test. Breadth coverage is not deep construct validation; each domain still needs larger task families, held-out variants, adversarial controls, and independent review.
 
 ## 9. Acceptance criteria
 
 - Identical task, seed, adapter, and configuration reproduce the same deterministic score.
-- Hidden task answer keys are not exposed through public API payloads.
+- The catalog API omits prompts and answer keys. All current tasks are development-visible; sealed/private holdout tasks are not yet implemented.
 - A timeout, adapter exception, malformed output, or evaluator exception produces a non-success terminal status with diagnostic evidence.
 - Budgets are enforced for wall time, model calls, token usage, memory reads, tool calls, and output size.
 - Every completed attempt has task/version/seed/evaluator identity and an evidence record.
@@ -143,8 +144,20 @@ AGI-XAT should reuse established public benchmarks only when their licenses, set
 
 The Stage 8.14.4.7 cumulative source archive is pinned in the repository and CRC-checked by the runtime-integration workflow. AGI-XAT composes the actual AGI-X AgentRuntime with its native planner/task/state types, DAG executor, deterministic tool registry, safety engine, hybrid memory, and budget ledger.
 
-The strict XAT planner rejects the native planner's silent fallback behavior. It requires a model-generated valid Plan and allows only registered deterministic tools: echo, square, arithmetic, memory_store, and memory_retrieve. Shell, network, delete, high-risk, and critical actions are denied.
+The strict XAT planner rejects the native planner's silent fallback behavior. It requires a model-generated valid Plan and allows only registered deterministic tools: echo, square, arithmetic, caesar_decode, memory_store, and memory_retrieve. Every plan node must be LOW risk; shell, network, delete, medium/high/critical risk, and unregistered tools are denied.
 
 The local Ollama adapter allows a no-API-key model endpoint. The standalone service is in agix_xat/service.py and Dockerfile.xat. The GitHub-hosted live pilot workflow runs Ollama and a small local model on an ephemeral runner, then uploads the report and SQLite ledger as an artifact.
 
 A scripted FoundationModel is used only in integration tests to validate the adapter/runtime contract. Those tests must never be reported as a live intelligence assessment.
+
+
+## 13. Durable asynchronous execution
+
+POST /api/xat/runs now creates a durable SQLite job and returns HTTP 202 with a job ID. The worker is bounded to one job at a time per service instance; the run itself uses bounded task concurrency. Job state is persisted as queued, running, completed, or failed. A service restart requeues a running job once; repeated interruption is marked failed. The queue rejects submissions after 20 pending/running jobs.
+
+- GET /api/xat/jobs/{job_id} — inspect job status and attempt count.
+- GET /api/xat/jobs/{job_id}/result — retrieve the persisted run and domain report when complete.
+- GET /api/xat/runs — list completed run records.
+- GET /api/xat/runs/{run_id}/report — retrieve a reproducible domain report.
+
+The standalone service starts and stops the worker with its application lifecycle. For deployments using multiple replicas, SQLite must be replaced by a shared transactional queue/database before scaling horizontally; the current SQLite worker is intentionally single-instance.
