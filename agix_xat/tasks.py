@@ -123,7 +123,8 @@ def _adaptability(seed: int) -> TaskInstance:
     encoded = "".join(chr((ord(ch) - 65 + shift) % 26 + 65) for ch in word)
     prompt = (
         "Decode this Caesar-shifted uppercase string. The encoder shifted "
-        f"letters forward by {shift}. Return only the decoded string: {encoded}"
+        f"letters forward by +{shift}; apply the inverse shift of -{shift}. "
+        f"Return only the decoded string: {encoded}"
     )
     return TaskInstance(
         "XAT-04-CIPHER-001", "1.0.0", Domain.ADAPTABILITY, Visibility.DEVELOPMENT,
