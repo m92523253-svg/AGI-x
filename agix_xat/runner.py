@@ -76,7 +76,7 @@ class XATRunner:
                         )
                         response = await asyncio.wait_for(
                             self.adapter.execute(request, context),
-                            timeout=max(0.1, remaining),
+                            timeout=remaining,
                         )
                         attempted_turns += 1
                         if task.history_policy == "retain":
