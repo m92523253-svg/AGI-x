@@ -23,15 +23,23 @@ No provider is enabled by default. Missing packages, credentials, or runtime sou
 
 ## Run locally without Render
 
-1. Install Docker.
-2. Build the standalone image from the repository root:
+1. Install Docker Engine and Docker Compose.
+2. Start the complete local stack (Ollama + AGI-XAT) without a paid model key:
+
+   ```bash
+   docker compose -f docker-compose.xat.yml up -d
+   ```
+
+   The compose stack pulls qwen2.5:3b, starts Ollama, builds the standalone AGI-XAT image, and persists model files and benchmark data in named volumes. Check the API at http://localhost:8000/health and inspect readiness at http://localhost:8000/api/xat/runtime. Stop it with docker compose -f docker-compose.xat.yml down; named volumes remain unless explicitly removed.
+
+3. To build only the standalone image without Compose:
 
    ```bash
    docker build -f Dockerfile.xat -t agix-xat:0.2.0 .
    ```
 
-3. For a local Ollama server, pull a model and start Ollama on a host reachable from the container. On Docker Desktop, use http://host.docker.internal:11434; on Linux, provide the host gateway or an explicitly reachable Ollama address.
-4. Run the service with a persistent data mount:
+4. For a separately managed local Ollama server, pull a model and start Ollama on a host reachable from the container. On Docker Desktop, use http://host.docker.internal:11434; on Linux, provide the host gateway or an explicitly reachable Ollama address.
+5. Run the service with a persistent data mount:
 
    ```bash
    docker run --rm -p 8000:8000 \
