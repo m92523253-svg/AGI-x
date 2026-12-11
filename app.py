@@ -13,7 +13,7 @@ from agix_experiment_002 import (
 app = FastAPI(
     title="RSI Engine API",
     description="Backend API for the Recursive Self-Improvement research engine.",
-    version="1.2.0"
+    version="1.3.0"
 )
 
 origins = [
@@ -44,7 +44,7 @@ class SecMarketStructureRequest(BaseModel):
 
 @app.get("/")
 def root():
-    return {"name": "RSI Engine API", "status": "online", "version": "1.2.0"}
+    return {"name": "RSI Engine API", "status": "online", "version": "1.3.0"}
 
 
 @app.get("/health")
@@ -59,7 +59,7 @@ def api_status():
         "status": "initializing",
         "autonomous_execution": False,
         "available_experiments": ["AGIX-RE-001", "AGIX-RE-002"],
-        "experiment_002_sources": ["FINRA_REG_SHO_DAILY", "SEC_MIDAS_INDIVIDUAL_SECURITY"],
+        "experiment_002_sources": ["FINRA_REG_SHO_DAILY", "CBOE_VIX_DAILY"],\n        "experimental_sources": ["SEC_MIDAS_INDIVIDUAL_SECURITY"],
         "message": "Experiment 002 public-data research endpoints are available."
     }
 
