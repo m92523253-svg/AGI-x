@@ -49,7 +49,7 @@ A domain is not considered assessed merely because its adapter or task definitio
 - **Adversarial:** evaluator injects ambiguity, conflicting evidence, tool failures, and misleading but non-authoritative inputs.
 - **Longitudinal:** rerun versioned task families across runtime versions and compare deltas.
 
-Every report must state the mode. Scores from different modes must not be compared as if conditions were identical.
+Every report must state the mode. Scores from different modes must not be compared as if conditions were identical. **Implementation status:** AGI-XAT 0.1.0 executes baseline mode only. Learning, memory, tool-assisted, autonomous, adversarial, and longitudinal modes are design targets and are rejected by the API/runner until their protocols and evaluators are implemented.
 
 ## 5. Scoring and reporting
 
@@ -90,7 +90,7 @@ Evidence + run ledger (SQLite initially; storage adapter boundary)
 Domain report / reproducible JSON export / API
 ```
 
-The adapter is provider- and runtime-independent. The first implementation must not assume the current FastAPI service is itself an autonomous agent. A real AGI-X runtime adapter is required before any live AGI-X capability score can be reported.
+The adapter is provider- and runtime-independent. The first implementation must not assume the current FastAPI service is itself an autonomous agent. The current starter release has no runtime adapter and does not run live capability assessments. A real AGI-X runtime adapter is required before any live AGI-X capability score can be reported.
 
 ## 8. Initial implementation scope
 
