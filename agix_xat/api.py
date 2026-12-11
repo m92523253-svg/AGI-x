@@ -114,7 +114,7 @@ async def stop_job_worker() -> None:
 def get_runtime_status():
     return {
         "benchmark_id": "AGI-XAT",
-        "version": "0.2.0",
+        "version": "0.2.1",
         "runtime_status": _configuration_status,
         "adapter_configured": _adapter is not None,
         "adapter_id": getattr(_adapter, "adapter_id", None),
@@ -126,7 +126,7 @@ def get_runtime_status():
 
 @router.get("/tasks")
 def get_tasks():
-    return {"benchmark_id": "AGI-XAT", "version": "0.2.0", "tasks": list_tasks()}
+    return {"benchmark_id": "AGI-XAT", "version": "0.2.1", "tasks": list_tasks()}
 
 
 @router.post("/runs", status_code=202)
