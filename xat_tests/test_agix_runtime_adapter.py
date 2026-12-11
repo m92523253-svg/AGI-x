@@ -146,6 +146,11 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(attempt.tool_calls, 2)
         self.assertEqual(attempt.evidence["attempted_turns"], 2)
         self.assertEqual(attempt.evidence["agent_metadata"]["model_calls_total"], 2)
+        from agix_xat.report import build_report
+        usage = build_report(record).resource_usage
+        self.assertEqual(usage["model_calls"], 2)
+        self.assertEqual(usage["tool_calls"], 2)
+        self.assertEqual(usage["memory_reads"], 1)
 
 
 if __name__ == "__main__":
