@@ -1,7 +1,7 @@
 """Supabase-backed durable job storage for AGI-X.
 
 Uses the Supabase Data REST API with a server-only secret key. Never place
-AGIX_SUPABASE_SECRET_KEY in source control or a client-side application.
+SUPABASE_SECRET_KEY in source control or a client-side application.
 """
 from __future__ import annotations
 
@@ -16,13 +16,11 @@ import uuid
 from datetime import date, datetime, timezone
 from typing import Any, Callable
 
+from async_jobs import QueueFullError
+
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
-
-
-class QueueFullError(RuntimeError):
-    """Raised when the configured outstanding-job limit has been reached."""
 
 
 class SupabaseExperimentManager:
