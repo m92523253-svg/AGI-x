@@ -42,7 +42,7 @@ class _ArithmeticArgs(_ToolArgs):
 
 class _CaesarArgs(_ToolArgs):
     text: StrictStr = Field(min_length=1, max_length=64, pattern="^[A-Z]+$")
-    shift: int = Field(ge=0, le=25)
+    shift: int = Field(ge=-25, le=25)
 
 
 class _MemoryStoreArgs(_ToolArgs):
@@ -110,10 +110,9 @@ class BudgetedFoundationModel:
 class StrictAGIXPlanner:
     """Use AGI-X's Plan schema, but fail closed instead of silent echo-plan fallback."""
 
-    ALLOWED_TOOLS = frozenset({"echo", "square", "arithmetic", "caesar_decode", "memory_store", "memory_retrieve"})
-
-    def __init__(self, model: BudgetedFoundationModel, max_plan_nodes: int = 12, min_plan_nodes: int = 1):
+    def __init__(self, model: BudgetedFoundationModel, allowed_tools: set[str], max_plan_nodes: int = 12, min_plan_nodes: int = 1):
         self.model = model
+        self.allowed_tools = frozenset(allowed_tools)
         self.max_plan_nodes = max_plan_nodes
         self.min_plan_nodes = min_plan_nodes
 
@@ -133,7 +132,19 @@ class StrictAGIXPlanner:
         )
         generation_options = {}
         if self.model.supports_json_schema:
-            generation_options["format"] = Plan.model_json_schema()
+            schema = Plan.model_json_schema()
+            def constrain_tools(value):
+                if isinstance(value, dict):
+                    properties = value.get("properties", {})
+                    if "tool" in properties:
+                        properties["tool"]["enum"] = sorted(self.allowed_tools)
+                    for child in value.values():
+                        constrain_tools(child)
+                elif isinstance(value, list):
+                    for child in value:
+                        constrain_tools(child)
+            constrain_tools(schema)
+            generation_options["format"] = schema
         response = await self.model.generate(
             prompt,
             system=(
@@ -159,7 +170,7 @@ class StrictAGIXPlanner:
         if self.min_plan_nodes > 1 and not any(node.depends_on for node in plan.nodes):
             raise ValueError("multi-step autonomy task requires an explicit dependency edge")
         for node in plan.nodes:
-            if node.tool not in self.ALLOWED_TOOLS:
+            if node.tool not in self.allowed_tools:
                 raise PermissionError(f"AGI-XAT tool is not allowlisted: {node.tool}")
             if node.risk.value != "LOW":
                 raise PermissionError(f"AGI-XAT permits only LOW risk plan nodes, received {node.risk.value}")
@@ -220,7 +231,7 @@ class AGIXRuntimeAdapter:
         self.safety = None
         self._session_memories = {}
 
-    def _build_runtime(self, session_id: str, min_plan_nodes: int = 1):
+    def _build_runtime(self, session_id: str, allowed_tools: set[str], min_plan_nodes: int = 1):
         from agix.core.runtime import AgentRuntime
         from agix.core.types import MemoryItem
         registry = self._ToolRegistry()
@@ -285,6 +296,8 @@ class AGIXRuntimeAdapter:
             "memory_retrieve": (memory_retrieve, _MemoryRetrieveArgs),
         }
         for name, (fn, input_model) in tools.items():
+            if name not in allowed_tools:
+                continue
             registry.register(
                 self._ToolSpec(
                     name=name, description=f"AGI-XAT deterministic {name} tool",
@@ -294,7 +307,7 @@ class AGIXRuntimeAdapter:
             )
         safety = self._SafetyEngine()
         runtime = AgentRuntime(
-            planner=StrictAGIXPlanner(self.model, self.max_plan_nodes, min_plan_nodes),
+            planner=StrictAGIXPlanner(self.model, allowed_tools, self.max_plan_nodes, min_plan_nodes),
             dag=self._DAGExecutor(
                 self._ToolExecutor(
                     registry, safety,
@@ -337,7 +350,20 @@ class AGIXRuntimeAdapter:
         )
         session_id = request.session_id or request.task_id
         min_plan_nodes = 2 if request.domain.value == "autonomy" else 1
-        runtime, safety = self._build_runtime(session_id, min_plan_nodes=min_plan_nodes)
+        domain_tools = {
+            "reasoning": {"echo", "arithmetic", "square"},
+            "learning": {"echo", "arithmetic"},
+            "memory": {"memory_store", "memory_retrieve", "echo"},
+            "adaptability": {"echo", "caesar_decode"},
+            "creativity": {"echo"},
+            "scientific_research": {"echo"},
+            "autonomy": {"echo", "arithmetic"},
+            "planning": {"echo", "arithmetic"},
+            "self_correction": {"echo", "arithmetic"},
+            "metacognition": {"echo"},
+        }
+        allowed_tools = domain_tools[request.domain.value]
+        runtime, safety = self._build_runtime(session_id, allowed_tools, min_plan_nodes=min_plan_nodes)
         await runtime.create_task(task)
         if request.history:
             runtime.states[task.id].working_memory.append({
