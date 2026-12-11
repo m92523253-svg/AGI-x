@@ -173,6 +173,9 @@ class AGIXRuntimeAdapter:
             return "STORED"
 
         async def memory_retrieve(key: str):
+            active_ledger = _ACTIVE_LEDGER.get()
+            if active_ledger is not None:
+                active_ledger.memory()
             items = await memory.retrieve(key, limit=3, task_id=session_id, tags=[key])
             return items[0].content if items else ""
 
@@ -208,6 +211,7 @@ class AGIXRuntimeAdapter:
         remaining_models = context.budget.max_model_calls - context.model_calls_used
         remaining_tokens = context.budget.max_tokens - context.tokens_used
         remaining_tools = context.budget.max_tool_calls - context.tool_calls_used
+        remaining_memory_reads = context.budget.max_memory_reads - context.memory_reads_used
         if remaining_models <= 0 or remaining_tokens <= 0:
             raise AgentExecutionFailure("model_budget_exceeded", "AGI-XAT model-call or token budget exhausted.")
         resource_budget = ResourceBudget(
@@ -215,7 +219,7 @@ class AGIXRuntimeAdapter:
             model_calls=max(0, int(remaining_models)),
             tool_calls=max(0, int(remaining_tools)),
             searches=0,
-            memory_reads=max(0, int(context.budget.max_memory_reads)),
+            memory_reads=max(0, int(remaining_memory_reads)),
             cpu_seconds=max(1.0, float(context.budget.cpu_seconds)),
             wall_seconds=max(1, int(remaining_wall)),
         )
@@ -255,6 +259,7 @@ class AGIXRuntimeAdapter:
             context.model_calls_used += ledger.model_calls
             context.tokens_used += ledger.tokens
             context.tool_calls_used += ledger.tool_calls
+            context.memory_reads_used += ledger.memory_reads
             _ACTIVE_LEDGER.reset(token)
 
         state = runtime.states[task.id]
