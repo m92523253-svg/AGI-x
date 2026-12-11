@@ -1,0 +1,96 @@
+name: AGI-XAT — live local-model pilot
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Ollama model to evaluate
+        required: true
+        default: qwen2.5:1.5b
+        type: string
+      seed:
+        description: Deterministic task seed
+        required: true
+        default: "11"
+        type: string
+  push:
+    branches: [feature/task-003-agix-awakening-test]
+    paths:
+      - ".github/workflows/xat-live-pilot.yml"
+
+jobs:
+  live-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Extract and install the pinned AGI-X runtime
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          archive = Path("AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip")
+          target = Path(".xat-runtime")
+          with ZipFile(archive) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"Runtime archive CRC failure: {bad}")
+              root = "AGI-X-Stage8.14.4.7-Independent-Host-Deployment/"
+              for item in z.infolist():
+                  if not item.filename.startswith(root):
+                      continue
+                  relative = item.filename[len(root):]
+                  if not relative:
+                      continue
+                  destination = (target / relative).resolve()
+                  if target.resolve() not in destination.parents and destination != target.resolve():
+                      raise SystemExit("Unsafe runtime archive path")
+                  if item.is_dir():
+                      destination.mkdir(parents=True, exist_ok=True)
+                  else:
+                      destination.parent.mkdir(parents=True, exist_ok=True)
+                      destination.write_bytes(z.read(item))
+          PY
+          python -m pip install -e .xat-runtime
+      - name: Install Ollama
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve > /tmp/ollama.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
+      - name: Pull the selected local model
+        env:
+          XAT_MODEL: ${{ inputs.model || 'qwen2.5:1.5b' }}
+        run: ollama pull "$XAT_MODEL"
+      - name: Execute AGI-XAT through the real AGI-X runtime
+        env:
+          AGIX_XAT_MODEL_PROVIDER: ollama
+          AGIX_XAT_MODEL: ${{ inputs.model || 'qwen2.5:1.5b' }}
+          OLLAMA_BASE_URL: http://127.0.0.1:11434
+          AGIX_XAT_DB_PATH: ./xat-pilot-data/agix_xat.sqlite3
+          AGIX_XAT_MODEL_TIMEOUT: "180"
+        run: |
+          mkdir -p xat-pilot-data
+          python -m agix_xat.cli \
+            --seed "${{ inputs.seed || '11' }}" \
+            --wall-time 180 --model-calls 4 --tool-calls 8 --tokens 4096 \
+            | tee xat-pilot-data/live-pilot-report.json
+      - name: Upload reproducible pilot evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agix-xat-live-pilot-${{ github.run_id }}
+          path: |
+            xat-pilot-data/
+            /tmp/ollama.log
+          if-no-files-found: warn
+          retention-days: 30
