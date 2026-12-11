@@ -44,13 +44,18 @@ class SecMarketStructureRequest(BaseModel):
     symbols: list[str] = Field(min_length=1, max_length=25)
 
 
+supabase_url = os.getenv("supabase_url") or os.getenv("SUPABASE_URL", "")
+supabase_secret_key = os.getenv("supabase_secret_key") or os.getenv("SUPABASE_SECRET_KEY", "")
+
 job_manager = (
     SupabaseExperimentManager(
+        url=supabase_url,
+        secret_key=supabase_secret_key,
         execute=run_experiment,
         max_workers=int(os.getenv("AGIX_JOB_WORKERS", "2")),
         max_outstanding=int(os.getenv("AGIX_JOB_MAX_OUTSTANDING", "20")),
     )
-    if os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_SECRET_KEY")
+    if supabase_url and supabase_secret_key
     else AsyncExperimentManager(
         execute=run_experiment,
         max_workers=int(os.getenv("AGIX_JOB_WORKERS", "2")),
