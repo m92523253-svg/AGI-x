@@ -84,6 +84,10 @@ class XATAsyncTests(unittest.IsolatedAsyncioTestCase):
         runner = XATRunner(FixedAdapter())
         with self.assertRaisesRegex(ValueError, "Unknown task IDs"):
             await runner.run(selected_task_ids=["XAT-DOES-NOT-EXIST"])
+        with self.assertRaisesRegex(ValueError, "must be unique"):
+            await runner.run(selected_task_ids=[task_ids()[0], task_ids()[0]])
+        with self.assertRaisesRegex(ValueError, "at least one task"):
+            await runner.run(selected_task_ids=[])
         with self.assertRaisesRegex(ValueError, "between 1 and 20"):
             await runner.run(seeds=list(range(1, 22)))
         with self.assertRaisesRegex(ValueError, "Only baseline mode"):
