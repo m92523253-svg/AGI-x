@@ -194,7 +194,7 @@ class StrictAGIXPlanner:
             "echo": "echo(value: string or number) returns the supplied final answer",
             "square": "square(value: number) returns value squared",
             "arithmetic": "arithmetic(expression: bounded numeric expression) evaluates arithmetic",
-            "caesar_decode": "caesar_decode(text: uppercase letters, shift: integer -25..25) decodes a Caesar shift",
+            "caesar_decode": "caesar_decode(text: uppercase letters, shift: signed integer -25..25) applies that shift; negative shifts move backward",
             "memory_store": "memory_store(key: string, value: string) stores one session memory",
             "memory_retrieve": "memory_retrieve(key: string) retrieves one session memory",
         }
@@ -271,7 +271,7 @@ class AGIXRuntimeAdapter:
 
         async def caesar_decode(text: str, shift: int):
             shift = shift % 26
-            return "".join(chr((ord(char) - 65 - shift) % 26 + 65) for char in text)
+            return "".join(chr((ord(char) - 65 + shift) % 26 + 65) for char in text)
 
         async def bounded_arithmetic(expression: str):
             tree = ast.parse(expression, mode="eval")
