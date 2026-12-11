@@ -13,9 +13,10 @@ class ScriptedFoundationModel:
     provider = "test"
     model = "scripted-plan-model"
 
-    def __init__(self, value="42", tool="echo"):
+    def __init__(self, value="42", tool="echo", confidence=0.8):
         self.value = value
         self.tool = tool
+        self.confidence = confidence
         self.calls = 0
 
     async def generate(self, prompt, **kwargs):
@@ -35,7 +36,7 @@ class ScriptedFoundationModel:
             }],
             "assumptions": [],
             "success_criteria": ["all nodes complete"],
-            "confidence": 0.8,
+            "confidence": self.confidence,
         }
         return SimpleNamespace(
             text=json.dumps(plan),
@@ -151,6 +152,35 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(usage["model_calls"], 2)
         self.assertEqual(usage["tool_calls"], 2)
         self.assertEqual(usage["memory_reads"], 1)
+
+    async def test_percentage_planner_confidence_is_normalized(self):
+        adapter = AGIXRuntimeAdapter(ScriptedFoundationModel(value="42", confidence=90.0))
+        request = AgentRequest(
+            task_id="XAT-CONFIDENCE-001", task_version="1.0.0",
+            domain=Domain.REASONING, prompt="Return 42.",
+            seed=13, mode="baseline",
+        )
+        response = await adapter.execute(request, ExecutionContext(Budget()))
+        self.assertEqual(response.confidence, 0.9)
+
+    async def test_caesar_decoder_tool_is_bounded_and_deterministic(self):
+        adapter = AGIXRuntimeAdapter(ScriptedFoundationModel(value="HELLO", tool="caesar_decode"))
+        request = AgentRequest(
+            task_id="XAT-CAESAR-001", task_version="1.0.0",
+            domain=Domain.ADAPTABILITY, prompt="Decode KHOOR shifted forward by 3.",
+            seed=14, mode="baseline",
+        )
+        # Override the scripted plan arguments for this one deterministic tool test.
+        original_generate = adapter.model.delegate.generate
+        async def caesar_generate(prompt, **kwargs):
+            result = await original_generate(prompt, **kwargs)
+            plan = json.loads(result.text)
+            plan["nodes"][0]["arguments"] = {"text": "KHOOR", "shift": 3}
+            result.text = json.dumps(plan)
+            return result
+        adapter.model.delegate.generate = caesar_generate
+        response = await adapter.execute(request, ExecutionContext(Budget()))
+        self.assertEqual(response.output, "HELLO")
 
 
 if __name__ == "__main__":
