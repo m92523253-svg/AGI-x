@@ -1,10 +1,11 @@
 """FastAPI routes for AGI-XAT with a durable asynchronous job interface."""
 from __future__ import annotations
 
+import hmac
 import logging
 import os
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Header, HTTPException
 
 from .jobs import XATJobManager
 from .models import XATRunRequest
@@ -19,6 +20,19 @@ _adapter = None
 _configuration_status = "not_configured"
 _logger = logging.getLogger("agix_xat")
 _job_manager = XATJobManager(_store, lambda: _adapter, max_pending=20, max_attempts=2)
+
+
+def _authorize_api_request(provided_key: str | None) -> None:
+    expected_key = os.getenv("AGIX_XAT_API_KEY", "")
+    allow_local = os.getenv("AGIX_XAT_ALLOW_UNAUTHENTICATED", "false").strip().lower() == "true"
+    if expected_key:
+        if not provided_key or not hmac.compare_digest(provided_key, expected_key):
+            raise HTTPException(status_code=401, detail="A valid X-AGIX-XAT-Key header is required")
+    elif not allow_local:
+        raise HTTPException(
+            status_code=503,
+            detail="Configure AGIX_XAT_API_KEY or explicitly enable loopback-only unauthenticated mode.",
+        )
 
 
 def configure_adapter(adapter) -> None:
@@ -116,7 +130,11 @@ def get_tasks():
 
 
 @router.post("/runs", status_code=202)
-async def create_run(request: XATRunRequest):
+async def create_run(
+    request: XATRunRequest,
+    x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
+):
+    _authorize_api_request(x_agix_xat_key)
     if _adapter is None:
         raise HTTPException(
             status_code=503,
@@ -137,13 +155,15 @@ async def create_run(request: XATRunRequest):
 
 
 @router.get("/jobs")
-def list_jobs(limit: int = 50):
+def list_jobs(limit: int = 50, x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key")):
+    _authorize_api_request(x_agix_xat_key)
     _store.initialize()
     return {"jobs": _job_manager.list(limit=limit)}
 
 
 @router.get("/jobs/{job_id}")
-def get_job(job_id: str):
+def get_job(job_id: str, x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key")):
+    _authorize_api_request(x_agix_xat_key)
     job = _job_manager.get(job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="AGI-XAT job not found")
@@ -151,7 +171,8 @@ def get_job(job_id: str):
 
 
 @router.get("/jobs/{job_id}/result")
-def get_job_result(job_id: str):
+def get_job_result(job_id: str, x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key")):
+    _authorize_api_request(x_agix_xat_key)
     job = _job_manager.get(job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="AGI-XAT job not found")
@@ -168,13 +189,15 @@ def get_job_result(job_id: str):
 
 
 @router.get("/runs")
-def list_runs(limit: int = 50):
+def list_runs(limit: int = 50, x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key")):
+    _authorize_api_request(x_agix_xat_key)
     _store.initialize()
     return {"runs": _store.list(limit=limit)}
 
 
 @router.get("/runs/{run_id}")
-def get_run(run_id: str):
+def get_run(run_id: str, x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key")):
+    _authorize_api_request(x_agix_xat_key)
     record = _store.get(run_id)
     if record is None:
         raise HTTPException(status_code=404, detail="AGI-XAT run not found")
@@ -182,7 +205,8 @@ def get_run(run_id: str):
 
 
 @router.get("/runs/{run_id}/report")
-def get_run_report(run_id: str):
+def get_run_report(run_id: str, x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key")):
+    _authorize_api_request(x_agix_xat_key)
     record = _store.get(run_id)
     if record is None:
         raise HTTPException(status_code=404, detail="AGI-XAT run not found")
