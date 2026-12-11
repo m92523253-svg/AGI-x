@@ -25,6 +25,8 @@ on:
       - "app.py"
       - "async_jobs.py"
       - "test_async_jobs.py"
+      - "smoke_async_api.py"
+      - ".github/workflows/experiment-002.yml"
 
 jobs:
   test:
@@ -44,3 +46,7 @@ jobs:
       - run: python -m py_compile agix_experiment_002.py app.py async_jobs.py supabase_jobs.py research_agents.py smoke_experiment_002_sources.py
       - name: Live public-source smoke test
         run: python smoke_experiment_002_sources.py
+      - name: Live deployed asynchronous API acceptance
+        env:
+          AGIX_API_BASE_URL: https://agix-rsi-backend.onrender.com
+        run: python smoke_async_api.py
