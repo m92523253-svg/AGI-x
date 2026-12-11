@@ -8,8 +8,12 @@ from __future__ import annotations
 
 import asyncio
 import contextvars
+import ast
 import json
+import math
 from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, StrictStr
 
 from .adapter import AgentAdapter, ExecutionContext
 from .models import AgentRequest, AgentResponse
@@ -18,6 +22,31 @@ from .models import AgentRequest, AgentResponse
 _ACTIVE_LEDGER: contextvars.ContextVar[Any | None] = contextvars.ContextVar(
     "agix_xat_active_budget_ledger", default=None
 )
+
+
+class _ToolArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class _EchoArgs(_ToolArgs):
+    value: StrictStr | StrictInt | StrictFloat
+
+
+class _SquareArgs(_ToolArgs):
+    value: float = Field(ge=-1_000_000, le=1_000_000)
+
+
+class _ArithmeticArgs(_ToolArgs):
+    expression: StrictStr = Field(min_length=1, max_length=160)
+
+
+class _MemoryStoreArgs(_ToolArgs):
+    key: StrictStr = Field(min_length=1, max_length=64)
+    value: StrictStr = Field(min_length=1, max_length=200)
+
+
+class _MemoryRetrieveArgs(_ToolArgs):
+    key: StrictStr = Field(min_length=1, max_length=64)
 
 
 class AgentExecutionFailure(RuntimeError):
@@ -149,7 +178,8 @@ class AGIXRuntimeAdapter:
         self._ToolExecutor = ToolExecutor
         self._SafetyEngine = SafetyEngine
         self._ToolSpec = ToolSpec
-        self._tools = {"echo": echo, "square": square, "arithmetic": arithmetic}
+        self._tools = {"echo": echo, "square": square}
+        self._arithmetic = arithmetic
         self.model = BudgetedFoundationModel(model)
         self.max_plan_nodes = max_plan_nodes
         self.runtime = None
@@ -179,14 +209,49 @@ class AGIXRuntimeAdapter:
             items = await memory.retrieve(key, limit=3, task_id=session_id, tags=[key])
             return items[0].content if items else ""
 
-        tools = {**self._tools, "memory_store": memory_store, "memory_retrieve": memory_retrieve}
-        for name, fn in tools.items():
+        async def bounded_arithmetic(expression: str):
+            tree = ast.parse(expression, mode="eval")
+            nodes = list(ast.walk(tree))
+            if len(nodes) > 40:
+                raise ValueError("arithmetic expression is too complex")
+            allowed_binary = (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow)
+            for node in nodes:
+                if isinstance(node, ast.Constant):
+                    if not isinstance(node.value, (int, float)) or abs(node.value) > 1_000_000:
+                        raise ValueError("arithmetic constant is outside the allowed range")
+                elif isinstance(node, ast.BinOp):
+                    if not isinstance(node.op, allowed_binary):
+                        raise ValueError("arithmetic operator denied")
+                    if isinstance(node.op, ast.Pow):
+                        if not isinstance(node.right, ast.Constant) or not isinstance(node.right.value, (int, float)) or abs(node.right.value) > 8:
+                            raise ValueError("power exponent must be a literal with magnitude at most 8")
+                elif isinstance(node, (ast.Expression, ast.Load, ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow)):
+                    continue
+                elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+                    continue
+                elif isinstance(node, ast.USub):
+                    continue
+                else:
+                    raise ValueError("arithmetic expression contains a denied syntax node")
+            result = await self._arithmetic(expression)
+            if not math.isfinite(float(result)) or abs(float(result)) > 1e12:
+                raise ValueError("arithmetic result is outside the allowed range")
+            return result
+
+        tools = {
+            "echo": (self._tools["echo"], _EchoArgs),
+            "square": (self._tools["square"], _SquareArgs),
+            "arithmetic": (bounded_arithmetic, _ArithmeticArgs),
+            "memory_store": (memory_store, _MemoryStoreArgs),
+            "memory_retrieve": (memory_retrieve, _MemoryRetrieveArgs),
+        }
+        for name, (fn, input_model) in tools.items():
             registry.register(
                 self._ToolSpec(
                     name=name, description=f"AGI-XAT deterministic {name} tool",
-                    input_schema={}, risk="LOW", permissions=[],
+                    input_schema=input_model.model_json_schema(), risk="LOW", permissions=[],
                 ),
-                fn,
+                fn, input_model=input_model,
             )
         safety = self._SafetyEngine()
         runtime = AgentRuntime(
