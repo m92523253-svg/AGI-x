@@ -15,6 +15,7 @@ class ExecutionContext:
     model_calls_used: int = 0
     tokens_used: int = 0
     memory_reads_used: int = 0
+    token_usage_methods: set[str] = field(default_factory=set)
     started_at: float = field(default_factory=time.monotonic)
 
     def remaining_wall_time(self) -> float:
