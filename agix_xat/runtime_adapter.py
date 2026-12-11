@@ -310,7 +310,7 @@ class AGIXRuntimeAdapter:
         try:
             completed = await asyncio.wait_for(
                 runtime.run_task(task.id),
-                timeout=max(0.1, context.remaining_wall_time()),
+                timeout=context.remaining_wall_time(),
             )
         except asyncio.TimeoutError as exc:
             raise AgentExecutionFailure(
