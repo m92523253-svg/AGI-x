@@ -72,6 +72,7 @@ class XATAsyncTests(unittest.IsolatedAsyncioTestCase):
         catalog = list_tasks()
         self.assertEqual(len(catalog), 10)
         self.assertEqual(len({item["domain"] for item in catalog}), 10)
+        self.assertTrue(all("prompt" not in item and "answer" not in item for item in catalog))
         memory = next(item for item in catalog if item["domain"] == "memory")
         learning = next(item for item in catalog if item["domain"] == "learning")
         self.assertEqual(memory["protocol_turns"], 2)
@@ -105,6 +106,34 @@ class XATApiTests(unittest.TestCase):
             response = client.post("/api/xat/runs", json={"seeds": [1]})
             self.assertEqual(response.status_code, 503)
             self.assertIn("No AGI-XAT runtime adapter", response.json()["detail"])
+
+    async def test_learning_protocol_retains_prior_turn_history(self):
+        from agix_xat.models import AgentResponse
+        from agix_xat.tasks import build_task
+        import re
+
+        task = build_task("XAT-02-FEEDBACK-001", 5)
+        x = int(re.search(r"input (\\d+)", task.steps[1]).group(1))
+        expected = str(4 * x + 2)
+
+        class LearningAdapter:
+            adapter_id = "test-learning-protocol"
+            seen_history = None
+
+            async def execute(self, request, context):
+                if request.turn_index == 0:
+                    return AgentResponse(output="Initial rule hypothesis: 3n+1")
+                self.seen_history = request.history
+                return AgentResponse(output=expected)
+
+        adapter = LearningAdapter()
+        runner = XATRunner(adapter)
+        record = await runner.run(
+            seeds=[5], selected_task_ids=["XAT-02-FEEDBACK-001"]
+        )
+        self.assertEqual(record.attempts[0].status, OutcomeStatus.SUCCESS)
+        self.assertEqual(record.attempts[0].evidence["attempted_turns"], 2)
+        self.assertEqual(adapter.seen_history[0]["output"], "Initial rule hypothesis: 3n+1")
 
 
 if __name__ == "__main__":
