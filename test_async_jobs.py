@@ -60,3 +60,40 @@ def test_running_job_is_requeued_after_restart(tmp_path):
     recovered = manager.get(job["job_id"])
     assert recovered["status"] == "queued"
     assert recovered["started_at"] is None
+
+
+def test_async_http_api_returns_job_id_then_persisted_result(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    import app as api
+
+    manager = AsyncExperimentManager(
+        lambda start, end: {
+            "date_range": {"start": start.isoformat(), "end": end.isoformat()},
+            "finra_row_count": 12,
+        },
+        db_path=str(tmp_path / "api-jobs.sqlite3"),
+        max_workers=1,
+    )
+    monkeypatch.setattr(api, "job_manager", manager)
+    today = date.today().isoformat()
+
+    with TestClient(api.app) as client:
+        submitted = client.post(
+            "/api/research/experiment-002/jobs",
+            json={"start_date": today, "end_date": today},
+        )
+        assert submitted.status_code == 202
+        body = submitted.json()
+        assert body["job_id"]
+        assert body["status_url"].endswith(body["job_id"])
+
+        deadline = time.time() + 5
+        status = client.get(body["status_url"])
+        while status.json()["status"] not in ("completed", "failed") and time.time() < deadline:
+            time.sleep(0.02)
+            status = client.get(body["status_url"])
+        assert status.json()["status"] == "completed"
+
+        result = client.get(body["result_url"])
+        assert result.status_code == 200
+        assert result.json()["result"]["finra_row_count"] == 12
