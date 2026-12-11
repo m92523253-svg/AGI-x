@@ -11,7 +11,6 @@ from agix_experiment_002 import (
 )
 from async_jobs import AsyncExperimentManager, QueueFullError
 from supabase_jobs import SupabaseExperimentManager
-from agix_xat.api import router as xat_router
 
 app = FastAPI(
     title="RSI Engine API",
@@ -32,9 +31,6 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type", "Authorization"],
 )
-
-
-app.include_router(xat_router)
 
 
 class Experiment002Request(BaseModel):
