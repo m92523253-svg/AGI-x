@@ -16,6 +16,10 @@ on:
       - "AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip"
       - ".github/workflows/xat-runtime-integration.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   runtime-integration:
     runs-on: ubuntu-latest
