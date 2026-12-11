@@ -121,11 +121,15 @@ class StrictAGIXPlanner:
 
         prompt = (
             "Create an executable plan for the supplied AGI-XAT objective. "
-            "Return only JSON matching the Plan schema. Use only these registered "
-            "tools: echo(value), square(value), arithmetic(expression), caesar_decode(text,shift), memory_store(key,value), memory_retrieve(key). "
-            "The final tool result must contain the answer to the objective. "
-            "Do not claim a tool was run; the runtime will execute the plan.\n"
-            f"OBJECTIVE:\n{objective}\nCONTEXT:\n{context}\n"
+            "Return only JSON matching the Plan schema. "
+            "AVAILABLE TOOLS AND EXACT ARGUMENT SHAPES: "
+            + self._tool_instructions() + "\\n"
+            "For echo, value must be the actual final answer, never a restatement of the task prompt. "
+            "For arithmetic, expression may contain only numeric literals, parentheses, and + - * / **; "
+            "no names, variables, or function calls. "
+            "For structured tasks, put the complete JSON document in echo.value. "
+            "The final tool result must contain the answer. Do not claim success without executing a tool.\\n"
+            f"OBJECTIVE:\\n{objective}\\nCONTEXT:\\n{context}\\n"
             "SCHEMA: {id, objective, nodes:[{id,description,tool,arguments,"
             "depends_on,risk,expected_value,timeout_seconds,retries,"
             "idempotency_key,success_condition}], assumptions, success_criteria, confidence}"
@@ -184,6 +188,17 @@ class StrictAGIXPlanner:
         if not 0.0 <= plan.confidence <= 1.0:
             raise ValueError("AGI-X planner confidence must be between 0 and 1 or 0 and 100 percent")
         return plan
+
+    def _tool_instructions(self) -> str:
+        descriptions = {
+            "echo": "echo(value: string or number) returns the supplied final answer",
+            "square": "square(value: number) returns value squared",
+            "arithmetic": "arithmetic(expression: bounded numeric expression) evaluates arithmetic",
+            "caesar_decode": "caesar_decode(text: uppercase letters, shift: integer -25..25) decodes a Caesar shift",
+            "memory_store": "memory_store(key: string, value: string) stores one session memory",
+            "memory_retrieve": "memory_retrieve(key: string) retrieves one session memory",
+        }
+        return "; ".join(descriptions[name] for name in sorted(self.allowed_tools))
 
     async def replan(self, objective: str, failed_node: str, error: str, completed=None):
         raise AgentExecutionFailure(
