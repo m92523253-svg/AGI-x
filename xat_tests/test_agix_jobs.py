@@ -100,6 +100,7 @@ class XATJobManagerTests(unittest.IsolatedAsyncioTestCase):
 
 class XATApiJobTests(unittest.TestCase):
     def test_api_returns_202_and_exposes_persisted_job_result(self):
+        import os
         import time
         from fastapi.testclient import TestClient
         from agix_xat import api
@@ -107,6 +108,7 @@ class XATApiJobTests(unittest.TestCase):
         from agix_xat.service import app
 
         with tempfile.TemporaryDirectory() as directory:
+            os.environ["AGIX_XAT_API_KEY"] = "test-xat-key"
             api._store.db_path = str(Path(directory) / "api-jobs.sqlite3")
             api._store.initialize()
             with TestClient(app) as client:
@@ -114,23 +116,25 @@ class XATApiJobTests(unittest.TestCase):
                 response = client.post(
                     "/api/xat/runs",
                     json={"seeds": [11], "task_ids": ["XAT-01-ARITH-001"]},
+                    headers={"X-AGIX-XAT-Key": "test-xat-key"},
                 )
                 self.assertEqual(response.status_code, 202, response.text)
                 job_id = response.json()["job_id"]
                 job = None
                 for _ in range(300):
-                    job_response = client.get(f"/api/xat/jobs/{job_id}")
+                    job_response = client.get(f"/api/xat/jobs/{job_id}", headers={"X-AGIX-XAT-Key": "test-xat-key"})
                     self.assertEqual(job_response.status_code, 200)
                     job = job_response.json()
                     if job["status"] in {"completed", "failed"}:
                         break
                     time.sleep(0.01)
                 self.assertEqual(job["status"], "completed", job)
-                result = client.get(f"/api/xat/jobs/{job_id}/result")
+                result = client.get(f"/api/xat/jobs/{job_id}/result", headers={"X-AGIX-XAT-Key": "test-xat-key"})
                 self.assertEqual(result.status_code, 200, result.text)
                 self.assertEqual(result.json()["run"]["attempts"][0]["status"], "success")
                 self.assertEqual(result.json()["report"]["task_attempts"], 1)
                 configure_adapter(None)
+                os.environ.pop("AGIX_XAT_API_KEY", None)
 
 
 if __name__ == "__main__":
