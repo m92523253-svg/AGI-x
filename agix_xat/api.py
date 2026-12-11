@@ -134,12 +134,12 @@ async def create_run(
     request: XATRunRequest,
     x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
 ):
-    _authorize_api_request(x_agix_xat_key)
     if _adapter is None:
         raise HTTPException(
             status_code=503,
             detail="No AGI-XAT runtime adapter is configured; no capability test has been run.",
         )
+    _authorize_api_request(x_agix_xat_key)
     try:
         job_id = await _job_manager.submit(request)
         return {
