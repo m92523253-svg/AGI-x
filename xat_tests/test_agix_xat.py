@@ -47,14 +47,14 @@ class XATAsyncTests(unittest.IsolatedAsyncioTestCase):
         runner = XATRunner(FixedAdapter(), store=store, max_concurrency=99)
         record = await runner.run(seeds=[5], selected_task_ids=task_ids())
         self.assertEqual(record.status, RunStatus.COMPLETED)
-        self.assertEqual(len(record.attempts), 3)
-        self.assertTrue(all(a.status == OutcomeStatus.FAILURE for a in record.attempts))
+        self.assertEqual(len(record.attempts), 10)
+        self.assertTrue(all(a.status in {OutcomeStatus.FAILURE, OutcomeStatus.PARTIAL} for a in record.attempts))
         persisted = store.get(record.run_id)
         self.assertIsNotNone(persisted)
         report = build_report(persisted)
-        self.assertEqual(report.task_attempts, 3)
-        self.assertEqual(sum(d.attempted for d in report.domain_reports), 3)
-        self.assertEqual(sum(d.coverage_status == "not_assessed" for d in report.domain_reports), 7)
+        self.assertEqual(report.task_attempts, 10)
+        self.assertEqual(sum(d.attempted for d in report.domain_reports), 10)
+        self.assertEqual(sum(d.coverage_status == "not_assessed" for d in report.domain_reports), 0)
 
     async def test_runner_marks_timeout_as_failure(self):
         store = XATStore(str(Path(self.temp_dir.name) / "timeout.sqlite3"))
@@ -66,6 +66,18 @@ class XATAsyncTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(record.status, RunStatus.COMPLETED)
         self.assertEqual(record.attempts[0].status, OutcomeStatus.FAILURE)
         self.assertEqual(record.attempts[0].failure_reason, "wall_time_budget_exceeded")
+
+    async def test_catalog_covers_all_ten_domains_with_protocol_metadata(self):
+        from agix_xat.tasks import list_tasks
+        catalog = list_tasks()
+        self.assertEqual(len(catalog), 10)
+        self.assertEqual(len({item["domain"] for item in catalog}), 10)
+        memory = next(item for item in catalog if item["domain"] == "memory")
+        learning = next(item for item in catalog if item["domain"] == "learning")
+        self.assertEqual(memory["protocol_turns"], 2)
+        self.assertEqual(memory["history_policy"], "isolate")
+        self.assertEqual(learning["protocol_turns"], 2)
+        self.assertEqual(learning["history_policy"], "retain")
 
     async def test_runner_rejects_unknown_task_and_excessive_attempts(self):
         runner = XATRunner(FixedAdapter())
