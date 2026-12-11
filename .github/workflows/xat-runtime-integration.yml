@@ -60,6 +60,8 @@ jobs:
         run: python -m compileall -q agix_xat xat_tests
       - name: Run AGI-XAT and real-runtime integration tests
         run: python -m unittest discover -s xat_tests -v
+      - name: Validate local Ollama and AGI-XAT Compose stack
+        run: docker compose -f docker-compose.xat.yml config --quiet
       - name: Build the independent AGI-XAT container
         run: docker build -f Dockerfile.xat -t agix-xat:ci .
       - name: Smoke-test standalone service without a paid model key
