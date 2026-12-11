@@ -29,6 +29,13 @@ def build_report(record: RunRecord) -> RunReport:
             failure_categories=dict(failures),
         ))
 
+    resource_keys = ("model_calls_total", "tokens_total", "tool_calls_total", "memory_reads_total")
+    resource_usage = {key.removesuffix("_total"): 0 for key in resource_keys}
+    for attempt in record.attempts:
+        metadata = attempt.evidence.get("agent_metadata", {})
+        for key in resource_keys:
+            resource_usage[key.removesuffix("_total")] += int(metadata.get(key, attempt.evidence.get(key, 0)) or 0)
+
     return RunReport(
         run_id=record.run_id,
         status=record.status,
@@ -36,6 +43,7 @@ def build_report(record: RunRecord) -> RunReport:
         task_attempts=len(record.attempts),
         valid_attempts=sum(a.status != OutcomeStatus.INVALID for a in record.attempts),
         total_wall_time_seconds=float(record.config.get("wall_time_seconds", 0)),
+        resource_usage=resource_usage,
         limitations=[
             "The starter catalog covers all ten domains with one development task per domain; this is breadth coverage, not deep construct validation.",
             "Creativity scoring checks explicit constraints, not originality or aesthetic quality.",
