@@ -197,7 +197,6 @@ class AGIXRuntimeAdapter:
             description=f"AGI-XAT {request.task_id} v{request.task_version}",
             resource_budget=resource_budget,
             permissions=[],
-            success_conditions=["all planned tool actions completed"],
             current_state={"xat_task_id": request.task_id, "xat_seed": request.seed},
         )
         runtime, safety = self._build_runtime()
