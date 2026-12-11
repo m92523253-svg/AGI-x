@@ -1,0 +1,62 @@
+name: AGI-XAT — real runtime integration
+
+on:
+  push:
+    branches: [feature/task-003-agix-awakening-test]
+    paths:
+      - "agix_xat/**"
+      - "xat_tests/**"
+      - "AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip"
+      - ".github/workflows/xat-runtime-integration.yml"
+  pull_request:
+    branches: [deployment/rsi-backend]
+    paths:
+      - "agix_xat/**"
+      - "xat_tests/**"
+      - "AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip"
+      - ".github/workflows/xat-runtime-integration.yml"
+
+jobs:
+  runtime-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Extract the pinned AGI-X Stage 8.14.4.7 source
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          archive = Path("AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip")
+          target = Path(".xat-runtime")
+          with ZipFile(archive) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"Archive CRC failure: {bad}")
+              root = "AGI-X-Stage8.14.4.7-Independent-Host-Deployment/"
+              for item in z.infolist():
+                  if not item.filename.startswith(root):
+                      continue
+                  relative = item.filename[len(root):]
+                  if not relative:
+                      continue
+                  destination = (target / relative).resolve()
+                  if target.resolve() not in destination.parents and destination != target.resolve():
+                      raise SystemExit("Unsafe archive path")
+                  if item.is_dir():
+                      destination.mkdir(parents=True, exist_ok=True)
+                  else:
+                      destination.parent.mkdir(parents=True, exist_ok=True)
+                      destination.write_bytes(z.read(item))
+          print("Pinned AGI-X runtime extracted and CRC-verified.")
+          PY
+      - name: Install the pinned AGI-X runtime
+        run: python -m pip install -e .xat-runtime
+      - name: Compile AGI-XAT and runtime adapter
+        run: python -m compileall -q agix_xat xat_tests
+      - name: Run AGI-XAT and real-runtime integration tests
+        run: python -m unittest discover -s xat_tests -v
