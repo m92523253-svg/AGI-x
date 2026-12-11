@@ -3,84 +3,115 @@
 ## Purpose
 
 Build a reproducible investigation of U.S. equity-market structure. The first
-implemented data slice measures how FINRA-reported daily short-sale volume
-ratios vary across symbols and trading dates. This is a descriptive screening
-exercise: it does not, by itself, identify manipulation or prove a structural
-market vulnerability.
+research slice measures FINRA-reported short-sale volume and cross-checks
+selected securities against independent SEC MIDAS market-activity metrics.
+This is descriptive screening, not a finding of manipulation or vulnerability.
 
-## Current implementation
+## Integrated public data sources
 
-- API: `POST /api/research/experiment-002`
-- Input: `start_date` and `end_date` in ISO date format.
-- Maximum request window: 14 calendar days.
-- Source: FINRA's public consolidated NMS Reg SHO daily short-volume files:
+### 1. FINRA Reg SHO daily CNMS files
+
+- Endpoint: `POST /api/research/experiment-002`
+- Input: `start_date` and `end_date` (ISO dates).
+- Maximum window: 14 calendar days; future dates are rejected.
+- URL pattern:
   `https://cdn.finra.org/equity/regsho/daily/CNMSshvolYYYYMMDD.txt`
-- Parser: pipe-delimited, validates required fields, non-negative volumes and
-  short-exempt volume not exceeding short volume; ignores the trailer row.
-- Aggregation: sum records by symbol and trade date before calculating ratios.
-- Provenance: SHA-256 digest and source URL recorded for every retrieved file.
-- Output: coverage, unavailable dates, row counts, symbol-level descriptive
-  statistics, daily observations, methodology and limitations.
+- Format: pipe-delimited file with a header, records and numeric trailer.
+- Parser accepts header aliases with spaces and without spaces, validates the
+  record-count trailer, dates, finite non-negative volumes and logical volume
+  bounds. Decimal volumes are retained.
+- Aggregation: sum facility rows by symbol and trade date before calculating
+  ratios.
+- Provenance: SHA-256 digest and source URL for every retrieved daily file.
+
+### 2. SEC MIDAS metrics by individual security
+
+- Endpoint: `POST /api/research/experiment-002/sec-market-structure`
+- Input: `year`, `quarter` and 1–25 ticker `symbols`.
+- Source page:
+  https://www.sec.gov/data-research/sec-markets-data/marketstructuredata-security
+- Archive URL pattern:
+  `https://www.sec.gov/files/opa/data/market-structure/metrics-individual-security/individual_security_YYYY_qN.zip`
+- The SEC archive is fetched in memory, limited to 32 MiB compressed and
+  512 MiB uncompressed. No archive files are extracted to disk.
+- The parser selects only requested tickers and validates required fields:
+  Ticker, Date, Trades, LitTrades, OddLots, Hidden, OrderVol, TradeVol,
+  LitVol, OddLotVol and HiddenVol.
+- Provenance: SHA-256 digest, archive URL, archive size and CSV member name.
+- The SEC page lists quarterly archives from January 2012 through September
+  2026. The latest available quarter may lag the requested FINRA dates.
 
 ## Interpretation rules
 
-1. Short-sale volume is not short interest and does not represent net short
-   positioning.
-2. A FINRA-reported short-volume ratio is not a complete consolidated
-   market-wide ratio across every U.S. venue.
-3. A high ratio is not evidence of manipulation, abusive trading, or a
-   structural vulnerability.
-4. Any candidate observation must be cross-checked against independent data,
-   alternative explanations, reporting coverage and relevant market context.
-5. Missing daily files are recorded as unavailable; they are not silently
-   interpreted as zero trading activity.
+1. FINRA short-sale volume is not short interest or net short positioning.
+2. FINRA files exclude some non-publicly disseminated activity and are not
+   consolidated with exchange short-sale data.
+3. SEC MIDAS trade/order metrics provide market-activity context; they are not
+   short-sale position data.
+4. A high short-volume ratio, hidden-volume metric or cancellation metric does
+   not establish manipulation, abusive trading or causation.
+5. A proposed structural finding requires independent datasets, alternative
+   explanations, confounder checks and adversarial review.
+6. Missing or unpublished files are reported as unavailable, never silently
+   converted to zero.
 
-## Research progression
+## Automated tests
 
-This first slice is the data-ingestion and reproducibility baseline. The next
-stages should add:
-
-- FINRA weekly ATS / non-ATS transparency data to study off-exchange
-  concentration and venue-level changes.
-- SEC market-structure downloads and MIDAS-derived metrics where downloadable
-  data supports the proposed question.
-- Price, volume, volatility and liquidity context from independent public
-  sources.
-- Pre-registered hypotheses, explicit null hypotheses and confounder checks.
-- Adversarial review and independent re-analysis before promoting any finding.
-
-## Public references
-
-- FINRA Reg SHO daily short-sale volume guide:
-  https://www.finra.org/sites/default/files/2020-12/short-sale-volume-user-guide.pdf
-- FINRA daily file layout:
-  https://www.finra.org/sites/default/files/2021-07/DailyShortSaleVolumeFileLayout.pdf
-- FINRA weekly ATS / non-ATS summary API:
-  https://developer.finra.org/docs/api-explorer/query_api-equity-weekly_summary
-- SEC Market Structure Data Downloads:
-  https://www.sec.gov/data-research/market-structure-data
-- SEC MIDAS overview:
-  https://www.sec.gov/securities-topics/market-structure-analytics/midas-market-information-data-analytics-system
-- NYSE Daily TAQ description (licensed historical data):
-  https://www.nyse.com/data-products/catalog/daily-taq/
-
-## Run locally
-
-Install the backend requirements, then start the service:
+Tests use deterministic fixtures and mocked HTTP responses. They do not depend
+on a live market, external credentials or trading accounts.
 
 ```bash
-pip install -r requirements.txt
-uvicorn app:app --host 127.0.0.1 --port 8000
+python -m pip install pytest
+python -m pytest -q test_experiment_002.py
 ```
 
-Example request:
+Coverage includes official FINRA header spacing, decimal values, valid empty
+days, trailer mismatch, invalid dates and volumes, aggregation, SEC CSV field
+validation, ticker filtering, ZIP parsing, SHA-256 provenance and invalid
+request bounds.
+
+## Example requests
+
+FINRA daily data:
 
 ```bash
 curl -X POST http://127.0.0.1:8000/api/research/experiment-002 \
   -H "Content-Type: application/json" \
-  -d '{"start_date":"2026-12-01","end_date":"2026-12-05"}'
+  -d '{"start_date":"2026-12-01","end_date":"2026-12-10"}'
 ```
 
-The first run retrieves only the requested weekday files. It performs no
-trading, account access, transactions or write operations against data
-providers.
+SEC quarterly cross-check:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/research/experiment-002/sec-market-structure \
+  -H "Content-Type: application/json" \
+  -d '{"year":2026,"quarter":3,"symbols":["AAPL","MSFT"]}'
+```
+
+## Not yet integrated
+
+FINRA's Weekly Summary dataset requires FINRA API platform credentials and
+supports large, filtered query workflows. It is deliberately not called
+anonymously or with invented credentials. Add it after a real FINRA API token
+is provisioned. SEC per-security-per-exchange archives are much larger
+(approximately 200 MiB for 2026 Q3), so the initial adapter uses the smaller
+individual-security archive and does not download the exchange-partitioned
+archive.
+
+NYSE TAQ historical data may require licensing and is not treated as freely
+available.
+
+## Public references
+
+- FINRA daily file layout:
+  https://www.finra.org/sites/default/files/DailyShortSaleVolumeFileLayout.pdf
+- FINRA explanation of short-sale volume limitations:
+  https://www.finra.org/sites/default/files/2019-07/information-notice-051019.pdf
+- FINRA weekly summary API:
+  https://developer.finra.org/docs/api-explorer/query_api-equity-weekly_summary
+- FINRA API access and responsible-use guidance:
+  https://developer.finra.org/docs
+- SEC individual-security data:
+  https://www.sec.gov/data-research/sec-markets-data/marketstructuredata-security
+- SEC MIDAS overview:
+  https://www.sec.gov/securities-topics/market-structure-analytics/midas-market-information-data-analytics-system
