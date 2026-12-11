@@ -31,4 +31,4 @@ jobs:
       - name: Compile AGI-XAT
         run: python -m compileall -q agix_xat
       - name: Run AGI-XAT tests
-        run: python -m pytest -q test_agix_xat.py
+        run: python -m pytest -q --import-mode=importlib test_agix_xat.py
