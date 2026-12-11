@@ -39,9 +39,12 @@ def configure_adapter_from_environment() -> bool:
     global _adapter, _configuration_status
     provider = os.getenv("AGIX_XAT_MODEL_PROVIDER", "").strip().lower()
     if not provider:
+        _adapter = None
+        _configuration_status = "not_configured"
         return False
     model_name = os.getenv("AGIX_XAT_MODEL", "").strip()
     if not model_name:
+        _adapter = None
         _configuration_status = "configuration_error"
         _logger.error("AGI-XAT model provider is set but AGIX_XAT_MODEL is missing")
         return False
@@ -81,6 +84,12 @@ def configure_adapter_from_environment() -> bool:
         _configuration_status = "configuration_error"
         _logger.error("AGI-XAT runtime configuration failed: %s: %s", type(exc).__name__, str(exc)[:300])
         return False
+
+
+@router.get("/runtime")
+def get_adapter():
+    """Return the configured adapter for CLI and service composition."""
+    return _adapter
 
 
 @router.get("/runtime")
