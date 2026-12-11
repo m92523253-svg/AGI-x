@@ -1,3 +1,4 @@
+import logging
 import os
 from datetime import date
 from fastapi import FastAPI, HTTPException, Response
@@ -44,6 +45,14 @@ class SecMarketStructureRequest(BaseModel):
     symbols: list[str] = Field(min_length=1, max_length=25)
 
 
+def _sqlite_job_manager():
+    return AsyncExperimentManager(
+        execute=run_experiment,
+        max_workers=int(os.getenv("AGIX_JOB_WORKERS", "2")),
+        max_outstanding=int(os.getenv("AGIX_JOB_MAX_OUTSTANDING", "20")),
+    )
+
+
 job_manager = (
     SupabaseExperimentManager(
         execute=run_experiment,
@@ -51,17 +60,26 @@ job_manager = (
         max_outstanding=int(os.getenv("AGIX_JOB_MAX_OUTSTANDING", "20")),
     )
     if os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_SECRET_KEY")
-    else AsyncExperimentManager(
-        execute=run_experiment,
-        max_workers=int(os.getenv("AGIX_JOB_WORKERS", "2")),
-        max_outstanding=int(os.getenv("AGIX_JOB_MAX_OUTSTANDING", "20")),
-    )
+    else _sqlite_job_manager()
 )
 
 
 @app.on_event("startup")
 def start_experiment_workers():
-    job_manager.start()
+    global job_manager
+    try:
+        job_manager.start()
+    except Exception as exc:
+        if not isinstance(job_manager, SupabaseExperimentManager):
+            raise
+        # A bad URL/key or temporarily unavailable Supabase must not take the
+        # entire API offline. Use the documented local SQLite fallback instead.
+        logging.getLogger("agix").warning(
+            "Supabase job storage unavailable; falling back to local SQLite (%s)",
+            type(exc).__name__,
+        )
+        job_manager = _sqlite_job_manager()
+        job_manager.start()
 
 
 @app.on_event("shutdown")
