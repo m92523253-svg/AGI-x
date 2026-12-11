@@ -56,8 +56,12 @@ Tests use deterministic fixtures and mocked HTTP responses; no live account or
 financial transaction is involved.
 
 ```bash
-python -m pip install pytest fastapi pydantic
-python -m pytest -q test_experiment_002.py
+python -m pip install pytest fastapi pydantic httpx
+mkdir -p /tmp/agix-re002-tests
+cp agix_experiment_002.py test_experiment_002.py app.py /tmp/agix-re002-tests/
+cd /tmp/agix-re002-tests
+python -m pytest -q
+cd -
 python -m py_compile agix_experiment_002.py app.py smoke_experiment_002_sources.py
 python smoke_experiment_002_sources.py
 ```
