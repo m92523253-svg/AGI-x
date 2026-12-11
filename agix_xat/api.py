@@ -86,7 +86,6 @@ def configure_adapter_from_environment() -> bool:
         return False
 
 
-@router.get("/runtime")
 def get_adapter():
     """Return the configured adapter for CLI and service composition."""
     return _adapter
@@ -106,7 +105,7 @@ def get_runtime_status():
 
 @router.get("/tasks")
 def get_tasks():
-    return {"benchmark_id": "AGI-XAT", "version": "0.1.0", "tasks": list_tasks()}
+    return {"benchmark_id": "AGI-XAT", "version": "0.2.0", "tasks": list_tasks()}
 
 
 @router.post("/runs", status_code=201)
