@@ -53,6 +53,7 @@ class XATAsyncTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(persisted)
         report = build_report(persisted)
         self.assertEqual(report.task_attempts, 10)
+        self.assertEqual(report.resource_usage["tool_calls"], 0)
         self.assertEqual(sum(d.attempted for d in report.domain_reports), 10)
         self.assertEqual(sum(d.coverage_status == "not_assessed" for d in report.domain_reports), 0)
 
