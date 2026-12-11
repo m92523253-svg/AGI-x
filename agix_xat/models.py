@@ -66,6 +66,9 @@ class AgentRequest(BaseModel):
     prompt: str
     seed: int
     mode: str = "baseline"
+    session_id: str = ""
+    turn_index: int = 0
+    history: list[dict[str, str]] = Field(default_factory=list)
 
 
 class AgentResponse(BaseModel):
