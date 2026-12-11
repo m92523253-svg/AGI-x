@@ -75,6 +75,10 @@ class XATJobManager:
 
             job_id = job["job_id"]
             try:
+                existing = self.store.get(job_id)
+                if existing is not None:
+                    self.store.complete_job(job_id, existing.run_id)
+                    continue
                 adapter = self.adapter_getter()
                 if adapter is None:
                     raise RuntimeError("AGI-XAT runtime adapter is not configured")
@@ -85,11 +89,16 @@ class XATJobManager:
                     mode=request.mode,
                     budget=request.budget,
                     selected_task_ids=request.task_ids,
+                    run_id=job_id,
                 )
                 self.store.complete_job(job_id, record.run_id)
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
+                existing = self.store.get(job_id)
+                if existing is not None:
+                    self.store.complete_job(job_id, existing.run_id)
+                    continue
                 message = f"{type(exc).__name__}: job execution failed; inspect service-side diagnostics"
                 logger.error("AGI-XAT job %s failed (%s)", job_id, type(exc).__name__)
                 self.store.fail_job(job_id, message)
