@@ -29,6 +29,8 @@ class XATRunner:
                   budget: Budget | None = None,
                   selected_task_ids: list[str] | None = None) -> RunRecord:
         budget = budget or Budget()
+        if mode != "baseline":
+            raise ValueError("Only baseline mode is implemented in AGI-XAT 0.1.0")
         ids = selected_task_ids or task_ids()
         unknown = sorted(set(ids) - set(task_ids()))
         if unknown:
