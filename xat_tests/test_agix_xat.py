@@ -113,7 +113,7 @@ class XATApiTests(unittest.TestCase):
         import re
 
         task = build_task("XAT-02-FEEDBACK-001", 5)
-        x = int(re.search(r"input (\\d+)", task.steps[1]).group(1))
+        x = int(re.search(r"input (\d+)", task.steps[1]).group(1))
         expected = str(4 * x + 2)
 
         class LearningAdapter:
