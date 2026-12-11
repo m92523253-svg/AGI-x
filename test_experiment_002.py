@@ -152,3 +152,84 @@ def test_cboe_vix_parser_accepts_iso_dates_and_rejects_bad_ohlc():
     invalid = "DATE,OPEN,HIGH,LOW,CLOSE\n12/10/2026,21,22,23,21\n"
     with pytest.raises(DataSourceError, match="OHLC low"):
         parse_cboe_vix_csv(invalid, date(2026, 12, 10), date(2026, 12, 10))
+
+
+import agix_experiment_002 as re002
+import app as api
+from fastapi.testclient import TestClient
+
+api_client = TestClient(api.app)
+
+
+def test_api_status_advertises_live_and_experimental_sources():
+    response = api_client.get("/api/status")
+    assert response.status_code == 200
+    body = response.json()
+    assert "FINRA_REG_SHO_DAILY" in body["experiment_002_sources"]
+    assert "CBOE_VIX_DAILY" in body["experiment_002_sources"]
+    assert "SEC_MIDAS_INDIVIDUAL_SECURITY" in body["experimental_sources"]
+
+
+def test_experiment_001_api_is_preserved():
+    response = api_client.post("/api/research/experiment-001")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["experiment_id"] == "AGIX-RE-001"
+    assert body["total_tests"] == 100
+    assert body["passed_tests"] == 100
+    assert body["failed_tests"] == 0
+
+
+def test_experiment_002_api_routes_to_research_runner(monkeypatch):
+    def fake_run(start_date, end_date):
+        return {
+            "experiment_id": "AGIX-RE-002",
+            "start": start_date.isoformat(),
+            "end": end_date.isoformat(),
+        }
+
+    monkeypatch.setattr(api, "run_experiment", fake_run)
+    response = api_client.post(
+        "/api/research/experiment-002",
+        json={"start_date": "2026-12-01", "end_date": "2026-12-10"},
+    )
+    assert response.status_code == 200
+    assert response.json()["experiment_id"] == "AGIX-RE-002"
+    assert response.json()["start"] == "2026-12-01"
+
+
+def test_sec_midas_api_routes_to_experimental_adapter(monkeypatch):
+    def fake_sec(year, quarter, symbols):
+        return {"year": year, "quarter": quarter, "symbols": symbols}
+
+    monkeypatch.setattr(api, "fetch_sec_market_structure_quarter", fake_sec)
+    response = api_client.post(
+        "/api/research/experiment-002/sec-market-structure",
+        json={"year": 2026, "quarter": 3, "symbols": ["AAPL", "MSFT"]},
+    )
+    assert response.status_code == 200
+    assert response.json()["symbols"] == ["AAPL", "MSFT"]
+
+
+def test_experiment_002_combines_finra_and_cboe_results(monkeypatch):
+    today = date.today()
+    sample_row = {
+        "date": today.isoformat(), "symbol": "AAPL",
+        "short_volume": 60.0, "short_exempt_volume": 2.0,
+        "total_volume": 100.0, "market": "Q",
+    }
+    monkeypatch.setattr(
+        re002, "fetch_finra_day",
+        lambda day: ([sample_row], "https://example.invalid/finra.txt", "a" * 64),
+    )
+    monkeypatch.setattr(
+        re002, "fetch_cboe_vix",
+        lambda start, end: {
+            "source": "Cboe VIX", "status": "retrieved",
+            "row_count": 1, "rows": [{"date": today.isoformat(), "close": 20.0}],
+        },
+    )
+    result = re002.run_experiment(today, today)
+    assert result["status"] == "completed"
+    assert result["finra_row_count"] == 1
+    assert result["volatility_context"]["row_count"] == 1
