@@ -11,6 +11,7 @@ class OllamaFoundationModel:
     """Minimal FoundationModel-compatible client using Ollama's /api/generate."""
 
     provider = "ollama"
+    supports_json_schema = True
 
     def __init__(
         self,
@@ -38,7 +39,7 @@ class OllamaFoundationModel:
             "prompt": prompt,
             "system": system,
             "stream": False,
-            "format": "json",
+            "format": kwargs.pop("format", "json"),
             "options": {
                 "temperature": temperature,
                 "num_predict": max(1, min(int(max_tokens), 8192)),
