@@ -92,16 +92,19 @@ class XATStore:
     def enqueue_job(self, job_id: str, request: XATRunRequest, max_pending: int = 20) -> None:
         now = _now()
         with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
             pending = db.execute(
                 "SELECT COUNT(*) AS n FROM xat_jobs WHERE status IN ('queued','running')"
             ).fetchone()["n"]
             if pending >= max_pending:
+                db.execute("ROLLBACK")
                 raise OverflowError("AGI-XAT job queue is full")
             db.execute(
                 "INSERT INTO xat_jobs(job_id,status,created_at,updated_at,request_json) "
                 "VALUES(?,?,?,?,?)",
                 (job_id, "queued", now, now, request.model_dump_json()),
             )
+            db.execute("COMMIT")
 
     def claim_next_job(self, max_attempts: int = 2) -> dict[str, Any] | None:
         now = _now()
