@@ -82,6 +82,9 @@ jobs:
           mkdir -p xat-pilot-data
           python -m agix_xat.cli \
             --seed "${{ inputs.seed || '11' }}" \
+            --task-id XAT-01-ARITH-001 \\
+            --task-id XAT-04-CIPHER-001 \\
+            --task-id XAT-08-PLAN-001 \\
             --wall-time 180 --model-calls 4 --tool-calls 8 --tokens 4096 \
             | tee xat-pilot-data/live-pilot-report.json
       - name: Upload reproducible pilot evidence
