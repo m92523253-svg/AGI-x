@@ -5,14 +5,14 @@ on:
     branches: [feature/task-003-agix-awakening-test]
     paths:
       - "agix_xat/**"
-      - "test_agix_xat.py"
+      - "xat_tests/**"
       - "app.py"
       - "pyproject.toml"
       - ".github/workflows/task-003-agix-xat.yml"
   pull_request:
     paths:
       - "agix_xat/**"
-      - "test_agix_xat.py"
+      - "xat_tests/**"
       - "app.py"
       - "pyproject.toml"
 
@@ -31,4 +31,4 @@ jobs:
       - name: Compile AGI-XAT
         run: python -m compileall -q agix_xat
       - name: Run AGI-XAT tests
-        run: python -m pytest -q --import-mode=importlib test_agix_xat.py
+        run: python -m unittest discover -s xat_tests -v
