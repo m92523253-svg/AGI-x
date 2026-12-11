@@ -1,0 +1,92 @@
+import asyncio
+import tempfile
+import unittest
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from agix_xat.adapter import ExecutionContext
+from agix_xat.api import configure_adapter
+from agix_xat.models import AgentResponse, Budget, OutcomeStatus, RunStatus
+from agix_xat.report import build_report
+from agix_xat.runner import XATRunner
+from agix_xat.storage import XATStore
+from agix_xat.tasks import build_task, task_ids
+
+
+class FixedAdapter:
+    adapter_id = "test-fixed-adapter"
+
+    async def execute(self, request, context: ExecutionContext):
+        return AgentResponse(output="0", confidence=0.4)
+
+
+class SlowAdapter:
+    adapter_id = "test-slow-adapter"
+
+    async def execute(self, request, context: ExecutionContext):
+        await asyncio.sleep(0.05)
+        return AgentResponse(output="0")
+
+
+class XATAsyncTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp_dir.cleanup)
+
+    async def test_task_generation_is_reproducible_and_parameterized(self):
+        first = build_task(task_ids()[0], 123)
+        repeated = build_task(task_ids()[0], 123)
+        changed = build_task(task_ids()[0], 124)
+        self.assertEqual(first.instance_hash, repeated.instance_hash)
+        self.assertEqual(first.prompt, repeated.prompt)
+        self.assertNotEqual(first.instance_hash, changed.instance_hash)
+
+    async def test_runner_persists_completed_run_and_report(self):
+        store = XATStore(str(Path(self.temp_dir.name) / "xat.sqlite3"))
+        runner = XATRunner(FixedAdapter(), store=store, max_concurrency=99)
+        record = await runner.run(seeds=[5], selected_task_ids=task_ids())
+        self.assertEqual(record.status, RunStatus.COMPLETED)
+        self.assertEqual(len(record.attempts), 3)
+        self.assertTrue(all(a.status == OutcomeStatus.FAILURE for a in record.attempts))
+        persisted = store.get(record.run_id)
+        self.assertIsNotNone(persisted)
+        report = build_report(persisted)
+        self.assertEqual(report.task_attempts, 3)
+        self.assertEqual(sum(d.attempted for d in report.domain_reports), 3)
+        self.assertEqual(sum(d.coverage_status == "not_assessed" for d in report.domain_reports), 7)
+
+    async def test_runner_marks_timeout_as_failure(self):
+        store = XATStore(str(Path(self.temp_dir.name) / "timeout.sqlite3"))
+        runner = XATRunner(SlowAdapter(), store=store)
+        record = await runner.run(
+            seeds=[1], selected_task_ids=[task_ids()[0]],
+            budget=Budget(wall_time_seconds=0.001),
+        )
+        self.assertEqual(record.status, RunStatus.COMPLETED)
+        self.assertEqual(record.attempts[0].status, OutcomeStatus.FAILURE)
+        self.assertEqual(record.attempts[0].failure_reason, "wall_time_budget_exceeded")
+
+    async def test_runner_rejects_unknown_task_and_excessive_attempts(self):
+        runner = XATRunner(FixedAdapter())
+        with self.assertRaisesRegex(ValueError, "Unknown task IDs"):
+            await runner.run(selected_task_ids=["XAT-DOES-NOT-EXIST"])
+        with self.assertRaisesRegex(ValueError, "exceeds 100"):
+            await runner.run(seeds=list(range(1, 21)))
+
+
+class XATApiTests(unittest.TestCase):
+    def test_api_exposes_catalog_but_does_not_claim_runtime_is_connected(self):
+        from app import app
+        configure_adapter(None)
+        with TestClient(app) as client:
+            catalog = client.get("/api/xat/tasks")
+            self.assertEqual(catalog.status_code, 200)
+            self.assertEqual(catalog.json()["benchmark_id"], "AGI-XAT")
+            response = client.post("/api/xat/runs", json={"seeds": [1]})
+            self.assertEqual(response.status_code, 503)
+            self.assertIn("No AGI-XAT runtime adapter", response.json()["detail"])
+
+
+if __name__ == "__main__":
+    unittest.main()
