@@ -56,7 +56,7 @@ def test_running_job_is_requeued_after_restart(tmp_path):
             "UPDATE experiment_jobs SET status='running', started_at='crashed' "
             "WHERE job_id=?", (job["job_id"],)
         )
-    manager.initialize()
+    manager.initialize(recover_running=True)
     recovered = manager.get(job["job_id"])
     assert recovered["status"] == "queued"
     assert recovered["started_at"] is None
