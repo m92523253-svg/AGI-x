@@ -28,7 +28,7 @@ available for compatibility.
 - At most 20 queued + running jobs by default;
   `AGIX_JOB_MAX_OUTSTANDING` can be set from 1 to 100.
 - A full queue returns HTTP 429 rather than silently dropping work.
-- When `SUPABASE_URL` and `SUPABASE_SECRET_KEY` are configured, job records and results use Supabase PostgreSQL. Workers claim jobs through a Postgres `FOR UPDATE SKIP LOCKED` function.
+- When `SUPABASE_URL` and `SUPABASE_SECRET_KEY` are configured, job records and results use Supabase PostgreSQL. Workers claim jobs through a Postgres `FOR UPDATE SKIP LOCKED` function. A transaction-scoped advisory lock makes queue-capacity checking and job insertion atomic.
 - A process restart requeues jobs left in `running`; execution is therefore
   at-least-once, not exactly-once. Completed result rows are retained.
 
@@ -44,7 +44,7 @@ on the backend service:
 Never put the secret key in Git, browser code, public docs, or chat. Set it
 only as a protected Render environment variable. The Supabase table has RLS
 enabled, and `anon`/`authenticated` privileges are revoked; only the server
-secret key's service role can access it. The SQL schema and atomic claim
+secret key's service role can access it. The SQL schema, atomic queue-submit function, and atomic claim
 function are in `supabase/migrations/20261211000000_agix_experiment_jobs.sql`.
 
 If the two Supabase variables are absent, the backend falls back to local
