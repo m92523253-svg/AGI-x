@@ -6,7 +6,7 @@ on:
       model:
         description: Ollama model to evaluate
         required: true
-        default: qwen2.5:1.5b
+        default: qwen2.5:3b
         type: string
       seed:
         description: Deterministic task seed
@@ -69,12 +69,12 @@ jobs:
           curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
       - name: Pull the selected local model
         env:
-          XAT_MODEL: ${{ inputs.model || 'qwen2.5:1.5b' }}
+          XAT_MODEL: ${{ inputs.model || 'qwen2.5:3b' }}
         run: ollama pull "$XAT_MODEL"
       - name: Execute AGI-XAT through the real AGI-X runtime
         env:
           AGIX_XAT_MODEL_PROVIDER: ollama
-          AGIX_XAT_MODEL: ${{ inputs.model || 'qwen2.5:1.5b' }}
+          AGIX_XAT_MODEL: ${{ inputs.model || 'qwen2.5:3b' }}
           OLLAMA_BASE_URL: http://127.0.0.1:11434
           AGIX_XAT_DB_PATH: ./xat-pilot-data/agix_xat.sqlite3
           AGIX_XAT_MODEL_TIMEOUT: "180"
