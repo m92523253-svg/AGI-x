@@ -306,6 +306,7 @@ class AGIXRuntimeAdapter:
             description=f"AGI-XAT {request.task_id} v{request.task_version}",
             resource_budget=resource_budget,
             permissions=[],
+            success_conditions=["all nodes complete"],
             current_state={"xat_task_id": request.task_id, "xat_seed": request.seed},
         )
         session_id = request.session_id or request.task_id
