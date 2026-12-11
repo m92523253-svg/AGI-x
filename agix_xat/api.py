@@ -1,14 +1,14 @@
-"""FastAPI routes for AGI-XAT. No adapter is enabled by default."""
+"""FastAPI routes for AGI-XAT with a durable asynchronous job interface."""
 from __future__ import annotations
 
-import os
 import logging
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+import os
 
-from .models import Budget
+from fastapi import APIRouter, HTTPException
+
+from .jobs import XATJobManager
+from .models import XATRunRequest
 from .report import build_report
-from .runner import XATRunner
 from .storage import XATStore
 from .tasks import list_tasks
 
@@ -18,13 +18,7 @@ _store = XATStore(os.getenv("AGIX_XAT_DB_PATH", "./data/agix_xat.sqlite3"))
 _adapter = None
 _configuration_status = "not_configured"
 _logger = logging.getLogger("agix_xat")
-
-
-class RunRequest(BaseModel):
-    seeds: list[int] = Field(default_factory=lambda: [11], min_length=1, max_length=20)
-    mode: str = Field(default="baseline", pattern="^baseline$")
-    task_ids: list[str] | None = Field(default=None, min_length=1, max_length=100)
-    budget: Budget = Field(default_factory=Budget)
+_job_manager = XATJobManager(_store, lambda: _adapter, max_pending=20, max_attempts=2)
 
 
 def configure_adapter(adapter) -> None:
@@ -82,7 +76,10 @@ def configure_adapter_from_environment() -> bool:
     except Exception as exc:
         _adapter = None
         _configuration_status = "configuration_error"
-        _logger.error("AGI-XAT runtime configuration failed (%s); details are intentionally not logged", type(exc).__name__)
+        _logger.error(
+            "AGI-XAT runtime configuration failed (%s); details are intentionally not logged",
+            type(exc).__name__,
+        )
         return False
 
 
@@ -91,14 +88,24 @@ def get_adapter():
     return _adapter
 
 
+async def start_job_worker() -> None:
+    await _job_manager.start()
+
+
+async def stop_job_worker() -> None:
+    await _job_manager.stop()
+
+
 @router.get("/runtime")
 def get_runtime_status():
     return {
         "benchmark_id": "AGI-XAT",
+        "version": "0.2.0",
         "runtime_status": _configuration_status,
         "adapter_configured": _adapter is not None,
         "adapter_id": getattr(_adapter, "adapter_id", None),
         "live_evaluation_enabled": _adapter is not None,
+        "execution": "durable_sqlite_job_queue",
         "deployment": "independent",
     }
 
@@ -108,22 +115,56 @@ def get_tasks():
     return {"benchmark_id": "AGI-XAT", "version": "0.2.0", "tasks": list_tasks()}
 
 
-@router.post("/runs", status_code=201)
-async def create_run(request: RunRequest):
+@router.post("/runs", status_code=202)
+async def create_run(request: XATRunRequest):
     if _adapter is None:
         raise HTTPException(
             status_code=503,
             detail="No AGI-XAT runtime adapter is configured; no capability test has been run.",
         )
     try:
-        runner = XATRunner(_adapter, store=_store)
-        record = await runner.run(
-            seeds=request.seeds, mode=request.mode,
-            budget=request.budget, selected_task_ids=request.task_ids,
-        )
-        return record.model_dump(mode="json")
+        job_id = await _job_manager.submit(request)
+        return {
+            "job_id": job_id,
+            "status": "queued",
+            "status_url": f"/api/xat/jobs/{job_id}",
+            "result_url": f"/api/xat/jobs/{job_id}/result",
+        }
+    except OverflowError as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/jobs")
+def list_jobs(limit: int = 50):
+    _store.initialize()
+    return {"jobs": _job_manager.list(limit=limit)}
+
+
+@router.get("/jobs/{job_id}")
+def get_job(job_id: str):
+    job = _job_manager.get(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="AGI-XAT job not found")
+    return job
+
+
+@router.get("/jobs/{job_id}/result")
+def get_job_result(job_id: str):
+    job = _job_manager.get(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="AGI-XAT job not found")
+    if job["status"] != "completed" or not job.get("run_id"):
+        return {"job": job, "run": None, "report": None}
+    record = _store.get(job["run_id"])
+    if record is None:
+        raise HTTPException(status_code=500, detail="Completed AGI-XAT job has no persisted run record")
+    return {
+        "job": job,
+        "run": record.model_dump(mode="json"),
+        "report": build_report(record).model_dump(mode="json"),
+    }
 
 
 @router.get("/runs")
