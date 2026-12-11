@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import socket
 import sys
 import time
 import urllib.error
@@ -21,13 +22,18 @@ def request(path: str, method: str = "GET", payload: dict | None = None) -> dict
         method=method,
         headers={"Content-Type": "application/json"},
     )
-    try:
-        with urllib.request.urlopen(req, timeout=30) as response:
-            body = response.read().decode()
-            return json.loads(body) if body else {}
-    except urllib.error.HTTPError as exc:
-        detail = exc.read().decode(errors="replace")
-        raise RuntimeError(f"{method} {path} returned HTTP {exc.code}: {detail}") from exc
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as response:
+                body = response.read().decode()
+                return json.loads(body) if body else {}
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode(errors="replace")
+            raise RuntimeError(f"{method} {path} returned HTTP {exc.code}: {detail}") from exc
+        except (TimeoutError, socket.timeout, urllib.error.URLError) as exc:
+            if attempt == 2:
+                raise RuntimeError(f"{method} {path} failed after 3 network attempts: {exc}") from exc
+            time.sleep(2 * (attempt + 1))
 
 
 def main() -> int:
