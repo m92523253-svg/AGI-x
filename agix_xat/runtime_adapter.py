@@ -220,7 +220,7 @@ class AGIXRuntimeAdapter:
             tool_calls=max(0, int(remaining_tools)),
             searches=0,
             memory_reads=max(0, int(remaining_memory_reads)),
-            cpu_seconds=max(1.0, float(context.budget.cpu_seconds)),
+            cpu_seconds=300.0,
             wall_seconds=max(1, int(remaining_wall)),
         )
         task = Task(
