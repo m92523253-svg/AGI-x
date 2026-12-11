@@ -311,6 +311,78 @@ def fetch_sec_market_structure_quarter(
     }
 
 
+CBOE_VIX_URL = "https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv"
+
+
+def parse_cboe_vix_csv(raw: str, start_date: date, end_date: date) -> list[dict[str, Any]]:
+    """Parse official Cboe daily VIX history and select the requested date window."""
+    reader = csv.DictReader(io.StringIO(raw.lstrip("\\ufeff")))
+    if not reader.fieldnames:
+        raise DataSourceError("Cboe VIX CSV has no header")
+    fields = {_normalise_header(name): name for name in reader.fieldnames}
+    required = ("date", "open", "high", "low", "close")
+    missing = [field for field in required if field not in fields]
+    if missing:
+        raise DataSourceError(f"Cboe VIX CSV missing columns: {missing}")
+
+    rows = []
+    for row in reader:
+        raw_day = (row.get(fields["date"]) or "").strip()
+        if not raw_day:
+            continue
+        try:
+            parsed_day = date.fromisoformat(raw_day[:10]) if "-" in raw_day else date.fromisoformat(
+                __import__("datetime").datetime.strptime(raw_day, "%m/%d/%Y").date().isoformat()
+            )
+        except ValueError as exc:
+            raise DataSourceError(f"Invalid Cboe VIX date: {raw_day!r}") from exc
+        if parsed_day < start_date or parsed_day > end_date:
+            continue
+        values = {
+            field: _number(row.get(fields[field]) or "", field, "VIX")
+            for field in ("open", "high", "low", "close")
+        }
+        if values["low"] > min(values["open"], values["close"], values["high"]):
+            raise DataSourceError(f"Invalid VIX OHLC low bound on {parsed_day}")
+        if values["high"] < max(values["open"], values["close"], values["low"]):
+            raise DataSourceError(f"Invalid VIX OHLC high bound on {parsed_day}")
+        rows.append({"date": parsed_day.isoformat(), **values})
+    rows.sort(key=lambda item: item["date"])
+    return rows
+
+
+def fetch_cboe_vix(start_date: date, end_date: date, timeout: int = 25) -> dict[str, Any]:
+    """Fetch Cboe's public VIX daily history and return selected observations with provenance."""
+    request = urllib.request.Request(
+        CBOE_VIX_URL, headers={"User-Agent": USER_AGENT, "Accept-Encoding": "identity"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            payload = response.read(5 * 1024 * 1024 + 1)
+    except Exception as exc:
+        raise DataSourceError(f"Could not retrieve Cboe VIX history: {exc}") from exc
+    if len(payload) > 5 * 1024 * 1024:
+        raise DataSourceError("Cboe VIX history exceeded the 5 MiB download limit")
+    digest = hashlib.sha256(payload).hexdigest()
+    try:
+        raw = payload.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise DataSourceError("Cboe VIX CSV was not UTF-8") from exc
+    rows = parse_cboe_vix_csv(raw, start_date, end_date)
+    return {
+        "source": "Cboe VIX Index Historical Daily Prices",
+        "url": CBOE_VIX_URL,
+        "sha256": digest,
+        "status": "retrieved" if rows else "no_observations_in_range",
+        "row_count": len(rows),
+        "rows": rows,
+        "interpretation": (
+            "VIX is an options-implied measure of expected 30-day S&P 500 volatility; "
+            "it is contextual risk-regime information, not a direct measure of equity liquidity."
+        ),
+    }
+
+
 def run_experiment(start_date: date, end_date: date) -> dict[str, Any]:
     if end_date < start_date:
         raise ValueError("end_date must be on or after start_date")
@@ -341,34 +413,50 @@ def run_experiment(start_date: date, end_date: date) -> dict[str, Any]:
                 })
         current += timedelta(days=1)
 
+    try:
+        vix_context = fetch_cboe_vix(start_date, end_date)
+    except DataSourceError as exc:
+        vix_context = {
+            "source": "Cboe VIX Index Historical Daily Prices",
+            "url": CBOE_VIX_URL,
+            "status": "unavailable",
+            "error": str(exc),
+            "rows": [],
+        }
+
     analysis = analyze_rows(all_rows)
     retrieved = [x for x in sources if x["status"] == "retrieved"]
     return {
         "experiment_id": "AGIX-RE-002",
-        "title": "U.S. Equity Market Structure: FINRA Reg SHO Short-Volume Observability",
+        "title": "U.S. Equity Market Structure: FINRA Short-Volume and Volatility Context",
         "status": "completed" if all_rows else "insufficient_data",
         "research_question": (
             "How do FINRA-reported daily short-sale volume ratios vary across securities "
-            "and dates, and which observations merit independent follow-up?"
+            "and dates, and how do observations align with broad market volatility regimes?"
         ),
-        "data_source": "FINRA Consolidated NMS short-sale volume daily files (CNMS)",
+        "data_sources": [
+            "FINRA Consolidated NMS short-sale volume daily files (CNMS)",
+            "Cboe VIX Index historical daily prices",
+        ],
         "date_range": {"start": start_date.isoformat(), "end": end_date.isoformat()},
-        "retrieved_days": len(retrieved),
-        "unavailable_days": unavailable,
-        "row_count": len(all_rows),
-        "source_manifest": sources,
+        "retrieved_finra_days": len(retrieved),
+        "unavailable_finra_days": unavailable,
+        "finra_row_count": len(all_rows),
+        "finra_source_manifest": sources,
         "analysis": analysis,
+        "volatility_context": vix_context,
         "evidence_level": "DESCRIPTIVE_PUBLIC_DATA",
         "limitations": [
             "FINRA daily short-sale volume is not short interest or net short positioning.",
             "FINRA files do not include all non-publicly disseminated trades and are not consolidated with exchange short-sale data.",
+            "VIX measures expected S&P 500 volatility, not liquidity, and is not a direct control for security-level trading conditions.",
             "Short-volume ratios alone do not establish abusive trading, manipulation, or a structural vulnerability.",
             "No causal inference is made; follow-up requires independent datasets and adversarial review.",
-            "Unavailable files may reflect holidays, publication timing, or source access behavior.",
+            "Unavailable FINRA files may reflect holidays, publication timing, or source access behavior.",
         ],
         "reproducibility": {
             "parser": "AGI-X experiment_002.parse_finra_file",
             "aggregation": "symbol x trade_date",
-            "source_hashes": "SHA-256 recorded per retrieved daily source file",
+            "source_hashes": "SHA-256 recorded per retrieved FINRA daily file and Cboe VIX history file",
         },
     }
