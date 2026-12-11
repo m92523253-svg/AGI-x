@@ -231,7 +231,7 @@ class AGIXRuntimeAdapter:
             items = await memory.retrieve(key, limit=3, task_id=session_id, tags=[key])
             return items[0].content if items else ""
 
-        def caesar_decode(text: str, shift: int):
+        async def caesar_decode(text: str, shift: int):
             shift = shift % 26
             return "".join(chr((ord(char) - 65 - shift) % 26 + 65) for char in text)
 
