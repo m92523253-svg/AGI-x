@@ -2,6 +2,11 @@ name: AGI-XAT — inspect pinned AGI-X runtime archive
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [deployment/rsi-backend]
+    paths:
+      - ".github/workflows/xat-runtime-discovery.yml"
+      - "AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip"
   push:
     branches: [feature/task-003-agix-awakening-test]
     paths:
