@@ -108,6 +108,7 @@ class XATApiJobTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as directory:
             api._store.db_path = str(Path(directory) / "api-jobs.sqlite3")
+            api._store.initialize()
             with TestClient(app) as client:
                 configure_adapter(CorrectArithmeticAdapter())
                 response = client.post(
