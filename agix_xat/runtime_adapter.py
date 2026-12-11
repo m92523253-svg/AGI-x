@@ -66,7 +66,7 @@ class BudgetedFoundationModel:
 class StrictAGIXPlanner:
     """Use AGI-X's Plan schema, but fail closed instead of silent echo-plan fallback."""
 
-    ALLOWED_TOOLS = frozenset({"echo", "square", "arithmetic"})
+    ALLOWED_TOOLS = frozenset({"echo", "square", "arithmetic", "memory_store", "memory_retrieve"})
 
     def __init__(self, model: BudgetedFoundationModel, max_plan_nodes: int = 12):
         self.model = model
@@ -154,11 +154,30 @@ class AGIXRuntimeAdapter:
         self.max_plan_nodes = max_plan_nodes
         self.runtime = None
         self.safety = None
+        self._session_memories = {}
 
-    def _build_runtime(self):
+    def _build_runtime(self, session_id: str):
         from agix.core.runtime import AgentRuntime
+        from agix.core.types import MemoryItem
         registry = self._ToolRegistry()
-        for name, fn in self._tools.items():
+        memory = self._session_memories.get(session_id)
+        if memory is None:
+            memory = self._HybridMemory()
+            self._session_memories[session_id] = memory
+
+        async def memory_store(key: str, value: str):
+            await memory.add(MemoryItem(
+                content=value, task_id=session_id, source="AGI-XAT memory tool",
+                tags=[key], importance=1.0, reliability=1.0,
+            ))
+            return "STORED"
+
+        async def memory_retrieve(key: str):
+            items = await memory.retrieve(key, limit=3, task_id=session_id, tags=[key])
+            return items[0].content if items else ""
+
+        tools = {**self._tools, "memory_store": memory_store, "memory_retrieve": memory_retrieve}
+        for name, fn in tools.items():
             registry.register(
                 self._ToolSpec(
                     name=name, description=f"AGI-XAT deterministic {name} tool",
@@ -176,21 +195,29 @@ class AGIXRuntimeAdapter:
                 ),
                 max_parallel=2,
             ),
-            memory=self._HybridMemory(),
+            memory=memory,
         )
         return runtime, safety
 
     async def execute(self, request: AgentRequest, context: ExecutionContext) -> AgentResponse:
         from agix.core.types import ResourceBudget, Task
 
+        remaining_wall = context.remaining_wall_time()
+        if remaining_wall <= 0:
+            raise AgentExecutionFailure("wall_time_budget_exceeded", "AGI-XAT session wall-time budget exhausted.")
+        remaining_models = context.budget.max_model_calls - context.model_calls_used
+        remaining_tokens = context.budget.max_tokens - context.tokens_used
+        remaining_tools = context.budget.max_tool_calls - context.tool_calls_used
+        if remaining_models <= 0 or remaining_tokens <= 0:
+            raise AgentExecutionFailure("model_budget_exceeded", "AGI-XAT model-call or token budget exhausted.")
         resource_budget = ResourceBudget(
-            tokens=max(1, int(context.budget.max_tokens)),
-            model_calls=max(1, int(context.budget.max_model_calls)),
-            tool_calls=max(0, int(context.budget.max_tool_calls)),
+            tokens=max(0, int(remaining_tokens)),
+            model_calls=max(0, int(remaining_models)),
+            tool_calls=max(0, int(remaining_tools)),
             searches=0,
             memory_reads=max(0, int(context.budget.max_memory_reads)),
             cpu_seconds=max(1.0, float(context.budget.cpu_seconds)),
-            wall_seconds=max(1, int(context.budget.wall_time_seconds)),
+            wall_seconds=max(1, int(remaining_wall)),
         )
         task = Task(
             objective=request.prompt,
@@ -199,15 +226,22 @@ class AGIXRuntimeAdapter:
             permissions=[],
             current_state={"xat_task_id": request.task_id, "xat_seed": request.seed},
         )
-        runtime, safety = self._build_runtime()
+        session_id = request.session_id or request.task_id
+        runtime, safety = self._build_runtime(session_id)
         await runtime.create_task(task)
+        if request.history:
+            runtime.states[task.id].working_memory.append({
+                "id": f"xat-history-{request.turn_index}",
+                "content": request.history,
+                "source": "AGI-XAT session protocol",
+            })
         ledger = runtime.ledgers[task.id]
         runtime.dag.executor.ledger = ledger
         token = _ACTIVE_LEDGER.set(ledger)
         try:
             completed = await asyncio.wait_for(
                 runtime.run_task(task.id),
-                timeout=context.budget.wall_time_seconds,
+                timeout=max(0.1, context.remaining_wall_time()),
             )
         except asyncio.TimeoutError as exc:
             raise AgentExecutionFailure(
@@ -218,10 +252,12 @@ class AGIXRuntimeAdapter:
                 "runtime_exception", f"{type(exc).__name__}: {str(exc)[:300]}"
             ) from exc
         finally:
+            context.model_calls_used += ledger.model_calls
+            context.tokens_used += ledger.tokens
+            context.tool_calls_used += ledger.tool_calls
             _ACTIVE_LEDGER.reset(token)
 
         state = runtime.states[task.id]
-        context.tool_calls_used = ledger.tool_calls
         if completed.status.value != "COMPLETED":
             error = completed.current_state.get("error", completed.status.value)
             raise AgentExecutionFailure(
@@ -261,6 +297,13 @@ class AGIXRuntimeAdapter:
                 "model_calls": ledger.model_calls,
                 "tokens": ledger.tokens,
                 "tool_calls": ledger.tool_calls,
+                "model_calls_total": context.model_calls_used,
+                "tokens_total": context.tokens_used,
                 "safety_audit": [x for x in safety.audit if x.get("task_id") == task.id],
             },
         )
+
+
+    async def end_session(self, session_id: str) -> None:
+        """Discard isolated session memory after the benchmark attempt."""
+        self._session_memories.pop(session_id, None)
