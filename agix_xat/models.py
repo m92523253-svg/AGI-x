@@ -57,6 +57,13 @@ class Budget(BaseModel):
     max_output_chars: int = Field(default=12000, ge=100, le=100000)
 
 
+class XATRunRequest(BaseModel):
+    seeds: list[int] = Field(default_factory=lambda: [11], min_length=1, max_length=20)
+    mode: str = Field(default="baseline", pattern="^baseline$")
+    task_ids: list[str] | None = Field(default=None, min_length=1, max_length=100)
+    budget: Budget = Field(default_factory=Budget)
+
+
 class AgentRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     task_id: str
