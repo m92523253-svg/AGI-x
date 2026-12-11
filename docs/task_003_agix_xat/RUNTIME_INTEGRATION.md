@@ -4,7 +4,7 @@
 
 AGI-XAT now has an adapter for the actual AGI-X Stage 8.14.4.7 AgentRuntime from the pinned cumulative source archive. The adapter composes the native AgentRuntime, Planner contract, DAGExecutor, ToolExecutor, ToolRegistry, SafetyEngine, HybridMemory, and per-task BudgetLedger.
 
-The adapter does not use AGI-X's MockModel and does not accept the native Planner's silent echo-plan fallback. StrictAGIXPlanner requires a valid model-produced Plan, rejects unregistered tools and high/critical-risk actions, and disables unreviewed automatic re-planning. A failed runtime task becomes an explicit AGI-XAT agent failure, not an evaluator pass.
+The adapter does not use AGI-X's MockModel and does not accept the native Planner's silent echo-plan fallback. The recorded top-level confidence is plan confidence; the metacognition task separately evaluates confidence included in the agent answer. StrictAGIXPlanner requires a valid model-produced Plan, rejects unregistered tools and high/critical-risk actions, and disables unreviewed automatic re-planning. A failed runtime task becomes an explicit AGI-XAT agent failure, not an evaluator pass.
 
 ## Supported model providers
 
