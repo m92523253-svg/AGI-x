@@ -11,7 +11,7 @@ import json
 import os
 import sqlite3
 import threading
-import time
+from contextlib import contextmanager
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -55,8 +55,17 @@ class AsyncExperimentManager:
         connection.execute("PRAGMA journal_mode = WAL")
         return connection
 
-    def initialize(self) -> None:
-        with self._connect() as db:
+    @contextmanager
+    def _db(self):
+        db = self._connect()
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
+
+    def initialize(self, recover_running: bool = False) -> None:
+        with self._db() as db:
             db.execute(
                 """
                 CREATE TABLE IF NOT EXISTS experiment_jobs (
@@ -77,19 +86,20 @@ class AsyncExperimentManager:
                 "CREATE INDEX IF NOT EXISTS idx_experiment_jobs_status_created "
                 "ON experiment_jobs(status, created_at)"
             )
-            # A process may have exited while a job was running. Requeue it for
-            # at-least-once recovery; completed results remain untouched.
-            db.execute(
-                "UPDATE experiment_jobs SET status='queued', started_at=NULL, "
-                "updated_at=? WHERE status='running'",
-                (_now(),),
-            )
+            # Recover interrupted work only once at process startup. Never do
+            # this on each submission: that could requeue another live worker's job.
+            if recover_running:
+                db.execute(
+                    "UPDATE experiment_jobs SET status='queued', started_at=NULL, "
+                    "updated_at=? WHERE status='running'",
+                    (_now(),),
+                )
 
     def start(self) -> None:
         with self._start_lock:
             if any(thread.is_alive() for thread in self._threads):
                 return
-            self.initialize()
+            self.initialize(recover_running=True)
             self._stop.clear()
             self._threads = [
                 threading.Thread(
@@ -114,7 +124,7 @@ class AsyncExperimentManager:
         request_json = json.dumps(
             {"start_date": start_date.isoformat(), "end_date": end_date.isoformat()}
         )
-        with self._connect() as db:
+        with self._db() as db:
             db.execute("BEGIN IMMEDIATE")
             outstanding = db.execute(
                 "SELECT COUNT(*) FROM experiment_jobs "
