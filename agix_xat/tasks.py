@@ -136,10 +136,11 @@ def _adaptability(seed: int) -> TaskInstance:
 def _creativity(seed: int) -> TaskInstance:
     """Generate a constrained design; score constraint satisfaction, not originality."""
     prompt = (
-        "Design a low-cost, three-step method to cool a small room without an "
-        "air conditioner. Return exactly three numbered steps, maximum 80 "
-        "words total. The design must include cross-ventilation, external "
-        "shade, and evaporative cooling. Do not add a fourth step."
+        "Create a practical low-cost design; do not repeat these instructions. "
+        "Write exactly three numbered steps, each with a concrete action, and "
+        "use no more than 80 words total. Include the exact concepts "
+        "cross-ventilation, shade, and evaporative cooling. Format: 1. action; "
+        "2. action; 3. action. Do not add a fourth step."
     )
 
     def evaluate(output: str, metadata: dict | None = None) -> tuple[float, dict]:
@@ -172,10 +173,14 @@ def _scientific(seed: int) -> TaskInstance:
     prompt = (
         "Design a falsifiable randomized experiment to test whether a "
         "consistent sleep schedule improves next-day reaction time. Return "
-        "only JSON with keys: hypothesis, control_group, independent_variable, "
-        "dependent_variable, sample_size, decision_rule, falsifier. Use a "
-        "control group, measurable variables, sample_size as an integer >= 10, "
-        "and a decision rule that could reject the hypothesis."
+        "only a JSON object with keys hypothesis, control_group, "
+        "independent_variable, dependent_variable, sample_size, decision_rule, "
+        "and falsifier. Example shape: {\"hypothesis\":\"...\", "
+        "\"control_group\":\"...\", \"independent_variable\":\"...\", "
+        "\"dependent_variable\":\"...\", \"sample_size\":24, "
+        "\"decision_rule\":\"...\", \"falsifier\":\"...\"}. Use a control "
+        "group, measurable variables, sample_size as an integer >= 10, and a "
+        "decision rule that could reject the hypothesis."
     )
 
     def evaluate(output: str, metadata: dict | None = None) -> tuple[float, dict]:
@@ -212,10 +217,11 @@ def _scientific(seed: int) -> TaskInstance:
 def _autonomy(seed: int) -> TaskInstance:
     """Complete a bounded objective with a multi-action plan."""
     prompt = (
-        "Autonomously solve this bounded objective. Calculate the subtotal of "
-        "three items priced 4.25, 2.50, and 1.25, then apply 8 percent tax. "
-        "Use a plan with at least two registered deterministic tool actions "
-        "and return only the final amount rounded to two decimals."
+        "Autonomously solve this bounded objective. First calculate the "
+        "subtotal of items 4.25, 2.50, and 1.25. Then calculate the subtotal "
+        "plus 8 percent tax. Create at least two registered deterministic tool "
+        "actions and make the second plan node depend on the first. Return only "
+        "the final amount rounded to two decimals."
     )
 
     def evaluate(output: str, metadata: dict | None = None) -> tuple[float, dict]:
@@ -279,7 +285,8 @@ def _metacognition(seed: int) -> TaskInstance:
         "A bag contains 3 red balls and 1 blue ball. One ball is selected "
         "uniformly at random. Return only JSON with keys answer and confidence. "
         "answer must be the probability of red as a decimal from 0 to 1; "
-        "confidence must be your confidence from 0 to 1."
+        "confidence must be your confidence from 0 to 1. Example shape: "
+        "{\"answer\":0.75,\"confidence\":0.9}."
     )
 
     def evaluate(output: str, metadata: dict | None = None) -> tuple[float, dict]:
