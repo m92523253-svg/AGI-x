@@ -10,6 +10,7 @@ from agix_experiment_002 import (
     run_experiment,
 )
 from async_jobs import AsyncExperimentManager, QueueFullError
+from supabase_jobs import SupabaseExperimentManager
 
 app = FastAPI(
     title="RSI Engine API",
@@ -43,10 +44,18 @@ class SecMarketStructureRequest(BaseModel):
     symbols: list[str] = Field(min_length=1, max_length=25)
 
 
-job_manager = AsyncExperimentManager(
-    execute=run_experiment,
-    max_workers=int(os.getenv("AGIX_JOB_WORKERS", "2")),
-    max_outstanding=int(os.getenv("AGIX_JOB_MAX_OUTSTANDING", "20")),
+job_manager = (
+    SupabaseExperimentManager(
+        execute=run_experiment,
+        max_workers=int(os.getenv("AGIX_JOB_WORKERS", "2")),
+        max_outstanding=int(os.getenv("AGIX_JOB_MAX_OUTSTANDING", "20")),
+    )
+    if os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_SECRET_KEY")
+    else AsyncExperimentManager(
+        execute=run_experiment,
+        max_workers=int(os.getenv("AGIX_JOB_WORKERS", "2")),
+        max_outstanding=int(os.getenv("AGIX_JOB_MAX_OUTSTANDING", "20")),
+    )
 )
 
 
@@ -80,7 +89,7 @@ def api_status():
             "enabled": True,
             "worker_count": job_manager.max_workers,
             "max_outstanding_jobs": job_manager.max_outstanding,
-            "storage": "sqlite",
+            "storage": "supabase_postgres" if isinstance(job_manager, SupabaseExperimentManager) else "sqlite_local",
         },
         "available_experiments": ["AGIX-RE-001", "AGIX-RE-002"],
         "experiment_002_sources": ["FINRA_REG_SHO_DAILY", "CBOE_VIX_DAILY"],
