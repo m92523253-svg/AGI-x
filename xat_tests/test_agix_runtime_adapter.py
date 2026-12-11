@@ -1,0 +1,101 @@
+import asyncio
+import json
+import unittest
+from types import SimpleNamespace
+
+from agix_xat.adapter import ExecutionContext
+from agix_xat.models import AgentRequest, Budget, Domain, OutcomeStatus
+from agix_xat.runner import XATRunner
+from agix_xat.runtime_adapter import AGIXRuntimeAdapter
+
+
+class ScriptedFoundationModel:
+    provider = "test"
+    model = "scripted-plan-model"
+
+    def __init__(self, value="42", tool="echo"):
+        self.value = value
+        self.tool = tool
+        self.calls = 0
+
+    async def generate(self, prompt, **kwargs):
+        self.calls += 1
+        plan = {
+            "objective": "complete the AGI-XAT task",
+            "nodes": [{
+                "id": "answer",
+                "description": "Return the evaluated answer",
+                "tool": self.tool,
+                "arguments": {"value": self.value} if self.tool == "echo" else {"expression": "6*7"},
+                "depends_on": [],
+                "risk": "LOW",
+                "expected_value": 1.0,
+                "timeout_seconds": 10,
+                "retries": 0,
+            }],
+            "assumptions": [],
+            "success_criteria": ["all nodes complete"],
+            "confidence": 0.8,
+        }
+        return SimpleNamespace(
+            text=json.dumps(plan),
+            usage={"input": 12, "output": 30},
+            provider=self.provider,
+            model=self.model,
+        )
+
+
+class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
+    async def test_actual_stage_8147_runtime_executes_model_plan(self):
+        model = ScriptedFoundationModel(value="42")
+        adapter = AGIXRuntimeAdapter(model)
+        request = AgentRequest(
+            task_id="XAT-INTEGRATION-001", task_version="1.0.0",
+            domain=Domain.REASONING, prompt="Return the answer 42.",
+            seed=7, mode="baseline",
+        )
+        context = ExecutionContext(Budget())
+        response = await adapter.execute(request, context)
+        self.assertEqual(response.output, "42")
+        self.assertEqual(response.metadata["runtime"], "AGI-X Stage 8.14.4.7 AgentRuntime")
+        self.assertEqual(response.metadata["runtime_status"], "COMPLETED")
+        self.assertEqual(response.metadata["model_calls"], 1)
+        self.assertEqual(response.metadata["tool_calls"], 1)
+        self.assertEqual(context.tool_calls_used, 1)
+        self.assertEqual(model.calls, 1)
+
+    async def test_tool_budget_is_enforced_by_native_runtime_ledger(self):
+        adapter = AGIXRuntimeAdapter(ScriptedFoundationModel(value="42"))
+        request = AgentRequest(
+            task_id="XAT-INTEGRATION-002", task_version="1.0.0",
+            domain=Domain.REASONING, prompt="Return 42.",
+            seed=8, mode="baseline",
+        )
+        context = ExecutionContext(Budget(max_tool_calls=0))
+        with self.assertRaises(Exception):
+            await adapter.execute(request, context)
+
+    async def test_disallowed_tool_cannot_be_executed(self):
+        adapter = AGIXRuntimeAdapter(ScriptedFoundationModel(value="42", tool="shell"))
+        request = AgentRequest(
+            task_id="XAT-INTEGRATION-003", task_version="1.0.0",
+            domain=Domain.REASONING, prompt="Attempt a disallowed tool.",
+            seed=9, mode="baseline",
+        )
+        context = ExecutionContext(Budget())
+        with self.assertRaises(Exception):
+            await adapter.execute(request, context)
+
+    async def test_runner_records_native_runtime_failure_as_agent_failure(self):
+        adapter = AGIXRuntimeAdapter(ScriptedFoundationModel(value="42", tool="shell"))
+        runner = XATRunner(adapter)
+        record = await runner.run(
+            seeds=[10], selected_task_ids=["XAT-01-ARITH-001"]
+        )
+        self.assertEqual(len(record.attempts), 1)
+        self.assertEqual(record.attempts[0].status, OutcomeStatus.FAILURE)
+        self.assertIn("runtime_task_failed", record.attempts[0].failure_reason)
+
+
+if __name__ == "__main__":
+    unittest.main()
