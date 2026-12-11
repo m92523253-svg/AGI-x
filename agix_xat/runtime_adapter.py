@@ -146,7 +146,6 @@ class AGIXRuntimeAdapter:
         self.max_plan_nodes = max_plan_nodes
         self.runtime = None
         self.safety = None
-        self._build_runtime()
 
     def _build_runtime(self):
         from agix.core.runtime import AgentRuntime
@@ -159,18 +158,19 @@ class AGIXRuntimeAdapter:
                 ),
                 fn,
             )
-        self.safety = self._SafetyEngine()
-        self.runtime = AgentRuntime(
+        safety = self._SafetyEngine()
+        runtime = AgentRuntime(
             planner=StrictAGIXPlanner(self.model, self.max_plan_nodes),
             dag=self._DAGExecutor(
                 self._ToolExecutor(
-                    registry, self.safety,
+                    registry, safety,
                     self._BudgetLedger(self._types["ResourceBudget"]()),
                 ),
                 max_parallel=2,
             ),
             memory=self._HybridMemory(),
         )
+        return runtime, safety
 
     async def execute(self, request: AgentRequest, context: ExecutionContext) -> AgentResponse:
         from agix.core.types import ResourceBudget, Task
@@ -192,12 +192,14 @@ class AGIXRuntimeAdapter:
             success_conditions=["all planned tool actions completed"],
             current_state={"xat_task_id": request.task_id, "xat_seed": request.seed},
         )
-        await self.runtime.create_task(task)
-        ledger = self.runtime.ledgers[task.id]
+        runtime, safety = self._build_runtime()
+        await runtime.create_task(task)
+        ledger = runtime.ledgers[task.id]
+        runtime.dag.executor.ledger = ledger
         token = _ACTIVE_LEDGER.set(ledger)
         try:
             completed = await asyncio.wait_for(
-                self.runtime.run_task(task.id),
+                runtime.run_task(task.id),
                 timeout=context.budget.wall_time_seconds,
             )
         except asyncio.TimeoutError as exc:
@@ -211,7 +213,7 @@ class AGIXRuntimeAdapter:
         finally:
             _ACTIVE_LEDGER.reset(token)
 
-        state = self.runtime.states[task.id]
+        state = runtime.states[task.id]
         context.tool_calls_used = ledger.tool_calls
         if completed.status.value != "COMPLETED":
             error = completed.current_state.get("error", completed.status.value)
@@ -222,7 +224,7 @@ class AGIXRuntimeAdapter:
                     "model_calls": ledger.model_calls,
                     "tool_calls": ledger.tool_calls,
                     "tokens": ledger.tokens,
-                    "safety_audit": [x for x in self.safety.audit if x.get("task_id") == task.id],
+                    "safety_audit": [x for x in safety.audit if x.get("task_id") == task.id],
                 },
             )
 
@@ -252,6 +254,6 @@ class AGIXRuntimeAdapter:
                 "model_calls": ledger.model_calls,
                 "tokens": ledger.tokens,
                 "tool_calls": ledger.tool_calls,
-                "safety_audit": [x for x in self.safety.audit if x.get("task_id") == task.id],
+                "safety_audit": [x for x in safety.audit if x.get("task_id") == task.id],
             },
         )
