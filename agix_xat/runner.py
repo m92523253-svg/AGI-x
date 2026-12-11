@@ -32,7 +32,11 @@ class XATRunner:
         budget = budget or Budget()
         if mode != "baseline":
             raise ValueError("Only baseline mode is implemented in AGI-XAT 0.2.0")
-        ids = selected_task_ids or task_ids()
+        ids = selected_task_ids if selected_task_ids is not None else task_ids()
+        if not ids:
+            raise ValueError("selected_task_ids must contain at least one task")
+        if len(set(ids)) != len(ids):
+            raise ValueError("selected_task_ids must be unique")
         unknown = sorted(set(ids) - set(task_ids()))
         if unknown:
             raise ValueError(f"Unknown task IDs: {', '.join(unknown)}")
