@@ -95,7 +95,7 @@ class XATAsyncTests(unittest.IsolatedAsyncioTestCase):
             await runner.run(mode="autonomous")
 
 
-class XATApiTests(unittest.TestCase):
+class XATApiTests(unittest.IsolatedAsyncioTestCase):
     def test_api_exposes_catalog_but_does_not_claim_runtime_is_connected(self):
         from app import app
         configure_adapter(None)
