@@ -15,6 +15,7 @@ on:
       - "research_agents.py"
       - "test_research_agents.py"
       - "test_parallel_finra.py"
+      - "test_app_storage_fallback.py"
       - "supabase_jobs.py"
       - "test_supabase_jobs.py"
       - "research_agents.py"
