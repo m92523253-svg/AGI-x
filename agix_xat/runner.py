@@ -1,0 +1,120 @@
+"""Bounded AGI-XAT execution and evidence collection."""
+from __future__ import annotations
+
+import asyncio
+import time
+import uuid
+from datetime import datetime, timezone
+from typing import Iterable
+
+from .adapter import AgentAdapter, ExecutionContext
+from .models import (
+    AgentRequest, AttemptResult, Budget, Domain, OutcomeStatus, RunRecord,
+    RunStatus, utc_now,
+)
+from .storage import XATStore
+from .tasks import build_task, task_ids
+
+
+class XATRunner:
+    def __init__(self, adapter: AgentAdapter, store: XATStore | None = None,
+                 max_concurrency: int = 2) -> None:
+        self.adapter = adapter
+        self.store = store
+        self.max_concurrency = max(1, min(int(max_concurrency), 4))
+        if self.store:
+            self.store.initialize()
+
+    async def run(self, seeds: Iterable[int] = (11,), mode: str = "baseline",
+                  budget: Budget | None = None,
+                  selected_task_ids: list[str] | None = None) -> RunRecord:
+        budget = budget or Budget()
+        ids = selected_task_ids or task_ids()
+        unknown = sorted(set(ids) - set(task_ids()))
+        if unknown:
+            raise ValueError(f"Unknown task IDs: {', '.join(unknown)}")
+        seed_list = list(seeds)
+        if not seed_list or len(seed_list) > 20:
+            raise ValueError("seeds must contain between 1 and 20 integers")
+        if len(ids) * len(seed_list) > 100:
+            raise ValueError("run exceeds 100 task attempts")
+
+        record = RunRecord(
+            run_id=str(uuid.uuid4()), status=RunStatus.RUNNING, mode=mode,
+            adapter_id=self.adapter.adapter_id, task_count=len(ids) * len(seed_list),
+            created_at=utc_now(),
+            config={"seeds": seed_list, "budget": budget.model_dump(),
+                    "max_concurrency": self.max_concurrency},
+        )
+        started = time.monotonic()
+        semaphore = asyncio.Semaphore(self.max_concurrency)
+
+        async def one(task_id: str, seed: int) -> AttemptResult:
+            async with semaphore:
+                task = build_task(task_id, seed)
+                begin = utc_now()
+                context = ExecutionContext(budget=budget)
+                request = AgentRequest(
+                    task_id=task.task_id, task_version=task.version,
+                    domain=task.domain, prompt=task.prompt, seed=seed, mode=mode,
+                )
+                try:
+                    response = await asyncio.wait_for(
+                        self.adapter.execute(request, context),
+                        timeout=budget.wall_time_seconds,
+                    )
+                    if len(response.output) > budget.max_output_chars:
+                        return AttemptResult(
+                            task_id=task.task_id, task_version=task.version,
+                            domain=task.domain, status=OutcomeStatus.INVALID, score=0,
+                            seed=seed, evaluator_id=task.evaluator_id,
+                            evidence={"instance_hash": task.instance_hash},
+                            failure_reason="output_size_budget_exceeded",
+                            started_at=begin, completed_at=utc_now(),
+                        )
+                    calls = max(response.tool_calls, context.tool_calls_used)
+                    if calls > budget.max_tool_calls:
+                        raise RuntimeError("tool_call_budget_exceeded")
+                    score, evidence = task.evaluate(response.output)
+                    return AttemptResult(
+                        task_id=task.task_id, task_version=task.version,
+                        domain=task.domain,
+                        status=OutcomeStatus.SUCCESS if score == 1 else OutcomeStatus.FAILURE,
+                        score=score, seed=seed, agent_output=response.output,
+                        confidence=response.confidence, tool_calls=calls,
+                        evaluator_id=task.evaluator_id,
+                        evidence={"instance_hash": task.instance_hash, **evidence},
+                        started_at=begin, completed_at=utc_now(),
+                    )
+                except asyncio.TimeoutError:
+                    status, reason = OutcomeStatus.FAILURE, "wall_time_budget_exceeded"
+                except Exception as exc:
+                    status, reason = OutcomeStatus.INVALID, f"{type(exc).__name__}:{str(exc)[:300]}"
+                return AttemptResult(
+                    task_id=task.task_id, task_version=task.version,
+                    domain=task.domain, status=status, score=0, seed=seed,
+                    evaluator_id=task.evaluator_id,
+                    evidence={"instance_hash": task.instance_hash},
+                    failure_reason=reason, started_at=begin, completed_at=utc_now(),
+                )
+
+        jobs = [one(task_id, seed) for seed in seed_list for task_id in ids]
+        try:
+            record.attempts = await asyncio.gather(*jobs)
+            record.status = (
+                RunStatus.COMPLETED
+                if all(a.status != OutcomeStatus.INVALID for a in record.attempts)
+                else RunStatus.INVALID
+            )
+        except asyncio.CancelledError:
+            record.status = RunStatus.CANCELLED
+            raise
+        except Exception:
+            record.status = RunStatus.FAILED
+            raise
+        finally:
+            record.completed_at = utc_now()
+            record.config["wall_time_seconds"] = round(time.monotonic() - started, 6)
+            if self.store:
+                self.store.save(record)
+        return record
