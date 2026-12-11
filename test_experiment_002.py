@@ -123,3 +123,32 @@ def test_sec_rejects_invalid_quarter_and_symbol_count():
         fetch_sec_market_structure_quarter(2026, 5, ["AAPL"])
     with pytest.raises(ValueError, match="between 1 and 25"):
         fetch_sec_market_structure_quarter(2026, 3, [])
+
+
+from agix_experiment_002 import parse_cboe_vix_csv
+
+
+def test_cboe_vix_parser_filters_requested_date_range():
+    raw = (
+        "DATE,OPEN,HIGH,LOW,CLOSE\\n"
+        "12/09/2026,22.71,23.33,20.47,20.73\\n"
+        "12/10/2026,21.70,22.27,19.89,22.16\\n"
+        "12/11/2026,22.00,23.00,21.00,22.50\\n"
+    )
+    rows = parse_cboe_vix_csv(raw, date(2026, 12, 9), date(2026, 12, 10))
+    assert len(rows) == 2
+    assert rows[0]["date"] == "2026-12-09"
+    assert rows[1]["close"] == 22.16
+
+
+def test_cboe_vix_parser_accepts_iso_dates_and_rejects_bad_ohlc():
+    raw = (
+        "Date,Open,High,Low,Close\\n"
+        "2026-12-10,21,22,20,21.5\\n"
+    )
+    rows = parse_cboe_vix_csv(raw, date(2026, 12, 10), date(2026, 12, 10))
+    assert rows[0]["close"] == 21.5
+
+    invalid = "DATE,OPEN,HIGH,LOW,CLOSE\\n12/10/2026,21,22,23,21\\n"
+    with pytest.raises(DataSourceError, match="OHLC low"):
+        parse_cboe_vix_csv(invalid, date(2026, 12, 10), date(2026, 12, 10))
