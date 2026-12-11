@@ -1,0 +1,110 @@
+name: Run Experiment 002 (live backend)
+
+on:
+  workflow_dispatch:
+    inputs:
+      start_date:
+        description: "Start date (YYYY-MM-DD)"
+        required: true
+        type: string
+        default: "2026-12-08"
+      end_date:
+        description: "End date (YYYY-MM-DD)"
+        required: true
+        type: string
+        default: "2026-12-10"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agix-experiment-002-live
+  cancel-in-progress: false
+
+jobs:
+  run-experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Validate date range
+        env:
+          START_DATE: ${{ inputs.start_date }}
+          END_DATE: ${{ inputs.end_date }}
+        run: |
+          python - <<'PY'
+          import datetime, os
+          start = datetime.date.fromisoformat(os.environ["START_DATE"])
+          end = datetime.date.fromisoformat(os.environ["END_DATE"])
+          today = datetime.date.today()
+          if end < start:
+              raise SystemExit("end_date must not precede start_date")
+          if (end - start).days > 13:
+              raise SystemExit("date range must not exceed 14 calendar days")
+          if end > today:
+              raise SystemExit("end_date cannot be in the future")
+          PY
+
+      - name: Submit asynchronous Experiment 002 job
+        env:
+          START_DATE: ${{ inputs.start_date }}
+          END_DATE: ${{ inputs.end_date }}
+          API_BASE: https://agix-rsi-backend.onrender.com
+        run: |
+          mkdir -p experiment-output
+          curl --fail-with-body --silent --show-error --retry 3 --retry-all-errors \
+            -X POST "$API_BASE/api/research/experiment-002/jobs" \
+            -H "Content-Type: application/json" \
+            -d "{\"start_date\":\"$START_DATE\",\"end_date\":\"$END_DATE\"}" \
+            -o experiment-output/submission.json
+          cat experiment-output/submission.json
+          JOB_ID="$(jq -r '.job_id // empty' experiment-output/submission.json)"
+          if [ -z "$JOB_ID" ]; then
+            echo "Submission response did not contain job_id" >&2
+            exit 1
+          fi
+          echo "$JOB_ID" > experiment-output/job_id.txt
+          echo "JOB_ID=$JOB_ID" >> "$GITHUB_ENV"
+
+      - name: Poll job until terminal state and retrieve result
+        env:
+          API_BASE: https://agix-rsi-backend.onrender.com
+        run: |
+          for attempt in $(seq 1 180); do
+            code="$(curl --silent --show-error --retry 2 --retry-all-errors \
+              -o experiment-output/status.json -w '%{http_code}' \
+              "$API_BASE/api/research/experiment-002/jobs/$JOB_ID" || true)"
+            if [ "$code" != "200" ]; then
+              echo "Status request returned HTTP $code"
+              cat experiment-output/status.json || true
+              sleep 10
+              continue
+            fi
+            state="$(jq -r '.status // .state // empty' experiment-output/status.json)"
+            echo "Attempt $attempt: job state=$state"
+            cat experiment-output/status.json
+            case "$state" in
+              completed)
+                curl --fail-with-body --silent --show-error --retry 3 --retry-all-errors \
+                  "$API_BASE/api/research/experiment-002/jobs/$JOB_ID/result" \
+                  -o experiment-output/result.json
+                cat experiment-output/result.json
+                exit 0
+                ;;
+              failed)
+                echo "Experiment 002 job failed."
+                exit 1
+                ;;
+            esac
+            sleep 10
+          done
+          echo "Timed out waiting for Experiment 002 after 30 minutes."
+          exit 1
+
+      - name: Preserve submission, status and result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agix-experiment-002-${{ github.run_id }}
+          path: experiment-output/
+          if-no-files-found: warn
+          retention-days: 30
