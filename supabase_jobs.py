@@ -107,21 +107,25 @@ class SupabaseExperimentManager:
             raise RuntimeError("Supabase did not return an exact outstanding-job count")
 
     def submit(self, start_date: Any, end_date: Any) -> dict[str, Any]:
-        if self._outstanding_count() >= self.max_outstanding:
-            raise QueueFullError(f"Experiment queue is full ({self.max_outstanding} outstanding jobs)")
         job_id = str(uuid.uuid4())
-        now = _now()
-        row = {
-            "job_id": job_id,
-            "experiment_type": "experiment-002",
-            "status": "queued",
-            "request": {"start_date": start_date.isoformat(), "end_date": end_date.isoformat()},
-            "created_at": now,
-            "updated_at": now,
+        request = {
+            "start_date": start_date.isoformat(),
+            "end_date": end_date.isoformat(),
         }
-        rows, _ = self._request(
-            "POST", "agix_experiment_jobs", row, {"Prefer": "return=representation"}
-        )
+        try:
+            rows, _ = self._request(
+                "POST",
+                "rpc/submit_agix_experiment_job",
+                {
+                    "p_job_id": job_id,
+                    "p_request": request,
+                    "p_max_outstanding": self.max_outstanding,
+                },
+            )
+        except RuntimeError as exc:
+            if "Experiment queue is full" in str(exc):
+                raise QueueFullError(str(exc)) from exc
+            raise
         if not rows:
             raise RuntimeError("Supabase did not confirm job insertion")
         return self.get(job_id) or {}
