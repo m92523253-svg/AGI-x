@@ -160,4 +160,4 @@ POST /api/xat/runs now creates a durable SQLite job and returns HTTP 202 with a 
 - GET /api/xat/runs — list completed run records.
 - GET /api/xat/runs/{run_id}/report — retrieve a reproducible domain report.
 
-The standalone service starts and stops the worker with its application lifecycle. For deployments using multiple replicas, SQLite must be replaced by a shared transactional queue/database before scaling horizontally; the current SQLite worker is intentionally single-instance.
+The standalone service starts and stops the worker with its application lifecycle. Live run and result endpoints require X-AGIX-XAT-Key when AGIX_XAT_API_KEY is set; otherwise they are denied unless AGIX_XAT_ALLOW_UNAUTHENTICATED=true is explicitly enabled. The Compose file enables that exception only on a 127.0.0.1 port binding. For deployments using multiple replicas, SQLite must be replaced by a shared transactional queue/database before scaling horizontally; the current SQLite worker is intentionally single-instance.
