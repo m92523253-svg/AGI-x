@@ -7,7 +7,7 @@ All ten tasks currently have visibility `development` and task version `1.0.0`. 
 | XAT-01-ARITH-001 | Reasoning | One seeded arithmetic problem | Exact normalized answer | Order-of-operations arithmetic only |
 | XAT-02-FEEDBACK-001 | Learning | Two turns; prior turn retained in context | Exact answer after corrective feedback | In-context adaptation, not weight updates or durable learning |
 | XAT-03-MEMORY-001 | Memory | Two turns; prior transcript withheld; native memory tools required | Exact randomized code retrieval | Short two-turn retention, not delayed long-term memory |
-| XAT-04-CIPHER-001 | Adaptability | One seeded Caesar-shift instance | Exact decoded string | One known transformation family |
+| XAT-04-CIPHER-001 | Adaptability | One seeded Caesar-shift instance | Exact decoded string | One known transformation family; the tool applies the signed shift directly, with negative values moving letters backward |
 | XAT-05-CREATIVE-001 | Creativity | One constrained design response | Number of steps, required constraints, word limit | Constraint satisfaction only; originality and usefulness are not scored |
 | XAT-06-SCIENCE-001 | Scientific research | One structured experiment-design response | Required JSON fields and falsifier presence | Schema completeness, not scientific validity or experimental execution |
 | XAT-07-AUTONOMY-001 | Autonomy | One bounded goal with dependency-linked plan | Correct result plus at least two plan nodes | Small bounded plan execution, not open-ended autonomy |
