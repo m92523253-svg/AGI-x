@@ -41,10 +41,18 @@ class BudgetedFoundationModel:
         ledger = _ACTIVE_LEDGER.get()
         if ledger is not None:
             ledger.model()
+        if ledger is not None:
+            remaining = ledger.limit.tokens - ledger.tokens
+            if remaining <= 0:
+                raise RuntimeError("AGI-X token budget exhausted")
+            requested = int(kwargs.get("max_tokens", 4096))
+            kwargs["max_tokens"] = max(1, min(requested, remaining))
         response = await self.delegate.generate(prompt, **kwargs)
         usage = getattr(response, "usage", {}) or {}
         if ledger is not None:
             ledger.tokens += int(usage.get("input", 0)) + int(usage.get("output", 0))
+            if ledger.tokens > ledger.limit.tokens:
+                raise RuntimeError("AGI-X token budget exhausted")
             ledger.check_wall()
         return response
 
