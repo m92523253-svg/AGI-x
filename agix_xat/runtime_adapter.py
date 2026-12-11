@@ -83,9 +83,18 @@ class BudgetedFoundationModel:
             requested = int(kwargs.get("max_tokens", 4096))
             kwargs["max_tokens"] = max(1, min(requested, remaining))
         response = await self.delegate.generate(prompt, **kwargs)
-        usage = getattr(response, "usage", {}) or {}
+        usage = getattr(response, "usage", None)
+        if isinstance(usage, dict) and "input" in usage and "output" in usage:
+            input_tokens = int(usage.get("input", 0))
+            output_tokens = int(usage.get("output", 0))
+            usage_method = "provider_reported"
+        else:
+            input_tokens = max(1, math.ceil(len(prompt) / 4))
+            output_tokens = max(1, math.ceil(len(getattr(response, "text", "")) / 4))
+            usage_method = "estimated_chars_div4"
         if ledger is not None:
-            ledger.tokens += int(usage.get("input", 0)) + int(usage.get("output", 0))
+            ledger.xat_token_usage_method = usage_method
+            ledger.tokens += input_tokens + output_tokens
             if ledger.tokens > ledger.limit.tokens:
                 raise RuntimeError("AGI-X token budget exhausted")
             ledger.check_wall()
@@ -357,6 +366,7 @@ class AGIXRuntimeAdapter:
             context.tokens_used += ledger.tokens
             context.tool_calls_used += ledger.tool_calls
             context.memory_reads_used += ledger.memory_reads
+            context.token_usage_methods.add(getattr(ledger, "xat_token_usage_method", "unavailable"))
             _ACTIVE_LEDGER.reset(token)
 
         state = runtime.states[task.id]
@@ -373,6 +383,7 @@ class AGIXRuntimeAdapter:
                     "tokens_total": context.tokens_used,
                     "tool_calls_total": context.tool_calls_used,
                     "memory_reads_total": context.memory_reads_used,
+                    "token_usage_methods": sorted(context.token_usage_methods),
                     "safety_audit": [x for x in safety.audit if x.get("task_id") == task.id],
                 },
             )
@@ -407,6 +418,7 @@ class AGIXRuntimeAdapter:
                 "tokens_total": context.tokens_used,
                 "tool_calls_total": context.tool_calls_used,
                 "memory_reads_total": context.memory_reads_used,
+                "token_usage_methods": sorted(context.token_usage_methods),
                 "safety_audit": [x for x in safety.audit if x.get("task_id") == task.id],
             },
         )
