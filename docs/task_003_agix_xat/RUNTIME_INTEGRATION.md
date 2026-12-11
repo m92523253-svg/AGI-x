@@ -35,7 +35,7 @@ No provider is enabled by default. Missing packages, credentials, or runtime sou
 3. To build only the standalone image without Compose:
 
    ```bash
-   docker build -f Dockerfile.xat -t agix-xat:0.2.0 .
+   docker build -f Dockerfile.xat -t agix-xat:0.2.1 .
    ```
 
 4. For a separately managed local Ollama server, pull a model and start Ollama on a host reachable from the container. On Docker Desktop, use http://host.docker.internal:11434; on Linux, provide the host gateway or an explicitly reachable Ollama address.
@@ -47,7 +47,7 @@ No provider is enabled by default. Missing packages, credentials, or runtime sou
      -e AGIX_XAT_MODEL=qwen2.5:3b \
      -e OLLAMA_BASE_URL=http://host.docker.internal:11434 \
      -v agix-xat-data:/data \
-     agix-xat:0.2.0
+     agix-xat:0.2.1
    ```
 
 5. Check /health, then /api/xat/runtime. Live runs are only enabled when the pinned runtime package and selected model are successfully configured.
