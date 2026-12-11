@@ -153,7 +153,7 @@ A scripted FoundationModel is used only in integration tests to validate the ada
 
 ## 13. Durable asynchronous execution
 
-POST /api/xat/runs now creates a durable SQLite job and returns HTTP 202 with a job ID. The worker is bounded to one job at a time per service instance; the run itself uses bounded task concurrency. Job state is persisted as queued, running, completed, or failed. A service restart requeues a running job once; repeated interruption is marked failed. The queue rejects submissions after 20 pending/running jobs.
+POST /api/xat/runs now creates a durable SQLite job and returns HTTP 202 with a job ID. The worker is bounded to one job at a time per service instance; the run itself uses bounded task concurrency. Job state is persisted as queued, running, completed, or failed. The job ID is also the stable run ID, so a restart after the run record commits but before job completion links the existing record instead of executing twice. A service restart requeues an interrupted job once; repeated interruption is marked failed. The queue rejects submissions after 20 pending/running jobs.
 
 - GET /api/xat/jobs/{job_id} — inspect job status and attempt count.
 - GET /api/xat/jobs/{job_id}/result — retrieve the persisted run and domain report when complete.
