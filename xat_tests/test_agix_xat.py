@@ -82,8 +82,13 @@ class XATApiTests(unittest.TestCase):
         from app import app
         configure_adapter(None)
         with TestClient(app) as client:
+            runtime = client.get("/api/xat/runtime")
+            self.assertEqual(runtime.status_code, 200)
+            self.assertFalse(runtime.json()["adapter_configured"])
+            self.assertEqual(runtime.json()["runtime_status"], "not_configured")
             catalog = client.get("/api/xat/tasks")
             self.assertEqual(catalog.status_code, 200)
+            self.assertEqual(catalog.json()["version"], "0.2.0")
             self.assertEqual(catalog.json()["benchmark_id"], "AGI-XAT")
             response = client.post("/api/xat/runs", json={"seeds": [1]})
             self.assertEqual(response.status_code, 503)
