@@ -82,7 +82,7 @@ def configure_adapter_from_environment() -> bool:
     except Exception as exc:
         _adapter = None
         _configuration_status = "configuration_error"
-        _logger.error("AGI-XAT runtime configuration failed: %s: %s", type(exc).__name__, str(exc)[:300])
+        _logger.error("AGI-XAT runtime configuration failed (%s); details are intentionally not logged", type(exc).__name__)
         return False
 
 
