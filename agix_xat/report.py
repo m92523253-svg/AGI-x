@@ -37,8 +37,12 @@ def build_report(record: RunRecord) -> RunReport:
         valid_attempts=sum(a.status != OutcomeStatus.INVALID for a in record.attempts),
         total_wall_time_seconds=float(record.config.get("wall_time_seconds", 0)),
         limitations=[
-            "Starter suite currently covers reasoning, adaptability, and planning only.",
+            "The starter catalog covers all ten domains with one development task per domain; this is breadth coverage, not deep construct validation.",
+            "Creativity scoring checks explicit constraints, not originality or aesthetic quality.",
+            "Scientific-research scoring checks experiment-specification structure, not scientific validity or real-world discovery.",
+            "Metacognitive confidence is recorded, but calibration requires a larger multi-item dataset.",
+            "Learning is assessed through in-context feedback adaptation; it does not demonstrate parameter updates or durable model training.",
+            "Memory is assessed through a two-turn isolated-history retrieval protocol using the AGI-X HybridMemory tool path.",
             "This report is not an AGI certification or a universal intelligence score.",
-            "Only deterministic exact-match evaluators are included in this initial version.",
         ],
     )
