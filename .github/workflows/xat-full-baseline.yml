@@ -1,0 +1,125 @@
+name: AGI-XAT — full ten-domain baseline
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Ollama model
+        required: true
+        default: qwen2.5:3b
+        type: string
+      seed:
+        description: Deterministic task seed
+        required: true
+        default: "11"
+        type: string
+  push:
+    branches: [feature/task-003-agix-awakening-test]
+    paths:
+      - ".github/workflows/xat-full-baseline.yml"
+
+jobs:
+  full-baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Extract and install pinned AGI-X Stage 8.14.4.7
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          archive = Path("AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip")
+          target = Path(".xat-runtime")
+          with ZipFile(archive) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"Runtime archive CRC failure: {bad}")
+              root = "AGI-X-Stage8.14.4.7-Independent-Host-Deployment/"
+              for item in z.infolist():
+                  if not item.filename.startswith(root):
+                      continue
+                  relative = item.filename[len(root):]
+                  if not relative:
+                      continue
+                  destination = (target / relative).resolve()
+                  if target.resolve() not in destination.parents and destination != target.resolve():
+                      raise SystemExit("Unsafe archive path")
+                  if item.is_dir():
+                      destination.mkdir(parents=True, exist_ok=True)
+                  else:
+                      destination.parent.mkdir(parents=True, exist_ok=True)
+                      destination.write_bytes(z.read(item))
+          PY
+          python -m pip install -e .xat-runtime
+      - name: Install Ollama
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve > /tmp/ollama.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
+      - name: Pull selected model
+        env:
+          XAT_MODEL: ${{ inputs.model || 'qwen2.5:3b' }}
+        run: ollama pull "$XAT_MODEL"
+      - name: Run all ten AGI-XAT domains through native AgentRuntime
+        env:
+          AGIX_XAT_MODEL_PROVIDER: ollama
+          AGIX_XAT_MODEL: ${{ inputs.model || 'qwen2.5:3b' }}
+          OLLAMA_BASE_URL: http://127.0.0.1:11434
+          AGIX_XAT_DB_PATH: ./xat-full-data/agix_xat.sqlite3
+          AGIX_XAT_MODEL_TIMEOUT: "180"
+        run: |
+          mkdir -p xat-full-data
+          python -m agix_xat.cli \
+            --seed "${{ inputs.seed || '11' }}" \
+            --wall-time 180 --model-calls 4 --tool-calls 8 --tokens 4096 \
+            | tee xat-full-data/full-baseline-report.json
+      - name: Write domain results to workflow summary
+        if: always()
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("xat-full-data/full-baseline-report.json")
+          if not p.exists() or not p.stat().st_size:
+              print("No benchmark report was produced.")
+              raise SystemExit(0)
+          data = json.loads(p.read_text())
+          report = data["report"]
+          lines = [
+              "# AGI-XAT full ten-domain baseline",
+              f"- Run ID: {report['run_id']}",
+              f"- Benchmark status: {report['status']}",
+              f"- Attempts: {report['task_attempts']}",
+              f"- Valid attempts: {report['valid_attempts']}",
+              f"- Resource usage: {report.get('resource_usage', {})}",
+              "",
+              "| Domain | Attempted | Score | Successes | Coverage |",
+              "|---|---:|---:|---:|---|",
+          ]
+          for item in report["domain_reports"]:
+              score = "—" if item["score"] is None else f"{item['score']:.3f}"
+              lines.append(f"| {item['domain']} | {item['attempted']} | {score} | {item['successes']} | {item['coverage_status']} |")
+          Path("xat-full-data/summary.md").write_text("\n".join(lines) + "\n")
+          with open(Path("xat-full-data/summary.md"), "r") as f:
+              print(f.read())
+          PY
+          cat xat-full-data/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload full benchmark evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agix-xat-full-baseline-${{ github.run_id }}
+          path: |
+            xat-full-data/
+            /tmp/ollama.log
+          if-no-files-found: warn
+          retention-days: 30
