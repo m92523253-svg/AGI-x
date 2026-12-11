@@ -28,24 +28,30 @@ available for compatibility.
 - At most 20 queued + running jobs by default;
   `AGIX_JOB_MAX_OUTSTANDING` can be set from 1 to 100.
 - A full queue returns HTTP 429 rather than silently dropping work.
-- Jobs are claimed in a SQLite `BEGIN IMMEDIATE` transaction.
+- When `SUPABASE_URL` and `SUPABASE_SECRET_KEY` are configured, job records and results use Supabase PostgreSQL. Workers claim jobs through a Postgres `FOR UPDATE SKIP LOCKED` function.
 - A process restart requeues jobs left in `running`; execution is therefore
   at-least-once, not exactly-once. Completed result rows are retained.
 
-## Persistent storage requirement
+## Persistent storage configuration
 
-Set `AGIX_JOB_DB_PATH` to a SQLite file on a persistent mounted volume.
-For the Render service, attach a persistent disk and set the path to a location
-on that mount, such as `/var/data/agix_jobs.sqlite3`. The repository's
-current Render service is configured on the free plan and this change does not
-silently upgrade the plan or create billable infrastructure. Without a
-persistent mounted volume, SQLite data can be lost when the hosting platform
-replaces the instance filesystem; local SQLite persistence alone is not a
-claim of cross-deploy durability.
+The configured free alternative is Supabase PostgreSQL. Set these variables
+on the backend service:
 
-For multi-instance production deployment, move the job ledger to a managed
-PostgreSQL database and use a shared worker/queue design. SQLite on a single
-mounted disk is intended for the current single-instance backend.
+- `SUPABASE_URL`: `https://gotgzglkrezxydcoadan.supabase.co`
+- `SUPABASE_SECRET_KEY`: a server-only `sb_secret_...` key created in the
+  Supabase Dashboard under Project Settings → API Keys.
+
+Never put the secret key in Git, browser code, public docs, or chat. Set it
+only as a protected Render environment variable. The Supabase table has RLS
+enabled, and `anon`/`authenticated` privileges are revoked; only the server
+secret key's service role can access it. The SQL schema and atomic claim
+function are in `supabase/migrations/20261211000000_agix_experiment_jobs.sql`.
+
+If the two Supabase variables are absent, the backend falls back to local
+SQLite for development only. On Render's free ephemeral filesystem, that
+fallback is not durable across instance replacement or spin-down. Do not
+consider the production job store configured until `/api/status` reports
+`supabase_postgres`.
 
 ## Operational notes
 
