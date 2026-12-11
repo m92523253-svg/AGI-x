@@ -134,4 +134,5 @@ class RunReport(BaseModel):
     task_attempts: int
     valid_attempts: int
     total_wall_time_seconds: float
+    resource_usage: dict[str, int] = Field(default_factory=dict)
     limitations: list[str] = Field(default_factory=list)
