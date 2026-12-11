@@ -65,6 +65,7 @@ class BudgetedFoundationModel:
         self.delegate = delegate
         self.provider = getattr(delegate, "provider", "unknown")
         self.model = getattr(delegate, "model", "unknown")
+        self.supports_json_schema = bool(getattr(delegate, "supports_json_schema", False))
 
     async def generate(self, prompt: str, **kwargs):
         ledger = _ACTIVE_LEDGER.get()
@@ -115,9 +116,17 @@ class StrictAGIXPlanner:
             "depends_on,risk,expected_value,timeout_seconds,retries,"
             "idempotency_key,success_condition}], assumptions, success_criteria, confidence}"
         )
+        generation_options = {}
+        if self.model.supports_json_schema:
+            generation_options["format"] = Plan.model_json_schema()
         response = await self.model.generate(
-            prompt, system="You are the planning component of AGI-X. Output valid JSON only.",
-            temperature=0.0, max_tokens=3000,
+            prompt,
+            system=(
+                "You are AGI-X\\u2019s strict planning engine. Return one JSON object only. "
+                "Use a JSON array for nodes and depends_on, an object for arguments, "
+                "and a valid risk enum. Never use markdown or explanatory prose."
+            ),
+            temperature=0.0, max_tokens=1800, **generation_options,
         )
         try:
             plan = Plan.model_validate_json(response.text)
