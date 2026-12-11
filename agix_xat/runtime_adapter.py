@@ -103,9 +103,10 @@ class StrictAGIXPlanner:
 
     ALLOWED_TOOLS = frozenset({"echo", "square", "arithmetic", "caesar_decode", "memory_store", "memory_retrieve"})
 
-    def __init__(self, model: BudgetedFoundationModel, max_plan_nodes: int = 12):
+    def __init__(self, model: BudgetedFoundationModel, max_plan_nodes: int = 12, min_plan_nodes: int = 1):
         self.model = model
         self.max_plan_nodes = max_plan_nodes
+        self.min_plan_nodes = min_plan_nodes
 
     async def plan(self, objective: str, context: str = ""):
         from agix.core.types import Plan
@@ -141,11 +142,13 @@ class StrictAGIXPlanner:
         # independent evaluator owns answer correctness. Do not let model-authored
         # free-text success criteria silently redefine the native runtime gate.
         plan.success_criteria = ["all nodes complete"]
-        if not plan.nodes or len(plan.nodes) > self.max_plan_nodes:
-            raise ValueError("AGI-X planner produced an empty or oversized plan")
+        if len(plan.nodes) < self.min_plan_nodes or len(plan.nodes) > self.max_plan_nodes:
+            raise ValueError("AGI-X planner produced a plan outside the required node-count bounds")
         node_ids = {node.id for node in plan.nodes}
         if len(node_ids) != len(plan.nodes):
             raise ValueError("AGI-X plan contains duplicate node IDs")
+        if self.min_plan_nodes > 1 and not any(node.depends_on for node in plan.nodes):
+            raise ValueError("multi-step autonomy task requires an explicit dependency edge")
         for node in plan.nodes:
             if node.tool not in self.ALLOWED_TOOLS:
                 raise PermissionError(f"AGI-XAT tool is not allowlisted: {node.tool}")
@@ -208,7 +211,7 @@ class AGIXRuntimeAdapter:
         self.safety = None
         self._session_memories = {}
 
-    def _build_runtime(self, session_id: str):
+    def _build_runtime(self, session_id: str, min_plan_nodes: int = 1):
         from agix.core.runtime import AgentRuntime
         from agix.core.types import MemoryItem
         registry = self._ToolRegistry()
@@ -282,7 +285,7 @@ class AGIXRuntimeAdapter:
             )
         safety = self._SafetyEngine()
         runtime = AgentRuntime(
-            planner=StrictAGIXPlanner(self.model, self.max_plan_nodes),
+            planner=StrictAGIXPlanner(self.model, self.max_plan_nodes, min_plan_nodes),
             dag=self._DAGExecutor(
                 self._ToolExecutor(
                     registry, safety,
@@ -324,7 +327,8 @@ class AGIXRuntimeAdapter:
             current_state={"xat_task_id": request.task_id, "xat_seed": request.seed},
         )
         session_id = request.session_id or request.task_id
-        runtime, safety = self._build_runtime(session_id)
+        min_plan_nodes = 2 if request.domain.value == "autonomy" else 1
+        runtime, safety = self._build_runtime(session_id, min_plan_nodes=min_plan_nodes)
         await runtime.create_task(task)
         if request.history:
             runtime.states[task.id].working_memory.append({
