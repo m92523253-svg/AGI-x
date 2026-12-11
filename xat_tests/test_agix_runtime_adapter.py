@@ -141,7 +141,7 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
             budget=Budget(max_model_calls=4, max_tool_calls=4, max_memory_reads=4),
         )
         attempt = record.attempts[0]
-        self.assertEqual(attempt.status, OutcomeStatus.SUCCESS)
+        self.assertEqual(attempt.status, OutcomeStatus.SUCCESS, attempt.model_dump_json())
         self.assertEqual(attempt.score, 1.0)
         self.assertEqual(attempt.tool_calls, 2)
         self.assertEqual(attempt.evidence["attempted_turns"], 2)
