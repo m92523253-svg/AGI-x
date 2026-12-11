@@ -34,8 +34,8 @@ class SupabaseExperimentManager:
         poll_interval: float = 0.5,
     ) -> None:
         self.execute = execute
-        self.url = (url or os.getenv("SUPABASE_URL", "")).rstrip("/")
-        self.secret_key = secret_key or os.getenv("SUPABASE_SECRET_KEY", "")
+        self.url = (url or os.getenv("supabase_url") or os.getenv("SUPABASE_URL", "")).rstrip("/")
+        self.secret_key = secret_key or os.getenv("supabase_secret_key") or os.getenv("SUPABASE_SECRET_KEY", "")
         if not self.url or not self.secret_key:
             raise ValueError("SUPABASE_URL and SUPABASE_SECRET_KEY are required")
         self.max_workers = max(1, min(int(max_workers), 4))
