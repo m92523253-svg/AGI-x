@@ -7,11 +7,13 @@ on:
     paths:
       - "agix_experiment_002.py"
       - "test_experiment_002.py"
+      - "app.py"
       - ".github/workflows/experiment-002.yml"
   pull_request:
     paths:
       - "agix_experiment_002.py"
       - "test_experiment_002.py"
+      - "app.py"
 
 jobs:
   test:
@@ -21,5 +23,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install --upgrade pip pytest
+      - run: python -m pip install --upgrade pip pytest fastapi pydantic
       - run: python -m pytest -q test_experiment_002.py
+      - run: python -m py_compile agix_experiment_002.py app.py
