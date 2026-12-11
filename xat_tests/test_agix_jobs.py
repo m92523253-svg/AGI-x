@@ -98,6 +98,39 @@ class XATJobManagerTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(recovered["failed"], 1)
             self.assertEqual(store.get_job(job_id)["status"], "failed")
 
+class XATApiJobTests(unittest.TestCase):
+    def test_api_returns_202_and_exposes_persisted_job_result(self):
+        import time
+        from fastapi.testclient import TestClient
+        from agix_xat import api
+        from agix_xat.api import configure_adapter
+        from agix_xat.service import app
+
+        with tempfile.TemporaryDirectory() as directory:
+            api._store.db_path = str(Path(directory) / "api-jobs.sqlite3")
+            with TestClient(app) as client:
+                configure_adapter(CorrectArithmeticAdapter())
+                response = client.post(
+                    "/api/xat/runs",
+                    json={"seeds": [11], "task_ids": ["XAT-01-ARITH-001"]},
+                )
+                self.assertEqual(response.status_code, 202, response.text)
+                job_id = response.json()["job_id"]
+                job = None
+                for _ in range(300):
+                    job_response = client.get(f"/api/xat/jobs/{job_id}")
+                    self.assertEqual(job_response.status_code, 200)
+                    job = job_response.json()
+                    if job["status"] in {"completed", "failed"}:
+                        break
+                    time.sleep(0.01)
+                self.assertEqual(job["status"], "completed", job)
+                result = client.get(f"/api/xat/jobs/{job_id}/result")
+                self.assertEqual(result.status_code, 200, result.text)
+                self.assertEqual(result.json()["run"]["attempts"][0]["status"], "success")
+                self.assertEqual(result.json()["report"]["task_attempts"], 1)
+                configure_adapter(None)
+
 
 if __name__ == "__main__":
     unittest.main()
