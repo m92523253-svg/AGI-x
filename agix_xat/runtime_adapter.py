@@ -241,6 +241,9 @@ class AGIXRuntimeAdapter:
         self._tools = {"echo": echo, "square": square}
         self._arithmetic = arithmetic
         self.model = BudgetedFoundationModel(model)
+        self.provider = self.model.provider
+        self.model_name = self.model.model
+        self.adapter_id = f"agix-stage-8.14.4.7-agent-runtime-v1:{self.provider}:{self.model_name}"
         self.max_plan_nodes = max_plan_nodes
         self.runtime = None
         self.safety = None
