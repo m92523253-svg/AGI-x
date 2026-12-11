@@ -1,6 +1,6 @@
 """Standalone AGI-XAT service; independent of Task 002 and Render."""
 from fastapi import FastAPI
-from .api import configure_adapter_from_environment, router
+from .api import configure_adapter_from_environment, router, start_job_worker, stop_job_worker
 
 app = FastAPI(
     title="AGI-X Awakening Test",
@@ -10,8 +10,14 @@ app = FastAPI(
 app.include_router(router)
 
 @app.on_event("startup")
-def configure_live_runtime():
+async def configure_live_runtime():
     configure_adapter_from_environment()
+    await start_job_worker()
+
+
+@app.on_event("shutdown")
+async def stop_runtime_worker():
+    await stop_job_worker()
 
 @app.get("/health")
 def health():
