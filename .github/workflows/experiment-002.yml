@@ -14,6 +14,7 @@ on:
       - "test_async_jobs.py"
       - "research_agents.py"
       - "test_research_agents.py"
+      - "test_parallel_finra.py"
       - "supabase_jobs.py"
       - "test_supabase_jobs.py"
       - "research_agents.py"
