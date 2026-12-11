@@ -1,7 +1,8 @@
 """Provider-independent interface between AGI-XAT and the evaluated agent."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+import time
+from dataclasses import dataclass, field
 from typing import Protocol
 
 from .models import AgentRequest, AgentResponse, Budget
@@ -11,6 +12,12 @@ from .models import AgentRequest, AgentResponse, Budget
 class ExecutionContext:
     budget: Budget
     tool_calls_used: int = 0
+    model_calls_used: int = 0
+    tokens_used: int = 0
+    started_at: float = field(default_factory=time.monotonic)
+
+    def remaining_wall_time(self) -> float:
+        return max(0.0, self.budget.wall_time_seconds - (time.monotonic() - self.started_at))
 
     def record_tool_call(self) -> None:
         if self.tool_calls_used >= self.budget.max_tool_calls:
