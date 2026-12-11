@@ -37,7 +37,7 @@ AGI-XAT is a reproducible, evidence-based evaluation harness for measuring the d
 | XAT-09 | Self-correction | Error detection, diagnosis and recovery | Recovery success, unnecessary-change rate, regression rate |
 | XAT-10 | Metacognition | Calibrated confidence and recognition of limits | Brier score/ECE, abstention quality, uncertainty accuracy |
 
-A domain is not considered assessed merely because its adapter or task definition exists. A domain requires executed tasks and valid evidence.
+A domain is not considered assessed merely because its adapter or task definition exists. A domain requires executed tasks and valid evidence. The exact 0.2 development tasks and their construct limits are listed in [TASK_CATALOG.md](TASK_CATALOG.md).
 
 ## 4. Test modes
 
