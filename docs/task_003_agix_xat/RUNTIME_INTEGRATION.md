@@ -62,7 +62,7 @@ A workflow runner is ephemeral. It is suitable for CI and batch experiments, not
 
 - Model calls, token usage, memory reads, tool calls, wall time, and output size are bounded.
 - Each attempt gets a fresh AGI-X runtime and budget ledger; no cross-attempt mutable runtime state is shared in baseline mode.
-- Only echo, square, arithmetic, memory_store, and memory_retrieve tools are registered by this initial adapter.
+- Only echo, square, arithmetic, caesar_decode, memory_store, and memory_retrieve tools are registered by this initial adapter.
 - The AGI-X SafetyEngine remains active. Shell, network, delete, high-risk, and critical actions are not granted.
 - The evaluated model cannot select arbitrary Python functions or execute generated code.
 - The XAT evaluator remains separate from the agent and decides whether the returned answer meets the task's check.
