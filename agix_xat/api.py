@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import logging
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
@@ -15,6 +16,8 @@ from .tasks import list_tasks
 router = APIRouter(prefix="/api/xat", tags=["AGI-XAT"])
 _store = XATStore(os.getenv("AGIX_XAT_DB_PATH", "./data/agix_xat.sqlite3"))
 _adapter = None
+_configuration_status = "not_configured"
+_logger = logging.getLogger("agix_xat")
 
 
 class RunRequest(BaseModel):
@@ -26,8 +29,70 @@ class RunRequest(BaseModel):
 
 def configure_adapter(adapter) -> None:
     """Install the real AGI-X runtime adapter during application composition."""
-    global _adapter
+    global _adapter, _configuration_status
     _adapter = adapter
+    _configuration_status = "configured" if adapter is not None else "not_configured"
+
+
+def configure_adapter_from_environment() -> bool:
+    """Opt-in live model setup; no credentials or provider are assumed by default."""
+    global _adapter, _configuration_status
+    provider = os.getenv("AGIX_XAT_MODEL_PROVIDER", "").strip().lower()
+    if not provider:
+        return False
+    model_name = os.getenv("AGIX_XAT_MODEL", "").strip()
+    if not model_name:
+        _configuration_status = "configuration_error"
+        _logger.error("AGI-XAT model provider is set but AGIX_XAT_MODEL is missing")
+        return False
+    try:
+        if provider == "ollama":
+            from .ollama_adapter import OllamaFoundationModel
+            model = OllamaFoundationModel(
+                model=model_name,
+                base_url=os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434"),
+                timeout_seconds=float(os.getenv("AGIX_XAT_MODEL_TIMEOUT", "180")),
+            )
+        elif provider == "openai":
+            from agix.models.adapters.openai import OpenAIAdapter
+            key = os.getenv("OPENAI_API_KEY", "")
+            if not key:
+                raise RuntimeError("OPENAI_API_KEY is not configured")
+            model = OpenAIAdapter(api_key=key, model=model_name)
+        elif provider == "anthropic":
+            from agix.models.adapters.anthropic import AnthropicAdapter
+            key = os.getenv("ANTHROPIC_API_KEY", "")
+            if not key:
+                raise RuntimeError("ANTHROPIC_API_KEY is not configured")
+            model = AnthropicAdapter(api_key=key, model=model_name)
+        elif provider == "google":
+            from agix.models.adapters.google import GoogleAdapter
+            key = os.getenv("GOOGLE_API_KEY", "")
+            if not key:
+                raise RuntimeError("GOOGLE_API_KEY is not configured")
+            model = GoogleAdapter(api_key=key, model=model_name)
+        else:
+            raise ValueError("AGIX_XAT_MODEL_PROVIDER must be ollama, openai, anthropic, or google")
+        from .runtime_adapter import AGIXRuntimeAdapter
+        configure_adapter(AGIXRuntimeAdapter(model))
+        return True
+    except Exception as exc:
+        _adapter = None
+        _configuration_status = "configuration_error"
+        _logger.error("AGI-XAT runtime configuration failed: %s: %s", type(exc).__name__, str(exc)[:300])
+        return False
+
+
+@router.get("/runtime")
+def get_runtime_status():
+    return {
+        "benchmark_id": "AGI-XAT",
+        "runtime_status": _configuration_status,
+        "adapter_configured": _adapter is not None,
+        "adapter_id": getattr(_adapter, "adapter_id", None),
+        "live_evaluation_enabled": _adapter is not None,
+        "deployment": "independent",
+    }
 
 
 @router.get("/tasks")
