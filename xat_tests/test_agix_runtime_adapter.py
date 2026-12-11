@@ -175,7 +175,7 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
         async def caesar_generate(prompt, **kwargs):
             result = await original_generate(prompt, **kwargs)
             plan = json.loads(result.text)
-            plan["nodes"][0]["arguments"] = {"text": "KHOOR", "shift": 3}
+            plan["nodes"][0]["arguments"] = {"text": "KHOOR", "shift": -3}
             result.text = json.dumps(plan)
             return result
         adapter.model.delegate.generate = caesar_generate
