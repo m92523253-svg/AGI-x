@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/AGIX-RE-002-wallstreet-research
+      - feature/experiment-002-async-jobs
     paths:
       - "agix_experiment_002.py"
       - "test_experiment_002.py"
