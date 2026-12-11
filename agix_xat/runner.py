@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from typing import Iterable
 
 from .adapter import AgentAdapter, ExecutionContext
+from .runtime_adapter import AgentExecutionFailure
 from .models import (
     AgentRequest, AttemptResult, Budget, Domain, OutcomeStatus, RunRecord,
     RunStatus, utc_now,
@@ -90,6 +91,8 @@ class XATRunner:
                     )
                 except asyncio.TimeoutError:
                     status, reason = OutcomeStatus.FAILURE, "wall_time_budget_exceeded"
+                except AgentExecutionFailure as exc:
+                    status, reason = OutcomeStatus.FAILURE, f"{exc.category}:{str(exc)[:300]}"
                 except Exception as exc:
                     status, reason = OutcomeStatus.INVALID, f"{type(exc).__name__}:{str(exc)[:300]}"
                 return AttemptResult(
