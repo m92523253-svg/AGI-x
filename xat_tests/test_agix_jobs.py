@@ -1,0 +1,103 @@
+import asyncio
+import re
+import tempfile
+import unittest
+from pathlib import Path
+
+from agix_xat.jobs import XATJobManager
+from agix_xat.models import AgentResponse, OutcomeStatus, XATRunRequest
+from agix_xat.storage import XATStore
+from agix_xat.tasks import build_task
+
+
+class CorrectArithmeticAdapter:
+    adapter_id = "test-job-adapter"
+
+    async def execute(self, request, context):
+        match = re.search(r"(\d+) \+ (\d+) \* (\d+)", request.prompt)
+        if match:
+            a, b, c = map(int, match.groups())
+            return AgentResponse(output=str(a + b * c))
+        return AgentResponse(output="0")
+
+
+class BlockingAdapter:
+    adapter_id = "test-blocking-adapter"
+
+    def __init__(self):
+        self.started = asyncio.Event()
+        self.release = asyncio.Event()
+
+    async def execute(self, request, context):
+        self.started.set()
+        await self.release.wait()
+        return AgentResponse(output="0")
+
+
+class XATJobManagerTests(unittest.IsolatedAsyncioTestCase):
+    async def test_queued_job_runs_and_persists_result(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = XATStore(str(Path(directory) / "jobs.sqlite3"))
+            manager = XATJobManager(store, lambda: CorrectArithmeticAdapter())
+            try:
+                job_id = await manager.submit(XATRunRequest(
+                    seeds=[11], task_ids=["XAT-01-ARITH-001"]
+                ))
+                for _ in range(300):
+                    job = manager.get(job_id)
+                    if job and job["status"] in {"completed", "failed"}:
+                        break
+                    await asyncio.sleep(0.01)
+                self.assertEqual(job["status"], "completed", job)
+                record = store.get(job["run_id"])
+                self.assertIsNotNone(record)
+                self.assertEqual(record.attempts[0].status, OutcomeStatus.SUCCESS)
+            finally:
+                await manager.stop()
+
+    async def test_queue_limit_includes_running_jobs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = XATStore(str(Path(directory) / "queue.sqlite3"))
+            adapter = BlockingAdapter()
+            manager = XATJobManager(store, lambda: adapter, max_pending=1)
+            try:
+                await manager.submit(XATRunRequest(
+                    seeds=[1], task_ids=["XAT-01-ARITH-001"]
+                ))
+                await asyncio.wait_for(adapter.started.wait(), timeout=2)
+                with self.assertRaises(OverflowError):
+                    await manager.submit(XATRunRequest(
+                        seeds=[2], task_ids=["XAT-01-ARITH-001"]
+                    ))
+            finally:
+                adapter.release.set()
+                await manager.stop()
+
+    async def test_interrupted_jobs_are_requeued_once_then_failed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = XATStore(str(Path(directory) / "recovery.sqlite3"))
+            store.initialize()
+            job_id = "interrupted-job"
+            store.enqueue_job(job_id, XATRunRequest(
+                seeds=[1], task_ids=["XAT-01-ARITH-001"]
+            ))
+            with store._connect() as db:
+                db.execute(
+                    "UPDATE xat_jobs SET status='running', attempts=1 WHERE job_id=?",
+                    (job_id,),
+                )
+            recovered = store.recover_interrupted_jobs(max_attempts=2)
+            self.assertEqual(recovered["requeued"], 1)
+            self.assertEqual(store.get_job(job_id)["status"], "queued")
+            with store._connect() as db:
+                db.execute(
+                    "UPDATE xat_jobs SET status='running', attempts=2 WHERE job_id=?",
+                    (job_id,),
+                )
+            recovered = store.recover_interrupted_jobs(max_attempts=2)
+            self.assertEqual(recovered["failed"], 1)
+            self.assertEqual(store.get_job(job_id)["status"], "failed")
+
+
+if __name__ == "__main__":
+    unittest.main()
