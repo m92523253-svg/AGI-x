@@ -49,7 +49,7 @@ A domain is not considered assessed merely because its adapter or task definitio
 - **Adversarial:** evaluator injects ambiguity, conflicting evidence, tool failures, and misleading but non-authoritative inputs.
 - **Longitudinal:** rerun versioned task families across runtime versions and compare deltas.
 
-Every report must state the mode. Scores from different modes must not be compared as if conditions were identical. **Implementation status:** AGI-XAT 0.2.0 executes baseline mode only. The baseline protocol now contains one development task in each of ten capability domains. Learning and memory use two-turn task protocols. Separate tool-assisted, adversarial, and longitudinal comparison modes remain future work.
+Every report must state the mode. Scores from different modes must not be compared as if conditions were identical. **Implementation status:** AGI-XAT 0.2.1 executes baseline mode only. The baseline protocol now contains one development task in each of ten capability domains. Learning and memory use two-turn task protocols. Separate tool-assisted, adversarial, and longitudinal comparison modes remain future work.
 
 ## 5. Scoring and reporting
 
@@ -104,7 +104,7 @@ The adapter is provider-independent and now connects to the pinned Stage 8.14.4.
 8. CI workflows for core tests, pinned-runtime integration, container/Compose validation, a local-model pilot, and full ten-domain batch evaluation.
 9. Standalone Docker and Docker Compose deployment, independent of the RSI backend and Render.
 
-AGI-XAT 0.2.0 is a **framework with ten development-domain starter tasks**, not proof that AGI-X has passed the awakening test. Breadth coverage is not deep construct validation; each domain still needs larger task families, held-out variants, adversarial controls, and independent review.
+AGI-XAT 0.2.1 is a **framework with ten development-domain starter tasks**, not proof that AGI-X has passed the awakening test. Breadth coverage is not deep construct validation; each domain still needs larger task families, held-out variants, adversarial controls, and independent review.
 
 ## 9. Acceptance criteria
 
