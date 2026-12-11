@@ -132,6 +132,10 @@ class StrictAGIXPlanner:
             plan = Plan.model_validate_json(response.text)
         except Exception as exc:
             raise ValueError(f"AGI-X planner returned an invalid Plan: {exc}") from exc
+        # Native ObjectiveVerifier owns execution-completion checks; AGI-XAT's
+        # independent evaluator owns answer correctness. Do not let model-authored
+        # free-text success criteria silently redefine the native runtime gate.
+        plan.success_criteria = ["all nodes complete"]
         if not plan.nodes or len(plan.nodes) > self.max_plan_nodes:
             raise ValueError("AGI-X planner produced an empty or oversized plan")
         node_ids = {node.id for node in plan.nodes}
