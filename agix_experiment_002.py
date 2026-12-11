@@ -8,6 +8,7 @@ structural vulnerability.
 from __future__ import annotations
 
 import csv
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import io
 import math
@@ -381,6 +382,23 @@ def fetch_cboe_vix(start_date: date, end_date: date, timeout: int = 25) -> dict[
     }
 
 
+def fetch_finra_days(days: list[date], max_workers: int = 4) -> list[tuple[date, list[dict[str, Any]], str, str]]:
+    """Fetch multiple FINRA dates concurrently, preserving input order.
+
+    The worker cap is deliberately small to avoid stressing the public source.
+    """
+    ordered_days = list(days)
+    if not ordered_days:
+        return []
+    workers = max(1, min(int(max_workers), 4, len(ordered_days)))
+    with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="agix-finra") as pool:
+        results = list(pool.map(fetch_finra_day, ordered_days))
+    return [
+        (day, rows, url, digest_or_status)
+        for day, (rows, url, digest_or_status) in zip(ordered_days, results)
+    ]
+
+
 def run_experiment(start_date: date, end_date: date) -> dict[str, Any]:
     if end_date < start_date:
         raise ValueError("end_date must be on or after start_date")
@@ -392,24 +410,28 @@ def run_experiment(start_date: date, end_date: date) -> dict[str, Any]:
     all_rows: list[dict[str, Any]] = []
     sources = []
     unavailable = []
+    trading_days = []
     current = start_date
     while current <= end_date:
         if current.weekday() < 5:
-            rows, url, digest_or_status = fetch_finra_day(current)
-            if digest_or_status == "not_published_or_unavailable":
-                unavailable.append(current.isoformat())
-                sources.append({
-                    "date": current.isoformat(), "url": url,
-                    "status": digest_or_status,
-                })
-            else:
-                all_rows.extend(rows)
-                sources.append({
-                    "date": current.isoformat(), "url": url,
-                    "sha256": digest_or_status, "rows": len(rows),
-                    "status": "retrieved",
-                })
+            trading_days.append(current)
         current += timedelta(days=1)
+
+    # Concurrent network I/O, with a hard cap of four requests in flight.
+    for day, rows, url, digest_or_status in fetch_finra_days(trading_days):
+        if digest_or_status == "not_published_or_unavailable":
+            unavailable.append(day.isoformat())
+            sources.append({
+                "date": day.isoformat(), "url": url,
+                "status": digest_or_status,
+            })
+        else:
+            all_rows.extend(rows)
+            sources.append({
+                "date": day.isoformat(), "url": url,
+                "sha256": digest_or_status, "rows": len(rows),
+                "status": "retrieved",
+            })
 
     try:
         vix_context = fetch_cboe_vix(start_date, end_date)
