@@ -59,7 +59,8 @@ def api_status():
         "status": "initializing",
         "autonomous_execution": False,
         "available_experiments": ["AGIX-RE-001", "AGIX-RE-002"],
-        "experiment_002_sources": ["FINRA_REG_SHO_DAILY", "CBOE_VIX_DAILY"],\n        "experimental_sources": ["SEC_MIDAS_INDIVIDUAL_SECURITY"],
+        "experiment_002_sources": ["FINRA_REG_SHO_DAILY", "CBOE_VIX_DAILY"],
+        "experimental_sources": ["SEC_MIDAS_INDIVIDUAL_SECURITY"],
         "message": "Experiment 002 public-data research endpoints are available."
     }
 
