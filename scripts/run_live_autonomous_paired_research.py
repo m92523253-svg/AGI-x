@@ -150,7 +150,7 @@ async def main():
                     "proposal": candidate_proposal.model_dump(mode="json"),
                 })
                 revised_question = (
-                    question + "\\n\\nVALIDATOR FEEDBACK (repair attempt " + str(design_attempt) + "): "
+                    question + "\n\nVALIDATOR FEEDBACK (repair attempt " + str(design_attempt) + "): "
                     + validation_error + ". Revise the proposal. Include a positive directional "
                     "hypothesis, a strict treatment-mean-greater-than-control decision rule, "
                     "an explicit statement that every treatment score must be at least its "
@@ -176,7 +176,7 @@ async def main():
                 "proposal": None,
             })
             revised_question = (
-                question + "\\n\\nVALIDATOR FEEDBACK (repair attempt " + str(design_attempt) + "): "
+                question + "\n\nVALIDATOR FEEDBACK (repair attempt " + str(design_attempt) + "): "
                 + validation_error + ". Return a corrected proposal preserving the fixed task, "
                 "seeds, repetitions and arithmetic-only tool allowlist."
             )
