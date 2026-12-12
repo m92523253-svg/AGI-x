@@ -437,6 +437,7 @@ class AGIXRuntimeAdapter:
                 "runtime_task_failed", str(error)[:500],
                 {
                     "runtime_status": completed.status.value,
+                    "runtime_error": str(error)[:500],
                     "model_calls": ledger.model_calls,
                     "tool_calls": ledger.tool_calls,
                     "tokens": ledger.tokens,
