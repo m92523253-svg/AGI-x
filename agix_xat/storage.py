@@ -138,6 +138,37 @@ class XATStore:
                 CREATE INDEX IF NOT EXISTS idx_xat_metacognition_updated
                 ON xat_metacognitive_reports(updated_at DESC)
             """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS xat_research_campaigns (
+                    campaign_id TEXT PRIMARY KEY,
+                    workspace TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    revision INTEGER NOT NULL,
+                    record_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_xat_campaigns_workspace
+                ON xat_research_campaigns(workspace, status, updated_at DESC)
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS xat_campaign_events (
+                    event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    campaign_id TEXT NOT NULL,
+                    workspace TEXT NOT NULL,
+                    revision INTEGER NOT NULL,
+                    status TEXT NOT NULL,
+                    actor TEXT NOT NULL,
+                    note TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_xat_campaign_events
+                ON xat_campaign_events(workspace, campaign_id, event_id)
+            """)
 
     def save(self, record: RunRecord) -> None:
         payload = record.model_dump_json()
@@ -505,6 +536,137 @@ class XATStore:
         result = dict(row)
         result["report"] = json.loads(result.pop("report_json"))
         return result
+
+    def create_campaign(
+        self, campaign, *, actor: str = "system", note: str = "campaign_created",
+    ) -> None:
+        self.initialize()
+        if not actor.strip():
+            raise ValueError("campaign event actor must be non-empty")
+        payload = campaign.model_dump_json()
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            existing = db.execute(
+                "SELECT 1 FROM xat_research_campaigns WHERE campaign_id=?",
+                (campaign.campaign_id,),
+            ).fetchone()
+            if existing is not None:
+                db.execute("ROLLBACK")
+                raise ValueError(f"campaign already exists: {campaign.campaign_id}")
+            db.execute(
+                """
+                INSERT INTO xat_research_campaigns (
+                    campaign_id, workspace, status, revision, record_json,
+                    created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    campaign.campaign_id, campaign.workspace, campaign.status.value,
+                    campaign.revision, payload, campaign.created_at.isoformat(),
+                    campaign.updated_at.isoformat(),
+                ),
+            )
+            db.execute(
+                """
+                INSERT INTO xat_campaign_events (
+                    campaign_id, workspace, revision, status, actor, note, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    campaign.campaign_id, campaign.workspace, campaign.revision,
+                    campaign.status.value, actor, note, _now(),
+                ),
+            )
+            db.execute("COMMIT")
+
+    def get_campaign(self, campaign_id: str, *, workspace: str) -> dict[str, Any] | None:
+        self.initialize()
+        with self._connect() as db:
+            row = db.execute(
+                """
+                SELECT record_json FROM xat_research_campaigns
+                WHERE campaign_id=? AND workspace=?
+                """,
+                (campaign_id, workspace),
+            ).fetchone()
+        return json.loads(row["record_json"]) if row else None
+
+    def list_campaigns(self, workspace: str, limit: int = 50) -> list[dict[str, Any]]:
+        self.initialize()
+        with self._connect() as db:
+            rows = db.execute(
+                """
+                SELECT record_json FROM xat_research_campaigns
+                WHERE workspace=? ORDER BY updated_at DESC LIMIT ?
+                """,
+                (workspace, max(1, min(int(limit), 100))),
+            ).fetchall()
+        return [json.loads(row["record_json"]) for row in rows]
+
+    def update_campaign(
+        self, campaign, *, expected_revision: int,
+        actor: str = "system", note: str = "campaign_updated",
+    ) -> None:
+        self.initialize()
+        if not actor.strip():
+            raise ValueError("campaign event actor must be non-empty")
+        if campaign.revision != expected_revision + 1:
+            raise ValueError("campaign revision must increment exactly once")
+        payload = campaign.model_dump_json()
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                """
+                SELECT revision FROM xat_research_campaigns
+                WHERE campaign_id=? AND workspace=?
+                """,
+                (campaign.campaign_id, campaign.workspace),
+            ).fetchone()
+            if row is None:
+                db.execute("ROLLBACK")
+                raise KeyError(campaign.campaign_id)
+            if int(row["revision"]) != expected_revision:
+                db.execute("ROLLBACK")
+                raise ValueError("stale campaign revision")
+            db.execute(
+                """
+                UPDATE xat_research_campaigns
+                SET status=?, revision=?, record_json=?, updated_at=?
+                WHERE campaign_id=? AND workspace=? AND revision=?
+                """,
+                (
+                    campaign.status.value, campaign.revision, payload,
+                    campaign.updated_at.isoformat(), campaign.campaign_id,
+                    campaign.workspace, expected_revision,
+                ),
+            )
+            db.execute(
+                """
+                INSERT INTO xat_campaign_events (
+                    campaign_id, workspace, revision, status, actor, note, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    campaign.campaign_id, campaign.workspace, campaign.revision,
+                    campaign.status.value, actor, note, _now(),
+                ),
+            )
+            db.execute("COMMIT")
+
+    def list_campaign_events(
+        self, campaign_id: str, *, workspace: str,
+    ) -> list[dict[str, Any]]:
+        self.initialize()
+        with self._connect() as db:
+            rows = db.execute(
+                """
+                SELECT event_id, revision, status, actor, note, created_at
+                FROM xat_campaign_events
+                WHERE campaign_id=? AND workspace=? ORDER BY event_id
+                """,
+                (campaign_id, workspace),
+            ).fetchall()
+        return [dict(row) for row in rows]
 
     def enqueue_job(self, job_id: str, request: XATRunRequest, max_pending: int = 20) -> None:
         now = _now()
