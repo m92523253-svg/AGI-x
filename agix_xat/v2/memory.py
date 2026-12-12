@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 import sqlite3
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Sequence
@@ -35,12 +36,23 @@ class SQLiteMemoryStore:
         connection = sqlite3.connect(self.database, timeout=self.timeout)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
-        if self.database != ":memory:":
-            connection.execute("PRAGMA journal_mode = WAL")
+        connection.execute("PRAGMA journal_mode = WAL")
         return connection
 
+    @contextmanager
+    def _connection(self):
+        connection = self._connect()
+        try:
+            yield connection
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
     def _initialize_sync(self) -> None:
-        with self._connect() as db:
+        with self._connection() as db:
             db.execute(
                 """
                 CREATE TABLE IF NOT EXISTS xat_memory (
@@ -161,6 +173,10 @@ class SQLiteMemoryStore:
         now = datetime.now(timezone.utc).isoformat()
         clauses.append("(expires_at IS NULL OR expires_at > ?)")
         params.append(now)
+        needle = query.text.casefold().strip()
+        if needle:
+            clauses.append("LOWER(content) LIKE ?")
+            params.append("%" + needle.lower() + "%")
         sql = (
             "SELECT * FROM xat_memory WHERE " + " AND ".join(clauses)
             + " ORDER BY created_at DESC LIMIT ?"
@@ -172,7 +188,4 @@ class SQLiteMemoryStore:
                 return db.execute(sql, params).fetchall()
         rows = await asyncio.to_thread(read)
         needle = query.text.casefold().strip()
-        records = [self._to_record(row) for row in rows]
-        if needle:
-            records = [record for record in records if needle in record.content.casefold()]
-        return records
+        return [self._to_record(row) for row in rows]
