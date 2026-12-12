@@ -9,12 +9,13 @@ This is an interim evidence report. It does not declare Phase 2 open or complete
 
 ## 1. Persistent recovery and worker evidence
 
-The latest Task 003 CI run [#48969724459](https://github.com/m92523253-svg/AGI-x/actions/runs/48969724459) passed on commit `2623f696d39e2e9f8c56c181dca98596cd3aa481`:
+The latest Task 003 CI run [#48970071042](https://github.com/m92523253-svg/AGI-x/actions/runs/48970071042) passed on commit `0cb9513a47f3c8d28e4884a11d9cfbd9079948ca`:
 
-- 75 pytest tests passed.
+- 76 pytest tests passed.
 - 7 unittest checks passed.
 - Includes tests for explicit activation, lease contention/expiry, fencing, pause revocation, completed sub-operation replay without a second provider call, process-kill recovery, and a process kill after a provider result is held in worker memory but before its journal commit.
 - Model-transfer pairing tests also require matching task hashes and distinct immutable model digests.
+- The strict memory-transfer acceptance helper requires a verified procedure and all six memory attempts per model to pass.
 
 Runtime integration workflow [#48969292056](https://github.com/m92523253-svg/AGI-x/actions/runs/48969292056) passed, including the independent runtime container build, Compose validation and controlled cross-session memory experiment.
 
@@ -59,7 +60,7 @@ Workflow [#48967691027](https://github.com/m92523253-svg/AGI-x/actions/runs/4896
 
 Important limitation of that run: its command explicitly permits no verified procedure. When the memory store starts empty, the cross-session memory holdout is omitted. Even if the three non-memory holdout domains complete successfully, that run cannot establish cross-session procedural learning.
 
-The live run uses two Ollama model versions (`qwen2.5:3b` and `qwen2.5:1.5b`). It is a same-provider model-version comparison, not cross-provider transfer. A second experiment using a genuinely verified persisted procedure is still required.
+The initial live run uses two Ollama model versions (`qwen2.5:3b` and `qwen2.5:1.5b`). It is a same-provider model-version comparison, not cross-provider transfer. A dedicated second workflow [#48970120245](https://github.com/m92523253-svg/AGI-x/actions/runs/48970120245) is now running the live paired-strategy promotion first, then will run the same two models against a fresh-session verified-memory holdout. It is configured to fail closed if promotion fails or if any of the six memory-transfer attempts per model fail.
 
 ## 5. Phase 2 entry decision
 
