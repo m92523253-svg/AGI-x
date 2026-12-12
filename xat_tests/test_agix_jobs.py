@@ -53,6 +53,7 @@ class XATJobManagerTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIsNotNone(record)
                 self.assertEqual(record.run_id, job_id)
                 self.assertEqual(record.attempts[0].status, OutcomeStatus.SUCCESS)
+                self.assertIsNotNone(store.get_metacognitive_report(job_id))
             finally:
                 await manager.stop()
 
