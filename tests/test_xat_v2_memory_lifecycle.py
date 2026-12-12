@@ -1,0 +1,109 @@
+from datetime import datetime, timezone
+
+import pytest
+
+from agix_xat.v2.contracts import MemoryKind
+from agix_xat.v2.memory import SQLiteMemoryStore
+from agix_xat.v2.memory_lifecycle import MemoryManager, VerificationStatus
+
+
+@pytest.mark.asyncio
+async def test_episode_and_procedure_survive_process_and_model_change(tmp_path):
+    path = tmp_path / "persistent.db"
+    writer = MemoryManager(SQLiteMemoryStore(path), namespace="research-workspace")
+    await writer.record_episode(
+        record_id="episode-1", task_id="task-1",
+        objective="Compare two hypotheses", outcome="hypothesis B supported",
+        actions=["collect evidence", "run evaluator"],
+        model_id="provider-a/model-a", evidence_refs=["run://123"],
+    )
+    await writer.record_procedure(
+        record_id="procedure-1", name="paired-evaluation",
+        strategy="Freeze inputs, run both candidates, compare evaluator outputs",
+        successful=True, evidence_refs=["run://123"], verifier_id="independent-evaluator",
+        verification_method="frozen-evaluator-v1", confidence=0.98,
+    )
+
+    # New manager/store instance simulates process restart. The namespace is
+    # stable and is not derived from the writer's model/provider identity.
+    reader = MemoryManager(SQLiteMemoryStore(path), namespace="research-workspace")
+    episodes = await reader.retrieve(kinds=[MemoryKind.EPISODIC])
+    procedures = await reader.retrieve_verified_facts()
+    assert len(episodes) == 1
+    assert episodes[0].metadata["model_id"] == "provider-a/model-a"
+    assert len(procedures) == 0  # procedural memory is not semantic knowledge
+    verified_procedures = await reader.retrieve(
+        kinds=[MemoryKind.PROCEDURAL], verification=VerificationStatus.VERIFIED
+    )
+    assert len(verified_procedures) == 1
+    assert verified_procedures[0].metadata["verification"]["verifier_id"] == "independent-evaluator"
+
+
+@pytest.mark.asyncio
+async def test_semantic_facts_require_explicit_verification_for_verified_retrieval(tmp_path):
+    manager = MemoryManager(SQLiteMemoryStore(tmp_path / "memory.db"), namespace="facts")
+    await manager.record_fact(
+        record_id="fact-1", claim_key="water-boiling-point-standard-pressure",
+        claim_value="100C", content="Water boils at 100 C at standard pressure.",
+        source="reference-dataset", confidence=0.9, evidence_refs=["source://a"],
+    )
+    assert await manager.retrieve_verified_facts() == []
+    verified = await manager.verify(
+        "fact-1", verifier_id="symbolic-checker", method="independent-source-check",
+        evidence_refs=["source://a", "source://b"], confidence=0.99,
+    )
+    assert verified.metadata["verification_status"] == "verified"
+    assert len(await manager.retrieve_verified_facts(min_confidence=0.95)) == 1
+
+
+@pytest.mark.asyncio
+async def test_contradictions_are_preserved_and_marked_disputed(tmp_path):
+    manager = MemoryManager(SQLiteMemoryStore(tmp_path / "memory.db"), namespace="facts")
+    await manager.record_fact(
+        record_id="claim-a", claim_key="water-boiling-point-standard-pressure",
+        claim_value="100C", content="Water boils at 100 C at standard pressure.",
+        source="source-a", confidence=0.95,
+    )
+    await manager.verify(
+        "claim-a", verifier_id="checker-a", method="two-source-review",
+        evidence_refs=["source://a", "source://b"],
+    )
+    await manager.record_fact(
+        record_id="claim-b", claim_key="water-boiling-point-standard-pressure",
+        claim_value="90C", content="Water boils at 90 C at standard pressure.",
+        source="source-c", confidence=0.8,
+    )
+    a = await manager.store.get("facts", "claim-a")
+    b = await manager.store.get("facts", "claim-b")
+    assert a.metadata["verification_status"] == "disputed"
+    assert b.metadata["verification_status"] == "disputed"
+    assert {x["target_record_id"] for x in a.metadata["relations"]} == {"claim-b"}
+    assert {x["target_record_id"] for x in b.metadata["relations"]} == {"claim-a"}
+    assert await manager.retrieve_verified_facts() == []
+
+    resolved = await manager.resolve_conflict(
+        winning_record_id="claim-a", verifier_id="independent-reviewer",
+        method="reconcile-primary-sources", evidence_refs=["source://primary"],
+    )
+    assert len(resolved) == 2
+    assert (await manager.store.get("facts", "claim-a")).metadata["verification_status"] == "verified"
+    assert (await manager.store.get("facts", "claim-b")).metadata["verification_status"] == "rejected"
+
+
+@pytest.mark.asyncio
+async def test_namespace_isolation_and_verification_validation(tmp_path):
+    manager = MemoryManager(SQLiteMemoryStore(tmp_path / "memory.db"), namespace="tenant-a")
+    await manager.record_fact(
+        record_id="fact-a", claim_key="k", claim_value="v",
+        content="fact", source="test",
+    )
+    with pytest.raises(ValueError):
+        await manager.verify("fact-a", verifier_id="checker", method="review", evidence_refs=[])
+    with pytest.raises(ValueError):
+        await manager.remember(
+            __import__("agix_xat.v2.contracts", fromlist=["MemoryRecord"]).MemoryRecord(
+                "wrong-ns", "tenant-b", MemoryKind.EPISODIC, "leak",
+                {"source": "test"}, datetime.now(timezone.utc),
+            )
+        )
+    assert await SQLiteMemoryStore(tmp_path / "memory.db").get("tenant-b", "fact-a") is None
