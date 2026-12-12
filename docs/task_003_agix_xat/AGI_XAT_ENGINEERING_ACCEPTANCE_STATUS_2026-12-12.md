@@ -136,7 +136,17 @@ The second run's old artifact marked `strict_paired_improvement=true`, but its c
 
 Across three runs, treatment means were 0.667, 0.833 and 0.167; control remained 0.000. Only the first run passed the full strict gate. The later two failed repeat stability. Overall conclusion: promising but not robustly replicated; do not claim a stable or general learning benefit.
 
-A new paired run [49015090986](https://github.com/m92523253-svg/AGI-x/actions/runs/49015090986) is queued after two additional fixes: the runtime now passes explicit domain/turn metadata to the pinned sanitizer, and the pair validator requires every attempt's provider/model/digest to equal the pinned model identity. This run is the next test of whether the sanitizer fix prevents symbolic arithmetic tool inputs.
+A further paired run [49014925388](https://github.com/m92523253-svg/AGI-x/actions/runs/49014925388) completed after the runtime task-context fix:
+- Artifact: [16634720927](https://github.com/m92523253-svg/AGI-x/actions/runs/49014925388/artifacts/16634720927)
+- ZIP SHA-256: `b8017385daace240f92bf6468b62735a00cc6d6cb45eccff460373f123522270`
+- JSON SHA-256: `fc7e14705db55af28035497202aa9e880b321b230c4a2b2091a4c79fd74c2458`
+- Control: 0/6; treatment: 4/6; both arms repeat-stable; all six pairs valid; all treatment attempts retrieved the lesson.
+- All four treatment successes used a valid numeric arithmetic tool call. The two treatment failures were no longer symbolic-expression failures; both were unknown prior-turn dependency `infer-rule`. All six control attempts still failed on symbolic arithmetic input.
+- The treatment model identity recorded the same pinned model digest.
+
+This is a second strict-gate pass, but the two dependency failures exposed the next learning target. The stored lesson has now been revised to require one arithmetic node with `depends_on=[]`, no references to prior-turn node IDs, literal numeric input, and no symbolic variables. That new paired experiment is queued.
+
+A further paired run [49015090986](https://github.com/m92523253-svg/AGI-x/actions/runs/49015090986) is also queued with exact attempt-level digest equality validation.
 
 ## F. Strategy evolution and transfer
 
