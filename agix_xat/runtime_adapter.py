@@ -883,14 +883,32 @@ class AGIXRuntimeAdapter:
             # so the audit trail explains the actual execution failure.
             tool_failures = []
             for node_id, result in state.tool_state.items():
-                if isinstance(result, dict) and not result.get("success", False):
+                if isinstance(result, dict):
+                    succeeded = bool(result.get("success", False))
                     detail = result.get("error") or result.get("message") or result.get("exception")
                     if detail is None:
                         detail = result
+                else:
+                    succeeded = bool(getattr(result, "success", False))
+                    detail = (
+                        getattr(result, "error", None)
+                        or getattr(result, "message", None)
+                        or getattr(result, "exception", None)
+                        or result
+                    )
+                if not succeeded:
                     tool_failures.append({
                         "node_id": str(node_id),
                         "detail": str(detail)[:500],
                     })
+            # Preserve the complete bounded state representation as a fallback:
+            # runtime versions differ in whether failed tool results are dicts
+            # or typed result objects.
+            if not tool_failures and state.tool_state:
+                tool_failures.append({
+                    "node_id": "runtime-tool-state",
+                    "detail": str(state.tool_state)[:1000],
+                })
             if tool_failures:
                 error = f"{error}; tool_failures={json.dumps(tool_failures, sort_keys=True)}"
             raise AgentExecutionFailure(
