@@ -30,7 +30,9 @@ Run [49009495079](https://github.com/m92523253-svg/AGI-x/actions/runs/4900949507
 - No paired regression; both arms repeat-stable.
 - The treatment still failed twice on one seed due an ambiguous planner dependency.
 
-This is a bounded within-domain result for one task and model, not a general learning claim. A replication on the newer head is still running and must be inspected before release.
+A second run [49009584616](https://github.com/m92523253-svg/AGI-x/actions/runs/49009584616), artifact [16631559506](https://github.com/m92523253-svg/AGI-x/actions/runs/49009584616/artifacts/16631559506), also showed a positive direction: control 0/6 (mean 0.000), treatment 5/6 (mean 0.833). All six pairs were valid and all treatment attempts retrieved the lesson. However, treatment repeat stability failed because seed 101 failed in one repetition and succeeded in the other. Across both runs the treatment mean exceeded control, but the second run was not fully repeat-stable.
+
+This is bounded within-domain evidence for one task and model, not a general learning claim. It does not establish transfer or broad continual learning.
 
 ### Affected-domain regression
 
@@ -52,8 +54,8 @@ Run [49007516287](https://github.com/m92523253-svg/AGI-x/actions/runs/4900751628
 
 ## Known limitations — must remain visible
 
-1. Cross-model holdout previously scored 0/18 for each model; transfer has not been demonstrated.
-2. Earlier strategy promotion experiments tied their baselines and were correctly rejected. A newer experiment is still running; no verified procedure promotion is claimed.
+1. Latest cross-model holdout scored 0/18 for each model. Pairing and independent replay passed, but transfer has not been demonstrated; no verified procedure was available for the separate memory-transfer component.
+2. The latest inspected strategy experiment had baseline and candidate means both 1.000; independent replay passed, but strict improvement failed and zero procedures were promoted. No verified strategy improvement is claimed.
 3. The original autonomous sequential research runner produced six baseline-mode attempts, not matched control/treatment arms. It was blocked and inconclusive. A corrected paired autonomous research workflow is now running and requires raw-artifact inspection.
 4. The historical frozen 0.2.1 comparison is not a current-head result. A fresh 60-attempt current-head comparison is running.
 5. The latest completed 24-attempt regression is not fully stable in learning and creativity.
