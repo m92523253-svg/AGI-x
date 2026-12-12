@@ -7,9 +7,9 @@ import json
 import os
 
 from .api import configure_adapter_from_environment, get_adapter, get_memory_manager
+from .kernel import CognitiveKernel
 from .models import Budget
 from .report import build_report
-from .runner import XATRunner
 from .storage import XATStore
 
 
