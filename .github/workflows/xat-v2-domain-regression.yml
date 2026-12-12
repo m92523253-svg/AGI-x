@@ -1,13 +1,6 @@
-name: AGI-XAT 2.x — frozen-task regression retest
+name: AGI-XAT 2.x — affected-domain follow-up regression
 
 on:
-  push:
-    branches: [research/agix-xat-persistent-autonomy]
-    paths:
-      - "agix_xat/runtime_adapter.py"
-      - "scripts/xat_domain_regression.py"
-      - ".github/workflows/xat-v2-domain-regression.yml"
-      - "AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip"
   workflow_dispatch:
 
 permissions:
@@ -67,7 +60,7 @@ jobs:
           done
           curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
           ollama pull qwen2.5:3b
-      - name: Rerun affected frozen task IDs with original seeds and budgets
+      - name: Rerun remaining affected frozen task IDs with original seeds and budgets
         env:
           AGIX_XAT_MODEL_PROVIDER: ollama
           AGIX_XAT_MODEL: qwen2.5:3b
@@ -95,28 +88,13 @@ jobs:
                 > "xat-full-data/regression-runs/repeat-${repeat}-seed-${seed}.json"
             done
           done
-      - name: Summarize affected-domain regression outcomes
+      - name: Build evidence integrity and performance scorecards
         if: always()
         run: |
-          mkdir -p xat-full-data
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          files = sorted(Path("xat-full-data/regression-runs").glob("repeat-*-seed-*.json"))
-          summary = {"run_files": len(files), "attempts": 0, "domains": {}}
-          for path in files:
-              data = json.loads(path.read_text())
-              for attempt in data["run"].get("attempts", []):
-                  summary["attempts"] += 1
-                  item = summary["domains"].setdefault(attempt["domain"], {"attempts": 0, "successes": 0, "scores": []})
-                  item["attempts"] += 1
-                  item["successes"] += int(attempt["score"] == 1.0)
-                  item["scores"].append(float(attempt["score"]))
-          for item in summary["domains"].values():
-              item["mean_score"] = round(sum(item.pop("scores")) / item["attempts"], 6)
-          Path("xat-full-data/regression-summary.json").write_text(json.dumps(summary, indent=2) + "\n")
-          print(json.dumps(summary, indent=2))
-          PY
+          python scripts/xat_domain_regression_report.py \
+            --runs-dir xat-full-data/regression-runs \
+            --output-json xat-full-data/regression-summary.json \
+            --output-md xat-full-data/regression-report.md
       - name: Upload regression evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -125,6 +103,7 @@ jobs:
           path: |
             xat-full-data/regression-runs/
             xat-full-data/regression-summary.json
+            xat-full-data/regression-report.md
             /tmp/ollama.log
           if-no-files-found: warn
           retention-days: 90
