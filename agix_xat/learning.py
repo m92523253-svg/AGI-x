@@ -285,8 +285,8 @@ class ImprovementEngine:
         task_ids = list(proposal.task_ids)
         seed_list = list(dict.fromkeys(int(seed) for seed in seeds))
         repetitions = int(repetitions)
-        if not task_ids or len(task_ids) > self.max_tasks:
-            raise ValueError("strategy experiment task count exceeds its configured bound")
+        if not task_ids or len(task_ids) > self.max_tasks or len(set(task_ids)) != len(task_ids):
+            raise ValueError("strategy experiment task count exceeds its configured bound or contains duplicates")
         if not seed_list or len(seed_list) > self.max_seeds:
             raise ValueError("strategy experiment seed count exceeds its configured bound")
         if repetitions < 2 or repetitions > self.max_repetitions:
@@ -295,9 +295,26 @@ class ImprovementEngine:
             raise ValueError("strategy experiment exceeds the 50-pair attempt bound")
         if set(task_ids) - set(frozen_task_ids()):
             raise ValueError("strategy proposal references an unknown frozen task ID")
-        budget = budget or Budget()
+        budget = budget or Budget(
+            wall_time_seconds=180, max_tool_calls=8, max_model_calls=4,
+            max_tokens=4096, max_output_chars=12000,
+        )
+        if (
+            budget.wall_time_seconds > 180 or budget.max_tool_calls > 8
+            or budget.max_model_calls > 4 or budget.max_tokens > 4096
+        ):
+            raise ValueError("strategy experiment exceeds the fixed wall-time/call/token safety budget")
         experiment_id = experiment_id or str(uuid4())
-        memory_context, memory_snapshot, memory_isolation = await self._memory_snapshot(adapter)
+        if self.store.get_improvement_experiment(experiment_id) is not None:
+            raise ValueError("improvement experiment_id already exists")
+        for repetition in range(repetitions):
+            for task_id in task_ids:
+                for seed in seed_list:
+                    for arm in ("baseline", "candidate"):
+                        run_id = f"{experiment_id}:{arm}:{repetition + 1}:{task_id}:{seed}"
+                        if self.store.get(run_id) is not None or self.store.list_checkpoints(run_id):
+                            raise ValueError("improvement experiment_id has existing run/checkpoint evidence")
+        memory_context, _, memory_isolation = await self._memory_snapshot(adapter)
         baseline_runs = []
         candidate_runs = []
 
