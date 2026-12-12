@@ -7,6 +7,7 @@ from .contracts import (
 )
 from .json_memory import JsonFileMemoryStore
 from .memory import SQLiteMemoryStore
+from .memory_lifecycle import MemoryManager, RelationType, VerificationStatus
 from .providers import OllamaProvider, OpenAICompatibleProvider, ProviderRequestError
 from .routing import ModelRouter, ProviderNotFoundError, ProviderRegistry, RoutingBudget, RoutingExhaustedError
 from .runtime_bridge import RouterFoundationModel, RuntimeMemoryFacade
@@ -20,4 +21,5 @@ __all__ = [
     "ProviderNotFoundError", "ProviderRegistry", "ProviderRequestError",
     "RoutingBudget", "RoutingExhaustedError", "RouterFoundationModel",
     "RuntimeMemoryFacade", "SQLiteMemoryStore", "TokenBudget",
+    "MemoryManager", "RelationType", "VerificationStatus",
 ]
