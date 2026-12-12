@@ -145,3 +145,28 @@ async def test_runner_persists_evaluated_attempt_as_episode_for_future_model(tmp
     assert episodes[0].metadata["status"] == "success"
     assert episodes[0].provenance["model_id"] == "provider-a/model-a"
     assert episodes[0].metadata["evidence_refs"][0].startswith("agix-xat://runs/")
+
+
+@pytest.mark.asyncio
+async def test_runtime_memory_tool_exposes_verification_provenance_for_semantic_facts(tmp_path):
+    from agix_xat.v2.runtime_bridge import RuntimeMemoryFacade
+
+    store = SQLiteMemoryStore(tmp_path / "shared-workspace.sqlite3")
+    manager = MemoryManager(store, namespace="shared-workspace")
+    await manager.record_fact(
+        record_id="fact-verified", claim_key="reaction-time-effect",
+        claim_value="positive", content="The intervention reduced median reaction time.",
+        source="experiment-run", confidence=0.97, evidence_refs=["run://r-1"],
+    )
+    await manager.verify(
+        "fact-verified", verifier_id="independent-evaluator",
+        method="replay-original-evaluator", evidence_refs=["run://r-1", "replay://r-1"],
+    )
+    facade = RuntimeMemoryFacade(store, namespace="shared-workspace")
+    results = await facade.retrieve(
+        "reaction-time-effect", tags=["reaction-time-effect"], limit=3
+    )
+    assert len(results) == 1
+    assert "verification=verified" in results[0].content
+    assert "independent-evaluator" in str(results[0].metadata["verification"]["verifier_id"])
+    assert results[0].kind == "semantic"
