@@ -3,7 +3,7 @@
 **Status:** active research branch; not a release certification.  
 **PR:** https://github.com/m92523253-svg/AGI-x/pull/9  
 **Branch:** `research/agix-xat-2.0-stage3`  
-**Evidence cut:** commit `1788b23bbcb8d27d8334c1cc0322cf0d068b4ac2`
+**Evidence cut:** commit `356a5d2dc218bf5c42a2ecc36eb8c2196a7b5378`
 
 This ledger distinguishes completed evidence from engineering that is implemented but not yet demonstrated. The frozen 0.2.1 baseline is not modified.
 
@@ -116,7 +116,17 @@ The artifact contains six matched pairs (12 raw attempts), all pair-valid:
 
 This is positive evidence of within-domain experience benefit on this one frozen task under this bounded design. It is not evidence of general learning, cross-domain transfer, cross-model memory transfer, or AGI. The historical lesson is an unverified hypothesis derived from the raw failure; it was not promoted as a verified procedure.
 
-A second run on the newer branch head, [49009584616](https://github.com/m92523253-svg/AGI-x/actions/runs/49009584616), is still running at this evidence cut. It must be inspected separately before describing the effect as replicated.
+A second paired run on a newer branch head also completed:
+- Workflow run: [49009584616](https://github.com/m92523253-svg/AGI-x/actions/runs/49009584616)
+- Artifact: [16631559506](https://github.com/m92523253-svg/AGI-x/actions/runs/49009584616/artifacts/16631559506)
+- ZIP SHA-256: `d38c1e520fc80396031183d99461181d88d4a4511aabce9fe99f481f22685650`
+- Experiment JSON SHA-256: `245ca0caca89b7ba2678f769771d6f33496187d156b9b8ac96ba72b3e407788b`
+- Control: 0/6; mean 0.000.
+- Treatment: 5/6; mean 0.833.
+- All six pairs valid, all six treatment attempts retrieved the lesson, and no treatment score regressed below its matched control.
+- Control repeat stability passed; treatment repeat stability did not (seed 101 failed in repetition 1 and succeeded in repetition 2).
+
+Across the two experiments, the treatment mean exceeded control in both runs (0.667 and 0.833 vs 0.000). The first treatment arm was repeat-stable; the second was not. This is a replicated positive direction under one bounded task/model, but not a fully repeat-stable treatment effect. Do not generalize beyond this task.
 
 ## F. Strategy evolution and transfer
 
@@ -128,7 +138,14 @@ Historical transfer evidence:
 
 Earlier strategy promotion run [49007740817](https://github.com/m92523253-svg/AGI-x/actions/runs/49007740817) independently replayed six pairs with baseline and candidate both scoring 1.0. Promotion was correctly rejected because there was no strict improvement. No procedure was promoted. Artifact [16631555551](https://github.com/m92523253-svg/AGI-x/actions/runs/49007740817/artifacts/16631555551), ZIP SHA-256 `3aa028d1d5616685577c0753700c88e803697528cc69818283468c2c52139ce0`.
 
-A newer strategy/transfer run [49008774643](https://github.com/m92523253-svg/AGI-x/actions/runs/49008774643) has completed its strategy-experiment step and is still executing fresh-session cross-model transfer. Its final raw artifacts are not yet available at this evidence cut. The next run on the latest code, [49009584586](https://github.com/m92523253-svg/AGI-x/actions/runs/49009584586), is queued behind it. Do not claim strategy promotion or transfer until raw artifacts and independent replay are inspected.
+Newer strategy/transfer run [49008774643](https://github.com/m92523253-svg/AGI-x/actions/runs/49008774643) completed and its raw artifact was inspected:
+- Artifact: [16632023690](https://github.com/m92523253-svg/AGI-x/actions/runs/49008774643/artifacts/16632023690)
+- ZIP SHA-256: `b87cb71cfe87adb20146972a85d60d98ded3c98028bec2d82ccd69e4b12303eb`
+- Strategy experiment: six pairs, baseline mean 1.000, candidate mean 1.000; all raw attempts and independent evaluator replays matched, but strict improvement was false. Promotion gate returned passed=false; zero verified procedures were promoted.
+- Cross-model holdout: pairing verification passed (same prompt hashes and task instances, two distinct pinned model digests), but both models scored 0/18. Independent replay passed all 18 attempts for each model.
+- Cross-session memory transfer was not included: zero verified procedures were available; attempts per model were 0/6 for that component.
+
+Thus strategy promotion and cross-model transfer remain unproven. Latest workflow [49009584586](https://github.com/m92523253-svg/AGI-x/actions/runs/49009584586) is still running a newer strategy/transfer attempt.
 
 ## G. Autonomous research cycle
 
@@ -146,7 +163,7 @@ Raw review shows these are **not valid control-versus-treatment research experim
 Corrective implementation:
 - Added `scripts/run_live_autonomous_paired_research.py`, which asks the live research designer for a hypothesis, validates the frozen task/seeds/repetitions/tool allowlist, then executes a separate matched no-memory control and retrieved-memory treatment using the paired experiment runner.
 - Updated `.github/workflows/xat-live-autonomous-research.yml` to run this paired path and upload both the research artifact and the 12-attempt paired evidence.
-- Latest run [49010560861](https://github.com/m92523253-svg/AGI-x/actions/runs/49010560861) is queued/running at this evidence cut. It is not yet accepted.
+- First execution of the corrected paired workflow [49010560861](https://github.com/m92523253-svg/AGI-x/actions/runs/49010560861) failed before experiment execution: the model emitted a malformed seed array (`[101211307, 101211307]`). No experiment attempts were counted. The research-design schema now supports fixed preregistered seeds via an explicit JSON Schema enum; the autonomous runner pins `[101, 211, 307]` rather than trusting model-generated seed parsing. Regression tests cover both correct enforcement and malformed/changed seed rejection. A rerun [49011247318](https://github.com/m92523253-svg/AGI-x/actions/runs/49011247318) is queued; another older run [49011234474](https://github.com/m92523253-svg/AGI-x/actions/runs/49011234474) was started before the fixed-seed change and should not be treated as the corrected experiment.
 
 ## H. Affected-domain regression
 
@@ -163,7 +180,7 @@ Raw scorecard:
 - Autonomy: 6/6; mean 1.000; repeat-stable.
 - All attempts contain model identity fields and the same digest was recorded, but the report's `model_identity_consistent` boolean is false because configured model identity omits the digest; reconcile this analyzer inconsistency before final acceptance.
 
-This is a follow-up regression, not a paired comparison against the frozen 0.2.1 baseline. A newer affected-domain rerun [49009584588](https://github.com/m92523253-svg/AGI-x/actions/runs/49009584588) is queued.
+This is a follow-up regression, not a paired comparison against the frozen 0.2.1 baseline. The earlier queued rerun [49009584588](https://github.com/m92523253-svg/AGI-x/actions/runs/49009584588) was cancelled by a later branch update. A newer rerun [49011078662](https://github.com/m92523253-svg/AGI-x/actions/runs/49011078662) is running. The analyzer's false identity flag was traced to comparing `provider/model@digest` with configured `provider/model`; commit `bcc81bb469a45530c36b5208c052a96336007910` normalizes names, and commit `356a5d2dc218bf5c42a2ecc36eb8c2196a7b5378` now separately requires a digest on every attempt. Tests were added for matching, mismatching and missing-digest cases; the first CI attempt exposed and fixed a missing-digest counter bug.
 
 ## I. Current-head paired benchmark against frozen 0.2.1
 
