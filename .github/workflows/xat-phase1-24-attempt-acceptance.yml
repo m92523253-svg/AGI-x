@@ -1,0 +1,147 @@
+name: AGI-XAT Phase 1 — frozen 24-attempt acceptance
+
+on:
+  push:
+    branches: [research/agix-xat-persistent-autonomy]
+    paths:
+      - "agix_xat/**"
+      - "xat_tests/**"
+      - ".github/workflows/xat-phase1-24-attempt-acceptance.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agix-xat-phase1-24-attempt-acceptance
+  cancel-in-progress: false
+
+jobs:
+  phase1-acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Extract and install pinned AGI-X runtime
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          archive = Path("AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip")
+          target = Path(".xat-runtime")
+          with ZipFile(archive) as z:
+              if z.testzip():
+                  raise SystemExit("Pinned runtime archive CRC failure")
+              root = "AGI-X-Stage8.14.4.7-Independent-Host-Deployment/"
+              for item in z.infolist():
+                  if not item.filename.startswith(root):
+                      continue
+                  relative = item.filename[len(root):]
+                  if not relative:
+                      continue
+                  dest = (target / relative).resolve()
+                  if target.resolve() not in dest.parents and dest != target.resolve():
+                      raise SystemExit("Unsafe archive path")
+                  if item.is_dir():
+                      dest.mkdir(parents=True, exist_ok=True)
+                  else:
+                      dest.parent.mkdir(parents=True, exist_ok=True)
+                      dest.write_bytes(z.read(item))
+          PY
+          python -m pip install -e .xat-runtime
+      - name: Compile and run deterministic regression tests
+        run: |
+          python -m compileall -q agix_xat xat_tests
+          python -m unittest discover -s xat_tests -v
+      - name: Install pinned Ollama and model
+        run: |
+          curl -fsSL https://ollama.com/install.sh | env OLLAMA_VERSION=0.40.22 sh
+          ollama --version
+          ollama serve > /tmp/ollama.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:11434/api/tags >/dev/null && break
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
+          ollama pull qwen2.5:3b
+      - name: Freeze model identity and run manifest
+        run: |
+          python - <<'PY'
+          import hashlib, json, os, pathlib, platform, subprocess, urllib.request
+          tags = json.load(urllib.request.urlopen("http://127.0.0.1:11434/api/tags"))
+          matches = [m for m in tags.get("models", []) if m.get("name") == "qwen2.5:3b"]
+          if len(matches) != 1 or not matches[0].get("digest"):
+              raise SystemExit("Could not resolve one immutable qwen2.5:3b model digest")
+          digest = matches[0]["digest"]
+          with open(os.environ["GITHUB_ENV"], "a") as env:
+              env.write(f"AGIX_XAT_MODEL_DIGEST={digest}\n")
+          archive = pathlib.Path("AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip")
+          manifest = {
+              "git_commit": os.environ["GITHUB_SHA"],
+              "model_provider": "ollama",
+              "model_name": "qwen2.5:3b",
+              "model_digest": digest,
+              "ollama_version": subprocess.check_output(["ollama", "--version"], text=True).strip(),
+              "python_version": platform.python_version(),
+              "runtime_archive_sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
+              "task_ids": ["XAT-02-FEEDBACK-001", "XAT-05-CREATIVE-001", "XAT-06-SCIENCE-001", "XAT-07-AUTONOMY-001"],
+              "seeds": [11, 23, 37],
+              "repetitions_per_seed": 2,
+              "attempt_count_expected": 24,
+              "budgets": {"wall_time_seconds": 180, "model_calls": 4, "tool_calls": 8, "tokens": 4096},
+              "benchmark_contract": "frozen task definitions and evaluators; no aggregate intelligence score"
+          }
+          out = pathlib.Path("xat-full-data")
+          out.mkdir(exist_ok=True)
+          (out / "phase1-run-manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+          print(json.dumps(manifest, indent=2))
+          PY
+      - name: Execute the frozen 24-attempt suite
+        env:
+          AGIX_XAT_MODEL_PROVIDER: ollama
+          AGIX_XAT_MODEL: qwen2.5:3b
+          AGIX_XAT_USE_V2_ROUTER: "true"
+          OLLAMA_BASE_URL: http://127.0.0.1:11434
+          AGIX_XAT_MODEL_TIMEOUT: "180"
+          AGIX_XAT_DB_PATH: ./xat-full-data/phase1.sqlite3
+          AGIX_XAT_MEMORY_DB_PATH: ./xat-full-data/phase1-memory.sqlite3
+          AGIX_XAT_MEMORY_NAMESPACE: xat-v2-phase1
+          AGIX_XAT_MEMORY_SCOPE: session
+        run: |
+          set -euo pipefail
+          mkdir -p xat-full-data/phase1-runs
+          for repeat in 1 2; do
+            for seed in 11 23 37; do
+              python -m agix_xat.cli --seed "$seed" \
+                --task-id XAT-02-FEEDBACK-001 \
+                --task-id XAT-05-CREATIVE-001 \
+                --task-id XAT-06-SCIENCE-001 \
+                --task-id XAT-07-AUTONOMY-001 \
+                --wall-time 180 --model-calls 4 --tool-calls 8 --tokens 4096 \
+                --max-concurrency 1 \
+                > "xat-full-data/phase1-runs/repeat-\${repeat}-seed-\${seed}.json"
+            done
+          done
+      - name: Build raw-attempt scorecards and integrity report
+        if: always()
+        run: |
+          python scripts/xat_domain_regression_report.py \
+            --runs-dir xat-full-data/phase1-runs \
+            --output-json xat-full-data/phase1-summary.json \
+            --output-md xat-full-data/phase1-report.md
+      - name: Upload complete Phase 1 evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agix-xat-phase1-24-attempt-\${{ github.run_id }}
+          path: |
+            xat-full-data/phase1-runs/
+            xat-full-data/phase1-run-manifest.json
+            xat-full-data/phase1-summary.json
+            xat-full-data/phase1-report.md
+            /tmp/ollama.log
+          if-no-files-found: warn
+          retention-days: 90
