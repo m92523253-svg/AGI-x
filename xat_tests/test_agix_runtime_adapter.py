@@ -67,7 +67,7 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(context.tool_calls_used, 1)
         self.assertEqual(model.calls, 1)
 
-    async def test_planner_argument_metadata_is_removed_before_tool_validation(self):
+    async def test_planner_argument_metadata_is_preserved_outside_tool_validation(self):
         class DirtyArgsModel(ScriptedFoundationModel):
             async def generate(self, prompt, **kwargs):
                 response = await super().generate(prompt, **kwargs)
@@ -90,7 +90,9 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.output, "42")
         sanitation = response.metadata["planner_argument_sanitization"]
         self.assertEqual(sanitation["sanitized_nodes"], 1)
-        self.assertIn("depends_on", sanitation["dropped_argument_keys"])
+        self.assertEqual(sanitation["dropped_argument_keys"], [])
+        self.assertIn("depends_on", sanitation["preserved_planner_metadata"])
+        self.assertIn("timeout_seconds", sanitation["preserved_planner_metadata"])
 
     async def test_learning_feedback_turn_forces_arithmetic_and_returns_applied_rule(self):
         class LearningModel:
