@@ -125,6 +125,9 @@ async def run_strategy_tournament(
         )
         if not promotion.get("passed"):
             raise RuntimeError("selected strategy failed its final independent verification")
+        if engine.memory_manager is None:
+            promotion["procedure_promoted"] = False
+            promotion["promotion_skipped_reason"] = "no_memory_manager_configured"
 
     return StrategyTournamentResult(
         tournament_id=tournament_id,
