@@ -1,6 +1,10 @@
 # AGI-XAT 0.2.1: domain-scoped tools, schema-constrained plans, isolated memory sessions
 name: AGI-XAT — full ten-domain baseline
 
+concurrency:
+  group: agix-xat-full-baseline-${{ github.ref }}
+  cancel-in-progress: false
+
 on:
   workflow_dispatch:
     inputs:
@@ -28,7 +32,7 @@ on:
 jobs:
   full-baseline:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -100,6 +104,8 @@ jobs:
           done
           python scripts/xat_analyze_reproducibility.py xat-full-data/runs > xat-full-data/reproducibility.json
           python scripts/xat_analyze_reproducibility.py --markdown xat-full-data/runs > xat-full-data/reproducibility.md
+          python scripts/xat_domain_scorecards.py xat-full-data/runs > xat-full-data/domain-scorecards.json
+          python scripts/xat_domain_scorecards.py --markdown xat-full-data/runs > xat-full-data/domain-scorecards.md
       - name: Write domain results to workflow summary
         if: always()
         run: |
@@ -132,6 +138,12 @@ jobs:
               print(f.read())
           PY
           cat xat-full-data/summary.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -f xat-full-data/reproducibility.md ]; then
+            cat xat-full-data/reproducibility.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -f xat-full-data/domain-scorecards.md ]; then
+            cat xat-full-data/domain-scorecards.md >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Upload full benchmark evidence
         if: always()
         uses: actions/upload-artifact@v4
