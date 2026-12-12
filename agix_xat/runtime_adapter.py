@@ -682,13 +682,21 @@ class AGIXRuntimeAdapter:
 
         remaining_wall = context.remaining_wall_time()
         if remaining_wall <= 0:
-            raise AgentExecutionFailure("wall_time_budget_exceeded", "AGI-XAT session wall-time budget exhausted.")
+            raise AgentExecutionFailure(
+                "wall_time_budget_exceeded", "AGI-XAT session wall-time budget exhausted.",
+                {"agent_metadata": {"model_provider": self.model.provider, "model": self.model.model,
+                                    "model_digest": self.model.model_digest, "failure_stage": "session_budget"}},
+            )
         remaining_models = context.budget.max_model_calls - context.model_calls_used
         remaining_tokens = context.budget.max_tokens - context.tokens_used
         remaining_tools = context.budget.max_tool_calls - context.tool_calls_used
         remaining_memory_reads = context.budget.max_memory_reads - context.memory_reads_used
         if remaining_models <= 0 or remaining_tokens <= 0:
-            raise AgentExecutionFailure("model_budget_exceeded", "AGI-XAT model-call or token budget exhausted.")
+            raise AgentExecutionFailure(
+                "model_budget_exceeded", "AGI-XAT model-call or token budget exhausted.",
+                {"agent_metadata": {"model_provider": self.model.provider, "model": self.model.model,
+                                    "model_digest": self.model.model_digest, "failure_stage": "model_budget"}},
+            )
         resource_budget = ResourceBudget(
             tokens=max(0, int(remaining_tokens)),
             model_calls=max(0, int(remaining_models)),
@@ -885,7 +893,9 @@ class AGIXRuntimeAdapter:
                     output_node_ids.append(str(node_id))
         if not outputs:
             raise AgentExecutionFailure(
-                "missing_runtime_output", "AGI-X completed without an inspectable tool result."
+                "missing_runtime_output", "AGI-X completed without an inspectable tool result.",
+                {"agent_metadata": {"model_provider": self.model.provider, "model": self.model.model,
+                                    "model_digest": self.model.model_digest, "failure_stage": "output_collection"}},
             )
         if request.domain.value == "creativity":
             rendered = "\n".join(
