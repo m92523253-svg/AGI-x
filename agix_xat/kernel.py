@@ -40,6 +40,12 @@ class CognitiveKernel:
         self.max_auto_improvements = max(0, min(int(max_auto_improvements), 3))
         self.store.initialize()
 
+    def assess_existing(self, run: RunRecord) -> MetacognitiveReport:
+        """Rebuild a missing assessment after recovery without rerunning the model."""
+        report = self.monitor.assess(run)
+        self.store.save_metacognitive_report(run.run_id, report.model_dump_json())
+        return report
+
     async def run(
         self, adapter: AgentAdapter, *, seeds: Sequence[int],
         selected_task_ids: Sequence[str] | None = None,
@@ -56,8 +62,7 @@ class CognitiveKernel:
             budget=budget,
             run_id=run_id,
         )
-        report = self.monitor.assess(run)
-        self.store.save_metacognitive_report(run.run_id, report.model_dump_json())
+        report = self.assess_existing(run)
 
         improvements = []
         if auto_improve and self.max_auto_improvements:
