@@ -44,6 +44,23 @@ LESSON = (
 )
 
 
+def evaluate_strict_improvement(*, valid_pairs, baseline_mean, candidate_mean,
+                                baseline_repeat_stability, candidate_repeat_stability,
+                                baseline_scores, candidate_scores):
+    """Apply every preregistered gate; a higher mean alone is not sufficient."""
+    non_regressing = (
+        len(baseline_scores) == len(candidate_scores)
+        and all(candidate >= baseline for baseline, candidate in zip(baseline_scores, candidate_scores))
+    )
+    return bool(
+        valid_pairs
+        and candidate_mean > baseline_mean
+        and non_regressing
+        and baseline_repeat_stability
+        and candidate_repeat_stability
+    )
+
+
 async def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default="qwen2.5:3b")
@@ -190,8 +207,18 @@ async def main() -> int:
     valid = len(pairs) == 6 and all(x["pair_valid"] for x in pairs)
     baseline_mean = sum(baseline_scores) / len(baseline_scores)
     candidate_mean = sum(candidate_scores) / len(candidate_scores)
-    improvement = valid and candidate_mean > baseline_mean and all(
+    all_non_regressing = all(
         x["candidate_attempt"]["score"] >= x["baseline_attempt"]["score"] for x in pairs
+    )
+    candidate_mean_higher = candidate_mean > baseline_mean
+    improvement = evaluate_strict_improvement(
+        valid_pairs=valid,
+        baseline_mean=baseline_mean,
+        candidate_mean=candidate_mean,
+        baseline_repeat_stability=baseline_stability,
+        candidate_repeat_stability=candidate_stability,
+        baseline_scores=baseline_scores,
+        candidate_scores=candidate_scores,
     )
     artifact = {
         "schema": "agix-xat-experience-learning-paired-v1",
@@ -210,16 +237,18 @@ async def main() -> int:
             "baseline_mean": baseline_mean, "candidate_mean": candidate_mean,
             "baseline_repeat_stability": baseline_stability,
             "candidate_repeat_stability": candidate_stability,
+            "candidate_mean_higher": candidate_mean_higher,
+            "all_candidate_scores_non_regressing": all_non_regressing,
+            "repeat_stability_required": True,
             "strict_paired_improvement": improvement,
-            "all_candidate_scores_non_regressing": all(
-                x["candidate_attempt"]["score"] >= x["baseline_attempt"]["score"] for x in pairs
-            ),
             "all_candidate_attempts_retrieved_experience": all(
                 x["experience_retrieval"].get("records_used") == 1 for x in pairs
             ),
             "interpretation": (
-                "within-domain experience improved unseen seeded instances"
+                "within-domain experience improved unseen seeded instances under all preregistered gates"
                 if improvement else
+                "treatment mean was higher but strict improvement was not accepted because at least one repeat-stability or other gate failed"
+                if valid and candidate_mean_higher and all_non_regressing else
                 "no demonstrated within-domain learning improvement; retain the hypothesis as unverified"
             ),
         },
