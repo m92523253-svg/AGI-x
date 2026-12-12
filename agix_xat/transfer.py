@@ -56,6 +56,7 @@ class TransferReport(BaseModel):
     overall_passes: int
     overall_attempts: int
     model_identities: list[str]
+    model_digests: list[str] = Field(default_factory=list)
     seeds: list[int]
     repetitions: int
     budget: dict
@@ -284,6 +285,7 @@ async def run_transfer_suite(
         attempts=attempts, task_scores=scores,
         overall_passes=sum(item.passed for item in attempts),
         overall_attempts=len(attempts), model_identities=identities,
+        model_digests=sorted({item.model_digest for item in attempts if item.model_digest}),
         seeds=[int(seed) for seed in seeds], repetitions=repetitions,
         budget=budget.model_dump(mode="json"),
         created_at=datetime.now(timezone.utc).isoformat(),
@@ -363,11 +365,20 @@ def verify_model_transfer_pairing(reports: Sequence[TransferReport]) -> dict:
         maps[0][key] == item[key] for item in maps[1:] for key in maps[0]
     )
     identities = [tuple(report.model_identities) for report in reports]
-    distinct_models = len(set(identities)) == len(identities)
+    distinct_models = (
+        all(len(identity) == 1 and identity[0] != "unknown/unknown" for identity in identities)
+        and len(set(identities)) == len(identities)
+    )
+    digests = [tuple(report.model_digests) for report in reports]
+    immutable_digests_present = all(len(item) == 1 for item in digests)
+    distinct_digests = immutable_digests_present and len(set(digests)) == len(digests)
     return {
-        "passed": same_prompts and distinct_models,
+        "passed": same_prompts and distinct_models and distinct_digests,
         "same_task_instances": same_keys,
         "same_prompt_hashes": same_prompts,
         "distinct_model_identities": distinct_models,
+        "immutable_model_digests_present": immutable_digests_present,
+        "distinct_model_digests": distinct_digests,
         "model_identities": identities,
+        "model_digests": digests,
     }
