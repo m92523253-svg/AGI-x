@@ -69,15 +69,24 @@ jobs:
               "paired_experience_evidence": [
                   {"run": 49009495079, "artifact": 16632410939, "control_successes": "0/6", "treatment_successes": "4/6", "control_mean": 0.0, "treatment_mean": 0.667, "repeat_stable": True, "strict_gate_pass": True, "zip_sha256": "23fb3cb81570eed3df2332c17a69b17d0edbe85f7907bd5283e30b8f350f6dbc"},
                   {"run": 49009584616, "artifact": 16631559506, "control_successes": "0/6", "treatment_successes": "5/6", "control_mean": 0.0, "treatment_mean": 0.833, "repeat_stable": False, "strict_gate_pass": False, "zip_sha256": "d38c1e520fc80396031183d99461181d88d4a4511aabce9fe99f481f22685650"},
-                  {"run": 49012934259, "artifact": 16633506775, "control_successes": "0/6", "treatment_successes": "1/6", "control_mean": 0.0, "treatment_mean": 0.167, "repeat_stable": False, "strict_gate_pass": False, "zip_sha256": "9717ab1d52923a9d6b96ae4b8ccf3ed378b185119007878a7a643163342c3f2c"}
+                  {"run": 49012934259, "artifact": 16633506775, "control_successes": "0/6", "treatment_successes": "1/6", "control_mean": 0.0, "treatment_mean": 0.167, "repeat_stable": False, "strict_gate_pass": False, "zip_sha256": "9717ab1d52923a9d6b96ae4b8ccf3ed378b185119007878a7a643163342c3f2c"},
+                  {"run": 49014925388, "artifact": 16634720927, "control_successes": "0/6", "treatment_successes": "4/6", "control_mean": 0.0, "treatment_mean": 0.667, "repeat_stable": True, "strict_gate_pass": True, "zip_sha256": "b8017385daace240f92bf6468b62735a00cc6d6cb45eccff460373f123522270"}
               ],
+              "experience_revision": {
+                  "source_failure_run": 48976294771,
+                  "source_failure_artifact": 16617613187,
+                  "additional_dependency_failure_run": 49014925388,
+                  "additional_dependency_failure_artifact": 16634720927,
+                  "new_strategy": "no tool on inference turn; exactly one arithmetic node with depends_on=[] on correction turn; no prior-turn node IDs; literal numeric input; no symbolic variables",
+                  "next_paired_run": 49015688383
+              },
               "affected_domain_regression": {
-                  "run": 49011431460, "artifact": 16634000236,
+                  "run": 49013414505, "artifact": 16633953167,
                   "learning_successes": "5/6", "learning_mean": 0.833, "learning_repeat_stable": False,
-                  "creativity_successes": "3/6", "creativity_mean": 0.815, "creativity_repeat_stable": False,
-                  "science_successes": "6/6", "autonomy_successes": "6/6",
+                  "creativity_successes": "4/6", "creativity_mean": 0.889, "creativity_repeat_stable": True,
+                  "science_successes": "6/6", "autonomy_successes": "5/6", "autonomy_mean": 0.833,
                   "model_name_consistent": True, "model_digest_consistent": True,
-                  "zip_sha256": "4806f5e69cdf1430171a2ee7febcbca7c88454b0e82cfc6e1a321a328610ceca"
+                  "zip_sha256": "3ff52444276ce6729cb4b7a2735f598591c40b7f531caffd4b52d0af764037b2"
               },
               "autonomous_research": {
                   "run": 49011247318, "artifact": 16633426024,
@@ -85,9 +94,10 @@ jobs:
                   "model_hypothesis": "no improvement", "hypothesis_outcome": "FALSIFIED",
                   "old_artifact_mislabelled_hypothesis_supported": True,
                   "proposal_evidence_conflict": "waived paired regression analysis",
-                  "corrected_validator_run": 49013712359,
-                  "corrected_validator_outcome": "DESIGN_REJECTED_BEFORE_EXECUTION",
-                  "corrected_validator_artifact": 16633638471
+                  "corrected_validator_run": 49014598059,
+                  "corrected_validator_outcome": "BOUNDED_REPAIR_EXHAUSTED_DUE_TO_HYPOTHESIS_WORDING_PARSER",
+                  "corrected_validator_artifact": 16633414722,
+                  "latest_repair_run": 49015700993
               },
               "baseline_comparison": {
                   "run": 49010291413, "artifact": 16633570792,
@@ -109,16 +119,19 @@ jobs:
                   "autonomous_paired_research_repair_loop": "latest branch run pending",
                   "strategy_and_cross_model_transfer": 49013414543,
                   "affected_domain_digest_pinned_rerun": 49013414505,
-                  "current_head_frozen_baseline_comparison_with_attempt_digests": 49013499562
+                  "current_head_frozen_baseline_comparison_with_attempt_digests": 49014886648,
+                  "affected_domain_with_runtime_context": 49014886546,
+                  "strategy_and_transfer_with_runtime_context": 49014886503,
+                  "paired_experience_with_revised_lesson": 49015688383
               },
               "validation": {
-                  "task_003_ci_run": 49013470255,
-                  "tests_passed": 108,
-                  "runtime_integration_run": 49013505778
+                  "task_003_ci_run": 49015700989,
+                  "tests_passed": 120,
+                  "runtime_integration_run": 49015538186
               },
               "limitations": [
                   "Evidence is task-specific and does not establish AGI.",
-                  "Only one of three paired experience runs passed the strict repeat-stability gate; learning benefit is not robustly replicated.",
+                  "Two of four paired experience runs passed the strict repeat-stability gate; learning benefit is promising but not robustly replicated.",
                   "Second paired treatment arm was not repeat-stable.",
                   "No verified strategy promotion.",
                   "No cross-model transfer demonstrated.",
