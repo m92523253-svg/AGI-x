@@ -17,8 +17,12 @@ import json
 import os
 from pathlib import Path
 
-from agix_xat import api
+import httpx
+
+from agix_xat.ollama_adapter import OllamaFoundationModel
+from agix_xat.runtime_adapter import AGIXRuntimeAdapter
 from agix_xat.transfer import compare_model_transfer, verify_model_transfer_pairing, verify_transfer_report
+from agix_xat.v2 import MemoryManager, SQLiteMemoryStore
 from agix_xat.v2.contracts import MemoryKind
 from agix_xat.v2.memory_lifecycle import VerificationStatus
 
@@ -52,22 +56,52 @@ async def main() -> int:
         raise SystemExit("Use 1-10 seeds and 1-3 repetitions.")
 
     matrix = load_matrix()
+    memory_store = SQLiteMemoryStore(
+        os.getenv("AGIX_XAT_MEMORY_DB_PATH", "./data/agix_xat_memory.sqlite3")
+    )
+    memory_namespace = os.getenv("AGIX_XAT_PERSISTENT_MEMORY_NAMESPACE", "agix-xat-transfer")
+    memory_manager = MemoryManager(memory_store, namespace=memory_namespace)
     adapters = []
-    memory_manager = None
     for item in matrix:
-        os.environ["AGIX_XAT_MODEL_PROVIDER"] = item["provider"]
-        os.environ["AGIX_XAT_MODEL"] = item["model"]
-        os.environ.setdefault("AGIX_XAT_USE_V2_ROUTER", "true")
-        if not api.configure_adapter_from_environment():
-            raise SystemExit(f"Could not configure provider {item['provider']} model {item['model']}; check credentials and provider settings.")
-        adapter = api.get_adapter()
-        if adapter is None:
-            raise SystemExit("Provider configuration returned no live adapter.")
-        adapters.append(adapter)
-        memory_manager = api.get_memory_manager()
-
-    if memory_manager is None:
-        raise SystemExit("Persistent memory is required for cross-session transfer testing.")
+        provider, model_name = item["provider"], item["model"]
+        if provider == "ollama":
+            model = OllamaFoundationModel(
+                model=model_name,
+                base_url=os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434"),
+                timeout_seconds=float(os.getenv("AGIX_XAT_MODEL_TIMEOUT", "180")),
+            )
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                tags_response = await client.get(model.base_url + "/api/tags")
+                tags_response.raise_for_status()
+                available = tags_response.json().get("models", [])
+            match = next((entry for entry in available if entry.get("name") == model_name), None)
+            if match is None or not match.get("digest"):
+                raise SystemExit(f"Could not resolve immutable Ollama digest for {model_name}.")
+            model.model_digest = match["digest"]
+        elif provider == "openai":
+            from agix.models.adapters.openai import OpenAIAdapter
+            key = os.getenv("OPENAI_API_KEY", "")
+            if not key:
+                raise SystemExit("OPENAI_API_KEY is not configured.")
+            model = OpenAIAdapter(api_key=key, model=model_name)
+        elif provider == "anthropic":
+            from agix.models.adapters.anthropic import AnthropicAdapter
+            key = os.getenv("ANTHROPIC_API_KEY", "")
+            if not key:
+                raise SystemExit("ANTHROPIC_API_KEY is not configured.")
+            model = AnthropicAdapter(api_key=key, model=model_name)
+        else:
+            from agix.models.adapters.google import GoogleAdapter
+            key = os.getenv("GOOGLE_API_KEY", "")
+            if not key:
+                raise SystemExit("GOOGLE_API_KEY is not configured.")
+            model = GoogleAdapter(api_key=key, model=model_name)
+        adapters.append(AGIXRuntimeAdapter(
+            model,
+            memory_store=memory_store,
+            memory_namespace_prefix=memory_namespace,
+            memory_namespace_scope="shared",
+        ))
     verified = await memory_manager.retrieve(
         kinds=[MemoryKind.PROCEDURAL], limit=100,
         verification=VerificationStatus.VERIFIED,
