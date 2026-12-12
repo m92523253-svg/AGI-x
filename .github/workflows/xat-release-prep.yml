@@ -1,5 +1,5 @@
 name: AGI-XAT 2.0 — prepare bounded release bundle
-# Rebuild after the evidence ledger and publication drafts are refreshed.
+# Rebuild after evidence, HF publication workflow, and release drafts are refreshed.
 
 on:
   workflow_dispatch:
@@ -34,7 +34,7 @@ jobs:
           out = Path("dist/agix-xat-2.0-pre-release.zip")
           out.parent.mkdir(parents=True, exist_ok=True)
           include = [
-              "README.md", "LICENSE", "pyproject.toml",
+              "README.md", "LICENSE", "pyproject.toml", ".github/workflows",
               "agix_xat", "scripts", "tests", "xat_tests",
               "docs/task_003_agix_xat/AGI_XAT_2_RELEASE_NOTES_DRAFT.md",
               "docs/task_003_agix_xat/AGI_XAT_ENGINEERING_ACCEPTANCE_STATUS_2026-12-12.md",
