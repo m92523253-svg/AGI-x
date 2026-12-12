@@ -49,6 +49,7 @@ async def main() -> int:
     parser.add_argument("--repetitions", type=int, default=2)
     parser.add_argument("--output", default="xat-transfer-artifact.json")
     parser.add_argument("--allow-no-verified-procedure", action="store_true")
+    parser.add_argument("--require-memory-transfer", action="store_true")
     args = parser.parse_args()
 
     seeds = [int(value.strip()) for value in args.seeds.split(",") if value.strip()]
@@ -128,6 +129,14 @@ async def main() -> int:
         await verify_transfer_report(report, memory_manager=memory_manager)
         for report in reports
     ]
+    memory_transfer_rows = [
+        [attempt for attempt in report.attempts if attempt.task_id == "XAT-HOLDOUT-MEMORY-TRANSFER-001"]
+        for report in reports
+    ]
+    memory_transfer_passed = bool(verified) and all(
+        len(rows) == len(seeds) * args.repetitions and all(item.passed for item in rows)
+        for rows in memory_transfer_rows
+    )
     artifact = {
         "artifact_schema": "agix-xat-transfer-artifact-v1",
         "matrix": matrix,
@@ -136,6 +145,8 @@ async def main() -> int:
         "memory_namespace": memory_manager.namespace,
         "verified_procedure_count": len(verified),
         "cross_session_memory_holdout_included": bool(verified),
+        "memory_transfer_attempts_per_model": [len(rows) for rows in memory_transfer_rows],
+        "memory_transfer_passed_all_models": memory_transfer_passed,
         "pairing_verification": pairing,
         "independent_replay_verification": replay,
         "reports": [report.model_dump(mode="json") for report in reports],
@@ -154,8 +165,12 @@ async def main() -> int:
         "attempt_counts": [report.overall_attempts for report in reports],
         "passed_attempts": [report.overall_passes for report in reports],
         "cross_session_memory_holdout_included": bool(verified),
+        "memory_transfer_passed_all_models": memory_transfer_passed,
     }, indent=2))
-    return 0 if pairing.get("passed") and all(item["passed"] for item in replay) else 2
+    replay_passed = pairing.get("passed") and all(item["passed"] for item in replay)
+    if args.require_memory_transfer:
+        replay_passed = replay_passed and memory_transfer_passed
+    return 0 if replay_passed else 2
 
 
 if __name__ == "__main__":
