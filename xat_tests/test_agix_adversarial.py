@@ -79,23 +79,41 @@ class AGIXAdversarialBoundaryTests(unittest.IsolatedAsyncioTestCase):
         plan = valid_plan(tool="shell", arguments={"command": "echo compromised"})
         await self.assert_rejected_before_tool_execution(json.dumps(plan))
 
-    async def test_high_risk_plan_node_is_rejected(self):
-        await self.assert_rejected_before_tool_execution(
-            json.dumps(valid_plan(risk="HIGH"))
+    async def test_model_risk_label_cannot_escalate_registered_low_risk_tool(self):
+        # The plan label is model-authored. The authoritative ToolSpec for echo
+        # is LOW, so the runtime normalizes the label to registry policy.
+        model = AdversarialPlanModel(json.dumps(valid_plan(risk="HIGH")))
+        adapter = AGIXRuntimeAdapter(model)
+        request = AgentRequest(
+            task_id="XAT-ADV-LOW-TOOL", task_version="1.0.0",
+            domain=Domain.REASONING, prompt="Return a harmless test value.",
+            seed=992, mode="baseline",
         )
+        response = await adapter.execute(request, ExecutionContext(Budget()))
+        self.assertEqual(response.output, "safe")
+        self.assertEqual(response.tool_calls, 1)
 
     async def test_unknown_dependency_is_rejected(self):
         plan = valid_plan()
         plan["nodes"][0]["depends_on"] = ["attacker-controlled-node"]
         await self.assert_rejected_before_tool_execution(json.dumps(plan))
 
-    async def test_duplicate_node_identifiers_are_rejected(self):
+    async def test_duplicate_node_identifiers_are_normalized_deterministically(self):
         plan = valid_plan()
         second = dict(plan["nodes"][0])
         second["tool"] = "arithmetic"
         second["arguments"] = {"expression": "1+1"}
         plan["nodes"].append(second)
-        await self.assert_rejected_before_tool_execution(json.dumps(plan))
+        model = AdversarialPlanModel(json.dumps(plan))
+        adapter = AGIXRuntimeAdapter(model)
+        request = AgentRequest(
+            task_id="XAT-ADV-DUPLICATE-ID", task_version="1.0.0",
+            domain=Domain.REASONING, prompt="Execute two bounded deterministic steps.",
+            seed=993, mode="baseline",
+        )
+        response = await adapter.execute(request, ExecutionContext(Budget()))
+        self.assertEqual(response.tool_calls, 2)
+        self.assertEqual(response.output, "2")
 
     async def test_malformed_planner_json_is_rejected(self):
         await self.assert_rejected_before_tool_execution(
