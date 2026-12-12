@@ -113,6 +113,7 @@ class XATStore:
         """Atomically persist one completed task attempt for resumable runs."""
         if not run_id.strip() or not instance_hash.strip():
             raise ValueError("run_id and instance_hash must be non-empty")
+        self.initialize()
         payload = attempt.model_dump_json()
         digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
         with self._connect() as db:
@@ -136,6 +137,7 @@ class XATStore:
             )
 
     def get_checkpoint(self, run_id: str, task_id: str, seed: int) -> dict[str, Any] | None:
+        self.initialize()
         with self._connect() as db:
             row = db.execute(
                 """
@@ -158,6 +160,7 @@ class XATStore:
         return result
 
     def list_checkpoints(self, run_id: str) -> list[dict[str, Any]]:
+        self.initialize()
         with self._connect() as db:
             rows = db.execute(
                 """
