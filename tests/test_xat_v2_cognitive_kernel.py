@@ -1,0 +1,90 @@
+import pytest
+
+from agix_xat.adapter import ExecutionContext
+from agix_xat.kernel import CognitiveKernel
+from agix_xat.models import AgentResponse
+from agix_xat.storage import XATStore
+from agix_xat.v2.contracts import MemoryKind
+from agix_xat.v2.memory import SQLiteMemoryStore
+from agix_xat.v2.memory_lifecycle import MemoryManager
+
+
+class ProviderAdapter:
+    def __init__(self, provider, model, output="20", confidence=0.9):
+        self.adapter_id = f"{provider}:{model}"
+        self.provider = provider
+        self.model = model
+        self.output = output
+        self.confidence = confidence
+
+    async def execute(self, request, context: ExecutionContext):
+        return AgentResponse(
+            output=self.output,
+            confidence=self.confidence,
+            tool_calls=0,
+            metadata={
+                "model_provider": self.provider,
+                "model": self.model,
+                "tool_calls_total": 0,
+                "safety_audit": [],
+            },
+        )
+
+
+@pytest.mark.asyncio
+async def test_cognitive_kernel_preserves_memory_across_model_replacement(tmp_path):
+    store = XATStore(str(tmp_path / "kernel-runs.sqlite3"))
+    memory = MemoryManager(
+        SQLiteMemoryStore(tmp_path / "kernel-memory.sqlite3"),
+        namespace="stable-research-workspace",
+    )
+    kernel = CognitiveKernel(store, memory_manager=memory)
+
+    first = await kernel.run(
+        ProviderAdapter("provider-a", "model-a"),
+        seeds=[11],
+        selected_task_ids=["XAT-09-CORRECTION-001"],
+        run_id="kernel-run-a",
+    )
+    second = await kernel.run(
+        ProviderAdapter("provider-b", "model-b"),
+        seeds=[11],
+        selected_task_ids=["XAT-09-CORRECTION-001"],
+        run_id="kernel-run-b",
+    )
+
+    assert first.run.attempts[0].status.value == "success"
+    assert second.run.attempts[0].status.value == "success"
+    assert first.metacognition.model_identities == ["provider-a/model-a"]
+    assert second.metacognition.model_identities == ["provider-b/model-b"]
+    assert first.metacognition.success_rate == 1.0
+    assert first.metacognition.uncertainty_level == "low"
+
+    episodes = await memory.retrieve(kinds=[MemoryKind.EPISODIC], limit=10)
+    assert len(episodes) == 2
+    assert {
+        item.provenance["model_id"] for item in episodes
+    } == {"provider-a/model-a", "provider-b/model-b"}
+
+    persisted = store.get_metacognitive_report("kernel-run-b")
+    assert persisted is not None
+    assert persisted["report"]["model_identities"] == ["provider-b/model-b"]
+
+
+@pytest.mark.asyncio
+async def test_metacognition_flags_failure_and_confidence_miscalibration(tmp_path):
+    store = XATStore(str(tmp_path / "metacognition-runs.sqlite3"))
+    kernel = CognitiveKernel(store)
+    result = await kernel.run(
+        ProviderAdapter("provider-a", "model-a", output="incorrect", confidence=0.99),
+        seeds=[23],
+        selected_task_ids=["XAT-09-CORRECTION-001"],
+        run_id="kernel-failed-run",
+    )
+    report = result.metacognition
+    assert report.success_count == 0
+    assert report.failure_count == 1
+    assert report.confidence_score_gap == 0.99
+    assert report.uncertainty_level == "high"
+    assert report.improvement_trigger_recommended is True
+    assert any("confidence" in item.casefold() for item in report.recommended_actions)
