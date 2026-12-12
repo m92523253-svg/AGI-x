@@ -1,0 +1,60 @@
+---
+title: AGI-XAT 2.0 — Experimental Research Platform
+emoji: 🧪
+colorFrom: yellow
+colorTo: red
+sdk: static
+pinned: false
+license: apache-2.0
+---
+
+# AGI-XAT 2.0 — Experimental Research Platform
+
+AGI-XAT is an experimental platform for evaluating bounded autonomous task execution, persistent experience retrieval, independent verification, and research workflows.
+
+**This is not a claim of proven Artificial General Intelligence (AGI).** The project evaluates specific capabilities through reproducible tasks, frozen evaluators, raw attempts, model identity records, and independent checks.
+
+## Current evidence
+
+A paired within-domain experiment on frozen task `XAT-02-FEEDBACK-001` compared six no-experience control attempts with six attempts that retrieved a historical failure lesson:
+
+| Arm | Full successes | Mean score |
+|---|---:|---:|
+| No-experience control | 0/6 | 0.000 |
+| Retrieved-experience treatment | 4/6 | 0.667 |
+
+All six pairs passed task-hash, evaluator, model-identity and digest checks. All treatment attempts retrieved the intended memory record. Neither arm regressed between its two repetitions.
+
+This result is limited to one task, one model and one experimental setup. It does not establish general learning, cross-domain transfer, cross-model memory transfer or AGI. One treatment seed failed twice due to a planner dependency error.
+
+## What is implemented
+
+- Provider-independent model routing.
+- Bounded task execution and tool permissions.
+- SQLite and JSON persistent memory backends.
+- Namespace isolation and provenance tracking.
+- Experience retrieval and failure diagnosis.
+- Independent arithmetic tool-result verification.
+- Typed scientific experiment design.
+- Bounded strategy tournaments and independent promotion gates.
+- Metacognitive reporting and operator-gated research activation.
+
+## Known limitations
+
+- Cross-model holdout previously scored 0/18 for each tested model.
+- Strategy promotion has not yet demonstrated a strict verified improvement.
+- Earlier autonomous research runs did not correctly isolate control and treatment arms; a corrected paired workflow is under evaluation.
+- A fresh current-head comparison against the unchanged AGI-XAT 0.2.1 baseline is still running.
+- Learning and creativity remain imperfect and not fully repeat-stable in the latest completed affected-domain regression.
+- Tests do not prove multi-host replication, broad adversarial robustness or general intelligence.
+- The public Hugging Face publication is a draft until a reviewed release artifact and authenticated publication are completed.
+
+## Reproducibility and source
+
+- GitHub repository: https://github.com/m92523253-svg/AGI-x
+- Development pull request: https://github.com/m92523253-svg/AGI-x/pull/9
+- Paired experience experiment: https://github.com/m92523253-svg/AGI-x/actions/runs/49009495079
+- Raw evidence artifact ID: `16632410939`
+- Artifact ZIP SHA-256: `23fb3cb81570eed3df2332c17a69b17d0edbe85f7907bd5283e30b8f350f6dbc`
+
+The frozen 0.2.1 benchmark baseline is preserved unchanged. All claims should be read as task-specific experimental measurements, not intelligence certification.
