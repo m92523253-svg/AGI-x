@@ -4,13 +4,19 @@ import pytest
 
 from agix_xat.v2.contracts import MemoryKind
 from agix_xat.v2.memory import SQLiteMemoryStore
+from agix_xat.v2.json_memory import JsonFileMemoryStore
+
+
+def make_memory_store(backend, path):
+    return SQLiteMemoryStore(path) if backend == "sqlite" else JsonFileMemoryStore(path)
 from agix_xat.v2.memory_lifecycle import MemoryManager, VerificationStatus
 
 
 @pytest.mark.asyncio
-async def test_episode_and_procedure_survive_process_and_model_change(tmp_path):
+@pytest.mark.parametrize("backend", ["sqlite", "json"])
+async def test_episode_and_procedure_survive_process_and_model_change(tmp_path, backend):
     path = tmp_path / "persistent.db"
-    writer = MemoryManager(SQLiteMemoryStore(path), namespace="research-workspace")
+    writer = MemoryManager(make_memory_store(backend, path), namespace="research-workspace")
     await writer.record_episode(
         record_id="episode-1", task_id="task-1",
         objective="Compare two hypotheses", outcome="hypothesis B supported",
@@ -35,7 +41,7 @@ async def test_episode_and_procedure_survive_process_and_model_change(tmp_path):
 
     # New manager/store instance simulates process restart. The namespace is
     # stable and is not derived from the writer's model/provider identity.
-    reader = MemoryManager(SQLiteMemoryStore(path), namespace="research-workspace")
+    reader = MemoryManager(make_memory_store(backend, path), namespace="research-workspace")
     episodes = await reader.retrieve(kinds=[MemoryKind.EPISODIC])
     procedures = await reader.retrieve_verified_facts()
     assert len(episodes) == 1
@@ -56,8 +62,9 @@ async def test_episode_and_procedure_survive_process_and_model_change(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_semantic_facts_require_explicit_verification_for_verified_retrieval(tmp_path):
-    manager = MemoryManager(SQLiteMemoryStore(tmp_path / "memory.db"), namespace="facts")
+@pytest.mark.parametrize("backend", ["sqlite", "json"])
+async def test_semantic_facts_require_explicit_verification_for_verified_retrieval(tmp_path, backend):
+    manager = MemoryManager(make_memory_store(backend, tmp_path / "memory.db"), namespace="facts")
     await manager.record_fact(
         record_id="fact-1", claim_key="water-boiling-point-standard-pressure",
         claim_value="100C", content="Water boils at 100 C at standard pressure.",
@@ -73,8 +80,9 @@ async def test_semantic_facts_require_explicit_verification_for_verified_retriev
 
 
 @pytest.mark.asyncio
-async def test_contradictions_are_preserved_and_marked_disputed(tmp_path):
-    manager = MemoryManager(SQLiteMemoryStore(tmp_path / "memory.db"), namespace="facts")
+@pytest.mark.parametrize("backend", ["sqlite", "json"])
+async def test_contradictions_are_preserved_and_marked_disputed(tmp_path, backend):
+    manager = MemoryManager(make_memory_store(backend, tmp_path / "memory.db"), namespace="facts")
     await manager.record_fact(
         record_id="claim-a", claim_key="water-boiling-point-standard-pressure",
         claim_value="100C", content="Water boils at 100 C at standard pressure.",
@@ -107,8 +115,9 @@ async def test_contradictions_are_preserved_and_marked_disputed(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_namespace_isolation_and_verification_validation(tmp_path):
-    manager = MemoryManager(SQLiteMemoryStore(tmp_path / "memory.db"), namespace="tenant-a")
+@pytest.mark.parametrize("backend", ["sqlite", "json"])
+async def test_namespace_isolation_and_verification_validation(tmp_path, backend):
+    manager = MemoryManager(make_memory_store(backend, tmp_path / "memory.db"), namespace="tenant-a")
     await manager.record_fact(
         record_id="fact-a", claim_key="k", claim_value="v",
         content="fact", source="test",
@@ -122,11 +131,12 @@ async def test_namespace_isolation_and_verification_validation(tmp_path):
                 {"source": "test"}, datetime.now(timezone.utc),
             )
         )
-    assert await SQLiteMemoryStore(tmp_path / "memory.db").get("tenant-b", "fact-a") is None
+    assert await make_memory_store(backend, tmp_path / "memory.db").get("tenant-b", "fact-a") is None
 
 
 @pytest.mark.asyncio
-async def test_runner_persists_evaluated_attempt_as_episode_for_future_model(tmp_path):
+@pytest.mark.parametrize("backend", ["sqlite", "json"])
+async def test_runner_persists_evaluated_attempt_as_episode_for_future_model(tmp_path, backend):
     from agix_xat.adapter import ExecutionContext
     from agix_xat.models import AgentResponse, Budget, Domain
     from agix_xat.runner import XATRunner
@@ -145,7 +155,7 @@ async def test_runner_persists_evaluated_attempt_as_episode_for_future_model(tmp
             )
 
     path = tmp_path / "workspace-memory.sqlite3"
-    writer = MemoryManager(SQLiteMemoryStore(path), namespace="workspace")
+    writer = MemoryManager(make_memory_store(backend, path), namespace="workspace")
     run = await XATRunner(
         FixedAdapter(), memory_manager=writer
     ).run(seeds=[11], selected_task_ids=["XAT-09-CORRECTION-001"], budget=Budget())
@@ -154,7 +164,7 @@ async def test_runner_persists_evaluated_attempt_as_episode_for_future_model(tmp
 
     # A new store/manager models a restarted process and a different active
     # model. The historical episode remains retrievable from the same workspace.
-    reader = MemoryManager(SQLiteMemoryStore(path), namespace="workspace")
+    reader = MemoryManager(make_memory_store(backend, path), namespace="workspace")
     episodes = await reader.retrieve(kinds=[MemoryKind.EPISODIC])
     assert len(episodes) == 1
     assert episodes[0].metadata["evaluator_id"] == "exact-match-v1"
@@ -164,10 +174,11 @@ async def test_runner_persists_evaluated_attempt_as_episode_for_future_model(tmp
 
 
 @pytest.mark.asyncio
-async def test_runtime_memory_tool_exposes_verification_provenance_for_semantic_facts(tmp_path):
+@pytest.mark.parametrize("backend", ["sqlite", "json"])
+async def test_runtime_memory_tool_exposes_verification_provenance_for_semantic_facts(tmp_path, backend):
     from agix_xat.v2.runtime_bridge import RuntimeMemoryFacade
 
-    store = SQLiteMemoryStore(tmp_path / "shared-workspace.sqlite3")
+    store = make_memory_store(backend, tmp_path / "shared-workspace.sqlite3")
     manager = MemoryManager(store, namespace="shared-workspace")
     await manager.record_fact(
         record_id="fact-verified", claim_key="reaction-time-effect",
@@ -188,8 +199,9 @@ async def test_runtime_memory_tool_exposes_verification_provenance_for_semantic_
     assert results[0].kind == "semantic"
 
 @pytest.mark.asyncio
-async def test_successful_procedure_without_independent_replay_gate_stays_unverified(tmp_path):
-    manager = MemoryManager(SQLiteMemoryStore(tmp_path / "promotion-gate.db"), namespace="procedures")
+@pytest.mark.parametrize("backend", ["sqlite", "json"])
+async def test_successful_procedure_without_independent_replay_gate_stays_unverified(tmp_path, backend):
+    manager = MemoryManager(make_memory_store(backend, tmp_path / "promotion-gate.db"), namespace="procedures")
     await manager.record_procedure(
         record_id="procedure-unverified", name="unproven-strategy",
         strategy="A proposed strategy without paired regression evidence.",
