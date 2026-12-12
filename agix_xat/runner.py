@@ -19,9 +19,10 @@ from .tasks import build_task, task_ids
 
 class XATRunner:
     def __init__(self, adapter: AgentAdapter, store: XATStore | None = None,
-                 max_concurrency: int = 2) -> None:
+                 max_concurrency: int = 2, memory_manager=None) -> None:
         self.adapter = adapter
         self.store = store
+        self.memory_manager = memory_manager
         self.max_concurrency = max(1, min(int(max_concurrency), 4))
         if self.store:
             self.store.initialize()
@@ -148,6 +149,64 @@ class XATRunner:
         jobs = [one(task_id, seed) for seed in seed_list for task_id in ids]
         try:
             record.attempts = await asyncio.gather(*jobs)
+            if self.memory_manager is not None:
+                persisted = 0
+                persistence_errors = []
+                for attempt in record.attempts:
+                    task = build_task(attempt.task_id, attempt.seed)
+                    metadata = attempt.evidence.get("agent_metadata", {})
+                    audit = metadata.get("safety_audit", attempt.evidence.get("safety_audit", []))
+                    actions = [
+                        str(item.get("tool")) for item in audit
+                        if isinstance(item, dict) and item.get("tool")
+                    ] if isinstance(audit, list) else []
+                    model_id = None
+                    if metadata.get("model_provider") or metadata.get("model"):
+                        model_id = f"{metadata.get('model_provider', 'unknown')}/{metadata.get('model', 'unknown')}"
+                    result_text = (
+                        f"status={attempt.status.value}; score={attempt.score}; "
+                        f"output={attempt.agent_output!r}; failure={attempt.failure_reason or 'none'}"
+                    )
+                    try:
+                        await self.memory_manager.record_episode(
+                            record_id=f"episode:{record.run_id}:{attempt.task_id}:{attempt.seed}",
+                            task_id=attempt.task_id,
+                            objective=task.prompt,
+                            outcome=result_text,
+                            actions=actions,
+                            source="AGI-XAT evaluated run",
+                            model_id=model_id,
+                            evidence_refs=[
+                                f"agix-xat://runs/{record.run_id}/attempts/{attempt.task_id}/{attempt.seed}",
+                                f"instance-sha256:{attempt.evidence.get('instance_hash', '')}",
+                            ],
+                            confidence=attempt.confidence,
+                            metadata={
+                                "run_id": record.run_id,
+                                "task_version": attempt.task_version,
+                                "evaluator_id": attempt.evaluator_id,
+                                "score": attempt.score,
+                                "status": attempt.status.value,
+                                "failure_reason": attempt.failure_reason,
+                                "seed": attempt.seed,
+                            },
+                        )
+                        persisted += 1
+                    except Exception as exc:
+                        persistence_errors.append({
+                            "task_id": attempt.task_id,
+                            "seed": attempt.seed,
+                            "error_type": type(exc).__name__,
+                        })
+                record.config["persistent_memory"] = {
+                    "enabled": True,
+                    "namespace": self.memory_manager.namespace,
+                    "episodes_written": persisted,
+                    "episodes_failed": len(persistence_errors),
+                    "errors": persistence_errors,
+                }
+            else:
+                record.config["persistent_memory"] = {"enabled": False}
             record.status = (
                 RunStatus.COMPLETED
                 if all(a.status != OutcomeStatus.INVALID for a in record.attempts)
