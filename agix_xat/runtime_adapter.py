@@ -428,7 +428,12 @@ class PlanArgumentSanitizingModel:
                     if derived is not None:
                         expression = derived
                         derived_arithmetic_expression = True
-                arguments = {"expression": str(expression)} if expression is not None else {}
+                if self.required_tool == "arithmetic":
+                    arguments = {"expression": str(expression)} if expression is not None else {}
+                elif self.required_tool == "echo":
+                    arguments = {"value": str(expression)} if expression is not None else {}
+                else:
+                    arguments = {}
                 node["tool"] = self.required_tool
             elif tool == "arithmetic" and "expression" not in arguments and "value" in arguments:
                 arguments = {"expression": str(arguments["value"])}
