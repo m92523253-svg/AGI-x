@@ -94,7 +94,7 @@ async def test_cross_session_holdout_requires_verified_procedure_and_model_trans
             "regression_passed": True,
             "repeat_stable": True,
             "independent_verification_passed": True,
-            "independent_verifier": "frozen-original-evaluator",
+            "independent_verifier": "AGI-XAT-IndependentRawReplayVerifier-v1",
         },
     )
     reports = await compare_model_transfer(
