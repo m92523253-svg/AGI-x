@@ -10,6 +10,8 @@ from pydantic import BaseModel, Field
 
 from .jobs import XATJobManager
 from .models import HypothesisStatus, ResearchHypothesis, XATRunRequest
+from .kernel import CognitiveKernel
+from .research import ResearchCampaignSpec, ResearchCoordinator
 from .report import build_report
 from .storage import XATStore
 from .tasks import list_tasks
@@ -502,6 +504,135 @@ def get_metacognitive_report(
     if result is None:
         raise HTTPException(status_code=404, detail="Metacognitive report not found")
     return result
+
+
+
+@router.post("/research/campaigns", status_code=201)
+def create_research_campaign(
+    request: ResearchCampaignSpec,
+    x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
+):
+    _authorize_api_request(x_agix_xat_key)
+    coordinator = ResearchCoordinator(
+        _store, CognitiveKernel(_store, memory_manager=_memory_manager)
+    )
+    try:
+        campaign = coordinator.create(request, actor="api")
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return campaign.model_dump(mode="json")
+
+
+@router.get("/research/campaigns")
+def list_research_campaigns(
+    workspace: str,
+    limit: int = 50,
+    x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
+):
+    _authorize_api_request(x_agix_xat_key)
+    coordinator = ResearchCoordinator(
+        _store, CognitiveKernel(_store, memory_manager=_memory_manager)
+    )
+    return {
+        "workspace": workspace,
+        "campaigns": [
+            item.model_dump(mode="json")
+            for item in coordinator.list(workspace, limit=limit)
+        ],
+    }
+
+
+@router.get("/research/campaigns/{campaign_id}")
+def get_research_campaign(
+    campaign_id: str,
+    workspace: str,
+    x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
+):
+    _authorize_api_request(x_agix_xat_key)
+    coordinator = ResearchCoordinator(
+        _store, CognitiveKernel(_store, memory_manager=_memory_manager)
+    )
+    campaign = coordinator.get(campaign_id, workspace=workspace)
+    if campaign is None:
+        raise HTTPException(status_code=404, detail="Research campaign not found")
+    return campaign.model_dump(mode="json")
+
+
+@router.post("/research/campaigns/{campaign_id}/advance")
+async def advance_research_campaign(
+    campaign_id: str,
+    workspace: str,
+    x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
+):
+    _authorize_api_request(x_agix_xat_key)
+    adapter = get_adapter()
+    if adapter is None:
+        raise HTTPException(status_code=503, detail="No model provider is configured")
+    coordinator = ResearchCoordinator(
+        _store, CognitiveKernel(_store, memory_manager=_memory_manager)
+    )
+    try:
+        result = await coordinator.advance(
+            campaign_id, adapter, workspace=workspace
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Research campaign not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return result.model_dump(mode="json")
+
+
+@router.post("/research/campaigns/{campaign_id}/pause")
+def pause_research_campaign(
+    campaign_id: str,
+    workspace: str,
+    x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
+):
+    _authorize_api_request(x_agix_xat_key)
+    coordinator = ResearchCoordinator(
+        _store, CognitiveKernel(_store, memory_manager=_memory_manager)
+    )
+    try:
+        campaign = coordinator.pause(campaign_id, workspace=workspace, actor="api")
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Research campaign not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return campaign.model_dump(mode="json")
+
+
+@router.post("/research/campaigns/{campaign_id}/resume")
+def resume_research_campaign(
+    campaign_id: str,
+    workspace: str,
+    x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
+):
+    _authorize_api_request(x_agix_xat_key)
+    coordinator = ResearchCoordinator(
+        _store, CognitiveKernel(_store, memory_manager=_memory_manager)
+    )
+    try:
+        campaign = coordinator.resume(campaign_id, workspace=workspace, actor="api")
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Research campaign not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return campaign.model_dump(mode="json")
+
+
+@router.get("/research/campaigns/{campaign_id}/events")
+def get_research_campaign_events(
+    campaign_id: str,
+    workspace: str,
+    x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
+):
+    _authorize_api_request(x_agix_xat_key)
+    if _store.get_campaign(campaign_id, workspace=workspace) is None:
+        raise HTTPException(status_code=404, detail="Research campaign not found")
+    return {
+        "campaign_id": campaign_id,
+        "events": _store.list_campaign_events(campaign_id, workspace=workspace),
+    }
 
 
 
