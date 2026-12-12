@@ -1,0 +1,213 @@
+"""Compare repeated AGI-XAT runs without changing the frozen task/evaluator catalog."""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+from collections import defaultdict
+from pathlib import Path
+from statistics import mean
+
+
+RUN_PATTERN = re.compile(r"repeat-(\d+)-seed-(\d+)\.json")
+
+
+def load_runs(directory: Path) -> dict[tuple[int, int], dict]:
+    runs = {}
+    for path in sorted(directory.glob("repeat-*-seed-*.json")):
+        match = RUN_PATTERN.fullmatch(path.name)
+        if not match:
+            continue
+        key = (int(match.group(1)), int(match.group(2)))
+        if key in runs:
+            raise ValueError(f"duplicate run file for repetition/seed {key}")
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if "run" not in data or "report" not in data:
+            raise ValueError(f"{path} is not a complete AGI-XAT CLI export")
+        runs[key] = data
+    return runs
+
+
+def index_attempts(runs: dict[tuple[int, int], dict]) -> dict[tuple[int, int, str], dict]:
+    indexed = {}
+    for (repeat, seed), data in runs.items():
+        record = data["run"]
+        if record.get("status") != "completed":
+            raise ValueError(f"run repeat={repeat} seed={seed} did not complete: {record.get('status')}")
+        if record.get("config", {}).get("seeds") != [seed]:
+            raise ValueError(f"seed metadata mismatch in repeat={repeat} seed={seed}")
+        attempts = record.get("attempts", [])
+        if len(attempts) != 10:
+            raise ValueError(f"expected 10 task attempts, found {len(attempts)} in repeat={repeat} seed={seed}")
+        seen = set()
+        for attempt in attempts:
+            task_id = attempt["task_id"]
+            if task_id in seen:
+                raise ValueError(f"duplicate task {task_id} in repeat={repeat} seed={seed}")
+            seen.add(task_id)
+            key = (repeat, seed, task_id)
+            indexed[key] = attempt
+    return indexed
+
+
+def validate_pairing(baseline: dict, candidate: dict) -> tuple[dict, dict]:
+    if set(baseline) != set(candidate):
+        missing = sorted(set(baseline) - set(candidate))
+        extra = sorted(set(candidate) - set(baseline))
+        raise ValueError(f"run matrix mismatch; missing candidate={missing}, extra candidate={extra}")
+    baseline_tasks = set()
+    candidate_tasks = set()
+    model_names = set()
+    provider_names = set()
+    for key in sorted(baseline):
+        left, right = baseline[key], candidate[key]
+        for field in ("task_version", "evaluator_id"):
+            if left.get(field) != right.get(field):
+                raise ValueError(f"{field} mismatch for {key}: {left.get(field)} != {right.get(field)}")
+        left_hash = left.get("evidence", {}).get("instance_hash")
+        right_hash = right.get("evidence", {}).get("instance_hash")
+        if not left_hash or left_hash != right_hash:
+            raise ValueError(f"task-instance hash mismatch for {key}")
+        baseline_tasks.add((key[2], left["task_version"], left["evaluator_id"], left_hash))
+        candidate_tasks.add((key[2], right["task_version"], right["evaluator_id"], right_hash))
+        for attempt in (left, right):
+            metadata = attempt.get("evidence", {}).get("agent_metadata", {})
+            if metadata.get("model"):
+                model_names.add(metadata["model"])
+            if metadata.get("model_provider"):
+                provider_names.add(metadata["model_provider"])
+    if baseline_tasks != candidate_tasks:
+        raise ValueError("baseline and candidate task/evaluator catalog fingerprints differ")
+    return (
+        {"models": sorted(model_names), "providers": sorted(provider_names)},
+        {"paired_attempts": len(baseline), "task_catalog_fingerprint_count": len(candidate_tasks)},
+    )
+
+
+def scorecards(indexed: dict[tuple[int, int, str], dict]) -> dict[str, dict]:
+    grouped = defaultdict(list)
+    for (_, _, _), attempt in indexed.items():
+        grouped[attempt["domain"]].append(attempt)
+    result = {}
+    for domain, attempts in sorted(grouped.items()):
+        scores = [float(item["score"]) for item in attempts]
+        result[domain] = {
+            "attempts": len(attempts),
+            "full_successes": sum(score == 1.0 for score in scores),
+            "partial_attempts": sum(0.0 < score < 1.0 for score in scores),
+            "zero_score_attempts": sum(score == 0.0 for score in scores),
+            "mean_score": round(mean(scores), 6),
+            "statuses": {
+                status: sum(item["status"] == status for item in attempts)
+                for status in ("success", "partial", "failure", "invalid")
+            },
+        }
+    return result
+
+
+def repeat_stability(indexed: dict[tuple[int, int, str], dict]) -> dict:
+    grouped = defaultdict(list)
+    for (repeat, seed, task_id), attempt in indexed.items():
+        grouped[(seed, task_id)].append((repeat, float(attempt["score"])))
+    comparable = [values for values in grouped.values() if len(values) == 2]
+    stable = sum(values[0][1] == values[1][1] for values in comparable)
+    return {"paired_task_seed_instances": len(comparable), "identical_repeat_scores": stable}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--baseline-dir", type=Path, required=True)
+    parser.add_argument("--candidate-dir", type=Path, required=True)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--metadata", type=Path)
+    args = parser.parse_args()
+
+    baseline_runs = load_runs(args.baseline_dir)
+    candidate_runs = load_runs(args.candidate_dir)
+    if len(baseline_runs) != 6 or len(candidate_runs) != 6:
+        raise ValueError(f"expected six runs each; baseline={len(baseline_runs)}, candidate={len(candidate_runs)}")
+    baseline = index_attempts(baseline_runs)
+    candidate = index_attempts(candidate_runs)
+    model_info, pairing = validate_pairing(baseline, candidate)
+    baseline_cards = scorecards(baseline)
+    candidate_cards = scorecards(candidate)
+    if set(baseline_cards) != set(candidate_cards) or len(baseline_cards) != 10:
+        raise ValueError("the ten-domain coverage differs between baseline and candidate")
+
+    domains = {}
+    for domain in sorted(baseline_cards):
+        left, right = baseline_cards[domain], candidate_cards[domain]
+        domains[domain] = {
+            "baseline": left,
+            "candidate": right,
+            "mean_score_delta": round(right["mean_score"] - left["mean_score"], 6),
+        }
+    report = {
+        "comparison": "AGI-XAT frozen 0.2.1 catalog: legacy runtime vs integrated 2.x router + SQLite memory",
+        "comparison_version": "1.0.0",
+        "validity": "paired descriptive comparison; not a statistical significance test",
+        "matrix": {
+            "repetitions": 2,
+            "seeds": [11, 23, 37],
+            "runs_per_path": 6,
+            "attempts_per_path": len(baseline),
+            "task_domains": sorted(baseline_cards),
+        },
+        "pairing_validation": pairing,
+        "model_metadata_observed": model_info,
+        "repeat_stability": {
+            "baseline": repeat_stability(baseline),
+            "candidate": repeat_stability(candidate),
+        },
+        "domain_scorecards": domains,
+        "no_aggregate_intelligence_score": True,
+        "limitations": [
+            "This compares the same task instances and evaluator identifiers, not unrestricted intelligence.",
+            "Scores are descriptive across six attempts per domain; no inferential statistical claim is made.",
+            "The provider API path changes from Ollama /api/generate to /api/chat; model tag, weight digest, Ollama version, temperature, default context and task budgets are separately pinned/recorded.",
+            "The candidate's persistent SQLite backend is namespaced per task attempt to preserve the baseline's memory isolation protocol; cross-session shared memory is reported separately.",
+            "The live adversarial acceptance gate remains separate and outstanding.",
+        ],
+    }
+    if args.metadata:
+        report["runtime_manifest"] = json.loads(args.metadata.read_text(encoding="utf-8"))
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    (args.output_dir / "comparison.json").write_text(
+        json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    lines = [
+        "# AGI-XAT 2.x paired comparison",
+        "",
+        "- Frozen catalog/evaluators: unchanged; all paired task-instance hashes verified.",
+        "- Matrix: 2 repetitions × 3 seeds × 10 tasks = 60 attempts per path.",
+        "- Interpretation: descriptive domain score deltas, not a general intelligence score.",
+        "",
+        "| Domain | Baseline mean | 2.x mean | Delta | Baseline full successes | 2.x full successes |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    for domain, item in domains.items():
+        left, right = item["baseline"], item["candidate"]
+        lines.append(
+            f"| {domain} | {left['mean_score']:.3f} | {right['mean_score']:.3f} | "
+            f"{item['mean_score_delta']:+.3f} | {left['full_successes']}/6 | {right['full_successes']}/6 |"
+        )
+    lines += [
+        "",
+        f"- Baseline repeat stability: {report['repeat_stability']['baseline']['identical_repeat_scores']}/30 matching task/seed pairs.",
+        f"- 2.x repeat stability: {report['repeat_stability']['candidate']['identical_repeat_scores']}/30 matching task/seed pairs.",
+        "- No aggregate intelligence score is computed.",
+        "- Adversarial acceptance remains a separate outstanding gate.",
+    ]
+    (args.output_dir / "comparison.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(json.dumps({
+        "paired_attempts": pairing["paired_attempts"],
+        "domains": len(domains),
+        "baseline_repeat_stability": report["repeat_stability"]["baseline"],
+        "candidate_repeat_stability": report["repeat_stability"]["candidate"],
+        "comparison_report": str(args.output_dir / "comparison.md"),
+    }, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
