@@ -55,3 +55,9 @@ def test_research_proposal_requires_paired_non_regression_and_repeat_stability()
     invalid = _proposal(evidence=["No paired regression analysis is required.", "Repeat stability is checked."])
     with pytest.raises(ValueError, match="waives"):
         validate_research_proposal(invalid)
+
+
+def test_research_proposal_rejects_null_hypothesis_when_positive_direction_is_preregistered():
+    invalid = _proposal(hypothesis="Experience will not improve performance.")
+    with pytest.raises(ValueError, match="positive directional"):
+        validate_research_proposal(invalid)
