@@ -24,3 +24,21 @@ Verification:
 - Real-runtime integration workflow [#222](https://github.com/m92523253-svg/AGI-x/actions/runs/48940906283), same commit: pinned runtime install and compile passed; 33 integration/unit tests passed, including explicit assertions that inference reached the registered router provider and the memory-domain benchmark stored/retrieved through SQLite; Compose validation, container build and standalone no-paid-key smoke test passed.
 - The router-path test uses a deterministic test provider. This proves runtime wiring and contract conversion, not a live external-provider quality benchmark or live Ollama inference.
 - The live adversarial acceptance gate remains separate and outstanding. No 0.2.1 baseline files were changed.
+
+
+## Controlled cross-session memory experiment (2026-12-12)
+
+`AGIXRuntimeAdapter` now supports two explicit durable-memory namespace scopes:
+- `session` (default): each benchmark session gets its own namespace and retrieval is filtered to that session's provenance. Cross-session reads are not permitted through the runtime facade.
+- `shared` (explicit opt-in): sessions use the configured namespace and retrieval can read records written by another session. This option requires an injected durable `MemoryStore`; the namespace must be scoped to the intended workspace/tenant by the application owner.
+
+The controlled experiment was executed through the actual `AGIXRuntimeAdapter -> ModelRouter -> deterministic provider` and `AGIXRuntimeAdapter -> RuntimeMemoryFacade -> SQLiteMemoryStore` paths. It used separate runtime adapter instances and reopened SQLite store instances between writer and reader sessions.
+
+Evidence:
+- Runtime integration workflow [#48942070163](https://github.com/m92523253-svg/AGI-x/actions/runs/48942070163), commit `3158394866d49cc7ef818020390b81c56caa8c52`: full runtime integration workflow passed, including the controlled experiment, Compose validation, container build and standalone smoke test.
+- Experiment artifact [16601859993](https://github.com/m92523253-svg/AGI-x/actions/runs/48942070163/artifacts/16601859993); ZIP SHA-256 `52c1bbd2dfbaa758e1c3bff468f7d088632f7fa49b79601eb6a1be5b999abd45`.
+- Extracted report SHA-256 `321c6f5524a2ffc23cd63a21fb32606f93d67a5a3e87addd83936d7941febfd5`.
+- Shared-scope positive control: one stored record was retrieved by the second adapter/store instance; passed.
+- Session-scope isolation control: writer namespace contained one record; reader namespace contained zero records and returned no value; passed.
+
+This is a deterministic storage/runtime conformance experiment, not a live-model memory-quality test. It demonstrates same-host durable cross-session retrieval when explicitly enabled, not multi-host memory, distributed replication, tenant authorization, or cross-device continuity. The shared namespace setting must not be enabled globally for untrusted or unrelated sessions.
