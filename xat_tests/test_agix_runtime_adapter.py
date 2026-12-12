@@ -1,6 +1,8 @@
 import asyncio
 import json
+import os
 import unittest
+from unittest.mock import patch
 from types import SimpleNamespace
 
 from agix_xat.adapter import ExecutionContext
@@ -465,3 +467,21 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    async def test_pinned_model_digest_survives_provider_response_with_null_digest(self):
+        class NullDigestResponseModel(ScriptedFoundationModel):
+            async def generate(self, prompt, **kwargs):
+                response = await super().generate(prompt, **kwargs)
+                response.model_digest = None
+                return response
+
+        with patch.dict(os.environ, {"AGIX_XAT_MODEL_DIGEST": "sha256:pinned-runtime-digest"}):
+            adapter = AGIXRuntimeAdapter(NullDigestResponseModel())
+            request = AgentRequest(
+                task_id="XAT-MODEL-DIGEST-001", task_version="1.0.0",
+                domain=Domain.REASONING, prompt="Return the answer 42.",
+                seed=29, mode="baseline",
+            )
+            response = await adapter.execute(request, ExecutionContext(Budget()))
+        self.assertEqual(response.metadata["model_digest"], "sha256:pinned-runtime-digest")
