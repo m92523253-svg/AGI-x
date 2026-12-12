@@ -443,6 +443,7 @@ class PlanArgumentSanitizingModel:
                     usage=getattr(response, "usage", {}),
                     provider=getattr(response, "provider", self.provider),
                     model=getattr(response, "model", self.model),
+                    model_digest=getattr(response, "model_digest", getattr(self.delegate, "model_digest", None)),
                 )
         self.last_report = {
             "sanitized_nodes": sanitized,
