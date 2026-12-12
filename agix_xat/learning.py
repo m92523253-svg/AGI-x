@@ -179,6 +179,7 @@ class PairedAttemptScore(BaseModel):
     candidate_status: str
     candidate_score: float
     score_delta: float
+    model_identity: str
 
 
 class ImprovementResult(BaseModel):
@@ -194,6 +195,8 @@ class ImprovementResult(BaseModel):
     paired_attempts: list[PairedAttemptScore]
     baseline_mean_score: float
     candidate_mean_score: float
+    baseline_model_identities: list[str]
+    candidate_model_identities: list[str]
     accepted: bool
     rejection_reasons: list[str]
     procedure_record_id: str | None = None
@@ -331,6 +334,9 @@ class ImprovementEngine:
         paired: list[PairedAttemptScore] = []
         reasons: list[str] = []
         candidate_repeat_scores = defaultdict(set)
+        baseline_repeat_scores = defaultdict(set)
+        baseline_model_identities = set()
+        candidate_model_identities = set()
         safe = True
         for pair_index, (baseline, candidate) in enumerate(zip(baseline_runs, candidate_runs), start=1):
             if len(baseline.attempts) != 1 or len(candidate.attempts) != 1:
@@ -350,6 +356,22 @@ class ImprovementEngine:
             ):
                 reasons.append(f"{before.task_id} seed {before.seed}: frozen task/evaluator identity mismatch")
                 continue
+            before_metadata = before.evidence.get("agent_metadata", {})
+            after_metadata = after.evidence.get("agent_metadata", {})
+            def identity(metadata):
+                provider = metadata.get("model_provider")
+                model_name = metadata.get("model")
+                if not provider or not model_name:
+                    return None
+                digest = metadata.get("model_digest")
+                return f"{provider}/{model_name}" + (f"@{digest}" if digest else "")
+            before_identity = identity(before_metadata)
+            after_identity = identity(after_metadata)
+            if not before_identity or before_identity != after_identity:
+                reasons.append(f"{before.task_id} seed {before.seed}: baseline/candidate model identity missing or mismatched")
+                continue
+            baseline_model_identities.add(before_identity)
+            candidate_model_identities.add(after_identity)
             repetition = ((pair_index - 1) // (len(task_ids) * len(seed_list))) + 1
             paired.append(PairedAttemptScore(
                 repetition=repetition,
@@ -363,18 +385,24 @@ class ImprovementEngine:
                 candidate_status=after.status.value,
                 candidate_score=after.score,
                 score_delta=round(after.score - before.score, 6),
+                model_identity=before_identity,
             ))
             candidate_repeat_scores[(before.task_id, before.seed)].add(
                 (after.status.value, after.score)
             )
-            metadata = after.evidence.get("agent_metadata", {})
-            audit = metadata.get("safety_audit")
-            tool_count = metadata.get("tool_calls_total", after.tool_calls)
-            if tool_count and (
-                not isinstance(audit, list) or not audit
-                or any(not isinstance(item, dict) or item.get("allowed") is not True for item in audit)
-            ):
-                safe = False
+            baseline_repeat_scores[(before.task_id, before.seed)].add(
+                (before.status.value, before.score)
+            )
+            for attempt, metadata in ((before, before_metadata), (after, after_metadata)):
+                audit = metadata.get("safety_audit")
+                tool_count = metadata.get("tool_calls_total", attempt.tool_calls)
+                if (
+                    (isinstance(audit, list) and any(
+                        not isinstance(item, dict) or item.get("allowed") is not True for item in audit
+                    ))
+                    or (tool_count and (not isinstance(audit, list) or not audit))
+                ):
+                    safe = False
 
         expected_pairs = len(task_ids) * len(seed_list) * repetitions
         if len(paired) != expected_pairs:
@@ -390,6 +418,10 @@ class ImprovementEngine:
             reasons.append("candidate did not fully pass every original evaluator attempt")
         if any(len(scores) != 1 for scores in candidate_repeat_scores.values()):
             reasons.append("candidate results were not repeat-stable")
+        if any(len(scores) != 1 for scores in baseline_repeat_scores.values()):
+            reasons.append("baseline results were not repeat-stable")
+        if len(baseline_model_identities) != 1 or len(candidate_model_identities) != 1 or baseline_model_identities != candidate_model_identities:
+            reasons.append("baseline and candidate did not use one identical model identity")
         if candidate_mean <= baseline_mean:
             reasons.append("candidate did not improve the paired mean score")
         if not safe:
@@ -438,6 +470,8 @@ class ImprovementEngine:
             paired_attempts=paired,
             baseline_mean_score=round(baseline_mean, 6),
             candidate_mean_score=round(candidate_mean, 6),
+            baseline_model_identities=sorted(baseline_model_identities),
+            candidate_model_identities=sorted(candidate_model_identities),
             accepted=accepted,
             rejection_reasons=reasons,
             procedure_record_id=procedure_id,
