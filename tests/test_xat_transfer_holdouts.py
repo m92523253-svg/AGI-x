@@ -87,7 +87,7 @@ async def test_cross_session_holdout_requires_verified_procedure_and_model_trans
         record_id="verified-procedure-1", name="check-each-operation",
         strategy="Write the operation, compute it, and independently verify the result.",
         successful=True, evidence_refs=["baseline://a", "candidate://b"],
-        verifier_id="gate", verification_method="paired-frozen-evaluator-replay",
+        verifier_id="AGI-XAT-IndependentRawReplayVerifier-v1", verification_method="paired-frozen-evaluator-replay",
         promotion_evidence={
             "paired_attempt_count": 6,
             "expected_paired_attempt_count": 6,
