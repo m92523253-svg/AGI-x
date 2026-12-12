@@ -55,7 +55,11 @@ def validate_research_proposal(proposal) -> None:
     rule = proposal.decision_rule.casefold()
     if hypothesis_direction(proposal.hypothesis) != "improvement":
         raise ValueError("Research hypothesis must be positive directional and predict a positive experience effect.")
-    if "statistically significant" in hypothesis_text or "statistically significant" in rule:
+    all_design_text = " ".join([
+        proposal.hypothesis, proposal.objective, proposal.decision_rule,
+        proposal.falsifier, *proposal.evidence_requirements,
+    ]).casefold()
+    if "statistically significant" in all_design_text:
         raise ValueError("Six matched pairs do not justify a statistical-significance claim.")
     if not all(token in rule for token in ("treatment", "control", "mean")) or "strict" not in rule:
         raise ValueError("Research decision rule does not define strict treatment/control mean comparison.")
