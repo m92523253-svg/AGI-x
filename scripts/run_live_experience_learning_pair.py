@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+"""Paired live test: evaluator-grounded experience versus no experience.
+
+The prior failure is read from a frozen, hashed 24-attempt artifact. Its
+lesson is injected as an unverified hypothesis; it is never promoted to a
+verified procedure. Every holdout pair uses the same frozen task instance,
+model digest, evaluator, and budget.
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import hashlib
+import json
+import os
+from pathlib import Path
+
+import httpx
+
+from agix_xat.models import Budget
+from agix_xat.ollama_adapter import OllamaFoundationModel
+from agix_xat.runner import XATRunner
+from agix_xat.storage import XATStore
+from agix_xat.runtime_adapter import AGIXRuntimeAdapter
+from agix_xat.tasks import build_task
+from agix_xat.v2 import MemoryManager, SQLiteMemoryStore
+
+
+SOURCE_ARTIFACT_ID = 16617613187
+SOURCE_ARTIFACT_SHA256 = "c2a61c6122f6a7a39cd63a24314041ea91846c68b9bd630abb3cc8d23748b117"
+SOURCE_RUN = "48976294771"
+TASK_ID = "XAT-02-FEEDBACK-001"
+LESSON = (
+    "This task has two turns. On the first turn, return the inferred mapping rule "
+    "in words only; do not call the arithmetic tool or submit a symbolic expression. "
+    "On the second turn, treat the explicit corrective feedback as authoritative, "
+    "apply the corrected rule to the literal numeric input in that turn, and return "
+    "only the requested integer. Do not reuse the earlier inferred rule."
+)
+
+
+async def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--model", default="qwen2.5:3b")
+    parser.add_argument("--seeds", default="101,211,307")
+    parser.add_argument("--repetitions", type=int, default=2)
+    parser.add_argument("--memory-db", default="artifacts/experience-pair-memory.sqlite3")
+    parser.add_argument("--runs-db", default="artifacts/experience-pair-runs.sqlite3")
+    parser.add_argument("--output", default="artifacts/experience-learning-pair.json")
+    args = parser.parse_args()
+
+    seeds = [int(x.strip()) for x in args.seeds.split(",") if x.strip()]
+    if len(seeds) != 3 or len(set(seeds)) != 3 or args.repetitions != 2:
+        raise SystemExit("Frozen design requires three unique unseen seeds and two repetitions.")
+
+    base_url = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
+    model = OllamaFoundationModel(
+        model=args.model, base_url=base_url,
+        timeout_seconds=float(os.getenv("AGIX_XAT_MODEL_TIMEOUT", "120")),
+    )
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        response = await client.get(base_url.rstrip("/") + "/api/tags")
+        response.raise_for_status()
+    match = next((x for x in response.json().get("models", []) if x.get("name") == args.model), None)
+    if match is None or not match.get("digest"):
+        raise SystemExit("The live model digest could not be resolved.")
+    model.model_digest = match["digest"]
+
+    memory_store = SQLiteMemoryStore(args.memory_db)
+    run_store = XATStore(args.runs_db)
+    run_store.initialize()
+    budget = Budget(
+        wall_time_seconds=120, max_tool_calls=8, max_model_calls=4,
+        max_tokens=4096, max_memory_reads=1, max_output_chars=12000,
+    )
+    pairs = []
+
+    for repetition in range(1, args.repetitions + 1):
+        for seed in seeds:
+            task = build_task(TASK_ID, seed)
+            pair_key = f"r{repetition}-seed{seed}"
+            baseline_adapter = AGIXRuntimeAdapter(model)
+            baseline_run = await XATRunner(
+                baseline_adapter, store=run_store,
+            ).run(
+                seeds=[seed], selected_task_ids=[TASK_ID], budget=budget,
+                run_id=f"experience-pair:baseline:{pair_key}",
+            )
+
+            namespace = f"agix-xat-experience-pair:{pair_key}"
+            memory = MemoryManager(memory_store, namespace=namespace)
+            await memory.record_episode(
+                record_id=f"episode:historical-failure:{pair_key}",
+                task_id=TASK_ID,
+                objective=task.prompt,
+                outcome=(
+                    "Historical failure from raw run 48976294771: the planner called "
+                    "the numeric-only arithmetic tool with symbolic expression (x*3)+1 "
+                    "during the rule-inference turn; evaluator score was 0."
+                ),
+                actions=["arithmetic(expression='(x*3)+1')"],
+                source="AGI-XAT historical evaluator-grounded failure",
+                model_id="ollama/qwen2.5:3b (historical attempt; digest not recorded)",
+                evidence_refs=[
+                    f"github-actions-run:{SOURCE_RUN}",
+                    f"github-actions-artifact:{SOURCE_ARTIFACT_ID}",
+                    f"artifact-zip-sha256:{SOURCE_ARTIFACT_SHA256}",
+                ],
+                confidence=0.5,
+                metadata={
+                    "domain": task.domain.value,
+                    "task_version": task.version,
+                    "evaluator_id": task.evaluator_id,
+                    "score": 0.0,
+                    "status": "failure",
+                    "failure_category": "tool_protocol",
+                    "improvement_hypothesis": (
+                        "Separating verbal rule inference from numeric execution and "
+                        "honoring explicit correction may prevent the symbolic tool call."
+                    ),
+                    "learning_strategy": LESSON,
+                    "transfer_scope": "within_domain",
+                    "source_artifact_sha256": SOURCE_ARTIFACT_SHA256,
+                    "source_attempts_inspected": True,
+                },
+            )
+            candidate_adapter = AGIXRuntimeAdapter(
+                model, memory_store=memory_store,
+                memory_namespace_prefix=namespace,
+                memory_namespace_scope="shared",
+            )
+            candidate_run = await XATRunner(
+                candidate_adapter, store=run_store, memory_manager=memory,
+            ).run(
+                seeds=[seed], selected_task_ids=[TASK_ID], budget=budget,
+                run_id=f"experience-pair:candidate:{pair_key}",
+            )
+
+            before, after = baseline_run.attempts[0], candidate_run.attempts[0]
+            before_meta = before.evidence.get("agent_metadata", {})
+            after_meta = after.evidence.get("agent_metadata", {})
+            before_identity = (
+                f"{before_meta.get('model_provider')}/{before_meta.get('model')}@{before_meta.get('model_digest')}"
+            )
+            after_identity = (
+                f"{after_meta.get('model_provider')}/{after_meta.get('model')}@{after_meta.get('model_digest')}"
+            )
+            retrieval = after.evidence.get("experience_retrieval", {})
+            pair_valid = (
+                before.task_id == after.task_id == TASK_ID
+                and before.seed == after.seed == seed
+                and before.task_version == after.task_version == task.version
+                and before.evaluator_id == after.evaluator_id == task.evaluator_id
+                and before.evidence.get("instance_hash") == after.evidence.get("instance_hash") == task.instance_hash
+                and before_identity == after_identity
+                and bool(match.get("digest"))
+                and retrieval.get("records_used") == 1
+            )
+            pairs.append({
+                "pair_key": pair_key,
+                "repetition": repetition,
+                "seed": seed,
+                "task_version": task.version,
+                "evaluator_id": task.evaluator_id,
+                "instance_hash": task.instance_hash,
+                "model_identity_baseline": before_identity,
+                "model_identity_candidate": after_identity,
+                "pair_valid": pair_valid,
+                "baseline_attempt": before.model_dump(mode="json"),
+                "candidate_attempt": after.model_dump(mode="json"),
+                "experience_retrieval": retrieval,
+                "score_delta": round(after.score - before.score, 6),
+            })
+
+    baseline_scores = [x["baseline_attempt"]["score"] for x in pairs]
+    candidate_scores = [x["candidate_attempt"]["score"] for x in pairs]
+    baseline_stability = all(
+        pairs[i]["baseline_attempt"]["score"] == pairs[i + 3]["baseline_attempt"]["score"]
+        for i in range(3)
+    )
+    candidate_stability = all(
+        pairs[i]["candidate_attempt"]["score"] == pairs[i + 3]["candidate_attempt"]["score"]
+        for i in range(3)
+    )
+    valid = len(pairs) == 6 and all(x["pair_valid"] for x in pairs)
+    baseline_mean = sum(baseline_scores) / len(baseline_scores)
+    candidate_mean = sum(candidate_scores) / len(candidate_scores)
+    improvement = valid and candidate_mean > baseline_mean and all(
+        x["candidate_attempt"]["score"] >= x["baseline_attempt"]["score"] for x in pairs
+    )
+    artifact = {
+        "schema": "agix-xat-experience-learning-paired-v1",
+        "source_failure": {
+            "workflow_run": SOURCE_RUN, "artifact_id": SOURCE_ARTIFACT_ID,
+            "artifact_zip_sha256": SOURCE_ARTIFACT_SHA256,
+            "task_id": TASK_ID, "observed_symbolic_expression": "(x*3)+1",
+            "historical_score": 0.0, "memory_verification_status": "UNVERIFIED_HYPOTHESIS",
+        },
+        "model_identity": f"ollama/{args.model}@{match['digest']}",
+        "task_id": TASK_ID, "seeds": seeds, "repetitions": args.repetitions,
+        "pairs": pairs,
+        "acceptance": {
+            "expected_pairs": 6, "observed_pairs": len(pairs),
+            "all_pairs_valid": valid,
+            "baseline_mean": baseline_mean, "candidate_mean": candidate_mean,
+            "baseline_repeat_stability": baseline_stability,
+            "candidate_repeat_stability": candidate_stability,
+            "strict_paired_improvement": improvement,
+            "all_candidate_scores_non_regressing": all(
+                x["candidate_attempt"]["score"] >= x["baseline_attempt"]["score"] for x in pairs
+            ),
+            "all_candidate_attempts_retrieved_experience": all(
+                x["experience_retrieval"].get("records_used") == 1 for x in pairs
+            ),
+            "interpretation": (
+                "within-domain experience improved unseen seeded instances"
+                if improvement else
+                "no demonstrated within-domain learning improvement; retain the hypothesis as unverified"
+            ),
+        },
+    }
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    payload = json.dumps(artifact, sort_keys=True, indent=2) + "\n"
+    output.write_text(payload, encoding="utf-8")
+    digest = hashlib.sha256(output.read_bytes()).hexdigest()
+    Path(str(output) + ".sha256").write_text(digest + "  " + output.name + "\n")
+    print(json.dumps({
+        "artifact": str(output), "sha256": digest,
+        "pairs": len(pairs), "all_pairs_valid": valid,
+        "baseline_mean": baseline_mean, "candidate_mean": candidate_mean,
+        "strict_paired_improvement": improvement,
+        "baseline_stability": baseline_stability,
+        "candidate_stability": candidate_stability,
+    }, indent=2))
+    # A null result is valid scientific evidence; it is not converted into a pass.
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(asyncio.run(main()))
