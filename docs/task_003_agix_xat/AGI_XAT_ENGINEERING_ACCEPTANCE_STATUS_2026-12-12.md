@@ -223,6 +223,14 @@ The final rerun [49011431460](https://github.com/m92523253-svg/AGI-x/actions/run
 
 This closes the affected-domain rerun gate: identity capture and task/evaluator integrity pass, but performance is not fully stable.
 
+A later completed run [49013414505](https://github.com/m92523253-svg/AGI-x/actions/runs/49013414505), artifact [16633953167](https://github.com/m92523253-svg/AGI-x/actions/runs/49013414505/artifacts/16633953167), ZIP SHA-256 `3ff52444276ce6729cb4b7a2735f598591c40b7f531caffd4b52d0af764037b2`, reports:
+- Learning: 5/6; mean 0.833; not repeat-stable.
+- Creativity: 4/6; mean 0.889; repeat-stable.
+- Scientific research: 6/6; mean 1.000; repeat-stable.
+- Autonomy: 5/6; mean 0.833; not repeat-stable.
+- 24/24 integrity passed; all attempt-level model identities and digests present and consistent.
+- Remaining failures: one symbolic arithmetic expression and one ambiguous planner dependency.
+
 A fresh affected-domain run [49014886546](https://github.com/m92523253-svg/AGI-x/actions/runs/49014886546) is queued on the branch with the runtime domain/turn-context fix.
 
 ## I. Paired benchmark against frozen 0.2.1
