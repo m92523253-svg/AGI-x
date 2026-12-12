@@ -93,15 +93,16 @@ class BudgetedFoundationModel:
     async def generate(self, prompt: str, **kwargs):
         ledger = _ACTIVE_LEDGER.get()
         if ledger is not None:
-            ledger.model()
-        if ledger is not None:
             remaining = ledger.limit.tokens - ledger.tokens
             if remaining <= 0:
                 raise RuntimeError("AGI-X token budget exhausted")
             requested = int(kwargs.get("max_tokens", 4096))
             kwargs["max_tokens"] = max(1, min(requested, remaining))
+            ledger.model()
+
         recorder = _ACTIVE_ACTIVITY_RECORDER.get()
         activity_key = None
+        cached = None
         if recorder is not None:
             activity_key = await recorder.start(
                 "model_call", "foundation_model.generate",
@@ -109,21 +110,39 @@ class BudgetedFoundationModel:
                  "provider": self.provider, "model": self.model,
                  "requested_max_tokens": kwargs.get("max_tokens")},
             )
-        try:
-            response = await self.delegate.generate(prompt, **kwargs)
-        except Exception as exc:
+            cached = await recorder.replay(activity_key)
+
+        if cached is not None:
+            response = SimpleNamespace(
+                text=cached["response_text"],
+                provider=cached.get("provider", self.provider),
+                model=cached.get("model", self.model),
+                model_digest=cached.get("model_digest", self.model_digest),
+                usage=cached.get("usage"),
+            )
+        else:
+            try:
+                response = await self.delegate.generate(prompt, **kwargs)
+            except Exception as exc:
+                if recorder is not None and activity_key is not None:
+                    await recorder.finish(activity_key, "failed", {"exception_type": type(exc).__name__})
+                raise
             if recorder is not None and activity_key is not None:
-                await recorder.finish(activity_key, "failed", {"exception_type": type(exc).__name__})
-            raise
+                await recorder.finish(
+                    activity_key, "completed",
+                    {
+                        "response_sha256": hashlib.sha256(str(getattr(response, "text", "")).encode("utf-8")).hexdigest(),
+                        "response_text": str(getattr(response, "text", "")),
+                        "provider": getattr(response, "provider", self.provider),
+                        "model": getattr(response, "model", self.model),
+                        "model_digest": getattr(response, "model_digest", self.model_digest),
+                        "usage": getattr(response, "usage", None),
+                    },
+                )
+
         self.provider = getattr(response, "provider", self.provider)
         self.model = getattr(response, "model", self.model)
         self.model_digest = getattr(response, "model_digest", self.model_digest)
-        if recorder is not None and activity_key is not None:
-            await recorder.finish(
-                activity_key, "completed",
-                {"response_sha256": hashlib.sha256(str(getattr(response, "text", "")).encode("utf-8")).hexdigest(),
-                 "provider": self.provider, "model": self.model, "model_digest": self.model_digest},
-            )
         usage = getattr(response, "usage", None)
         if isinstance(usage, dict) and "input" in usage and "output" in usage:
             input_tokens = int(usage.get("input", 0))
@@ -593,6 +612,9 @@ class AGIXRuntimeAdapter:
                     activity_key = await recorder.start(
                         "tool_call", _name, {"arguments_sha256": _activity_hash({"args": args, "kwargs": kwargs})}
                     )
+                cached = await recorder.replay(activity_key) if recorder is not None and activity_key is not None else None
+                if cached is not None:
+                    return cached.get("result_value")
                 try:
                     result = await _fn(*args, **kwargs)
                 except Exception as exc:
@@ -600,9 +622,15 @@ class AGIXRuntimeAdapter:
                         await recorder.finish(activity_key, "failed", {"exception_type": type(exc).__name__})
                     raise
                 if recorder is not None and activity_key is not None:
+                    try:
+                        json.dumps(result)
+                        replay_value = result
+                    except (TypeError, ValueError):
+                        replay_value = None
                     await recorder.finish(
                         activity_key, "completed",
-                        {"result_sha256": _activity_hash(result), "result_type": type(result).__name__},
+                        {"result_sha256": _activity_hash(result), "result_type": type(result).__name__,
+                         "result_value": replay_value},
                     )
                 return result
 
