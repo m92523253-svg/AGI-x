@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from agix_xat.jobs import XATJobManager
-from agix_xat.models import AgentResponse, OutcomeStatus, RunRecord, RunStatus, XATRunRequest, utc_now
+from agix_xat.models import AgentResponse, AttemptResult, OutcomeStatus, RunRecord, RunStatus, XATRunRequest, utc_now
 from agix_xat.storage import XATStore
 from agix_xat.tasks import build_task
 
@@ -106,14 +106,33 @@ class XATJobManagerTests(unittest.IsolatedAsyncioTestCase):
             job_id = "stable-run-id"
             request = XATRunRequest(seeds=[1], task_ids=["XAT-01-ARITH-001"])
             store.enqueue_job(job_id, request)
+            task = build_task("XAT-01-ARITH-001", 1)
+            existing_attempt = AttemptResult(
+                task_id=task.task_id,
+                task_version=task.version,
+                domain=task.domain,
+                status=OutcomeStatus.SUCCESS,
+                score=1.0,
+                seed=1,
+                agent_output="14",
+                evaluator_id=task.evaluator_id,
+                evidence={
+                    "instance_hash": task.instance_hash,
+                    "agent_metadata": {"model_provider": "test", "model": "model-a"},
+                },
+                started_at=utc_now(),
+                completed_at=utc_now(),
+            )
             existing_record = RunRecord(
                 run_id=job_id,
                 status=RunStatus.COMPLETED,
                 mode="baseline",
                 adapter_id="already-executed",
                 task_count=1,
+                attempts=[existing_attempt],
                 created_at=utc_now(),
                 completed_at=utc_now(),
+                config={"model_identities": ["test/model-a"]},
             )
             store.save(existing_record)
             with store._connect() as db:
@@ -135,6 +154,7 @@ class XATJobManagerTests(unittest.IsolatedAsyncioTestCase):
                     await asyncio.sleep(0.01)
                 self.assertEqual(job["status"], "completed", job)
                 self.assertEqual(job["run_id"], job_id)
+                self.assertIsNotNone(store.get_metacognitive_report(job_id))
             finally:
                 await manager.stop()
 
