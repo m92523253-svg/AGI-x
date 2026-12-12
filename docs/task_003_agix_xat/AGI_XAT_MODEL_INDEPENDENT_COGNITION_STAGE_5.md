@@ -17,7 +17,7 @@ The system is composed from replaceable services rather than treating one LLM as
 | Metacognition | `MetacognitiveMonitor` | None |
 | Evidence and continuity | `XATStore`, attempt checkpoints, hypothesis ledger | None |
 
-The new `CognitiveKernel` composes the runner, durable memory, improvement engine and metacognitive monitor. It accepts an `AgentAdapter` for each run, so the active model/provider can change without changing the workspace, task/evaluator records, hypothesis ledger or evidence store.
+The new `CognitiveKernel` composes the runner, durable memory, improvement engine and metacognitive monitor. It accepts an `AgentAdapter` for each run, so the active model/provider can change without changing the workspace, task/evaluator records, hypothesis ledger or evidence store. The asynchronous job worker and command-line runner now route through this kernel, so ordinary benchmark execution also emits a durable metacognitive report. If a worker is restarted after saving a run but before saving its report, the worker rebuilds the report from the stored run without calling the model again.
 
 The kernel can optionally trigger a bounded improvement experiment after a run. This is opt-in, requires a configured improvement engine and is capped by `max_auto_improvements`; ordinary runs do not recursively launch unbounded experiments.
 
@@ -49,6 +49,11 @@ The current unit tests cover model replacement across runs, persistent episodic 
 - Cognitive-kernel model-switch, persistent-memory, metacognition and authenticated report API tests: [Task 003 run #48953792498](https://github.com/m92523253-svg/AGI-x/actions/runs/48953792498) — successful.
 - Pinned AGI-X runtime integration, container build and service health checks: [run #48953776251](https://github.com/m92523253-svg/AGI-x/actions/runs/48953776251) — successful.
 - Provider A/model A and provider B/model B were simulated with deterministic adapters. The workspace and memory manager remained the same; provider attribution changed in each attempt/report. This verifies the interface and persistence boundary, not live cross-provider reasoning transfer.
+
+## Integrated execution evidence
+
+- Job worker, CLI and metacognitive report recovery integration: [Task 003 run #48954069172](https://github.com/m92523253-svg/AGI-x/actions/runs/48954069172) — successful.
+- Pinned runtime/container integration after the kernel wiring: [run #48954069156](https://github.com/m92523253-svg/AGI-x/actions/runs/48954069156) — successful.
 
 ## Remaining Stage 5 work
 
