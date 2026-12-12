@@ -76,6 +76,10 @@ class FailureDiagnoser:
         else:
             category = "no_observed_failure"
             hypothesis = "No strategy change is justified without a measured failure."
+        evaluator_evidence = {
+            key: value for key, value in attempt.evidence.items()
+            if key not in {"agent_metadata", "instance_hash"}
+        }
         evidence = {
             "status": attempt.status.value,
             "score": attempt.score,
@@ -83,6 +87,7 @@ class FailureDiagnoser:
             "evaluator_id": attempt.evaluator_id,
             "instance_hash": attempt.evidence.get("instance_hash"),
             "agent_output": (attempt.agent_output or "")[:2000],
+            "evaluator_evidence": evaluator_evidence,
         }
         return FailureDiagnosis(
             task_id=attempt.task_id,
