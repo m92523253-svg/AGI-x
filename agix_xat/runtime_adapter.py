@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, Stric
 
 from .adapter import AgentAdapter, ExecutionContext
 from .models import AgentRequest, AgentResponse
+from .v2.runtime_bridge import RouterFoundationModel, RuntimeMemoryFacade
 
 
 _ACTIVE_LEDGER: contextvars.ContextVar[Any | None] = contextvars.ContextVar(
@@ -83,6 +84,8 @@ class BudgetedFoundationModel:
             requested = int(kwargs.get("max_tokens", 4096))
             kwargs["max_tokens"] = max(1, min(requested, remaining))
         response = await self.delegate.generate(prompt, **kwargs)
+        self.provider = getattr(response, "provider", self.provider)
+        self.model = getattr(response, "model", self.model)
         usage = getattr(response, "usage", None)
         if isinstance(usage, dict) and "input" in usage and "output" in usage:
             input_tokens = int(usage.get("input", 0))
@@ -213,7 +216,19 @@ class AGIXRuntimeAdapter:
 
     adapter_id = "agix-stage-8.14.4.7-agent-runtime-v1"
 
-    def __init__(self, model: Any, *, max_plan_nodes: int = 12):
+    def __init__(
+        self, model: Any | None = None, *, max_plan_nodes: int = 12,
+        router: Any | None = None, route: str = "reasoning",
+        memory_store: Any | None = None, memory_namespace_prefix: str = "agix-xat",
+    ):
+        if router is not None:
+            if model is not None:
+                raise ValueError("provide either model or router, not both")
+            model = RouterFoundationModel(router, route=route)
+        if model is None:
+            raise ValueError("a FoundationModel or 2.x ModelRouter is required")
+        if memory_store is not None and not memory_namespace_prefix.strip():
+            raise ValueError("memory namespace prefix must be non-empty")
         try:
             from agix.core.runtime import AgentRuntime
             from agix.core.types import ResourceBudget, ToolSpec
@@ -245,6 +260,8 @@ class AGIXRuntimeAdapter:
         self.model_name = self.model.model
         self.adapter_id = f"agix-stage-8.14.4.7-agent-runtime-v1:{self.provider}:{self.model_name}"
         self.max_plan_nodes = max_plan_nodes
+        self._memory_store = memory_store
+        self._memory_namespace_prefix = memory_namespace_prefix.strip()
         self.runtime = None
         self.safety = None
         self._session_memories = {}
@@ -253,10 +270,16 @@ class AGIXRuntimeAdapter:
         from agix.core.runtime import AgentRuntime
         from agix.core.types import MemoryItem
         registry = self._ToolRegistry()
-        memory = self._session_memories.get(session_id)
-        if memory is None:
-            memory = self._HybridMemory()
-            self._session_memories[session_id] = memory
+        if self._memory_store is not None:
+            memory = RuntimeMemoryFacade(
+                self._memory_store,
+                namespace=f"{self._memory_namespace_prefix}:{session_id}",
+            )
+        else:
+            memory = self._session_memories.get(session_id)
+            if memory is None:
+                memory = self._HybridMemory()
+                self._session_memories[session_id] = memory
 
         async def memory_store(key: str, value: str):
             await memory.add(MemoryItem(
