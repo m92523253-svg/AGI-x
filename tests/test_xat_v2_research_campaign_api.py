@@ -51,6 +51,14 @@ async def test_authenticated_research_campaign_lifecycle_api(tmp_path, monkeypat
             assert listed.status_code == 200
             assert listed.json()["campaigns"][0]["campaign_id"] == "api-campaign-1"
 
+            activated = client.post(
+                "/api/xat/research/campaigns/api-campaign-1/activate",
+                params={"workspace": "api-workspace"},
+                headers=headers,
+            )
+            assert activated.status_code == 200
+            assert activated.json()["status"] == "active"
+
             paused = client.post(
                 "/api/xat/research/campaigns/api-campaign-1/pause",
                 params={"workspace": "api-workspace"},
@@ -73,7 +81,7 @@ async def test_authenticated_research_campaign_lifecycle_api(tmp_path, monkeypat
                 headers=headers,
             )
             assert detail.status_code == 200
-            assert detail.json()["revision"] == 3
+            assert detail.json()["revision"] == 4
 
             events = client.get(
                 "/api/xat/research/campaigns/api-campaign-1/events",
@@ -81,7 +89,7 @@ async def test_authenticated_research_campaign_lifecycle_api(tmp_path, monkeypat
                 headers=headers,
             )
             assert events.status_code == 200
-            assert len(events.json()["events"]) == 3
+            assert len(events.json()["events"]) == 4
 
             no_model = client.post(
                 "/api/xat/research/campaigns/api-campaign-1/advance",
