@@ -96,7 +96,6 @@ jobs:
               ],
               "external_artifacts": "Raw GitHub Actions artifacts are referenced by run and artifact ID; they are not duplicated into this ZIP."
           }
-          }
           manifest_path = Path("dist/RELEASE_EVIDENCE_MANIFEST.json")
           manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
           files.append((manifest_path, manifest_path.name))
