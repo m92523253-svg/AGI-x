@@ -12,16 +12,17 @@ from agix_xat.v2.memory_lifecycle import MemoryManager
 @pytest.mark.asyncio
 async def test_authenticated_memory_api_preserves_and_resolves_conflicts(tmp_path, monkeypatch):
     monkeypatch.setenv("AGIX_XAT_API_KEY", "memory-api-test-key")
+    monkeypatch.delenv("AGIX_XAT_MODEL_PROVIDER", raising=False)
+    monkeypatch.setenv("AGIX_XAT_PERSISTENT_MEMORY_ENABLED", "true")
+    monkeypatch.setenv("AGIX_XAT_MEMORY_DB_PATH", str(tmp_path / "api-memory.sqlite3"))
+    monkeypatch.setenv("AGIX_XAT_MEMORY_NAMESPACE", "api-test-workspace")
     api._store.db_path = str(tmp_path / "api-runs.sqlite3")
     previous_manager = api._memory_manager
-    api._memory_manager = MemoryManager(
-        SQLiteMemoryStore(tmp_path / "api-memory.sqlite3"),
-        namespace="api-test-workspace",
-    )
     headers = {"X-AGIX-XAT-Key": "memory-api-test-key"}
 
     try:
         with TestClient(app) as client:
+            assert api._memory_manager is not None
             created = client.post(
                 "/api/xat/memory/facts",
                 headers=headers,
