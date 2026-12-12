@@ -83,7 +83,7 @@ jobs:
           OLLAMA_BASE_URL: http://127.0.0.1:11434
           AGIX_XAT_DB_PATH: ./xat-full-data/agix_xat.sqlite3
           AGIX_XAT_MODEL_TIMEOUT: "180"
-          XAT_SEEDS: ${{ inputs.seed || '11,23,37' }}
+          XAT_SEEDS: ${{ inputs.seeds || '11,23,37' }}
           XAT_REPEATS: ${{ inputs.repeats || '2' }}
         run: |
           set -euo pipefail
