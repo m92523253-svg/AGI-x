@@ -97,3 +97,6 @@ A pre-release source/evidence bundle was built by workflow [49011897322](https:/
 
 
 The refreshed pre-release bundle is workflow [49012182735](https://github.com/m92523253-svg/AGI-x/actions/runs/49012182735), artifact [16633420628](https://github.com/m92523253-svg/AGI-x/actions/runs/49012182735/artifacts/16633420628). Inner ZIP size: 15,025,724 bytes (<25 MB); SHA-256: `02b25b1a782b23d723f1ad1974afc739c763babdb63cc22662be58c1c4115b55`. It remains an unpublished pre-release draft.
+
+
+The Hugging Face upload path is prepared in `.github/workflows/publish-agix-xat-hf.yml`. It requires the repository `HF_TOKEN` secret and a manual `confirm_publication=yes` dispatch; it has not been run and no HF upload is claimed.
