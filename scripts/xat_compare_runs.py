@@ -4,9 +4,16 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sys
 from collections import defaultdict
 from pathlib import Path
 from statistics import mean
+
+# Direct script execution sets sys.path[0] to scripts/, not the repository root.
+# Add the project root so the local agix_xat package resolves in clean CI runners.
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+if str(REPOSITORY_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPOSITORY_ROOT))
 
 from agix_xat.tasks import task_ids
 
