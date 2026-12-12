@@ -13,8 +13,9 @@ from agix_xat.storage import XATStore
 
 
 class FakeResearchRouter:
-    def __init__(self, required_tools=None):
+    def __init__(self, required_tools=None, seeds=None):
         self.required_tools = required_tools or ["echo"]
+        self.seeds = seeds or [11, 23]
 
     async def complete(self, route, request):
         assert route == "research-test"
@@ -23,7 +24,7 @@ class FakeResearchRouter:
             "hypothesis": "A consistent sleep schedule improves next-day reaction time.",
             "objective": "Compare reaction-time outcomes under consistent and variable sleep schedules.",
             "task_ids": ["XAT-06-SCIENCE-001"],
-            "seeds": [11, 23],
+            "seeds": self.seeds,
             "repetitions": 2,
             "required_tools": self.required_tools,
             "evidence_requirements": [
@@ -72,3 +73,24 @@ async def test_router_research_designer_rejects_unapproved_tool_requests():
     )
     with pytest.raises(ValueError, match="outside the configured allowlist"):
         await proposer.propose("Design a controlled experiment.")
+
+
+@pytest.mark.asyncio
+async def test_research_designer_enforces_preregistered_seed_array():
+    fixed = [101, 211, 307]
+    proposer = RouterResearchDesignProposer(
+        FakeResearchRouter(seeds=fixed), route="research-test",
+        allowed_tools={"echo", "arithmetic"}, fixed_seeds=fixed,
+    )
+    proposal = await proposer.propose("Design a paired experience retrieval holdout.")
+    assert proposal.seeds == fixed
+
+
+@pytest.mark.asyncio
+async def test_research_designer_rejects_model_that_changes_preregistered_seeds():
+    proposer = RouterResearchDesignProposer(
+        FakeResearchRouter(seeds=[101211307, 101211307]), route="research-test",
+        allowed_tools={"echo", "arithmetic"}, fixed_seeds=[101, 211, 307],
+    )
+    with pytest.raises(Exception):
+        await proposer.propose("Design a paired experience retrieval holdout.")
