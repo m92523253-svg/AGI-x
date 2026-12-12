@@ -10,6 +10,13 @@ import json
 import os
 from datetime import datetime, timezone
 from pathlib import Path
+import sys
+
+# Running a file under scripts/ sets sys.path[0] to that directory; add the
+# repository root so the checked-out agix_xat package resolves consistently.
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+if str(REPOSITORY_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPOSITORY_ROOT))
 
 from agix_xat.adapter import ExecutionContext
 from agix_xat.api import configure_adapter_from_environment, get_adapter
