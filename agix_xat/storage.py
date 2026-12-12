@@ -113,6 +113,19 @@ class XATStore:
                 CREATE INDEX IF NOT EXISTS idx_xat_hypothesis_events
                 ON xat_hypothesis_events(workspace, hypothesis_id, event_id)
             """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS xat_improvement_experiments (
+                    experiment_id TEXT PRIMARY KEY,
+                    status TEXT NOT NULL,
+                    result_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_xat_improvement_created
+                ON xat_improvement_experiments(updated_at DESC)
+            """)
 
     def save(self, record: RunRecord) -> None:
         payload = record.model_dump_json()
@@ -393,6 +406,58 @@ class XATStore:
             item["evidence_refs"] = json.loads(item.pop("evidence_refs_json"))
             events.append(item)
         return events
+
+    def save_improvement_experiment(
+        self, experiment_id: str, status: str, result_json: str,
+    ) -> None:
+        if not experiment_id.strip() or status not in {"accepted", "rejected"}:
+            raise ValueError("invalid improvement experiment identity or status")
+        # Validate JSON before writing the durable audit record.
+        json.loads(result_json)
+        now = _now()
+        self.initialize()
+        with self._connect() as db:
+            db.execute(
+                """
+                INSERT INTO xat_improvement_experiments (
+                    experiment_id, status, result_json, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(experiment_id) DO UPDATE SET
+                    status=excluded.status,
+                    result_json=excluded.result_json,
+                    updated_at=excluded.updated_at
+                """,
+                (experiment_id, status, result_json, now, now),
+            )
+
+    def get_improvement_experiment(self, experiment_id: str) -> dict[str, Any] | None:
+        self.initialize()
+        with self._connect() as db:
+            row = db.execute(
+                """
+                SELECT experiment_id, status, result_json, created_at, updated_at
+                FROM xat_improvement_experiments WHERE experiment_id=?
+                """,
+                (experiment_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        result = dict(row)
+        result["result"] = json.loads(result.pop("result_json"))
+        return result
+
+    def list_improvement_experiments(self, limit: int = 50) -> list[dict[str, Any]]:
+        self.initialize()
+        with self._connect() as db:
+            rows = db.execute(
+                """
+                SELECT experiment_id, status, created_at, updated_at
+                FROM xat_improvement_experiments
+                ORDER BY updated_at DESC LIMIT ?
+                """,
+                (max(1, min(int(limit), 200)),),
+            ).fetchall()
+        return [dict(row) for row in rows]
 
     def enqueue_job(self, job_id: str, request: XATRunRequest, max_pending: int = 20) -> None:
         now = _now()
