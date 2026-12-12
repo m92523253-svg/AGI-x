@@ -64,3 +64,6 @@ A manual, approval-gated upload workflow is prepared at `.github/workflows/publi
 
 
 Latest validation: Task 003 CI run [49015700989](https://github.com/m92523253-svg/AGI-x/actions/runs/49015700989) passed 120 tests (one Starlette/httpx deprecation warning). The next paired experience-learning run [49015688383](https://github.com/m92523253-svg/AGI-x/actions/runs/49015688383) and autonomous research run [49015700993](https://github.com/m92523253-svg/AGI-x/actions/runs/49015700993) are pending; no claims are made until their raw artifacts are inspected.
+
+
+Autonomous research update: run [49015131137](https://github.com/m92523253-svg/AGI-x/actions/runs/49015131137) passed design validation and reached experiment execution, but the full 12-attempt evidence has not yet been accepted. A further run [49015700993](https://github.com/m92523253-svg/AGI-x/actions/runs/49015700993) is queued. This remains an unpublished draft.
