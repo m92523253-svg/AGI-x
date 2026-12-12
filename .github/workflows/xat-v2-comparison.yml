@@ -43,11 +43,11 @@ jobs:
           set -euo pipefail
           EXPECTED_TASK_BLOB=9840824826b4d61ee3b476ad778253a9142c2bcc
           CURRENT_TASK_BLOB="$(git hash-object agix_xat/tasks.py)"
-          BASELINE_TASK_BLOB="$(git -C baseline-source rev-parse baseline/agix-xat-0.2.1-live:agix_xat/tasks.py)"
+          BASELINE_TASK_BLOB="$(git -C baseline-source rev-parse HEAD:agix_xat/tasks.py)"
           test "$CURRENT_TASK_BLOB" = "$EXPECTED_TASK_BLOB"
           test "$BASELINE_TASK_BLOB" = "$EXPECTED_TASK_BLOB"
           CURRENT_RUNTIME_BLOB="$(git rev-parse HEAD:AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip)"
-          BASELINE_RUNTIME_BLOB="$(git -C baseline-source rev-parse baseline/agix-xat-0.2.1-live:AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip)"
+          BASELINE_RUNTIME_BLOB="$(git -C baseline-source rev-parse HEAD:AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip)"
           test "$CURRENT_RUNTIME_BLOB" = "$BASELINE_RUNTIME_BLOB"
           BASELINE_RUNS="$(find baseline-artifact -type d -path '*/xat-full-data/runs' -print -quit)"
           test -n "$BASELINE_RUNS"
