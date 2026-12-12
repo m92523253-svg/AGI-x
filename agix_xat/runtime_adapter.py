@@ -220,6 +220,7 @@ class AGIXRuntimeAdapter:
         self, model: Any | None = None, *, max_plan_nodes: int = 12,
         router: Any | None = None, route: str = "reasoning",
         memory_store: Any | None = None, memory_namespace_prefix: str = "agix-xat",
+        memory_namespace_scope: str = "session",
     ):
         if router is not None:
             if model is not None:
@@ -229,6 +230,8 @@ class AGIXRuntimeAdapter:
             raise ValueError("a FoundationModel or 2.x ModelRouter is required")
         if memory_store is not None and not memory_namespace_prefix.strip():
             raise ValueError("memory namespace prefix must be non-empty")
+        if memory_namespace_scope not in {"session", "shared"}:
+            raise ValueError("memory_namespace_scope must be 'session' or 'shared'")
         try:
             from agix.core.runtime import AgentRuntime
             from agix.core.types import ResourceBudget, ToolSpec
@@ -262,6 +265,7 @@ class AGIXRuntimeAdapter:
         self.max_plan_nodes = max_plan_nodes
         self._memory_store = memory_store
         self._memory_namespace_prefix = memory_namespace_prefix.strip()
+        self._memory_namespace_scope = memory_namespace_scope
         self.runtime = None
         self.safety = None
         self._session_memories = {}
@@ -271,10 +275,12 @@ class AGIXRuntimeAdapter:
         from agix.core.types import MemoryItem
         registry = self._ToolRegistry()
         if self._memory_store is not None:
-            memory = RuntimeMemoryFacade(
-                self._memory_store,
-                namespace=f"{self._memory_namespace_prefix}:{session_id}",
+            namespace = (
+                self._memory_namespace_prefix
+                if self._memory_namespace_scope == "shared"
+                else f"{self._memory_namespace_prefix}:{session_id}"
             )
+            memory = RuntimeMemoryFacade(self._memory_store, namespace=namespace)
         else:
             memory = self._session_memories.get(session_id)
             if memory is None:
@@ -292,7 +298,12 @@ class AGIXRuntimeAdapter:
             active_ledger = _ACTIVE_LEDGER.get()
             if active_ledger is not None:
                 active_ledger.memory()
-            items = await memory.retrieve(key, limit=3, task_id=session_id, tags=[key])
+            memory_task_scope = (
+                None if self._memory_namespace_scope == "shared" else session_id
+            )
+            items = await memory.retrieve(
+                key, limit=3, task_id=memory_task_scope, tags=[key]
+            )
             return items[0].content if items else ""
 
         async def caesar_decode(text: str, shift: int):
