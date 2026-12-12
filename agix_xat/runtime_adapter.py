@@ -446,6 +446,7 @@ class AGIXRuntimeAdapter:
     def _build_runtime(
         self, session_id: str, allowed_tools: set[str], min_plan_nodes: int = 1,
         required_tool: str | None = None, max_plan_nodes: int | None = None,
+        require_sequential_numeric: bool = False,
     ):
         from agix.core.runtime import AgentRuntime
         from agix.core.types import MemoryItem
