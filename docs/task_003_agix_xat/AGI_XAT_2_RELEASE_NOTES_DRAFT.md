@@ -45,6 +45,14 @@ Run [49007516287](https://github.com/m92523253-svg/AGI-x/actions/runs/4900751628
 - All 24 task/evaluator pairs passed integrity checks.
 - The model-identity analyzer flag still needs reconciliation.
 
+A newer completed regression [49011078662](https://github.com/m92523253-svg/AGI-x/actions/runs/49011078662), artifact [16633225969](https://github.com/m92523253-svg/AGI-x/actions/runs/49011078662/artifacts/16633225969), reports:
+- Learning: 4/6; mean 0.667; not repeat-stable.
+- Creativity: 3/6; mean 0.852; not repeat-stable.
+- Scientific research: 6/6; mean 1.000; repeat-stable.
+- Autonomy: 6/6; mean 1.000; repeat-stable.
+- 24/24 integrity checks passed; model name and digest consistency are now both true, with no missing attempt identities or digests.
+A further rerun [49011431460](https://github.com/m92523253-svg/AGI-x/actions/runs/49011431460) remains in progress. This is still a regression, not a paired 0.2.1 comparison.
+
 ### Engineering validation
 
 - Task 003 CI run [49008774562](https://github.com/m92523253-svg/AGI-x/actions/runs/49008774562): 102 tests passed.
@@ -86,3 +94,6 @@ AGI-XAT 2.0 is an experimental platform for testing bounded autonomous task exec
 ## Pre-release package
 
 A pre-release source/evidence bundle was built by workflow [49011897322](https://github.com/m92523253-svg/AGI-x/actions/runs/49011897322), artifact [16632691466](https://github.com/m92523253-svg/AGI-x/actions/runs/49011897322/artifacts/16632691466). The inner ZIP is 15,024,560 bytes, below the 25 MB limit; SHA-256: `b476522ffe1bdcd3f5947e569202717cc9cd7e08e3b86d3e4429b8ab7f1b386f`. Its manifest marks it as an unpublished pre-release draft. It is not a GitHub Release and not a Hugging Face publication.
+
+
+The refreshed pre-release bundle is workflow [49012182735](https://github.com/m92523253-svg/AGI-x/actions/runs/49012182735), artifact [16633420628](https://github.com/m92523253-svg/AGI-x/actions/runs/49012182735/artifacts/16633420628). Inner ZIP size: 15,025,724 bytes (<25 MB); SHA-256: `02b25b1a782b23d723f1ad1974afc739c763babdb63cc22662be58c1c4115b55`. It remains an unpublished pre-release draft.
