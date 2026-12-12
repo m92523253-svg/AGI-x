@@ -20,8 +20,17 @@ async def test_episode_and_procedure_survive_process_and_model_change(tmp_path):
     await writer.record_procedure(
         record_id="procedure-1", name="paired-evaluation",
         strategy="Freeze inputs, run both candidates, compare evaluator outputs",
-        successful=True, evidence_refs=["run://123"], verifier_id="independent-evaluator",
-        verification_method="frozen-evaluator-v1", confidence=0.98,
+        successful=True, evidence_refs=["baseline://run-123", "candidate://run-124"], verifier_id="independent-evaluator",
+        verification_method="frozen-evaluator-v1",
+        promotion_evidence={
+            "paired_attempt_count": 6,
+            "expected_paired_attempt_count": 6,
+            "regression_passed": True,
+            "repeat_stable": True,
+            "independent_verification_passed": True,
+            "independent_verifier": "frozen-original-evaluator-replay",
+        },
+        confidence=0.98,
     )
 
     # New manager/store instance simulates process restart. The namespace is
@@ -170,3 +179,15 @@ async def test_runtime_memory_tool_exposes_verification_provenance_for_semantic_
     assert "verification=verified" in results[0].content
     assert "independent-evaluator" in str(results[0].metadata["verification"]["verifier_id"])
     assert results[0].kind == "semantic"
+
+@pytest.mark.asyncio
+async def test_successful_procedure_without_independent_replay_gate_stays_unverified(tmp_path):
+    manager = MemoryManager(SQLiteMemoryStore(tmp_path / "promotion-gate.db"), namespace="procedures")
+    await manager.record_procedure(
+        record_id="procedure-unverified", name="unproven-strategy",
+        strategy="A proposed strategy without paired regression evidence.",
+        successful=True, evidence_refs=["run://candidate"],
+        verifier_id="caller-supplied-verifier", verification_method="caller-claimed-review",
+    )
+    record = await manager.store.get("procedures", "procedure-unverified")
+    assert record.metadata["verification_status"] == "unverified"
