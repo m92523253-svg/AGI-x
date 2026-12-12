@@ -6,8 +6,8 @@ import logging
 import uuid
 from typing import Callable
 
+from .kernel import CognitiveKernel
 from .models import XATRunRequest
-from .runner import XATRunner
 from .storage import XATStore
 
 
@@ -85,18 +85,18 @@ class XATJobManager:
                 if adapter is None:
                     raise RuntimeError("AGI-XAT runtime adapter is not configured")
                 request = XATRunRequest.model_validate_json(job["request_json"])
-                runner = XATRunner(
-                    adapter, store=self.store, max_concurrency=2,
+                kernel = CognitiveKernel(
+                    self.store,
                     memory_manager=self.memory_manager_getter(),
                 )
-                record = await runner.run(
+                result = await kernel.run(
+                    adapter,
                     seeds=request.seeds,
-                    mode=request.mode,
-                    budget=request.budget,
                     selected_task_ids=request.task_ids,
+                    budget=request.budget,
                     run_id=job_id,
                 )
-                self.store.complete_job(job_id, record.run_id)
+                self.store.complete_job(job_id, result.run.run_id)
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
