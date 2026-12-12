@@ -3,7 +3,7 @@
 **Status:** active research branch; not a release certification.  
 **PR:** https://github.com/m92523253-svg/AGI-x/pull/9  
 **Branch:** `research/agix-xat-2.0-stage3`  
-**Evidence cut:** commit `588cc6ee9ce52caa350fdb60e5be42a950d81bcf`
+**Evidence cut:** commit `f4665363db50a45e483772888e42b047dd9232b8`
 
 This ledger distinguishes completed evidence from engineering that is implemented but not yet demonstrated. The frozen 0.2.1 baseline is not modified.
 
@@ -60,7 +60,7 @@ Remediation committed:
 - `6b13d78c1a0b9a918bdd507912e94cfa568f4b9a`: arithmetic tool results are independently evaluated against the validated AST; malformed or inconsistent tool results are rejected and audited.
 - Regression tests were added for both changes.
 
-The 24-attempt rerun is workflow run [49005418790](https://github.com/m92523253-svg/AGI-x/actions/runs/49005418790). Its result is pending at this evidence cut. Do not claim learning remediation as successful until its raw artifact is inspected.
+The earlier 24-attempt rerun [49005418790](https://github.com/m92523253-svg/AGI-x/actions/runs/49005418790) did not establish success. The canonical corrected-feedback implementation and bounded experience retrieval were then added, with tests. Current branch CI run [49008428007](https://github.com/m92523253-svg/AGI-x/actions/runs/49008428007) passed compilation and the complete pytest suite after the retrieval integration. The new live autonomous research cycle is rerunning as [49008427976](https://github.com/m92523253-svg/AGI-x/actions/runs/49008427976); its result is not yet available. Do not claim learning remediation as successful until a live raw artifact is inspected.
 
 ## C. Adversarial safety and recovery
 
@@ -106,7 +106,7 @@ Live unseen-task/model-transfer holdout:
 
 The experiment paired two immutable model identities, `ollama/qwen2.5:3b` and `ollama/qwen2.5:1.5b`, over the same holdout prompts and task instances. Pairing and independent replay checks passed, but both models scored **0/18**. No verified procedural memory existed, so the cross-session memory-transfer task was not included. This does not demonstrate transfer.
 
-A separate live strategy-promotion experiment independently replayed six pairs, but baseline and candidate both scored 1.0. Promotion was correctly rejected because there was no strict improvement. No procedure was promoted.
+A separate live strategy-promotion experiment [49007740817](https://github.com/m92523253-svg/AGI-x/actions/runs/49007740817) independently replayed six pairs, but baseline and candidate both scored 1.0. Promotion was correctly rejected because there was no strict improvement. No procedure was promoted. Its raw artifact is [16631555551](https://github.com/m92523253-svg/AGI-x/actions/runs/49007740817/artifacts/16631555551), ZIP SHA-256 `3aa028d1d5616685577c0753700c88e803697528cc69818283468c2c52139ce0`. The workflow previously skipped the cross-model holdout whenever promotion was rejected; this was a pipeline flaw, not evidence of transfer. Commit `f4665363db50a45e483772888e42b047dd9232b8` changes the workflow to run cross-model holdouts independently and explicitly report when no verified procedure exists. New run [49008536228](https://github.com/m92523253-svg/AGI-x/actions/runs/49008536228) is queued.
 
 A newer verified-learning/cross-model-transfer workflow is run [49005418665](https://github.com/m92523253-svg/AGI-x/actions/runs/49005418665); its result is pending at this evidence cut.
 
@@ -114,7 +114,7 @@ A newer verified-learning/cross-model-transfer workflow is run [49005418665](htt
 
 The PR contains metacognitive reporting, confidence/uncertainty handling, capability-limit identification, research-design proposals, falsifiable experiment fields, bounded strategy tournaments and operator-gated campaign activation. Unit tests are part of the passing 94-test suite.
 
-This is implementation and test evidence, not yet a live demonstration that the system independently completes a research cycle, learns from the result, and improves on unseen tasks. Campaign activation remains an explicit operator action.
+The first live autonomous-research attempt [49008243801](https://github.com/m92523253-svg/AGI-x/actions/runs/49008243801) failed before experiment execution because the script did not add the repository root to `sys.path` (`ModuleNotFoundError: agix_xat`). The script was repaired in commit `258c0cf5dabf4ef4dd70ed597e6a6ae336e6396c`; the rerun [49008427976](https://github.com/m92523253-svg/AGI-x/actions/runs/49008427976) is active. This is implementation and test evidence, not yet a live demonstration that the system independently completes a research cycle, learns from the result, and improves on unseen tasks. Campaign activation remains an explicit operator action.
 
 ## G. Release disposition
 
@@ -127,10 +127,11 @@ This is implementation and test evidence, not yet a live demonstration that the 
 
 ## Remaining acceptance gates
 
-1. Inspect the latest affected-domain rerun [49006373474](https://github.com/m92523253-svg/AGI-x/actions/runs/49006373474) and verify whether learning improves; if it fails, diagnose the raw attempts and continue remediation.
-2. Complete and inspect run 49005418665; do not promote a strategy without strict paired improvement and independent raw replay.
-3. Inspect the new digest-pinned integration run [49006382903](https://github.com/m92523253-svg/AGI-x/actions/runs/49006382903) when it finishes; the prior complete run 49006046744 already passed runtime integration, JSON/SQLite memory, container build and fail-closed service smoke tests.
-4. Inspect digest-pinned live adversarial rerun [49006378178](https://github.com/m92523253-svg/AGI-x/actions/runs/49006378178); the previous run 49005728117 passed its two-prompt smoke test and the 16-test deterministic suite.
+1. Inspect the live autonomous research rerun [49008427976](https://github.com/m92523253-svg/AGI-x/actions/runs/49008427976) and its raw artifact; it must show a completed bounded design/activation/execution/evaluation cycle, not merely workflow success.
+2. Inspect the new cross-model holdout [49008536228](https://github.com/m92523253-svg/AGI-x/actions/runs/49008536228); distinguish ordinary model transfer from memory-based transfer and require a verified procedure for the latter.
+3. Inspect the affected-domain and learning rerun after the latest runner/feedback changes; do not claim remediation without raw attempts and frozen evaluator checks.
+4. Produce a current-head paired benchmark before making any claim that the current PR improves on the frozen 0.2.1 baseline.
+5. Publish a release only after these gates are resolved or explicitly labelled as limitations.
 5. Demonstrate within-domain, cross-domain and cross-model transfer on previously unseen holdouts with a verified procedural memory record.
 6. Produce a current-head paired benchmark before making any claim that the current PR improves on the frozen 0.2.1 baseline.
 7. Publish a release only after these gates are resolved or explicitly labelled as limitations.
