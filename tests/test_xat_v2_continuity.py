@@ -120,3 +120,59 @@ def test_checkpoint_integrity_hash_detects_tampering(tmp_path):
         )
     with pytest.raises(RuntimeError, match="integrity check failed"):
         store.get_checkpoint("integrity-run", task.task_id, 23)
+
+
+@pytest.mark.asyncio
+async def test_job_worker_restart_resumes_from_attempt_checkpoint(tmp_path):
+    import asyncio
+
+    from agix_xat.jobs import XATJobManager
+    from agix_xat.models import XATRunRequest
+
+    path = tmp_path / "worker-restart.sqlite3"
+    store = XATStore(str(path))
+    task = build_task("XAT-09-CORRECTION-001", 11)
+    checkpoint_attempt = AttemptResult(
+        task_id=task.task_id,
+        task_version=task.version,
+        domain=task.domain,
+        status=OutcomeStatus.SUCCESS,
+        score=1.0,
+        seed=11,
+        agent_output="20",
+        evaluator_id=task.evaluator_id,
+        evidence={
+            "instance_hash": task.instance_hash,
+            "agent_metadata": {"model_provider": "provider-a", "model": "model-a"},
+        },
+        started_at=utc_now(),
+        completed_at=utc_now(),
+    )
+    job_id = "interrupted-research-job"
+    request = XATRunRequest(
+        seeds=[11],
+        task_ids=["XAT-09-CORRECTION-001", "XAT-01-ARITH-001"],
+    )
+    store.enqueue_job(job_id, request)
+    claimed = store.claim_next_job(max_attempts=2)
+    assert claimed is not None and claimed["status"] == "running"
+    store.save_checkpoint(job_id, checkpoint_attempt, task.instance_hash)
+
+    adapter = ModelBAdapter()
+    manager = XATJobManager(store, lambda: adapter, max_attempts=2)
+    try:
+        await manager.start()
+        job = None
+        for _ in range(400):
+            job = manager.get(job_id)
+            if job and job["status"] in {"completed", "failed"}:
+                break
+            await asyncio.sleep(0.01)
+        assert job is not None and job["status"] == "completed", job
+        run = store.get(job_id)
+        assert run is not None
+        assert run.config["continuity"]["reused_attempts"] == 1
+        assert run.config["continuity"]["newly_executed_attempts"] == 1
+        assert adapter.calls == 1
+    finally:
+        await manager.stop()
