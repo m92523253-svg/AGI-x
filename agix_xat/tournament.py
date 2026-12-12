@@ -13,7 +13,9 @@ from uuid import uuid4
 
 from pydantic import BaseModel, Field
 
-from .learning import (\n    ImprovementEngine, ImprovementResult, StrategyProposal, StrategyProposer, FailureDiagnosis,\n)
+from .learning import (
+    ImprovementEngine, ImprovementResult, StrategyProposal, StrategyProposer, FailureDiagnosis,
+)
 from .models import Budget, utc_now
 from .strategy_verification import independently_verify_and_promote
 from .adapter import AgentAdapter
