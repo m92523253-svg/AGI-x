@@ -78,6 +78,14 @@ class MemoryManager:
     async def remember(self, record: MemoryRecord) -> str:
         if record.namespace != self.namespace:
             raise ValueError("record namespace does not match this MemoryManager")
+        if record.kind == MemoryKind.PROCEDURAL:
+            # Public generic writes may add candidate procedures, never verified
+            # ones. The private promotion path writes directly after checking
+            # its in-process verifier capability.
+            metadata = dict(record.metadata)
+            metadata["verification_status"] = VerificationStatus.UNVERIFIED.value
+            metadata["verification"] = None
+            record = replace(record, metadata=metadata)
         if record.kind == MemoryKind.SEMANTIC:
             claim_key = record.metadata.get("claim_key")
             claim_value = record.metadata.get("claim_value")
@@ -244,7 +252,7 @@ class MemoryManager:
                 "promotion_gate": gate,
             },
         }
-        return await self.remember(MemoryRecord(
+        return await self.store.put(MemoryRecord(
             record_id=record_id, namespace=self.namespace, kind=MemoryKind.PROCEDURAL,
             content=f"{name}\\n{strategy}", provenance={"source": source},
             created_at=_utc_now(), confidence=confidence, metadata=metadata,
