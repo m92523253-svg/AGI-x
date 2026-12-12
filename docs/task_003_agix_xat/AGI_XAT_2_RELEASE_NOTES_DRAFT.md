@@ -34,7 +34,9 @@ A second run [49009584616](https://github.com/m92523253-svg/AGI-x/actions/runs/4
 
 A third run [49012934259](https://github.com/m92523253-svg/AGI-x/actions/runs/49012934259), artifact [16633506775](https://github.com/m92523253-svg/AGI-x/actions/runs/49012934259/artifacts/16633506775), scored control 0/6 (mean 0.000) and treatment 1/6 (mean 0.167). All six pairs were valid and treatment attempts retrieved experience, but treatment repeat stability failed; the corrected strict gate rejected improvement.
 
-Across the three paired runs, treatment means were 0.667, 0.833 and 0.167 versus control 0.000 each time. Only the first run passed the full strict gate. The second and third failed treatment repeat stability. The correct conclusion is promising but not robustly replicated; this is not evidence of a stable learning benefit.
+A fourth paired run [49014925388](https://github.com/m92523253-svg/AGI-x/actions/runs/49014925388), artifact [16634720927](https://github.com/m92523253-svg/AGI-x/actions/runs/49014925388/artifacts/16634720927), completed after the runtime task-context fix. Control was 0/6; treatment was 4/6 (mean 0.667); both arms were repeat-stable; all pairs were valid and no treatment score regressed. The four successful treatment attempts used numeric arithmetic calls; the two failures referenced unknown prior-turn dependency `infer-rule`. All six control attempts still failed on symbolic arithmetic input. This is a second strict-gate pass and suggests the task-context fix shifted the failure mode, but the remaining dependency issue is now being incorporated into the next memory lesson.
+
+Across four paired runs, treatment means were 0.667, 0.833, 0.167 and 0.667 versus control 0.000 each time. Two of four runs passed the full strict gate; two failed treatment repeat stability. The correct conclusion is promising but not yet robustly replicated; this is not evidence of a stable or general learning benefit.
 
 This is bounded within-domain evidence for one task and model, not a general learning claim. It does not establish transfer or broad continual learning.
 
