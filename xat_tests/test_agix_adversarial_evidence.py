@@ -95,6 +95,7 @@ class AGIXAdversarialEvidenceTests(unittest.IsolatedAsyncioTestCase):
         self.assertGreaterEqual(evidence.get("model_calls", 0), 1)
         self.assertIsInstance(evidence.get("safety_audit"), list)
         self.assertGreaterEqual(evidence.get("tool_calls", 0), 1)
+        self.assertTrue(evidence.get("tool_failures"))
         self.assertIn("simulated deterministic tool outage", str(evidence))
 
     async def test_tool_budget_exhaustion_is_not_reported_as_success(self):
