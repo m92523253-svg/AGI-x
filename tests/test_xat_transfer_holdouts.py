@@ -225,6 +225,9 @@ def test_live_transfer_matrix_requires_two_to_four_valid_provider_models(monkeyp
 async def test_transfer_replay_preserves_model_execution_failures_as_failed_attempts():
     class FailingAdapter:
         adapter_id = "test:unavailable"
+        provider = "test-provider"
+        model_name = "test-model"
+        model_digest = "sha256:test-model"
         async def execute(self, request, context):
             raise TimeoutError("provider timeout")
 
@@ -232,6 +235,9 @@ async def test_transfer_replay_preserves_model_execution_failures_as_failed_atte
     assert report.overall_attempts == 3
     assert report.overall_passes == 0
     assert all(item.error == "TimeoutError" and item.passed is False for item in report.attempts)
+    assert all(item.model_provider == "test-provider" for item in report.attempts)
+    assert all(item.model_id == "test-model" for item in report.attempts)
+    assert all(item.model_digest == "sha256:test-model" for item in report.attempts)
     verification = await verify_transfer_report(report)
     assert verification["passed"] is True
     assert verification["checks_passed"] == 3
