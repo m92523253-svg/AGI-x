@@ -46,8 +46,8 @@ class RouterFoundationModel:
         return SimpleNamespace(
             text=response.text,
             usage={
-                "input": response.usage.input_tokens or 0,
-                "output": response.usage.output_tokens or 0,
+                "input": response.usage.input_tokens or max(1, len(prompt) // 4),
+                "output": response.usage.output_tokens or max(1, len(response.text) // 4),
             },
             provider=response.provider_id,
             model=response.model_id,
