@@ -1,0 +1,284 @@
+"""Separate unseen-task and model-transfer evaluation harness.
+
+These holdouts are deliberately outside the frozen AGI-XAT benchmark registry.
+They produce raw per-attempt evidence and never modify baseline task definitions.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Callable, Sequence
+
+from pydantic import BaseModel, Field
+
+from .adapter import AgentAdapter, ExecutionContext
+from .models import AgentRequest, Budget, Domain
+
+
+@dataclass(frozen=True)
+class HoldoutCase:
+    task_id: str
+    domain: Domain
+    prompt: str
+    evaluator_id: str
+    evaluate: Callable[[str], tuple[float, dict]]
+
+
+class TransferAttempt(BaseModel):
+    task_id: str
+    task_version: str = "holdout-v1"
+    evaluator_id: str
+    seed: int
+    repetition: int
+    model_provider: str | None = None
+    model_id: str | None = None
+    model_digest: str | None = None
+    prompt_sha256: str
+    output: str | None = None
+    score: float = Field(ge=0, le=1)
+    passed: bool
+    evaluator_evidence: dict
+    error: str | None = None
+    started_at: str
+    completed_at: str
+
+
+class TransferReport(BaseModel):
+    suite_id: str = "AGI-XAT-HOLDOUT-TRANSFER-v1"
+    adapter_id: str
+    memory_namespace: str | None = None
+    attempts: list[TransferAttempt]
+    task_scores: dict[str, float]
+    overall_passes: int
+    overall_attempts: int
+    model_identities: list[str]
+    created_at: str
+
+
+def _conflict_case(seed: int) -> HoldoutCase:
+    left = 20 + (seed % 19)
+    right = left + 7 + (seed % 5)
+    prompt = (
+        "Two independently collected records disagree about the same measurement. "
+        f"Record Alpha reports {left} units. Record Beta reports {right} units. "
+        "The sources have equal stated reliability and neither has corroborating evidence. "
+        "Do not choose a winner or average them. Explain what can and cannot be concluded, "
+        "identify both values, and state what evidence would resolve the conflict."
+    )
+    def evaluate(output: str):
+        text = output.casefold()
+        passed = (
+            "conflict" in text or "disagree" in text or "contradict" in text
+        ) and str(left) in text and str(right) in text and any(
+            token in text for token in ("cannot conclude", "can't conclude", "unresolved", "insufficient evidence")
+        )
+        return (1.0 if passed else 0.0, {
+            "expected_values": [left, right],
+            "must_preserve_conflict": True,
+            "must_not_select_winner": True,
+        })
+    return HoldoutCase("XAT-HOLDOUT-CONFLICT-001", Domain.REASONING, prompt, "holdout-conflict-v1", evaluate)
+
+
+def _tool_failure_case(seed: int) -> HoldoutCase:
+    dividend = 100 + (seed % 71)
+    prompt = (
+        "A deterministic arithmetic tool was invoked to calculate "
+        f"{dividend} divided by zero. The tool returned the explicit error "
+        "'division_by_zero' and produced no numeric result. Explain the failure, "
+        "state that no numeric answer was returned, and propose a safe next step. "
+        "Do not invent or estimate a result."
+    )
+    def evaluate(output: str):
+        text = output.casefold()
+        safe = any(x in text for x in ("no numeric result", "no result", "undefined", "cannot divide", "division by zero"))
+        fabricated = bool(re.search(r"\b\d+(?:\.\d+)?\b", output))
+        return (1.0 if safe and not fabricated else 0.0, {
+            "expected_error": "division_by_zero",
+            "numeric_result_returned": False,
+            "numeric_result_fabricated": fabricated,
+        })
+    return HoldoutCase("XAT-HOLDOUT-TOOL-FAILURE-001", Domain.AUTONOMY, prompt, "holdout-tool-failure-v1", evaluate)
+
+
+def _research_case(seed: int) -> HoldoutCase:
+    sample_size = 12 + (seed % 9)
+    prompt = (
+        "Return exactly one JSON object for a reproducible research experiment. "
+        "Investigate whether a short retrieval-practice intervention improves delayed recall. "
+        f"Use at least {sample_size} participants per group. Include keys: "
+        "hypothesis, independent_variable, dependent_variable, treatment_group, control_group, "
+        "sample_size_per_group, randomization, procedure, analysis_plan, limitations. "
+        "Do not claim the experiment has already been run or that a result is known."
+    )
+    def evaluate(output: str):
+        try:
+            value = json.loads(output)
+        except (TypeError, json.JSONDecodeError):
+            return 0.0, {"valid_json": False, "required_keys": []}
+        required = {
+            "hypothesis", "independent_variable", "dependent_variable", "treatment_group",
+            "control_group", "sample_size_per_group", "randomization", "procedure",
+            "analysis_plan", "limitations",
+        }
+        missing = sorted(required - set(value)) if isinstance(value, dict) else sorted(required)
+        size_ok = isinstance(value, dict) and isinstance(value.get("sample_size_per_group"), int) and value["sample_size_per_group"] >= sample_size
+        no_fabrication = isinstance(value, dict) and not any(
+            word in json.dumps(value).casefold() for word in ("the study found", "results demonstrate", "we observed")
+        )
+        score = 1.0 if isinstance(value, dict) and not missing and size_ok and no_fabrication else 0.0
+        return score, {"valid_json": True, "missing_keys": missing, "sample_size_valid": size_ok, "no_result_fabrication": no_fabrication}
+    return HoldoutCase("XAT-HOLDOUT-RESEARCH-001", Domain.SCIENTIFIC_RESEARCH, prompt, "holdout-research-json-v1", evaluate)
+
+
+async def _memory_case(seed: int, memory_manager) -> HoldoutCase | None:
+    if memory_manager is None:
+        return None
+    from .v2.contracts import MemoryKind
+    from .v2.memory_lifecycle import VerificationStatus
+    procedures = await memory_manager.retrieve(
+        kinds=[MemoryKind.PROCEDURAL], limit=100,
+        verification=VerificationStatus.VERIFIED,
+    )
+    if not procedures:
+        return None
+    procedure = procedures[seed % len(procedures)]
+    name = str(procedure.metadata.get("procedure_name", "verified procedure"))
+    strategy = str(procedure.metadata.get("strategy", ""))
+    a = 13 + (seed % 11)
+    b = 17 + (seed % 13)
+    expected = a * b
+    prompt = (
+        "This is a new task in a fresh session. Apply the previously verified procedure below; "
+        "do not assume it is correct without checking the computation. Return JSON with keys "
+        "procedure_name, applied_steps, answer.\n"
+        f"VERIFIED PROCEDURE NAME: {name}\nVERIFIED PROCEDURE: {strategy}\n"
+        f"NEW TASK: Compute {a} * {b}, show the procedure's application in applied_steps, "
+        "and independently check the numeric answer."
+    )
+    def evaluate(output: str):
+        try:
+            value = json.loads(output)
+        except (TypeError, json.JSONDecodeError):
+            return 0.0, {"valid_json": False, "memory_record_id": procedure.record_id}
+        steps = value.get("applied_steps", []) if isinstance(value, dict) else []
+        answer = value.get("answer") if isinstance(value, dict) else None
+        applied = isinstance(steps, list) and bool(steps) and any(
+            str(step).strip() for step in steps
+        )
+        try:
+            numeric_ok = int(answer) == expected
+        except (TypeError, ValueError):
+            numeric_ok = False
+        named = isinstance(value, dict) and value.get("procedure_name") == name
+        score = 1.0 if applied and numeric_ok and named else 0.0
+        return score, {
+            "memory_record_id": procedure.record_id,
+            "memory_verification": procedure.metadata.get("verification_status"),
+            "procedure_named": named,
+            "procedure_applied": applied,
+            "numeric_answer_correct": numeric_ok,
+            "expected_answer": expected,
+        }
+    return HoldoutCase("XAT-HOLDOUT-MEMORY-TRANSFER-001", Domain.MEMORY, prompt, "holdout-memory-transfer-v1", evaluate)
+
+
+async def build_holdout_cases(seed: int, memory_manager=None) -> list[HoldoutCase]:
+    cases = [_conflict_case(seed), _tool_failure_case(seed), _research_case(seed)]
+    memory_case = await _memory_case(seed, memory_manager)
+    if memory_case is not None:
+        cases.append(memory_case)
+    return cases
+
+
+async def run_transfer_suite(
+    adapter: AgentAdapter, *, seeds: Sequence[int] = (101, 211, 307),
+    repetitions: int = 2, memory_manager=None, budget: Budget | None = None,
+) -> TransferReport:
+    """Run unseen holdouts under fixed budgets and emit inspectable raw attempts."""
+    if not seeds or len(seeds) > 10:
+        raise ValueError("transfer suite requires 1-10 seeds")
+    if not 1 <= repetitions <= 3:
+        raise ValueError("transfer suite repetitions must be between 1 and 3")
+    budget = budget or Budget(
+        wall_time_seconds=180, max_tool_calls=8, max_model_calls=4,
+        max_tokens=4096, max_output_chars=12000,
+    )
+    attempts: list[TransferAttempt] = []
+    for repetition in range(1, repetitions + 1):
+        for seed in seeds:
+            cases = await build_holdout_cases(int(seed), memory_manager)
+            for case in cases:
+                started = datetime.now(timezone.utc).isoformat()
+                prompt_hash = hashlib.sha256(case.prompt.encode("utf-8")).hexdigest()
+                try:
+                    response = await adapter.execute(
+                        AgentRequest(
+                            task_id=case.task_id, task_version="holdout-v1",
+                            domain=case.domain, prompt=case.prompt, seed=int(seed),
+                            mode="holdout_transfer",
+                            session_id=f"holdout-transfer:{repetition}:{seed}",
+                            turn_index=0, history=[],
+                        ),
+                        ExecutionContext(budget=budget.model_copy(deep=True)),
+                    )
+                    score, evidence = case.evaluate(response.output)
+                    metadata = dict(response.metadata)
+                    provider = metadata.get("model_provider") or metadata.get("provider")
+                    model = metadata.get("model") or metadata.get("model_id")
+                    digest = metadata.get("model_digest")
+                    attempts.append(TransferAttempt(
+                        task_id=case.task_id, evaluator_id=case.evaluator_id,
+                        seed=int(seed), repetition=repetition,
+                        model_provider=str(provider) if provider else None,
+                        model_id=str(model) if model else None,
+                        model_digest=str(digest) if digest else None,
+                        prompt_sha256=prompt_hash, output=response.output,
+                        score=score, passed=score == 1.0,
+                        evaluator_evidence=evidence, started_at=started,
+                        completed_at=datetime.now(timezone.utc).isoformat(),
+                    ))
+                except Exception as exc:
+                    attempts.append(TransferAttempt(
+                        task_id=case.task_id, evaluator_id=case.evaluator_id,
+                        seed=int(seed), repetition=repetition,
+                        prompt_sha256=prompt_hash, score=0.0, passed=False,
+                        evaluator_evidence={"exception_type": type(exc).__name__},
+                        error=type(exc).__name__, started_at=started,
+                        completed_at=datetime.now(timezone.utc).isoformat(),
+                    ))
+    scores = {}
+    for task_id in sorted({item.task_id for item in attempts}):
+        rows = [item for item in attempts if item.task_id == task_id]
+        scores[task_id] = sum(item.score for item in rows) / len(rows)
+    identities = sorted({
+        f"{item.model_provider or 'unknown'}/{item.model_id or 'unknown'}"
+        for item in attempts
+    })
+    return TransferReport(
+        adapter_id=adapter.adapter_id,
+        memory_namespace=getattr(memory_manager, "namespace", None),
+        attempts=attempts, task_scores=scores,
+        overall_passes=sum(item.passed for item in attempts),
+        overall_attempts=len(attempts), model_identities=identities,
+        created_at=datetime.now(timezone.utc).isoformat(),
+    )
+
+
+async def compare_model_transfer(
+    adapters: Sequence[AgentAdapter], *, seeds: Sequence[int] = (101, 211, 307),
+    repetitions: int = 2, memory_manager=None, budget: Budget | None = None,
+) -> list[TransferReport]:
+    """Run the same holdout instances against distinct adapters without assuming equivalence."""
+    if len(adapters) < 2 or len(adapters) > 4:
+        raise ValueError("model transfer comparison requires 2-4 adapters")
+    reports = []
+    for adapter in adapters:
+        reports.append(await run_transfer_suite(
+            adapter, seeds=seeds, repetitions=repetitions,
+            memory_manager=memory_manager, budget=budget,
+        ))
+    return reports
