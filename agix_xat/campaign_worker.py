@@ -48,8 +48,12 @@ class CampaignActivityRecorder:
                 raise RuntimeError("activity replay intent does not match the recorded operation")
         if entry.get("status") == "completed":
             raw = entry.get("result_json")
-            if not raw:
+            digest = entry.get("result_sha256")
+            if not raw or not digest:
                 raise RuntimeError("completed activity has no replayable result")
+            actual_digest = __import__("hashlib").sha256(raw.encode("utf-8")).hexdigest()
+            if actual_digest != digest:
+                raise RuntimeError("activity replay result integrity check failed")
             self._replayed[key] = __import__("json").loads(raw)
         elif entry.get("status") != "started" or entry.get("reused"):
             raise RuntimeError("activity outcome is not safe to replay")
