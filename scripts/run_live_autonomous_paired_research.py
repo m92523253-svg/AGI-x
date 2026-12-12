@@ -24,7 +24,9 @@ def hypothesis_direction(statement: str) -> str:
         return "no_improvement"
     positive = (
         "will improve", "improves", "improve performance", "increase performance",
-        "higher mean", "positive effect",
+        "higher mean", "positive effect", "improved performance", "will show improvement",
+        "will outperform", "outperform", "better performance", "higher performance",
+        "improvement in performance", "result in improved",
     )
     if any(phrase in value for phrase in positive):
         return "improvement"
@@ -49,9 +51,12 @@ def validate_research_proposal(proposal) -> None:
         raise ValueError("Designer changed the preregistered six-pair design.")
     if proposal.required_tools != ["arithmetic"] or not proposal.hypothesis.strip():
         raise ValueError("Designer exceeded tool scope or omitted a hypothesis.")
+    hypothesis_text = proposal.hypothesis.casefold()
+    rule = proposal.decision_rule.casefold()
     if hypothesis_direction(proposal.hypothesis) != "improvement":
         raise ValueError("Research hypothesis must be positive directional and predict a positive experience effect.")
-    rule = proposal.decision_rule.casefold()
+    if "statistically significant" in hypothesis_text or "statistically significant" in rule:
+        raise ValueError("Six matched pairs do not justify a statistical-significance claim.")
     if not all(token in rule for token in ("treatment", "control", "mean")) or "strict" not in rule:
         raise ValueError("Research decision rule does not define strict treatment/control mean comparison.")
     evidence = " ".join(proposal.evidence_requirements).casefold()
@@ -157,7 +162,7 @@ async def main():
                     "hypothesis, a strict treatment-mean-greater-than-control decision rule, "
                     "an explicit statement that every treatment score must be at least its "
                     "paired control score, and explicit repeat-stability requirements for both arms. "
-                    "Do not waive paired non-regression checks."
+                    "Do not waive paired non-regression checks. Do not claim statistical significance from six pairs."
                 )
                 continue
             proposal = candidate_proposal
@@ -180,7 +185,7 @@ async def main():
             revised_question = (
                 question + "\n\nVALIDATOR FEEDBACK (repair attempt " + str(design_attempt) + "): "
                 + validation_error + ". Return a corrected proposal preserving the fixed task, "
-                "seeds, repetitions and arithmetic-only tool allowlist."
+                "seeds, repetitions and arithmetic-only tool allowlist. Do not claim statistical significance."
             )
     if proposal is None:
         rejected = {
