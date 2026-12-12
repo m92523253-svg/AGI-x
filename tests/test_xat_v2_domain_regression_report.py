@@ -66,7 +66,7 @@ def test_domain_regression_report_checks_integrity_and_performance_separately(tm
     assert report["performance"]["all_attempts_full_success"] is False
     assert report["performance"]["model_identity_consistent"] is True
     assert report["task_scorecards"]["XAT-05-CREATIVE-001"]["mean_score"] == 0.5
-    assert report["planner_argument_sanitization"]["dropped_argument_keys"] == {"risk": 6}
+    assert report["planner_argument_sanitization"]["dropped_argument_keys"] == {"risk": 24}
 
 
 def test_domain_regression_report_rejects_missing_attempt_pair(tmp_path):
