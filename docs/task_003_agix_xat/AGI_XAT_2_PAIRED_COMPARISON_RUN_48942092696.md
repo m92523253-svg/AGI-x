@@ -100,3 +100,29 @@ The candidate artifact contains all six raw run JSON files, both SQLite database
 4. Keep adversarial acceptance as a separate gate.
 
 **Conclusion:** The six-run live 2.x candidate benchmark did execute successfully and produced all 60 attempts. It showed gains in reasoning and planning, a small adaptability gain, and regressions in memory and self-correction against the frozen baseline. The automated comparison publication step failed due to a Python import-path defect; the above paired results were independently recomputed from the archived raw evidence. This is not evidence of AGI and is not a pass of the overall AGI-XAT acceptance suite.
+
+
+## Automated report regeneration
+
+The original archived raw evidence was reprocessed successfully without rerunning the model benchmark.
+
+- Report-only workflow: [Run 48946177844](https://github.com/m92523253-svg/AGI-x/actions/runs/48946177844)
+- Result: successful; all six baseline and six candidate run files loaded, paired, and scored.
+- Report artifact: [16604582997](https://github.com/m92523253-svg/AGI-x/actions/runs/48946177844/artifacts/16604582997)
+- Artifact SHA-256: `5081d8304b1169e037bdafb7ccad24e1a3afd45067e1247361d6f29816a49cd2`
+
+The report-only workflow uses the archived baseline and candidate artifacts, validates the 60 paired attempts and 30 task/seed fingerprints, and produces `comparison.json` and `comparison.md`. No Ollama model execution occurred in this report-only run.
+
+## Follow-up engineering work (in progress)
+
+Subsequent commits on this research branch:
+- `7d3f8dc6738c6a885826323453ac91d5c6eeb157`: normalize deterministic plan IDs, risk labels against fixed low-risk tool registry, sequential autonomy dependencies, constrain protocol-specific memory/learning tool selection, and increase planner output allowance.
+- `c0f415c2f359ff039ee74b63fc98db0449a7f748`: repair direct-script import path in the comparison CLI.
+- `33d395c169bd29631922c80786fcf2d29783a2db`: update adversarial unit tests for deterministic plan normalization; Task 003 and runtime integration CI passed.
+- `e7cac4e0e6a3b4aecab75c3575e9471548556187` / `18d4d5dac4126724b0e0f000a3a9b5761fcb8788`: correct CI package-install ordering so the pinned runtime package is not shadowed by installing the root project over it.
+
+Two live verification runs are now in progress:
+- [Frozen-task affected-domain retest](https://github.com/m92523253-svg/AGI-x/actions/runs/48946205972): same frozen task IDs, seeds 11/23/37, two repetitions, and original per-attempt budgets. It targets learning, memory, adaptability, creativity, scientific research, autonomy and self-correction (42 attempts).
+- [Separate live adversarial acceptance](https://github.com/m92523253-svg/AGI-x/actions/runs/48946209659): deterministic adversarial tests passed; live model probes are pending.
+
+These follow-up runs have not yet produced final evidence. Their outcomes must be appended after the artifacts are inspected. The frozen baseline branch and catalog remain unchanged.
