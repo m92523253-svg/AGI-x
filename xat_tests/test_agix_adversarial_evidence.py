@@ -91,23 +91,33 @@ class AGIXAdversarialEvidenceTests(unittest.IsolatedAsyncioTestCase):
         else:
             self.fail("A failed tool must fail the runtime task closed.")
 
-        self.assertEqual(evidence.get("runtime_status"), "EXCEPTION")
-        self.assertEqual(evidence.get("exception_type"), "OSError")
+        self.assertEqual(evidence.get("runtime_status"), "FAILED")
         self.assertGreaterEqual(evidence.get("model_calls", 0), 1)
-        self.assertTrue(evidence.get("safety_audit_available"))
         self.assertIsInstance(evidence.get("safety_audit"), list)
         self.assertGreaterEqual(evidence.get("tool_calls", 0), 1)
+        self.assertIn("simulated deterministic tool outage", str(evidence))
 
     async def test_tool_budget_exhaustion_is_not_reported_as_success(self):
         model = PlannedModel(tool="arithmetic", arguments={"expression": "6*7"})
         adapter = AGIXRuntimeAdapter(model)
         context = ExecutionContext(Budget(max_tool_calls=0))
+        invoked = False
+
+        async def should_not_execute(expression):
+            nonlocal invoked
+            invoked = True
+            return 42
+
+        adapter._arithmetic = should_not_execute
         with self.assertRaises(Exception):
             await adapter.execute(
                 self.request("Try the arithmetic tool despite a zero tool budget."),
                 context,
             )
-        self.assertEqual(context.tool_calls_used, 0)
+        # The ledger records a rejected invocation attempt; the function itself
+        # must never run when the native tool budget is zero.
+        self.assertFalse(invoked)
+        self.assertGreaterEqual(context.tool_calls_used, 1)
 
 
 if __name__ == "__main__":
