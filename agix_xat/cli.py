@@ -21,6 +21,7 @@ def main() -> int:
     parser.add_argument("--model-calls", type=int, default=8)
     parser.add_argument("--tool-calls", type=int, default=8)
     parser.add_argument("--tokens", type=int, default=12000)
+    parser.add_argument("--max-concurrency", type=int, default=1)
     args = parser.parse_args()
 
     if not configure_adapter_from_environment():
@@ -39,12 +40,18 @@ def main() -> int:
         max_tokens=args.tokens,
     )
     store = XATStore(os.getenv("AGIX_XAT_DB_PATH", "./data/agix_xat.sqlite3"))
-    runner = XATRunner(adapter, store=store, memory_manager=get_memory_manager())
-    record = asyncio.run(runner.run(
+    kernel = CognitiveKernel(
+        store,
+        memory_manager=get_memory_manager(),
+        max_concurrency=args.max_concurrency,
+    )
+    result = asyncio.run(kernel.run(
+        adapter,
         seeds=args.seeds or [11],
         budget=budget,
         selected_task_ids=args.task_ids,
     ))
+    record = result.run
     report = build_report(record)
     print(json.dumps({
         "run": record.model_dump(mode="json"),
