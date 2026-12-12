@@ -4,9 +4,8 @@ on:
   push:
     branches: [research/agix-xat-persistent-autonomy]
     paths:
-      - "agix_xat/**"
-      - "xat_tests/**"
-      - ".github/workflows/xat-phase1-24-attempt-acceptance.yml"
+      - "docs/task_003_agix_xat/PHASE1_ACCEPTANCE_TRIGGER.md"
+  workflow_dispatch:
 
 permissions:
   contents: read
