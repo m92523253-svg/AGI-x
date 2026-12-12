@@ -52,7 +52,34 @@ jobs:
           BASELINE_RUNS="$(find baseline-artifact -type d -path '*/xat-full-data/runs' -print -quit)"
           test -n "$BASELINE_RUNS"
           BASELINE_DATA="$(dirname "$BASELINE_RUNS")"
-          (cd "$BASELINE_DATA" && sha256sum -c "$GITHUB_WORKSPACE/baseline-source/xat-full-data/baseline-0.2.1/MANIFEST.sha256")
+          export BASELINE_DATA
+          python - <<'PY'
+          import hashlib, os
+          from pathlib import Path
+          root = Path(os.environ["BASELINE_DATA"]).resolve()
+          manifest = Path("baseline-source/xat-full-data/baseline-0.2.1/MANIFEST.sha256")
+          verified = 0
+          for line in manifest.read_text(encoding="utf-8").splitlines():
+              if not line.startswith("| `"):
+                  continue
+              columns = [part.strip() for part in line.strip().strip("|").split("|")]
+              relative = columns[0].strip("`")
+              expected_size = int(columns[1])
+              expected_hash = columns[2].strip("`")
+              target = (root / relative).resolve()
+              if root not in target.parents:
+                  raise SystemExit(f"Manifest path escapes artifact root: {relative}")
+              data = target.read_bytes()
+              if len(data) != expected_size:
+                  raise SystemExit(f"Baseline artifact size mismatch: {relative}")
+              actual_hash = hashlib.sha256(data).hexdigest()
+              if actual_hash != expected_hash:
+                  raise SystemExit(f"Baseline artifact SHA-256 mismatch: {relative}")
+              verified += 1
+          if verified != 11:
+              raise SystemExit(f"Expected 11 checksummed baseline files, verified {verified}")
+          print(f"Verified {verified} baseline evidence files against the immutable SHA-256 manifest.")
+          PY
           echo "BASELINE_RUNS=$BASELINE_RUNS" >> "$GITHUB_ENV"
           echo "BASELINE_TASK_BLOB=$BASELINE_TASK_BLOB" >> "$GITHUB_ENV"
           echo "BASELINE_RUNTIME_BLOB=$BASELINE_RUNTIME_BLOB" >> "$GITHUB_ENV"
