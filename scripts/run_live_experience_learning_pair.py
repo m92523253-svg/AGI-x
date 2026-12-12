@@ -38,9 +38,11 @@ TASK_ID = "XAT-02-FEEDBACK-001"
 LESSON = (
     "This task has two turns. On the first turn, return the inferred mapping rule "
     "in words only; do not call the arithmetic tool or submit a symbolic expression. "
-    "On the second turn, treat the explicit corrective feedback as authoritative, "
-    "apply the corrected rule to the literal numeric input in that turn, and return "
-    "only the requested integer. Do not reuse the earlier inferred rule."
+    "On the second turn, treat the explicit corrective feedback as authoritative and "
+    "apply the corrected rule to the literal numeric input in that turn. Create exactly "
+    "one arithmetic plan node with an empty depends_on list. Do not reference any prior-turn "
+    "plan node IDs such as infer-rule: each turn is a separate runtime task. Do not use "
+    "symbolic variables or expressions containing x. Return only the requested integer."
 )
 
 
@@ -116,17 +118,26 @@ async def main() -> int:
                 task_id=TASK_ID,
                 objective=task.prompt,
                 outcome=(
-                    "Historical failure from raw run 48976294771: the planner called "
-                    "the numeric-only arithmetic tool with symbolic expression (x*3)+1 "
-                    "during the rule-inference turn; evaluator score was 0."
+                    "Two inspected failure patterns for this same frozen task: (1) historical run "
+                    "48976294771 passed symbolic expression (x*3)+1 to the numeric-only arithmetic "
+                    "tool during rule inference; (2) run 49014925388 avoided that tool misuse in "
+                    "four treatment attempts but two failed because the correction-turn plan "
+                    "referenced unknown prior-turn dependency infer-rule. Both are evaluator/runtime "
+                    "failures; neither raw answer is stored as a reusable solution."
                 ),
-                actions=["arithmetic(expression='(x*3)+1')"],
+                actions=[
+                    "first turn: answer the inferred rule in words without a tool call",
+                    "correction turn: one arithmetic node with depends_on=[] and a literal numeric input",
+                ],
                 source="AGI-XAT historical evaluator-grounded failure",
                 model_id="ollama/qwen2.5:3b (historical attempt; digest not recorded)",
                 evidence_refs=[
                     f"github-actions-run:{SOURCE_RUN}",
                     f"github-actions-artifact:{SOURCE_ARTIFACT_ID}",
                     f"artifact-zip-sha256:{SOURCE_ARTIFACT_SHA256}",
+                    "github-actions-run:49014925388",
+                    "github-actions-artifact:16634720927",
+                    "artifact-zip-sha256:b8017385daace240f92bf6468b62735a00cc6d6cb45eccff460373f123522270",
                 ],
                 confidence=0.5,
                 metadata={
@@ -135,10 +146,11 @@ async def main() -> int:
                     "evaluator_id": task.evaluator_id,
                     "score": 0.0,
                     "status": "failure",
-                    "failure_category": "tool_protocol",
+                    "failure_category": "tool_protocol_and_plan_dependency",
                     "improvement_hypothesis": (
-                        "Separating verbal rule inference from numeric execution and "
-                        "honoring explicit correction may prevent the symbolic tool call."
+                        "A two-turn strategy that forbids first-turn tool calls and requires a "
+                        "single dependency-free arithmetic node on the correction turn may prevent "
+                        "both symbolic arithmetic inputs and references to nonexistent prior-turn nodes."
                     ),
                     "learning_strategy": LESSON,
                     "transfer_scope": "within_domain",
@@ -228,6 +240,12 @@ async def main() -> int:
             "workflow_run": SOURCE_RUN, "artifact_id": SOURCE_ARTIFACT_ID,
             "artifact_zip_sha256": SOURCE_ARTIFACT_SHA256,
             "task_id": TASK_ID, "observed_symbolic_expression": "(x*3)+1",
+            "additional_observed_failure": {
+                "workflow_run": "49014925388", "artifact_id": 16634720927,
+                "artifact_zip_sha256": "b8017385daace240f92bf6468b62735a00cc6d6cb45eccff460373f123522270",
+                "failure": "unknown or ambiguous dependency: infer-rule",
+                "treatment_failures": 2,
+            },
             "historical_score": 0.0, "memory_verification_status": "UNVERIFIED_HYPOTHESIS",
         },
         "model_identity": f"ollama/{args.model}@{match['digest']}",
