@@ -492,6 +492,19 @@ def get_learning_experiment(
 
 
 
+@router.get("/metacognition/runs/{run_id}")
+def get_metacognitive_report(
+    run_id: str,
+    x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
+):
+    _authorize_api_request(x_agix_xat_key)
+    result = _store.get_metacognitive_report(run_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Metacognitive report not found")
+    return result
+
+
+
 @router.get("/tasks")
 def get_tasks():
     return {"benchmark_id": "AGI-XAT", "version": "0.2.1", "tasks": list_tasks()}
