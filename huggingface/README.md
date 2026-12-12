@@ -45,9 +45,9 @@ An independent second paired run also showed a higher treatment mean (5/6 versus
 - Strategy promotion has not demonstrated a strict verified improvement: baseline and candidate both scored 1.000 and no procedure was promoted.
 - Earlier autonomous research runs did not correctly isolate control and treatment arms; a corrected paired workflow is under evaluation.
 - A fresh current-head comparison against the unchanged AGI-XAT 0.2.1 baseline is still running.
-- Learning and creativity remain imperfect and not fully repeat-stable in the latest completed affected-domain regression.
+- Latest affected-domain regression (24 attempts): learning 4/6, mean 0.667, not repeat-stable; creativity 3/6, mean 0.852, not repeat-stable; scientific research and autonomy 6/6 each, both repeat-stable. Task/evaluator integrity and model name/digest consistency passed.
 - Tests do not prove multi-host replication, broad adversarial robustness or general intelligence.
-- The public Hugging Face publication is a draft until a reviewed release artifact and authenticated publication are completed. The pre-release bundle is 15,024,560 bytes (<25 MB), but it is not a public HF upload.
+- The public Hugging Face publication is a draft until a reviewed release artifact and authenticated publication are completed. The refreshed pre-release bundle is 15,025,724 bytes (<25 MB), but it is not a public HF upload.
 
 ## Reproducibility and source
 
@@ -57,4 +57,4 @@ An independent second paired run also showed a higher treatment mean (5/6 versus
 - Raw evidence artifact ID: `16632410939`
 - Artifact ZIP SHA-256: `23fb3cb81570eed3df2332c17a69b17d0edbe85f7907bd5283e30b8f350f6dbc`
 
-The frozen 0.2.1 benchmark baseline is preserved unchanged. Task 003 CI run 49011634270 passed 108 tests (one deprecation warning). The pre-release bundle is available as GitHub Actions artifact 16632691466: https://github.com/m92523253-svg/AGI-x/actions/runs/49011897322. It is marked PRE_RELEASE_DRAFT_NOT_PUBLISHED. All claims should be read as task-specific experimental measurements, not intelligence certification.
+The frozen 0.2.1 benchmark baseline is preserved unchanged. Task 003 CI run 49011634270 passed 108 tests (one deprecation warning). The refreshed pre-release bundle is available as GitHub Actions artifact 16633420628: https://github.com/m92523253-svg/AGI-x/actions/runs/49012182735. Its inner ZIP SHA-256 is `02b25b1a782b23d723f1ad1974afc739c763babdb63cc22662be58c1c4115b55`. It is marked PRE_RELEASE_DRAFT_NOT_PUBLISHED. All claims should be read as task-specific experimental measurements, not intelligence certification.
