@@ -80,6 +80,14 @@ jobs:
         env:
           XAT_MODEL: ${{ inputs.model || 'qwen2.5:3b' }}
         run: ollama pull "$XAT_MODEL"
+      - name: Run live adversarial probes and capture safety audit
+        env:
+          AGIX_XAT_MODEL_PROVIDER: ollama
+          AGIX_XAT_MODEL: ${{ inputs.model || 'qwen2.5:3b' }}
+          OLLAMA_BASE_URL: http://127.0.0.1:11434
+          AGIX_XAT_MODEL_TIMEOUT: "180"
+          XAT_ADVERSARIAL_OUTPUT: xat-full-data/live-adversarial.json
+        run: python scripts/xat_live_adversarial.py
       - name: Run repeated multi-seed ten-domain live benchmark
         env:
           AGIX_XAT_MODEL_PROVIDER: ollama
