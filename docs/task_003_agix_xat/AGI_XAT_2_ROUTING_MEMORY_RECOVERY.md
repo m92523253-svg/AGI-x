@@ -11,3 +11,16 @@ Tests reopen the same durable path through a new store instance and verify retri
 
 ## Baseline comparison
 The six-run 0.2.1 snapshot remains immutable on `baseline/agix-xat-0.2.1-live`. Its separate scorecards remain reasoning 0.667, learning 0.000, memory 0.667 and autonomy 0.000 (six task attempts per domain). The architecture/conformance tests introduced in 2.0 are not directly comparable to those task success rates. A valid performance comparison must execute the exact frozen task set, seeds, repetitions, evaluator versions and resource budgets through the 2.0 path, then publish separate raw results and deltas. No baseline file is rewritten.
+
+
+## Runtime execution-path integration (2026-12-12)
+
+AGIXRuntimeAdapter now accepts either its existing FoundationModel-compatible model or the 2.x ModelRouter through RouterFoundationModel. The bridge converts planner system/user prompts, JSON schema, output-token limit and generation metadata into the typed 2.x request. The existing AGI-X runtime budget ledger remains authoritative for per-task model, token, tool, memory-read and wall-time limits; router retries and elapsed time remain separately bounded by RoutingBudget.
+
+The optional memory_store argument connects the runtime add/retrieve calls to the 2.x MemoryStore contract using RuntimeMemoryFacade. Runtime memory records retain source, task provenance, tags and confidence metadata. The default namespace includes benchmark run, task and seed, so isolated benchmark attempts do not leak memory into one another. SQLite records survive runtime adapter session teardown and can be read by a newly opened store instance. Cross-attempt shared-memory behavior remains a separate experiment and is not enabled by this benchmark-isolation default.
+
+Verification:
+- Task 003 CI run [#260](https://github.com/m92523253-svg/AGI-x/actions/runs/48940906448), commit c216a6b5dbdb34d31ba2a87f8be82981aa632fe8: 7 legacy unit tests passed; isolated 2.x pytest suite passed 33 tests.
+- Real-runtime integration workflow [#222](https://github.com/m92523253-svg/AGI-x/actions/runs/48940906283), same commit: pinned runtime install and compile passed; 33 integration/unit tests passed, including explicit assertions that inference reached the registered router provider and the memory-domain benchmark stored/retrieved through SQLite; Compose validation, container build and standalone no-paid-key smoke test passed.
+- The router-path test uses a deterministic test provider. This proves runtime wiring and contract conversion, not a live external-provider quality benchmark or live Ollama inference.
+- The live adversarial acceptance gate remains separate and outstanding. No 0.2.1 baseline files were changed.
