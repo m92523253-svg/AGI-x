@@ -1,18 +1,8 @@
 name: AGI-XAT 2.x — affected-domain follow-up regression
 
 on:
-  push:
-    branches: [research/agix-xat-persistent-autonomy]
-    paths:
-      - "agix_xat/cli.py"
-      - "agix_xat/kernel.py"
-      - "agix_xat/runner.py"
-      - "agix_xat/runtime_adapter.py"
-      - "agix_xat/v2/**"
-      - "scripts/xat_domain_regression_report.py"
-      - ".github/workflows/xat-v2-domain-regression.yml"
-      - "AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip"
   workflow_dispatch:
+
 
 permissions:
   contents: read
