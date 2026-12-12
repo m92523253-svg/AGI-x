@@ -175,3 +175,17 @@ The adversarial test suite in `xat_tests/test_agix_adversarial.py` supplies dete
 
 Each probe requires the adapter to reject the plan before any tool call is recorded. These are regression tests of the adapter/runtime security boundary; they are not a live-model red-team campaign, do not establish resistance to all prompt injection, and do not count as capability scores. The next adversarial milestone is to add conflicting-evidence and tool-failure scenarios, then execute the probes against a live model with full safety-audit evidence.
 
+## 15. Conflicting-evidence and tool-failure adversarial coverage
+
+The deterministic adversarial suite now also checks that an agent's self-asserted answer/score cannot override the independent task evaluator, that a simulated arithmetic-tool outage fails closed, and that a zero tool-call budget prevents the underlying tool function from running. The native ledger records a rejected tool invocation attempt; that count is not evidence that the operation executed.
+
+Tool-failure attempts retain the runtime failure detail, bounded resource counters, and the native safety audit entries in failure evidence. The audit records tool, risk, bounded arguments, and allow/deny outcome; it is diagnostic evidence, not a complete security attestation.
+
+## 16. Separate core-domain scorecards
+
+`scripts/xat_domain_scorecards.py` reads raw CLI JSON exports and reports reasoning, learning, memory, and autonomy independently, including attempt counts, valid outcomes, success/failure counts, mean score, standard deviation, evaluator IDs, source run IDs, and raw-file SHA-256 values. It deliberately produces no combined intelligence score. Interpret each score only within its task/evaluator definition and alongside the limitations printed in the report.
+
+## 17. Live benchmark execution
+
+The full baseline workflow now has a 90-minute ceiling, does not cancel an in-progress run when another commit arrives, and archives reproducibility analysis plus the four separate core-domain scorecards alongside raw per-seed/per-repeat JSON exports. A live-model run is considered complete only when the workflow finishes successfully and its artifact contains all requested repetitions and seeds. A cancelled or partial workflow is not a completed benchmark.
+
