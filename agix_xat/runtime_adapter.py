@@ -398,6 +398,11 @@ class PlanArgumentSanitizingModel:
         sanitized = 0
         dropped = set()
         derived_arithmetic_expression = False
+        preserved_metadata = set()
+        planner_metadata_fields = {
+            "depends_on", "risk", "expected_value", "timeout_seconds",
+            "retries", "idempotency_key", "success_condition",
+        }
         for node in plan["nodes"]:
             if not isinstance(node, dict):
                 continue
@@ -409,6 +414,13 @@ class PlanArgumentSanitizingModel:
             if not isinstance(arguments, dict):
                 arguments = {}
             original_arguments = dict(arguments)
+            # Smaller models sometimes nest PlanNode metadata in tool arguments.
+            # Promote recognized fields before filtering tool arguments so that
+            # dependencies, deadlines and success conditions are not discarded.
+            for key in planner_metadata_fields:
+                if key in original_arguments and key not in node:
+                    node[key] = original_arguments[key]
+                    preserved_metadata.add(key)
             if self.required_tool and original_tool != self.required_tool:
                 expression = arguments.get("expression", arguments.get("value"))
                 if self.required_tool == "arithmetic" and expression is not None and not self._is_numeric_expression(str(expression)):
@@ -424,7 +436,7 @@ class PlanArgumentSanitizingModel:
                 arguments = {"value": str(arguments["text"])}
 
             allowed = self.TOOL_ARGUMENT_FIELDS[tool]
-            dropped.update(set(original_arguments) - allowed)
+            dropped.update(set(original_arguments) - allowed - planner_metadata_fields)
             filtered = {key: value for key, value in arguments.items() if key in allowed}
             if filtered != node.get("arguments") or tool != original_tool:
                 sanitized += 1
@@ -448,6 +460,7 @@ class PlanArgumentSanitizingModel:
         self.last_report = {
             "sanitized_nodes": sanitized,
             "dropped_argument_keys": sorted(dropped),
+            "preserved_planner_metadata": sorted(preserved_metadata),
             "required_tool": self.required_tool,
             "derived_arithmetic_expression": derived_arithmetic_expression,
         }
@@ -704,7 +717,9 @@ class AGIXRuntimeAdapter:
             searches=0,
             memory_reads=max(0, int(remaining_memory_reads)),
             cpu_seconds=300.0,
-            wall_seconds=max(1, int(remaining_wall)),
+            # Round up: flooring a fractional second could expire the
+            # runtime's internal deadline before the outer XAT budget.
+            wall_seconds=max(1, math.ceil(remaining_wall)),
         )
         required_tool = None
         objective = request.prompt
@@ -733,13 +748,26 @@ class AGIXRuntimeAdapter:
                 "to two decimal places.\n\n"
                 + objective
             )
-        elif request.domain.value == "creativity":
+        elif request.domain.value == "scientific_research":
+            required_tool = "echo"
             objective = (
-                "Constraint checklist: return exactly three numbered steps, one complete step "
-                "per plan node. The final combined answer must explicitly contain the literal "
-                "terms cross-ventilation, shade, and evaporative cooling. Do not replace these "
-                "required concepts with synonyms. Check all three constraints before returning.\n\n"
-                + objective
+                "Scientific-design execution contract: create exactly ONE echo action. "
+                "Put the complete, valid JSON object requested by the task into echo.value. "
+                "Do not split JSON fields across plan nodes, do not emit workflow labels such "
+                "as execute_experiment, analyze_results, or draw_conclusions, and do not "
+                "return a plan instead of the experiment specification. Include every "
+                "required field and make the decision rule falsifiable.\n\n" + objective
+            )
+        elif request.domain.value == "creativity":
+            required_tool = "echo"
+            objective = (
+                "Constraint checklist: create exactly THREE echo actions, one complete "
+                "numbered sentence per action. The combined answer must contain exactly "
+                "three numbered steps and explicitly include the literal terms "
+                "cross-ventilation, shade, and evaporative cooling. Use the exact terms, "
+                "not synonyms. Each action must be concrete and useful; do not output "
+                "generic placeholders or repeat the task instructions. Keep the combined "
+                "answer under 80 words.\n\n" + objective
             )
         task = Task(
             objective=objective,
