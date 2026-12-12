@@ -175,7 +175,12 @@ Corrective implementation:
 
 The model-generated hypothesis explicitly predicted that experience would **not** improve performance, but the treatment mean was higher. The artifact incorrectly marked this negative hypothesis as supported. Its evidence requirements also stated `No paired regression analysis is required`, contradicting the preregistered protocol. Thus the paired scores are valid, but the model-generated research design and hypothesis evaluation are not accepted as a successful autonomous research cycle.
 
-Corrective changes add hypothesis-direction classification (a positive effect falsifies a no-improvement hypothesis), reject proposals that waive paired non-regression or repeat-stability checks, require a positive directional hypothesis, and preserve rejected-design diagnostics. The updated run [49013217891](https://github.com/m92523253-svg/AGI-x/actions/runs/49013217891) was queued before the latest strict paired-gate changes; a newer run is triggered by the current workflow update.
+A stricter live run [49013712359](https://github.com/m92523253-svg/AGI-x/actions/runs/49013712359) then failed closed before task execution:
+- Artifact: [16633638471](https://github.com/m92523253-svg/AGI-x/actions/runs/49013712359/artifacts/16633638471)
+- ZIP SHA-256: `e49ca0426be849548c830715509377d25bdce5d6aa7a2c7a325e514c5439d909`
+- The model proposal again omitted the paired non-regression requirement; the validator rejected it, and no experiment attempts were counted.
+
+The autonomous runner now performs up to three bounded design-repair attempts, feeding validator errors back to the research designer. It also requires a positive directional hypothesis, validates the decision rule and evidence requirements, classifies a no-improvement hypothesis as falsified when the treatment improves, and saves a diagnostic artifact if all repairs fail. Tests cover the positive/negative hypothesis classification and contradictory design rejection. The latest rerun is triggered by the current branch update; it must show a validated proposal and 12 raw attempts before this gate can pass.
 
 ## H. Affected-domain regression
 
