@@ -57,10 +57,33 @@ class XATRunner:
         )
         started = time.monotonic()
         semaphore = asyncio.Semaphore(self.max_concurrency)
+        reused_attempts = 0
+        executed_attempts = 0
 
         async def one(task_id: str, seed: int) -> AttemptResult:
+            nonlocal reused_attempts, executed_attempts
             async with semaphore:
                 task = build_task(task_id, seed)
+                if self.store is not None:
+                    checkpoint = self.store.get_checkpoint(record.run_id, task_id, seed)
+                    if checkpoint is not None:
+                        saved = checkpoint["attempt"]
+                        if (checkpoint["task_version"] != task.version
+                                or checkpoint["instance_hash"] != task.instance_hash
+                                or saved.task_version != task.version
+                                or saved.evaluator_id != task.evaluator_id):
+                            raise RuntimeError(
+                                f"checkpoint does not match frozen task/evaluator: {task_id} seed {seed}"
+                            )
+                        reused_attempts += 1
+                        return saved
+
+                async def finish(attempt: AttemptResult) -> AttemptResult:
+                    nonlocal executed_attempts
+                    if self.store is not None:
+                        self.store.save_checkpoint(record.run_id, attempt, task.instance_hash)
+                    executed_attempts += 1
+                    return attempt
                 begin = utc_now()
                 session_id = f"{record.run_id}:{task.task_id}:{seed}"
                 context = ExecutionContext(budget=budget)
@@ -93,20 +116,20 @@ class XATRunner:
                             "empty_protocol", "Task protocol produced no agent response."
                         )
                     if len(response.output) > budget.max_output_chars:
-                        return AttemptResult(
+                        return await finish(AttemptResult(
                             task_id=task.task_id, task_version=task.version,
                             domain=task.domain, status=OutcomeStatus.INVALID, score=0,
                             seed=seed, evaluator_id=task.evaluator_id,
                             evidence={"instance_hash": task.instance_hash, "attempted_turns": attempted_turns},
                             failure_reason="output_size_budget_exceeded",
                             started_at=begin, completed_at=utc_now(),
-                        )
+                        ))
                     if context.tool_calls_used > budget.max_tool_calls:
                         raise AgentExecutionFailure(
                             "tool_call_budget_exceeded", "Cumulative session tool-call budget exceeded."
                         )
                     score, evidence = task.evaluate(response.output, response.metadata)
-                    return AttemptResult(
+                    return await finish(AttemptResult(
                         task_id=task.task_id, task_version=task.version,
                         domain=task.domain,
                         status=OutcomeStatus.SUCCESS if score == 1 else OutcomeStatus.PARTIAL if score > 0 else OutcomeStatus.FAILURE,
@@ -120,7 +143,7 @@ class XATRunner:
                             **evidence,
                         },
                         started_at=begin, completed_at=utc_now(),
-                    )
+                    ))
                 except asyncio.TimeoutError:
                     status, reason = OutcomeStatus.FAILURE, "wall_time_budget_exceeded"
                 except AgentExecutionFailure as exc:
@@ -133,7 +156,7 @@ class XATRunner:
                     if end_session is not None:
                         await end_session(session_id)
 
-                return AttemptResult(
+                return await finish(AttemptResult(
                     task_id=task.task_id, task_version=task.version,
                     domain=task.domain, status=status, score=0, seed=seed,
                     evaluator_id=task.evaluator_id,
@@ -144,11 +167,27 @@ class XATRunner:
                         **failure_evidence,
                     },
                     failure_reason=reason, started_at=begin, completed_at=utc_now(),
-                )
+                ))
 
         jobs = [one(task_id, seed) for seed in seed_list for task_id in ids]
         try:
             record.attempts = await asyncio.gather(*jobs)
+            checkpoint_rows = self.store.list_checkpoints(record.run_id) if self.store else []
+            record.config["continuity"] = {
+                "resumed_from_checkpoints": reused_attempts > 0,
+                "reused_attempts": reused_attempts,
+                "newly_executed_attempts": executed_attempts,
+                "checkpoint_count": len(checkpoint_rows),
+            }
+            model_identities = set()
+            for attempt in record.attempts:
+                metadata = attempt.evidence.get("agent_metadata", {})
+                provider = metadata.get("model_provider")
+                model_name = metadata.get("model")
+                if provider or model_name:
+                    model_identities.add(f"{provider or 'unknown'}/{model_name or 'unknown'}")
+            record.config["model_identities"] = sorted(model_identities)
+            record.config["mixed_model_identities"] = len(model_identities) > 1
             if self.memory_manager is not None:
                 persisted = 0
                 persistence_errors = []
