@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import contextvars
 import ast
+import hashlib
 import json
 import math
 import os
@@ -26,6 +27,18 @@ from .v2.runtime_bridge import RouterFoundationModel, RuntimeMemoryFacade
 _ACTIVE_LEDGER: contextvars.ContextVar[Any | None] = contextvars.ContextVar(
     "agix_xat_active_budget_ledger", default=None
 )
+
+_ACTIVE_ACTIVITY_RECORDER: contextvars.ContextVar[Any | None] = contextvars.ContextVar(
+    "agix_xat_active_activity_recorder", default=None
+)
+
+
+def _activity_hash(value: Any) -> str:
+    try:
+        payload = json.dumps(value, sort_keys=True, default=str, separators=(",", ":"))
+    except Exception:
+        payload = repr(type(value).__name__)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 class _ToolArgs(BaseModel):
@@ -87,10 +100,30 @@ class BudgetedFoundationModel:
                 raise RuntimeError("AGI-X token budget exhausted")
             requested = int(kwargs.get("max_tokens", 4096))
             kwargs["max_tokens"] = max(1, min(requested, remaining))
-        response = await self.delegate.generate(prompt, **kwargs)
+        recorder = _ACTIVE_ACTIVITY_RECORDER.get()
+        activity_key = None
+        if recorder is not None:
+            activity_key = await recorder.start(
+                "model_call", "foundation_model.generate",
+                {"prompt_sha256": hashlib.sha256(prompt.encode("utf-8")).hexdigest(),
+                 "provider": self.provider, "model": self.model,
+                 "requested_max_tokens": kwargs.get("max_tokens")},
+            )
+        try:
+            response = await self.delegate.generate(prompt, **kwargs)
+        except Exception as exc:
+            if recorder is not None and activity_key is not None:
+                await recorder.finish(activity_key, "failed", {"exception_type": type(exc).__name__})
+            raise
         self.provider = getattr(response, "provider", self.provider)
         self.model = getattr(response, "model", self.model)
         self.model_digest = getattr(response, "model_digest", self.model_digest)
+        if recorder is not None and activity_key is not None:
+            await recorder.finish(
+                activity_key, "completed",
+                {"response_sha256": hashlib.sha256(str(getattr(response, "text", "")).encode("utf-8")).hexdigest(),
+                 "provider": self.provider, "model": self.model, "model_digest": self.model_digest},
+            )
         usage = getattr(response, "usage", None)
         if isinstance(usage, dict) and "input" in usage and "output" in usage:
             input_tokens = int(usage.get("input", 0))
@@ -552,12 +585,33 @@ class AGIXRuntimeAdapter:
         for name, (fn, input_model) in tools.items():
             if name not in allowed_tools:
                 continue
+
+            async def journaled_tool(*args, _fn=fn, _name=name, **kwargs):
+                recorder = _ACTIVE_ACTIVITY_RECORDER.get()
+                activity_key = None
+                if recorder is not None:
+                    activity_key = await recorder.start(
+                        "tool_call", _name, {"arguments_sha256": _activity_hash({"args": args, "kwargs": kwargs})}
+                    )
+                try:
+                    result = await _fn(*args, **kwargs)
+                except Exception as exc:
+                    if recorder is not None and activity_key is not None:
+                        await recorder.finish(activity_key, "failed", {"exception_type": type(exc).__name__})
+                    raise
+                if recorder is not None and activity_key is not None:
+                    await recorder.finish(
+                        activity_key, "completed",
+                        {"result_sha256": _activity_hash(result), "result_type": type(result).__name__},
+                    )
+                return result
+
             registry.register(
                 self._ToolSpec(
                     name=name, description=f"AGI-XAT deterministic {name} tool",
                     input_schema=input_model.model_json_schema(), risk="LOW", permissions=[],
                 ),
-                fn, input_model=input_model,
+                journaled_tool, input_model=input_model,
             )
         safety = self._SafetyEngine()
         sanitizing_model = PlanArgumentSanitizingModel(self.model, required_tool=required_tool)
