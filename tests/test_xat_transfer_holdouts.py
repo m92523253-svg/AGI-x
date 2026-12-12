@@ -8,6 +8,11 @@ from agix_xat.transfer import (
     run_transfer_suite, compare_model_transfer, verify_transfer_report,
     verify_model_transfer_pairing,
 )
+from agix_xat.strategy_verification import independently_verify_and_promote
+from agix_xat.learning import ImprovementResult, PairedAttemptScore
+from agix_xat.models import AttemptResult, OutcomeStatus, RunRecord, RunStatus, utc_now
+from agix_xat.storage import XATStore
+from agix_xat.tasks import build_task
 from agix_xat.v2.memory import SQLiteMemoryStore
 from agix_xat.v2.memory_lifecycle import MemoryManager
 
@@ -105,3 +110,63 @@ async def test_cross_session_holdout_requires_verified_procedure_and_model_trans
         assert (await verify_transfer_report(report, memory_manager=memory))["passed"] is True
     assert reports[0].model_identities != reports[1].model_identities
     assert verify_model_transfer_pairing(reports)["passed"] is True
+
+
+@pytest.mark.asyncio
+async def test_independent_raw_attempt_replay_is_required_before_procedure_promotion(tmp_path):
+    store = XATStore(str(tmp_path / "strategy-verification.sqlite3"))
+    task = build_task("XAT-01-ARITH-001", 11)
+    match = re.search(r"(\d+) \+ (\d+) \* (\d+)", task.prompt)
+    a, b, c = map(int, match.groups())
+    output = str(a + b * c)
+    now = utc_now()
+    baseline_attempt = AttemptResult(
+        task_id=task.task_id, task_version=task.version, domain=task.domain,
+        status=OutcomeStatus.SUCCESS, score=1.0, seed=11, agent_output=output,
+        evaluator_id=task.evaluator_id,
+        evidence={"instance_hash": task.instance_hash, "agent_metadata": {}},
+        started_at=now, completed_at=now,
+    )
+    candidate_attempt = baseline_attempt.model_copy(deep=True)
+    baseline_run = RunRecord(
+        run_id="baseline-run", status=RunStatus.COMPLETED, mode="baseline",
+        adapter_id="test:model", task_count=1, attempts=[baseline_attempt],
+        created_at=now, completed_at=now, config={},
+    )
+    candidate_run = RunRecord(
+        run_id="candidate-run", status=RunStatus.COMPLETED, mode="baseline",
+        adapter_id="test:model", task_count=1, attempts=[candidate_attempt],
+        created_at=now, completed_at=now, config={},
+    )
+    store.save(baseline_run)
+    store.save(candidate_run)
+    pair = PairedAttemptScore(
+        repetition=1, task_id=task.task_id, seed=11,
+        task_version=task.version, evaluator_id=task.evaluator_id,
+        instance_hash=task.instance_hash, baseline_status="success",
+        baseline_score=1.0, candidate_status="success",
+        candidate_score=1.0, score_delta=0.0, model_identity="test/model",
+    )
+    result = ImprovementResult(
+        experiment_id="experiment-verified", proposal_id="proposal-1",
+        proposal_sha256="a" * 64, hypothesis="The strategy is reliable.",
+        strategy_instruction="Compute and independently check the expression.",
+        proposal_rationale="Test evidence", proposer_id="test-proposer",
+        proposer_provider="test", proposer_model="model",
+        task_ids=[task.task_id], seeds=[11], repetitions=1,
+        baseline_run_ids=["baseline-run"], candidate_run_ids=["candidate-run"],
+        paired_attempts=[pair], baseline_mean_score=1.0,
+        candidate_mean_score=1.0, baseline_model_identities=["test/model"],
+        candidate_model_identities=["test/model"], accepted=True,
+        rejection_reasons=[], procedure_record_id="procedure:experiment-verified",
+    )
+    memory = MemoryManager(
+        SQLiteMemoryStore(tmp_path / "strategy-memory.sqlite3"),
+        namespace="verified-strategies",
+    )
+    verification = await independently_verify_and_promote(store, memory, result)
+    assert verification["passed"] is True
+    assert verification["procedure_promoted"] is True
+    procedure = await memory.store.get("verified-strategies", "procedure:experiment-verified")
+    assert procedure.metadata["verification_status"] == "verified"
+    assert procedure.metadata["verification"]["verifier_id"] == "AGI-XAT-IndependentRawReplayVerifier-v1"
