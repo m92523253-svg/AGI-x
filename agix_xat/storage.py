@@ -640,6 +640,7 @@ class XATStore:
     def update_campaign(
         self, campaign, *, expected_revision: int,
         actor: str = "system", note: str = "campaign_updated",
+        lease_token: str | None = None,
     ) -> None:
         self.initialize()
         if not actor.strip():
@@ -662,6 +663,14 @@ class XATStore:
             if int(row["revision"]) != expected_revision:
                 db.execute("ROLLBACK")
                 raise ValueError("stale campaign revision")
+            if lease_token is not None:
+                lease = db.execute(
+                    "SELECT 1 FROM xat_campaign_leases WHERE campaign_id=? AND lease_token=? AND expires_at>?",
+                    (campaign.campaign_id, lease_token, _now()),
+                ).fetchone()
+                if lease is None:
+                    db.execute("ROLLBACK")
+                    raise ValueError("campaign lease expired or was fenced by a newer worker")
             db.execute(
                 """
                 UPDATE xat_research_campaigns
