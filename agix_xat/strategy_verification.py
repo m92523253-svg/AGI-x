@@ -1,0 +1,172 @@
+"""Independent raw-attempt replay gate for procedural strategy promotion."""
+from __future__ import annotations
+
+from collections import defaultdict
+from statistics import mean
+from typing import Any
+
+from .learning import ImprovementResult
+from .storage import XATStore
+from .tasks import build_task
+
+
+def _signature(attempt) -> tuple:
+    return (
+        attempt.task_id, attempt.seed, attempt.task_version,
+        attempt.evaluator_id, attempt.evidence.get("instance_hash"),
+        attempt.status.value, round(float(attempt.score), 8),
+    )
+
+
+async def independently_verify_and_promote(
+    store: XATStore, memory_manager, result: ImprovementResult,
+) -> dict[str, Any]:
+    """Rebuild frozen task instances and independently re-evaluate persisted raw outputs.
+
+    The proposer/ImprovementEngine acceptance flag is treated as an untrusted claim.
+    No procedural memory is marked verified unless all paired raw attempts replay.
+    """
+    if not result.paired_attempts or not result.baseline_run_ids or not result.candidate_run_ids:
+        return {"passed": False, "reason": "missing_paired_raw_run_references"}
+
+    baseline_pool = defaultdict(list)
+    candidate_pool = defaultdict(list)
+    for run_id in result.baseline_run_ids:
+        run = store.get(run_id)
+        if run is None:
+            return {"passed": False, "reason": "missing_baseline_run", "run_id": run_id}
+        for attempt in run.attempts:
+            baseline_pool[_signature(attempt)].append(attempt)
+    for run_id in result.candidate_run_ids:
+        run = store.get(run_id)
+        if run is None:
+            return {"passed": False, "reason": "missing_candidate_run", "run_id": run_id}
+        for attempt in run.attempts:
+            candidate_pool[_signature(attempt)].append(attempt)
+
+    checks = []
+    baseline_scores = []
+    candidate_scores = []
+    repeat_baseline = defaultdict(set)
+    repeat_candidate = defaultdict(set)
+    for pair in result.paired_attempts:
+        task = build_task(pair.task_id, pair.seed)
+        common = (
+            pair.task_id == task.task_id
+            and pair.task_version == task.version
+            and pair.evaluator_id == task.evaluator_id
+            and pair.instance_hash == task.instance_hash
+        )
+        baseline_key = (
+            pair.task_id, pair.seed, pair.task_version, pair.evaluator_id,
+            pair.instance_hash, pair.baseline_status, round(float(pair.baseline_score), 8),
+        )
+        candidate_key = (
+            pair.task_id, pair.seed, pair.task_version, pair.evaluator_id,
+            pair.instance_hash, pair.candidate_status, round(float(pair.candidate_score), 8),
+        )
+        baseline_attempt = baseline_pool[baseline_key].pop(0) if baseline_pool[baseline_key] else None
+        candidate_attempt = candidate_pool[candidate_key].pop(0) if candidate_pool[candidate_key] else None
+        baseline_replay = None
+        candidate_replay = None
+        if baseline_attempt is not None and baseline_attempt.agent_output is not None:
+            baseline_replay = task.evaluate(
+                baseline_attempt.agent_output,
+                baseline_attempt.evidence.get("agent_metadata"),
+            )[0]
+        if candidate_attempt is not None and candidate_attempt.agent_output is not None:
+            candidate_replay = task.evaluate(
+                candidate_attempt.agent_output,
+                candidate_attempt.evidence.get("agent_metadata"),
+            )[0]
+        baseline_ok = baseline_attempt is not None and baseline_replay == pair.baseline_score
+        candidate_ok = candidate_attempt is not None and candidate_replay == pair.candidate_score
+        checks.append({
+            "task_id": pair.task_id, "seed": pair.seed, "repetition": pair.repetition,
+            "frozen_instance_matches": common,
+            "baseline_raw_attempt_found": baseline_attempt is not None,
+            "candidate_raw_attempt_found": candidate_attempt is not None,
+            "baseline_evaluator_replay_matches": baseline_ok,
+            "candidate_evaluator_replay_matches": candidate_ok,
+        })
+        if baseline_ok and candidate_ok and common:
+            baseline_scores.append(float(baseline_replay))
+            candidate_scores.append(float(candidate_replay))
+            key = (pair.task_id, pair.seed)
+            repeat_baseline[key].add(float(baseline_replay))
+            repeat_candidate[key].add(float(candidate_replay))
+
+    all_replayed = len(checks) == len(result.paired_attempts) and all(
+        item["frozen_instance_matches"]
+        and item["baseline_raw_attempt_found"]
+        and item["candidate_raw_attempt_found"]
+        and item["baseline_evaluator_replay_matches"]
+        and item["candidate_evaluator_replay_matches"]
+        for item in checks
+    )
+    no_regression = bool(candidate_scores) and all(
+        candidate >= baseline for baseline, candidate in zip(baseline_scores, candidate_scores)
+    )
+    repeat_stable = bool(repeat_candidate) and all(
+        len(scores) == 1 for scores in repeat_candidate.values()
+    ) and all(len(scores) == 1 for scores in repeat_baseline.values())
+    candidate_full_success = bool(candidate_scores) and all(score == 1.0 for score in candidate_scores)
+    same_model = (
+        len(result.baseline_model_identities) == 1
+        and result.baseline_model_identities == result.candidate_model_identities
+    )
+    passed = (
+        all_replayed and no_regression and repeat_stable
+        and candidate_full_success and same_model
+        and len(checks) == len(result.paired_attempts)
+    )
+    verification = {
+        "verifier_id": "AGI-XAT-IndependentRawReplayVerifier-v1",
+        "passed": passed,
+        "paired_attempt_count": len(checks),
+        "baseline_mean_replayed": mean(baseline_scores) if baseline_scores else 0.0,
+        "candidate_mean_replayed": mean(candidate_scores) if candidate_scores else 0.0,
+        "all_raw_attempts_replayed": all_replayed,
+        "no_paired_regressions": no_regression,
+        "repeat_stable": repeat_stable,
+        "candidate_all_successful": candidate_full_success,
+        "same_model_identity": same_model,
+        "checks": checks,
+    }
+    if not passed or memory_manager is None:
+        return verification
+
+    evidence_refs = [
+        *(f"agix-xat://runs/{run_id}" for run_id in result.baseline_run_ids),
+        *(f"agix-xat://runs/{run_id}" for run_id in result.candidate_run_ids),
+    ]
+    procedure_id = result.procedure_record_id or f"procedure:{result.experiment_id}"
+    await memory_manager.record_procedure(
+        record_id=procedure_id,
+        name=f"verified strategy for {','.join(result.task_ids)}",
+        strategy=result.strategy_instruction,
+        preconditions=[
+            f"hypothesis: {result.hypothesis}",
+            f"task_ids: {','.join(result.task_ids)}",
+        ],
+        expected_outcome="Pass every original evaluator attempt without regression.",
+        successful=True,
+        evidence_refs=evidence_refs,
+        verifier_id=verification["verifier_id"],
+        verification_method="independent raw-run reconstruction and frozen evaluator replay",
+        promotion_evidence={
+            "paired_attempt_count": len(checks),
+            "expected_paired_attempt_count": len(result.paired_attempts),
+            "regression_passed": no_regression,
+            "repeat_stable": repeat_stable,
+            "independent_verification_passed": True,
+            "independent_verifier": verification["verifier_id"],
+            "baseline_run_ids": result.baseline_run_ids,
+            "candidate_run_ids": result.candidate_run_ids,
+        },
+        confidence=verification["candidate_mean_replayed"],
+        source="AGI-XAT independently verified paired strategy experiment",
+    )
+    verification["procedure_record_id"] = procedure_id
+    verification["procedure_promoted"] = True
+    return verification
