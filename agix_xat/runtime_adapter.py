@@ -115,11 +115,12 @@ class BudgetedFoundationModel:
 class StrictAGIXPlanner:
     """Use AGI-X's Plan schema, but fail closed instead of silent echo-plan fallback."""
 
-    def __init__(self, model: BudgetedFoundationModel, allowed_tools: set[str], max_plan_nodes: int = 12, min_plan_nodes: int = 1):
+    def __init__(self, model: BudgetedFoundationModel, allowed_tools: set[str], max_plan_nodes: int = 12, min_plan_nodes: int = 1, require_sequential_numeric: bool = False):
         self.model = model
         self.allowed_tools = frozenset(allowed_tools)
         self.max_plan_nodes = max_plan_nodes
         self.min_plan_nodes = min_plan_nodes
+        self.require_sequential_numeric = require_sequential_numeric
 
     async def plan(self, objective: str, context: str = ""):
         from agix.core.types import Plan
@@ -209,6 +210,19 @@ class StrictAGIXPlanner:
                     raise ValueError(f"AGI-X plan node has an unknown or ambiguous dependency: {dependency}")
                 remapped.append(id_map[dependency])
             node.depends_on = remapped
+
+        if self.require_sequential_numeric:
+            if len(plan.nodes) != 2:
+                raise ValueError("autonomy requires exactly two sequential arithmetic nodes")
+            first, second = plan.nodes
+            if first.tool != "arithmetic" or second.tool != "arithmetic":
+                raise ValueError("autonomy plan nodes must both use the arithmetic tool")
+            if first.id not in second.depends_on:
+                raise ValueError("autonomy's final arithmetic node must depend on the subtotal node")
+            second_arguments = second.arguments if isinstance(second.arguments, dict) else {}
+            expression = second_arguments.get("expression")
+            if not isinstance(expression, str) or "PREVIOUS_RESULT" not in expression:
+                raise ValueError("autonomy's final arithmetic expression must consume PREVIOUS_RESULT")
 
         # The registered AGI-XAT tool specifications are all LOW-risk, bounded,
         # deterministic functions. A model-authored risk label is descriptive,
@@ -436,6 +450,7 @@ class AGIXRuntimeAdapter:
         from agix.core.runtime import AgentRuntime
         from agix.core.types import MemoryItem
         registry = self._ToolRegistry()
+        runtime_holder = {"runtime": None, "task_id": None}
         if self._memory_store is not None:
             namespace = (
                 self._memory_namespace_prefix
@@ -473,6 +488,27 @@ class AGIXRuntimeAdapter:
             return "".join(chr((ord(char) - 65 + shift) % 26 + 65) for char in text)
 
         async def bounded_arithmetic(expression: str):
+            if "PREVIOUS_RESULT" in expression:
+                if expression.count("PREVIOUS_RESULT") != 1:
+                    raise ValueError("PREVIOUS_RESULT may appear exactly once")
+                active_runtime = runtime_holder["runtime"]
+                active_task_id = runtime_holder["task_id"]
+                if active_runtime is None or active_task_id is None:
+                    raise ValueError("prior arithmetic result is unavailable")
+                active_state = active_runtime.states.get(active_task_id)
+                prior = active_state.tool_state.get("xat-step-1") if active_state else None
+                if not isinstance(prior, dict) or not prior.get("success"):
+                    raise ValueError("the dependent subtotal action did not complete successfully")
+                prior_output = prior.get("output")
+                if isinstance(prior_output, bool):
+                    raise ValueError("prior arithmetic result is not numeric")
+                try:
+                    prior_value = float(prior_output)
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("prior arithmetic result is not numeric") from exc
+                if not math.isfinite(prior_value) or abs(prior_value) > 1_000_000:
+                    raise ValueError("prior arithmetic result is outside the allowed range")
+                expression = expression.replace("PREVIOUS_RESULT", repr(prior_value))
             tree = ast.parse(expression, mode="eval")
             nodes = list(ast.walk(tree))
             if len(nodes) > 40:
@@ -522,7 +558,10 @@ class AGIXRuntimeAdapter:
         safety = self._SafetyEngine()
         sanitizing_model = PlanArgumentSanitizingModel(self.model, required_tool=required_tool)
         runtime = AgentRuntime(
-            planner=StrictAGIXPlanner(sanitizing_model, allowed_tools, max_plan_nodes or self.max_plan_nodes, min_plan_nodes),
+            planner=StrictAGIXPlanner(
+                sanitizing_model, allowed_tools, max_plan_nodes or self.max_plan_nodes,
+                min_plan_nodes, require_sequential_numeric=require_sequential_numeric,
+            ),
             dag=self._DAGExecutor(
                 self._ToolExecutor(
                     registry, safety,
@@ -532,7 +571,8 @@ class AGIXRuntimeAdapter:
             ),
             memory=memory,
         )
-        return runtime, safety, sanitizing_model
+        runtime_holder["runtime"] = runtime
+        return runtime, safety, sanitizing_model, runtime_holder
 
     async def execute(self, request: AgentRequest, context: ExecutionContext) -> AgentResponse:
         from agix.core.types import ResourceBudget, Task
@@ -575,9 +615,11 @@ class AGIXRuntimeAdapter:
             objective = (
                 "This is a multi-step numeric computation. Use the registered arithmetic tool "
                 "for every plan node; do not use echo. Create at least two sequential arithmetic "
-                "actions. Each expression must be valid numeric arithmetic, with no symbolic node "
-                "references. The final node must calculate the total including tax and return "
-                "the numeric result rounded to two decimal places.\n\n"
+                "actions. The first expression must calculate the subtotal. The second node "
+                "must depend on the first and use PREVIOUS_RESULT in its numeric expression, "
+                "for example PREVIOUS_RESULT * 1.08. PREVIOUS_RESULT is replaced only with the "
+                "successful first node's numeric tool result. Return the final amount rounded "
+                "to two decimal places.\n\n"
                 + objective
             )
         elif request.domain.value == "creativity":
@@ -619,11 +661,14 @@ class AGIXRuntimeAdapter:
             "metacognition": {"echo"},
         }
         allowed_tools = domain_tools[request.domain.value]
-        runtime, safety, sanitizing_model = self._build_runtime(
+        require_sequential_numeric = request.domain.value == "autonomy" and required_tool == "arithmetic"
+        runtime, safety, sanitizing_model, runtime_holder = self._build_runtime(
             session_id, allowed_tools, min_plan_nodes=min_plan_nodes,
             required_tool=required_tool, max_plan_nodes=max_plan_nodes,
+            require_sequential_numeric=require_sequential_numeric,
         )
         await runtime.create_task(task)
+        runtime_holder["task_id"] = task.id
         if request.history:
             runtime.states[task.id].working_memory.append({
                 "id": f"xat-history-{request.turn_index}",
