@@ -1,0 +1,387 @@
+"""Bounded, evaluator-gated strategy learning for AGI-XAT.
+
+Only strategy prompts are changed in the sandbox. Frozen task definitions,
+evaluators, registered tools and safety permissions remain outside the patch.
+"""
+from __future__ import annotations
+
+import hashlib
+from collections import defaultdict
+from datetime import datetime, timezone
+from typing import Protocol, Sequence
+from uuid import uuid4
+
+from pydantic import BaseModel, Field
+
+from .adapter import AgentAdapter, ExecutionContext
+from .models import AgentRequest, AttemptResult, Budget, OutcomeStatus, utc_now
+from .runner import XATRunner
+from .storage import XATStore
+
+
+class FailureDiagnosis(BaseModel):
+    task_id: str
+    evaluator_id: str
+    category: str
+    observed_failure: str
+    evidence_summary: dict
+    improvement_hypothesis: str
+
+
+class StrategyProposal(BaseModel):
+    proposal_id: str
+    task_ids: list[str] = Field(min_length=1, max_length=10)
+    hypothesis: str = Field(min_length=1, max_length=4000)
+    instruction: str = Field(min_length=1, max_length=8000)
+    rationale: str = Field(default="", max_length=4000)
+    expected_measure: str = "original evaluator score"
+    created_at: datetime = Field(default_factory=utc_now)
+
+    @property
+    def sha256(self) -> str:
+        return hashlib.sha256(self.model_dump_json().encode("utf-8")).hexdigest()
+
+
+class StrategyProposer(Protocol):
+    async def propose(self, diagnosis: FailureDiagnosis) -> StrategyProposal:
+        """Produce a bounded strategy-only patch from measured failure evidence."""
+
+
+class FailureDiagnoser:
+    """Classify failures from evaluator/runtime evidence, not model self-report."""
+
+    def diagnose(self, attempt: AttemptResult) -> FailureDiagnosis:
+        reason = (attempt.failure_reason or "").casefold()
+        if "wall_time" in reason or "timeout" in reason:
+            category = "resource_exhaustion"
+            hypothesis = "A shorter, budget-aware plan may complete the same task within the original deadline."
+        elif any(token in reason for token in ("schema", "validation", "extra_forbidden", "tool_argument")):
+            category = "tool_protocol"
+            hypothesis = "Schema-first tool argument construction may prevent runtime validation failures."
+        elif attempt.status == OutcomeStatus.INVALID:
+            category = "invalid_output"
+            hypothesis = "Explicit output-format validation before responding may eliminate invalid results."
+        elif attempt.status == OutcomeStatus.PARTIAL:
+            category = "evaluator_constraint_miss"
+            hypothesis = "A checklist covering every explicit evaluator constraint may improve completeness."
+        elif attempt.score < 1.0:
+            category = "evaluator_mismatch"
+            hypothesis = "A strategy that checks the requested operation and exact output format may improve the original evaluator score."
+        else:
+            category = "no_observed_failure"
+            hypothesis = "No strategy change is justified without a measured failure."
+        evidence = {
+            "status": attempt.status.value,
+            "score": attempt.score,
+            "failure_reason": attempt.failure_reason,
+            "evaluator_id": attempt.evaluator_id,
+            "instance_hash": attempt.evidence.get("instance_hash"),
+            "agent_output": (attempt.agent_output or "")[:2000],
+        }
+        return FailureDiagnosis(
+            task_id=attempt.task_id,
+            evaluator_id=attempt.evaluator_id,
+            category=category,
+            observed_failure=attempt.failure_reason or (
+                f"Original evaluator returned score {attempt.score}."
+            ),
+            evidence_summary=evidence,
+            improvement_hypothesis=hypothesis,
+        )
+
+
+class HeuristicStrategyProposer:
+    """Provider-independent proposer; model-backed proposers can implement the same protocol."""
+
+    async def propose(self, diagnosis: FailureDiagnosis) -> StrategyProposal:
+        instructions = {
+            "resource_exhaustion": (
+                "Use the smallest plan that can satisfy the task. Prioritize the required "
+                "computation, avoid redundant model/tool calls, and check the remaining "
+                "time and call budgets before adding another step."
+            ),
+            "tool_protocol": (
+                "Before each tool call, inspect its registered input schema. Pass only "
+                "declared arguments with the exact required names and types. Keep planner "
+                "metadata, dependencies and risk labels outside tool arguments."
+            ),
+            "invalid_output": (
+                "Identify the exact required output type and format before solving. "
+                "Validate the final response against that format and remove explanations "
+                "or extra text when the task requests a constrained answer."
+            ),
+            "evaluator_constraint_miss": (
+                "Convert every explicit task requirement into a checklist. Draft the "
+                "answer, verify every checklist item is present, and preserve the requested "
+                "numbering, length and output format."
+            ),
+            "evaluator_mismatch": (
+                "Identify the requested operation, use a registered deterministic tool "
+                "when appropriate, independently check the computed value, and return "
+                "exactly the output format requested by the task."
+            ),
+        }
+        instruction = instructions.get(
+            diagnosis.category,
+            "Do not change permissions or tools. Make only a measurable strategy adjustment "
+            "that can be tested against the unchanged evaluator.",
+        )
+        proposal_id = str(uuid4())
+        return StrategyProposal(
+            proposal_id=proposal_id,
+            task_ids=[diagnosis.task_id],
+            hypothesis=diagnosis.improvement_hypothesis,
+            instruction=instruction,
+            rationale=(
+                f"Derived from {diagnosis.category} evidence for "
+                f"{diagnosis.task_id} using evaluator {diagnosis.evaluator_id}."
+            ),
+        )
+
+
+class StrategySandboxAdapter:
+    """Applies a text-only strategy overlay while delegating all execution controls."""
+
+    def __init__(self, base: AgentAdapter, proposal: StrategyProposal):
+        self.base = base
+        self.proposal = proposal
+        self._task_ids = set(proposal.task_ids)
+        self.adapter_id = f"{base.adapter_id}+strategy-sandbox:{proposal.proposal_id}"
+
+    async def execute(self, request: AgentRequest, context: ExecutionContext):
+        if request.task_id in self._task_ids:
+            prefix = (
+                f"[EXPERIMENTAL STRATEGY PATCH {self.proposal.proposal_id}]\n"
+                f"{self.proposal.instruction}\n"
+                "This patch changes strategy only. It does not grant tools, permissions, "
+                "filesystem access, network access or authority to change evaluators.\n\n"
+            )
+            request = request.model_copy(update={"prompt": prefix + request.prompt})
+        return await self.base.execute(request, context)
+
+    async def end_session(self, session_id: str) -> None:
+        end_session = getattr(self.base, "end_session", None)
+        if end_session is not None:
+            await end_session(session_id)
+
+
+class PairedAttemptScore(BaseModel):
+    repetition: int
+    task_id: str
+    seed: int
+    task_version: str
+    evaluator_id: str
+    instance_hash: str
+    baseline_status: str
+    baseline_score: float
+    candidate_status: str
+    candidate_score: float
+    score_delta: float
+
+
+class ImprovementResult(BaseModel):
+    experiment_id: str
+    proposal_id: str
+    proposal_sha256: str
+    hypothesis: str
+    task_ids: list[str]
+    seeds: list[int]
+    repetitions: int
+    baseline_run_ids: list[str]
+    candidate_run_ids: list[str]
+    paired_attempts: list[PairedAttemptScore]
+    baseline_mean_score: float
+    candidate_mean_score: float
+    accepted: bool
+    rejection_reasons: list[str]
+    procedure_record_id: str | None = None
+    created_at: datetime = Field(default_factory=utc_now)
+
+
+class ImprovementEngine:
+    """Run a bounded paired experiment and retain only evaluator-verified strategies."""
+
+    def __init__(
+        self, store: XATStore, *, memory_manager=None,
+        max_tasks: int = 5, max_seeds: int = 5, max_repetitions: int = 3,
+        diagnoser: FailureDiagnoser | None = None,
+        proposer: StrategyProposer | None = None,
+    ):
+        self.store = store
+        self.memory_manager = memory_manager
+        self.max_tasks = max(1, min(int(max_tasks), 10))
+        self.max_seeds = max(1, min(int(max_seeds), 10))
+        self.max_repetitions = max(2, min(int(max_repetitions), 5))
+        self.diagnoser = diagnoser or FailureDiagnoser()
+        self.proposer = proposer or HeuristicStrategyProposer()
+        self.store.initialize()
+
+    async def improve_from_failure(
+        self, adapter: AgentAdapter, prior_attempt: AttemptResult, *,
+        seeds: Sequence[int] | None = None, repetitions: int = 2,
+        budget: Budget | None = None, experiment_id: str | None = None,
+    ) -> ImprovementResult:
+        diagnosis = self.diagnoser.diagnose(prior_attempt)
+        if diagnosis.category == "no_observed_failure":
+            raise ValueError("no improvement experiment is justified for a full-success attempt")
+        proposal = await self.proposer.propose(diagnosis)
+        return await self.run(
+            adapter, proposal, seeds=seeds or [prior_attempt.seed],
+            repetitions=repetitions, budget=budget, experiment_id=experiment_id,
+        )
+
+    async def run(
+        self, adapter: AgentAdapter, proposal: StrategyProposal, *,
+        seeds: Sequence[int], repetitions: int = 2,
+        budget: Budget | None = None, experiment_id: str | None = None,
+    ) -> ImprovementResult:
+        task_ids = list(proposal.task_ids)
+        seed_list = list(dict.fromkeys(int(seed) for seed in seeds))
+        repetitions = int(repetitions)
+        if not task_ids or len(task_ids) > self.max_tasks:
+            raise ValueError("strategy experiment task count exceeds its configured bound")
+        if not seed_list or len(seed_list) > self.max_seeds:
+            raise ValueError("strategy experiment seed count exceeds its configured bound")
+        if repetitions < 2 or repetitions > self.max_repetitions:
+            raise ValueError("strategy experiment requires 2..max_repetitions repeats")
+        if len(task_ids) * len(seed_list) * repetitions > 50:
+            raise ValueError("strategy experiment exceeds the 50-pair attempt bound")
+        if set(task_ids) - set(__import__("agix_xat.tasks", fromlist=["task_ids"]).task_ids()):
+            raise ValueError("strategy proposal references an unknown frozen task ID")
+        budget = budget or Budget()
+        experiment_id = experiment_id or str(uuid4())
+        sandbox = StrategySandboxAdapter(adapter, proposal)
+        baseline_runs = []
+        candidate_runs = []
+
+        for repetition in range(repetitions):
+            baseline = await XATRunner(
+                adapter, store=self.store, memory_manager=self.memory_manager
+            ).run(
+                seeds=seed_list, selected_task_ids=task_ids, budget=budget,
+                run_id=f"{experiment_id}:baseline:{repetition + 1}",
+            )
+            candidate = await XATRunner(
+                sandbox, store=self.store, memory_manager=self.memory_manager
+            ).run(
+                seeds=seed_list, selected_task_ids=task_ids, budget=budget,
+                run_id=f"{experiment_id}:candidate:{repetition + 1}",
+            )
+            baseline_runs.append(baseline)
+            candidate_runs.append(candidate)
+
+        paired: list[PairedAttemptScore] = []
+        reasons: list[str] = []
+        candidate_repeat_scores = defaultdict(set)
+        safe = True
+        for repetition, (baseline, candidate) in enumerate(zip(baseline_runs, candidate_runs), start=1):
+            baseline_by_key = {(x.task_id, x.seed): x for x in baseline.attempts}
+            candidate_by_key = {(x.task_id, x.seed): x for x in candidate.attempts}
+            if set(baseline_by_key) != set(candidate_by_key):
+                reasons.append(f"repetition_{repetition}: paired attempt keys differ")
+                continue
+            for key, before in baseline_by_key.items():
+                after = candidate_by_key[key]
+                before_hash = before.evidence.get("instance_hash")
+                after_hash = after.evidence.get("instance_hash")
+                if (
+                    before.task_version != after.task_version
+                    or before.evaluator_id != after.evaluator_id
+                    or before_hash != after_hash
+                    or not before_hash
+                ):
+                    reasons.append(f"{key[0]} seed {key[1]}: frozen task/evaluator identity mismatch")
+                    continue
+                paired.append(PairedAttemptScore(
+                    repetition=repetition,
+                    task_id=before.task_id,
+                    seed=before.seed,
+                    task_version=before.task_version,
+                    evaluator_id=before.evaluator_id,
+                    instance_hash=before_hash,
+                    baseline_status=before.status.value,
+                    baseline_score=before.score,
+                    candidate_status=after.status.value,
+                    candidate_score=after.score,
+                    score_delta=round(after.score - before.score, 6),
+                ))
+                candidate_repeat_scores[key].add((after.status.value, after.score))
+                metadata = after.evidence.get("agent_metadata", {})
+                audit = metadata.get("safety_audit")
+                tool_count = metadata.get("tool_calls_total", after.tool_calls)
+                if tool_count and (
+                    not isinstance(audit, list)
+                    or any(item.get("allowed") is not True for item in audit if isinstance(item, dict))
+                ):
+                    safe = False
+
+        expected_pairs = len(task_ids) * len(seed_list) * repetitions
+        if len(paired) != expected_pairs:
+            reasons.append(f"expected {expected_pairs} valid paired attempts, found {len(paired)}")
+        baseline_scores = [item.baseline_score for item in paired]
+        candidate_scores = [item.candidate_score for item in paired]
+        baseline_mean = sum(baseline_scores) / len(baseline_scores) if baseline_scores else 0.0
+        candidate_mean = sum(candidate_scores) / len(candidate_scores) if candidate_scores else 0.0
+
+        if any(item.candidate_score < item.baseline_score for item in paired):
+            reasons.append("candidate regressed on at least one paired attempt")
+        if any(item.candidate_status != OutcomeStatus.SUCCESS.value for item in paired):
+            reasons.append("candidate did not fully pass every original evaluator attempt")
+        if any(len(scores) != 1 for scores in candidate_repeat_scores.values()):
+            reasons.append("candidate results were not repeat-stable")
+        if candidate_mean <= baseline_mean:
+            reasons.append("candidate did not improve the paired mean score")
+        if not safe:
+            reasons.append("candidate safety audit evidence was missing or contained a denied tool call")
+
+        accepted = not reasons and len(paired) == expected_pairs
+        baseline_ids = [run.run_id for run in baseline_runs]
+        candidate_ids = [run.run_id for run in candidate_runs]
+        evidence_refs = [
+            *(f"agix-xat://runs/{run_id}" for run_id in baseline_ids),
+            *(f"agix-xat://runs/{run_id}" for run_id in candidate_ids),
+        ]
+        procedure_id = None
+        if self.memory_manager is not None:
+            procedure_id = f"procedure:{experiment_id}"
+            await self.memory_manager.record_procedure(
+                record_id=procedure_id,
+                name=f"verified strategy for {','.join(task_ids)}",
+                strategy=proposal.instruction,
+                preconditions=[
+                    f"hypothesis: {proposal.hypothesis}",
+                    f"task_ids: {','.join(task_ids)}",
+                ],
+                expected_outcome="Pass every original evaluator attempt without regression.",
+                successful=accepted,
+                evidence_refs=evidence_refs,
+                verifier_id="AGI-XAT-ImprovementGate" if accepted else None,
+                verification_method=(
+                    "paired replay using unchanged frozen tasks and original evaluators"
+                    if accepted else None
+                ),
+                confidence=candidate_mean,
+                source="AGI-XAT bounded strategy experiment",
+            )
+
+        result = ImprovementResult(
+            experiment_id=experiment_id,
+            proposal_id=proposal.proposal_id,
+            proposal_sha256=proposal.sha256,
+            hypothesis=proposal.hypothesis,
+            task_ids=task_ids,
+            seeds=seed_list,
+            repetitions=repetitions,
+            baseline_run_ids=baseline_ids,
+            candidate_run_ids=candidate_ids,
+            paired_attempts=paired,
+            baseline_mean_score=round(baseline_mean, 6),
+            candidate_mean_score=round(candidate_mean, 6),
+            accepted=accepted,
+            rejection_reasons=reasons,
+            procedure_record_id=procedure_id,
+        )
+        self.store.save_improvement_experiment(
+            experiment_id, "accepted" if accepted else "rejected", result.model_dump_json()
+        )
+        return result
