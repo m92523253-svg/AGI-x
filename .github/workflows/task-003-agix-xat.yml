@@ -6,7 +6,7 @@ on:
     paths:
       - "agix_xat/**"
       - "xat_tests/**"
-      - "tests/test_xat_v2_contracts.py"
+      - "tests/test_xat_v2_*.py"
       - "app.py"
       - "pyproject.toml"
       - ".github/workflows/task-003-agix-xat.yml"
@@ -39,4 +39,4 @@ jobs:
       - name: Run AGI-XAT tests
         run: |
           python -m unittest xat_tests.test_agix_xat -v
-          python -m pytest tests/test_xat_v2_contracts.py -q
+          python -m pytest --import-mode=importlib tests/test_xat_v2_contracts.py tests/test_xat_v2_providers.py tests/test_xat_v2_memory.py -q
