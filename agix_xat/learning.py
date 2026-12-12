@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 from collections import defaultdict
+from dataclasses import replace
 from datetime import datetime, timezone
 from typing import Protocol, Sequence
 from uuid import uuid4
@@ -17,6 +18,7 @@ from .adapter import AgentAdapter, ExecutionContext
 from .models import AgentRequest, AttemptResult, Budget, OutcomeStatus, utc_now
 from .runner import XATRunner
 from .storage import XATStore
+from .tasks import task_ids as frozen_task_ids
 
 
 class FailureDiagnosis(BaseModel):
@@ -195,6 +197,7 @@ class ImprovementResult(BaseModel):
     accepted: bool
     rejection_reasons: list[str]
     procedure_record_id: str | None = None
+    memory_isolation: str = "no_persistent_memory_adapter"
     created_at: datetime = Field(default_factory=utc_now)
 
 
@@ -215,6 +218,50 @@ class ImprovementEngine:
         self.diagnoser = diagnoser or FailureDiagnoser()
         self.proposer = proposer or HeuristicStrategyProposer()
         self.store.initialize()
+
+    async def _isolated_pair(self, adapter: AgentAdapter, experiment_id: str):
+        """Give baseline and candidate identical memory snapshots in separate namespaces."""
+        store = getattr(adapter, "_memory_store", None)
+        if store is None:
+            if getattr(adapter, "memory_namespace_scope", None) == "shared":
+                raise ValueError("shared-memory adapters must expose an isolatable durable store")
+            return adapter, adapter, "adapter_has_no_persistent_memory_interface"
+
+        from .runtime_adapter import AGIXRuntimeAdapter
+        if not isinstance(adapter, AGIXRuntimeAdapter):
+            raise ValueError("paired strategy experiments require an AGIXRuntimeAdapter clone contract")
+
+        source_namespace = None
+        if self.memory_manager is not None and self.memory_manager.store is store:
+            source_namespace = self.memory_manager.namespace
+        elif adapter._memory_namespace_scope == "shared":
+            source_namespace = adapter._memory_namespace_prefix
+
+        snapshot = []
+        if source_namespace:
+            from .v2.contracts import MemoryQuery
+            snapshot = await store.search(MemoryQuery(
+                namespace=source_namespace, text="", limit=1000
+            ))
+
+        async def clone(role: str):
+            namespace = f"{adapter._memory_namespace_prefix}:experiment:{experiment_id}:{role}"
+            for record in snapshot:
+                await store.put(replace(record, namespace=namespace))
+            return AGIXRuntimeAdapter(
+                model=adapter.model.delegate,
+                max_plan_nodes=adapter.max_plan_nodes,
+                memory_store=store,
+                memory_namespace_prefix=namespace,
+                memory_namespace_scope="shared",
+            )
+
+        baseline = await clone("baseline")
+        candidate = await clone("candidate")
+        return (
+            baseline, candidate,
+            "same_workspace_snapshot_copied_to_separate_baseline_candidate_namespaces",
+        )
 
     async def improve_from_failure(
         self, adapter: AgentAdapter, prior_attempt: AttemptResult, *,
@@ -246,17 +293,20 @@ class ImprovementEngine:
             raise ValueError("strategy experiment requires 2..max_repetitions repeats")
         if len(task_ids) * len(seed_list) * repetitions > 50:
             raise ValueError("strategy experiment exceeds the 50-pair attempt bound")
-        if set(task_ids) - set(__import__("agix_xat.tasks", fromlist=["task_ids"]).task_ids()):
+        if set(task_ids) - set(frozen_task_ids()):
             raise ValueError("strategy proposal references an unknown frozen task ID")
         budget = budget or Budget()
         experiment_id = experiment_id or str(uuid4())
-        sandbox = StrategySandboxAdapter(adapter, proposal)
+        baseline_adapter, candidate_base_adapter, memory_isolation = await self._isolated_pair(
+            adapter, experiment_id
+        )
+        sandbox = StrategySandboxAdapter(candidate_base_adapter, proposal)
         baseline_runs = []
         candidate_runs = []
 
         for repetition in range(repetitions):
             baseline = await XATRunner(
-                adapter, store=self.store, memory_manager=self.memory_manager
+                baseline_adapter, store=self.store, memory_manager=self.memory_manager
             ).run(
                 seeds=seed_list, selected_task_ids=task_ids, budget=budget,
                 run_id=f"{experiment_id}:baseline:{repetition + 1}",
@@ -310,8 +360,8 @@ class ImprovementEngine:
                 audit = metadata.get("safety_audit")
                 tool_count = metadata.get("tool_calls_total", after.tool_calls)
                 if tool_count and (
-                    not isinstance(audit, list)
-                    or any(item.get("allowed") is not True for item in audit if isinstance(item, dict))
+                    not isinstance(audit, list) or not audit
+                    or any(not isinstance(item, dict) or item.get("allowed") is not True for item in audit)
                 ):
                     safe = False
 
@@ -380,6 +430,7 @@ class ImprovementEngine:
             accepted=accepted,
             rejection_reasons=reasons,
             procedure_record_id=procedure_id,
+            memory_isolation=memory_isolation,
         )
         self.store.save_improvement_experiment(
             experiment_id, "accepted" if accepted else "rejected", result.model_dump_json()
