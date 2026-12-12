@@ -1,4 +1,4 @@
-from scripts.run_live_experience_learning_pair import evaluate_strict_improvement
+from scripts.run_live_experience_learning_pair import LESSON, evaluate_strict_improvement
 
 
 def test_strict_improvement_requires_valid_non_regressing_repeat_stable_pairs():
@@ -56,3 +56,10 @@ def test_strict_improvement_requires_valid_pairs_and_mean_gain():
         baseline_scores=[1],
         candidate_scores=[1],
     ) is False
+
+
+def test_next_experience_lesson_addresses_both_observed_failure_patterns():
+    assert "empty depends_on" in LESSON
+    assert "infer-rule" in LESSON
+    assert "symbolic variables" in LESSON
+    assert "words only" in LESSON
