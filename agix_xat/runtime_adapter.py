@@ -541,7 +541,7 @@ class AGIXRuntimeAdapter:
         from agix.core.runtime import AgentRuntime
         from agix.core.types import MemoryItem
         registry = self._ToolRegistry()
-        runtime_holder = {"runtime": None, "task_id": None}
+        runtime_holder = {"runtime": None, "task_id": None, "tool_failures": []}
         if self._memory_store is not None:
             namespace = (
                 self._memory_namespace_prefix
@@ -653,6 +653,11 @@ class AGIXRuntimeAdapter:
                 try:
                     result = await _fn(*args, **kwargs)
                 except Exception as exc:
+                    runtime_holder["tool_failures"].append({
+                        "tool": _name,
+                        "exception_type": type(exc).__name__,
+                        "message": str(exc)[:500],
+                    })
                     if recorder is not None and activity_key is not None:
                         await recorder.finish(activity_key, "failed", {"exception_type": type(exc).__name__})
                     raise
@@ -881,7 +886,7 @@ class AGIXRuntimeAdapter:
             # The runtime's top-level state can collapse a tool exception to a
             # generic FAILED status. Preserve bounded per-node failure details
             # so the audit trail explains the actual execution failure.
-            tool_failures = []
+            tool_failures = list(runtime_holder.get("tool_failures", []))
             for node_id, result in state.tool_state.items():
                 if isinstance(result, dict):
                     succeeded = bool(result.get("success", False))
