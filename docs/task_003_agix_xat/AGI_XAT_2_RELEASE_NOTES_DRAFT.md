@@ -114,3 +114,8 @@ The refreshed pre-release bundle is workflow [49012182735](https://github.com/m9
 
 
 The Hugging Face upload path is prepared in `.github/workflows/publish-agix-xat-hf.yml`. It requires the repository `HF_TOKEN` secret and a manual `confirm_publication=yes` dispatch; it has not been run and no HF upload is claimed.
+
+
+## Latest validation update
+
+Task 003 CI run [49015700989](https://github.com/m92523253-svg/AGI-x/actions/runs/49015700989) passed **120 tests** with one Starlette/httpx deprecation warning. The latest paired experience-learning run [49015688383](https://github.com/m92523253-svg/AGI-x/actions/runs/49015688383) and autonomous research run [49015700993](https://github.com/m92523253-svg/AGI-x/actions/runs/49015700993) are pending. The paired experiment uses the revised memory lesson derived from both observed failure modes and checks the exact attempt-level model digest. The autonomous run includes bounded proposal repair and hypothesis falsification checks.
