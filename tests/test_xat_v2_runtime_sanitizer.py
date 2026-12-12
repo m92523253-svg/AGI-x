@@ -24,7 +24,7 @@ class FakePlanModel:
 
 
 @pytest.mark.asyncio
-async def test_plan_argument_sanitizer_drops_planner_metadata_from_tool_arguments():
+async def test_plan_argument_sanitizer_preserves_planner_metadata_outside_tool_arguments():
     plan = {
         "objective": "return a final value",
         "nodes": [{
@@ -47,7 +47,16 @@ async def test_plan_argument_sanitizer_drops_planner_metadata_from_tool_argument
     parsed = json.loads(response.text)
     assert parsed["nodes"][0]["arguments"] == {"value": "42"}
     assert sanitizer.last_report["sanitized_nodes"] == 1
-    assert set(sanitizer.last_report["dropped_argument_keys"]) == {
+    node = parsed["nodes"][0]
+    assert node["depends_on"] == []
+    assert node["risk"] == "LOW"
+    assert node["expected_value"] == 1.0
+    assert node["timeout_seconds"] == 10
+    assert node["retries"] == 0
+    assert node["idempotency_key"] is None
+    assert node["success_condition"] == "done"
+    assert sanitizer.last_report["dropped_argument_keys"] == []
+    assert set(sanitizer.last_report["preserved_planner_metadata"]) == {
         "depends_on", "risk", "expected_value", "timeout_seconds",
         "retries", "idempotency_key", "success_condition",
     }

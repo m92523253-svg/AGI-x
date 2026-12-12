@@ -159,6 +159,29 @@ class XATRunner:
                     if end_session is not None:
                         await end_session(session_id)
 
+                # Every attempt, including an outer wait_for timeout or an
+                # unexpected runtime exception, must retain its actual model
+                # identity. This prevents failed attempts disappearing from
+                # model-consistency and audit checks.
+                identity_adapter = self.adapter
+                model = None
+                # Strategy and policy wrappers delegate to a base adapter.
+                # Unwrap a bounded number of layers so a timeout cannot erase
+                # the underlying model identity from a paired experiment.
+                for _ in range(4):
+                    model = getattr(identity_adapter, "model", None)
+                    if model is not None:
+                        break
+                    identity_adapter = getattr(identity_adapter, "base", None)
+                    if identity_adapter is None:
+                        break
+                if model is not None:
+                    metadata = failure_evidence.setdefault("agent_metadata", {})
+                    metadata.setdefault("model_provider", getattr(model, "provider", None))
+                    metadata.setdefault("model", getattr(model, "model", None))
+                    metadata.setdefault("model_digest", getattr(model, "model_digest", None))
+                    metadata.setdefault("runtime", getattr(identity_adapter, "adapter_id", self.adapter.adapter_id))
+
                 return await finish(AttemptResult(
                     task_id=task.task_id, task_version=task.version,
                     domain=task.domain, status=status, score=0, seed=seed,

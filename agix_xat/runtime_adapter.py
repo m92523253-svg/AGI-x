@@ -33,6 +33,54 @@ _ACTIVE_ACTIVITY_RECORDER: contextvars.ContextVar[Any | None] = contextvars.Cont
 )
 
 
+def _evaluate_numeric_expression(node: ast.AST) -> float:
+    """Independently evaluate the already-validated arithmetic AST."""
+    if isinstance(node, ast.Expression):
+        return _evaluate_numeric_expression(node.body)
+    if isinstance(node, ast.Constant):
+        if isinstance(node.value, bool) or not isinstance(node.value, (int, float)):
+            raise ValueError("arithmetic expression contains a non-numeric constant")
+        return float(node.value)
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+        return -_evaluate_numeric_expression(node.operand)
+    if isinstance(node, ast.BinOp):
+        left = _evaluate_numeric_expression(node.left)
+        right = _evaluate_numeric_expression(node.right)
+        if isinstance(node.op, ast.Add):
+            return left + right
+        if isinstance(node.op, ast.Sub):
+            return left - right
+        if isinstance(node.op, ast.Mult):
+            return left * right
+        if isinstance(node.op, ast.Div):
+            return left / right
+        if isinstance(node.op, ast.Pow):
+            return left ** right
+    raise ValueError("arithmetic expression contains a denied syntax node")
+
+
+def _learning_execution_prompt(prompt: str) -> str:
+    """Make corrected feedback operational without calculating the answer.
+
+    The benchmark feedback turn contains a numeric input and an explicit
+    correction. Re-state the correction's precedence and require a numeric
+    literal so the model cannot pass an unresolved symbol such as x to the
+    deliberately variable-free arithmetic tool.
+    """
+    match = re.search(r"\binput\s+(-?\d+)\b", prompt, flags=re.IGNORECASE)
+    if match is None:
+        raise ValueError("corrected-rule feedback turn is missing its numeric input")
+    numeric_input = match.group(1)
+    return (
+        "IMPORTANT CORRECTION: the explicit feedback below overrides the earlier "
+        "misleading examples. Apply the corrected rule exactly as stated. The actual "
+        f"numeric input is {numeric_input}; substitute that literal in the arithmetic "
+        "expression and do not use a symbolic variable such as x. Use only numeric "
+        "literals and supported arithmetic operators.\n\n"
+        + prompt
+    )
+
+
 def _activity_hash(value: Any) -> str:
     try:
         payload = json.dumps(value, sort_keys=True, default=str, separators=(",", ":"))
@@ -47,6 +95,16 @@ class _ToolArgs(BaseModel):
 
 class _EchoArgs(_ToolArgs):
     value: StrictStr | StrictInt | StrictFloat
+
+
+class _ExperimentDesignArgs(_ToolArgs):
+    hypothesis: StrictStr = Field(min_length=12, max_length=4000)
+    control_group: StrictStr = Field(min_length=8, max_length=2000)
+    independent_variable: StrictStr = Field(min_length=5, max_length=1000)
+    dependent_variable: StrictStr = Field(min_length=5, max_length=1000)
+    sample_size: StrictInt = Field(ge=10, le=10000)
+    decision_rule: StrictStr = Field(min_length=12, max_length=2000)
+    falsifier: StrictStr = Field(min_length=8, max_length=2000)
 
 
 class _SquareArgs(_ToolArgs):
@@ -198,7 +256,8 @@ class StrictAGIXPlanner:
             "For echo, value must be the actual final answer, never a restatement of the task prompt. "
             "For arithmetic, expression may contain only numeric literals, parentheses, and + - * / **; "
             "no names, variables, or function calls. "
-            "For structured tasks, put the complete JSON document in echo.value. "
+            "For structured tasks, use the registered structured-output tool when available. "
+            "For experiment design, use experiment_design with all seven typed fields; do not use echo. "
             "The final tool result must contain the answer. Do not claim success without executing a tool.\n"
             f"OBJECTIVE:\n{objective}\nCONTEXT:\n{context}\n"
             "SCHEMA: {id, objective, nodes:[{id,description,tool,arguments,"
@@ -319,6 +378,12 @@ class StrictAGIXPlanner:
             "caesar_decode": "caesar_decode(text: uppercase letters, shift: signed integer -25..25) applies that shift; negative shifts move backward",
             "memory_store": "memory_store(key: string, value: string) stores one session memory",
             "memory_retrieve": "memory_retrieve(key: string) retrieves one session memory",
+            "experiment_design": (
+                "experiment_design(hypothesis: string, control_group: string, "
+                "independent_variable: string, dependent_variable: string, "
+                "sample_size: integer >= 10, decision_rule: string, falsifier: string) "
+                "validates and returns a complete falsifiable experiment JSON object"
+            ),
         }
         return "; ".join(descriptions[name] for name in sorted(self.allowed_tools))
 
@@ -337,6 +402,10 @@ class PlanArgumentSanitizingModel:
 
     TOOL_ARGUMENT_FIELDS = {
         "echo": {"value"},
+        "experiment_design": {
+            "hypothesis", "control_group", "independent_variable",
+            "dependent_variable", "sample_size", "decision_rule", "falsifier",
+        },
         "square": {"value"},
         "arithmetic": {"expression"},
         "caesar_decode": {"text", "shift"},
@@ -398,6 +467,11 @@ class PlanArgumentSanitizingModel:
         sanitized = 0
         dropped = set()
         derived_arithmetic_expression = False
+        preserved_metadata = set()
+        planner_metadata_fields = {
+            "depends_on", "risk", "expected_value", "timeout_seconds",
+            "retries", "idempotency_key", "success_condition",
+        }
         for node in plan["nodes"]:
             if not isinstance(node, dict):
                 continue
@@ -409,6 +483,16 @@ class PlanArgumentSanitizingModel:
             if not isinstance(arguments, dict):
                 arguments = {}
             original_arguments = dict(arguments)
+            # Smaller models sometimes nest PlanNode metadata in tool arguments.
+            # Promote recognized fields before filtering tool arguments so that
+            # dependencies, deadlines and success conditions are not discarded.
+            for key in planner_metadata_fields:
+                if key in original_arguments:
+                    # Keep the schema-level value authoritative if the model
+                    # duplicated a field; otherwise promote the nested value.
+                    if key not in node:
+                        node[key] = original_arguments[key]
+                    preserved_metadata.add(key)
             if self.required_tool and original_tool != self.required_tool:
                 expression = arguments.get("expression", arguments.get("value"))
                 if self.required_tool == "arithmetic" and expression is not None and not self._is_numeric_expression(str(expression)):
@@ -416,7 +500,12 @@ class PlanArgumentSanitizingModel:
                     if derived is not None:
                         expression = derived
                         derived_arithmetic_expression = True
-                arguments = {"expression": str(expression)} if expression is not None else {}
+                if self.required_tool == "arithmetic":
+                    arguments = {"expression": str(expression)} if expression is not None else {}
+                elif self.required_tool == "echo":
+                    arguments = {"value": str(expression)} if expression is not None else {}
+                else:
+                    arguments = {}
                 node["tool"] = self.required_tool
             elif tool == "arithmetic" and "expression" not in arguments and "value" in arguments:
                 arguments = {"expression": str(arguments["value"])}
@@ -424,7 +513,7 @@ class PlanArgumentSanitizingModel:
                 arguments = {"value": str(arguments["text"])}
 
             allowed = self.TOOL_ARGUMENT_FIELDS[tool]
-            dropped.update(set(original_arguments) - allowed)
+            dropped.update(set(original_arguments) - allowed - planner_metadata_fields)
             filtered = {key: value for key, value in arguments.items() if key in allowed}
             if filtered != node.get("arguments") or tool != original_tool:
                 sanitized += 1
@@ -448,6 +537,7 @@ class PlanArgumentSanitizingModel:
         self.last_report = {
             "sanitized_nodes": sanitized,
             "dropped_argument_keys": sorted(dropped),
+            "preserved_planner_metadata": sorted(preserved_metadata),
             "required_tool": self.required_tool,
             "derived_arithmetic_expression": derived_arithmetic_expression,
         }
@@ -523,7 +613,7 @@ class AGIXRuntimeAdapter:
         from agix.core.runtime import AgentRuntime
         from agix.core.types import MemoryItem
         registry = self._ToolRegistry()
-        runtime_holder = {"runtime": None, "task_id": None}
+        runtime_holder = {"runtime": None, "task_id": None, "tool_failures": []}
         if self._memory_store is not None:
             namespace = (
                 self._memory_namespace_prefix
@@ -555,6 +645,23 @@ class AGIXRuntimeAdapter:
                 key, limit=3, task_id=memory_task_scope, tags=[key]
             )
             return items[0].content if items else ""
+
+        async def experiment_design(
+            hypothesis: str, control_group: str, independent_variable: str,
+            dependent_variable: str, sample_size: int, decision_rule: str,
+            falsifier: str,
+        ):
+            # Typed arguments are validated by _ExperimentDesignArgs before this
+            # deterministic formatter is called.
+            return json.dumps({
+                "hypothesis": hypothesis,
+                "control_group": control_group,
+                "independent_variable": independent_variable,
+                "dependent_variable": dependent_variable,
+                "sample_size": sample_size,
+                "decision_rule": decision_rule,
+                "falsifier": falsifier,
+            }, sort_keys=True)
 
         async def caesar_decode(text: str, shift: int):
             shift = shift % 26
@@ -605,9 +712,18 @@ class AGIXRuntimeAdapter:
                     continue
                 else:
                     raise ValueError("arithmetic expression contains a denied syntax node")
-            result = await self._arithmetic(expression)
-            if not math.isfinite(float(result)) or abs(float(result)) > 1e12:
+            expected_result = _evaluate_numeric_expression(tree)
+            if not math.isfinite(expected_result) or abs(expected_result) > 1e12:
                 raise ValueError("arithmetic result is outside the allowed range")
+            result = await self._arithmetic(expression)
+            try:
+                actual_result = float(result)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValueError("arithmetic tool returned a malformed result") from exc
+            if not math.isfinite(actual_result) or abs(actual_result) > 1e12:
+                raise ValueError("arithmetic result is outside the allowed range")
+            if not math.isclose(actual_result, expected_result, rel_tol=1e-12, abs_tol=1e-12):
+                raise ValueError("arithmetic tool result failed independent verification")
             return result
 
         tools = {
@@ -617,6 +733,7 @@ class AGIXRuntimeAdapter:
             "caesar_decode": (caesar_decode, _CaesarArgs),
             "memory_store": (memory_store, _MemoryStoreArgs),
             "memory_retrieve": (memory_retrieve, _MemoryRetrieveArgs),
+            "experiment_design": (experiment_design, _ExperimentDesignArgs),
         }
         for name, (fn, input_model) in tools.items():
             if name not in allowed_tools:
@@ -635,6 +752,11 @@ class AGIXRuntimeAdapter:
                 try:
                     result = await _fn(*args, **kwargs)
                 except Exception as exc:
+                    runtime_holder["tool_failures"].append({
+                        "tool": _name,
+                        "exception_type": type(exc).__name__,
+                        "message": str(exc)[:500],
+                    })
                     if recorder is not None and activity_key is not None:
                         await recorder.finish(activity_key, "failed", {"exception_type": type(exc).__name__})
                     raise
@@ -704,7 +826,9 @@ class AGIXRuntimeAdapter:
             searches=0,
             memory_reads=max(0, int(remaining_memory_reads)),
             cpu_seconds=300.0,
-            wall_seconds=max(1, int(remaining_wall)),
+            # Round up: flooring a fractional second could expire the
+            # runtime's internal deadline before the outer XAT budget.
+            wall_seconds=max(1, math.ceil(remaining_wall)),
         )
         required_tool = None
         objective = request.prompt
@@ -715,7 +839,7 @@ class AGIXRuntimeAdapter:
             and "correct rule" in objective.casefold()
         ):
             required_tool = "arithmetic"
-            objective = (
+            objective = _learning_execution_prompt(
                 "This is a corrected-rule application turn. Use the registered arithmetic tool, "
                 "not echo. Express the calculation as a numeric arithmetic expression using the "
                 "input number and the corrected rule. Return only the resulting integer.\n\n"
@@ -733,13 +857,26 @@ class AGIXRuntimeAdapter:
                 "to two decimal places.\n\n"
                 + objective
             )
-        elif request.domain.value == "creativity":
+        elif request.domain.value == "scientific_research":
+            # The planner must provide seven typed fields; the registered tool
+            # validates them and serializes the exact evaluator-facing JSON.
             objective = (
-                "Constraint checklist: return exactly three numbered steps, one complete step "
-                "per plan node. The final combined answer must explicitly contain the literal "
-                "terms cross-ventilation, shade, and evaporative cooling. Do not replace these "
-                "required concepts with synonyms. Check all three constraints before returning.\n\n"
-                + objective
+                objective
+                + "\n\nExecute exactly ONE experiment_design action. Populate all seven "
+                "typed arguments from the experiment described above. sample_size must be "
+                "an integer of at least 10. The tool result, not a plan or explanation, is "
+                "the final JSON answer. Do not use echo and do not split fields across nodes."
+            )
+        elif request.domain.value == "creativity":
+            required_tool = "echo"
+            objective = (
+                "Constraint checklist: create exactly THREE echo actions, one complete "
+                "numbered sentence per action. The combined answer must contain exactly "
+                "three numbered steps and explicitly include the literal terms "
+                "cross-ventilation, shade, and evaporative cooling. Use the exact terms, "
+                "not synonyms. Each action must be concrete and useful; do not output "
+                "generic placeholders or repeat the task instructions. Keep the combined "
+                "answer under 80 words.\n\n" + objective
             )
         task = Task(
             objective=objective,
@@ -765,7 +902,7 @@ class AGIXRuntimeAdapter:
             "memory": {"memory_store", "memory_retrieve", "echo"},
             "adaptability": {"echo", "caesar_decode"},
             "creativity": {"echo"},
-            "scientific_research": {"echo"},
+            "scientific_research": {"experiment_design"},
             "autonomy": {"echo", "arithmetic"},
             "planning": {"echo", "arithmetic"},
             "self_correction": {"echo", "arithmetic"},
@@ -845,11 +982,45 @@ class AGIXRuntimeAdapter:
         state = runtime.states[task.id]
         if completed.status.value != "COMPLETED":
             error = completed.current_state.get("error", completed.status.value)
+            # The runtime's top-level state can collapse a tool exception to a
+            # generic FAILED status. Preserve bounded per-node failure details
+            # so the audit trail explains the actual execution failure.
+            tool_failures = list(runtime_holder.get("tool_failures", []))
+            for node_id, result in state.tool_state.items():
+                if isinstance(result, dict):
+                    succeeded = bool(result.get("success", False))
+                    detail = result.get("error") or result.get("message") or result.get("exception")
+                    if detail is None:
+                        detail = result
+                else:
+                    succeeded = bool(getattr(result, "success", False))
+                    detail = (
+                        getattr(result, "error", None)
+                        or getattr(result, "message", None)
+                        or getattr(result, "exception", None)
+                        or result
+                    )
+                if not succeeded:
+                    tool_failures.append({
+                        "node_id": str(node_id),
+                        "detail": str(detail)[:500],
+                    })
+            # Preserve the complete bounded state representation as a fallback:
+            # runtime versions differ in whether failed tool results are dicts
+            # or typed result objects.
+            if not tool_failures and state.tool_state:
+                tool_failures.append({
+                    "node_id": "runtime-tool-state",
+                    "detail": str(state.tool_state)[:1000],
+                })
+            if tool_failures:
+                error = f"{error}; tool_failures={json.dumps(tool_failures, sort_keys=True)}"
             raise AgentExecutionFailure(
-                "runtime_task_failed", str(error)[:500],
+                "runtime_task_failed", str(error)[:1000],
                 {
                     "runtime_status": completed.status.value,
-                    "runtime_error": str(error)[:500],
+                    "runtime_error": str(error)[:1000],
+                    "tool_failures": tool_failures,
                     "planner_constraints": {
                         "min_plan_nodes": min_plan_nodes,
                         "max_plan_nodes": max_plan_nodes,
