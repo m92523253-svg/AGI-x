@@ -1,0 +1,53 @@
+# AGI-XAT model-independent cognitive architecture — Stage 5
+
+**Work branch:** `research/agix-xat-persistent-autonomy`  
+**Status:** Provider-independent cognitive kernel and metacognitive reporting implemented; live multi-provider transfer acceptance remains open.
+
+## Architecture
+
+The system is composed from replaceable services rather than treating one LLM as the intelligence:
+
+| Cognitive function | Platform component | Model dependency |
+|---|---|---|
+| Model inference/routing | `ModelRouter`, `ProviderRegistry`, `ModelProvider` contract | Replaceable provider adapters |
+| Planning | AGI-X runtime planner and provider-neutral `Planner` contract | Can call a routed model; plan validation remains external |
+| Memory | `MemoryManager`, `MemoryStore`, SQLite/JSON backends | None |
+| Verification | Frozen task evaluators and evaluator contracts | None |
+| Learning | `ImprovementEngine`, `StrategyProposer` protocol, sandbox | Proposer may be heuristic or any routed model |
+| Metacognition | `MetacognitiveMonitor` | None |
+| Evidence and continuity | `XATStore`, attempt checkpoints, hypothesis ledger | None |
+
+The new `CognitiveKernel` composes the runner, durable memory, improvement engine and metacognitive monitor. It accepts an `AgentAdapter` for each run, so the active model/provider can change without changing the workspace, task/evaluator records, hypothesis ledger or evidence store.
+
+The kernel can optionally trigger a bounded improvement experiment after a run. This is opt-in, requires a configured improvement engine and is capped by `max_auto_improvements`; ordinary runs do not recursively launch unbounded experiments.
+
+## Metacognition
+
+The monitor derives a report from observed attempt data:
+- score and success rate;
+- per-domain scores;
+- confidence/score calibration gap;
+- uncertainty level;
+- failure categories;
+- elapsed time and tool-call usage;
+- recommended next actions.
+
+It does not ask the executing model whether it succeeded. It reads the evaluator's measured outcomes and recorded execution evidence. Reports are stored independently in `xat_metacognitive_reports` and exposed through authenticated `GET /api/xat/metacognition/runs/{run_id}`.
+
+## Model replacement
+
+The kernel is reused with different adapters while retaining the same durable memory namespace. Every attempt records its provider/model identity. The test suite runs the same task first with provider A/model A and then provider B/model B, verifies both episode records remain in one workspace, and verifies that each metacognitive report attributes the correct model.
+
+The model-router proposer can also be configured independently from the model executing the task. The proposer suggests a strategy; the original evaluator determines whether it works.
+
+## Verification evidence
+
+The current unit tests cover model replacement across runs, persistent episodic memory, provider attribution, metacognitive calibration and authenticated report retrieval. These tests use deterministic adapters. They prove the architecture is provider-independent at its interfaces; they do not yet prove that two live, different providers can transfer and apply a learned strategy on a novel task.
+
+## Remaining Stage 5 work
+
+- Run a live provider-A to provider-B transfer experiment using the same verified memory snapshot and a related, previously unseen task.
+- Demonstrate separate models/providers contributing to planning, critique and verification without allowing the proposer or executor to grade itself.
+- Add capability profiles from measured domain/evaluator results, not model marketing claims.
+- Add a provider outage/model replacement test while a long-running campaign is checkpointed.
+- Validate that the same cognitive kernel can use a different planner implementation and evaluator implementation without changing memory records or task provenance.
