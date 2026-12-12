@@ -88,6 +88,6 @@ async def test_paired_strategy_arms_write_and_retrieve_only_their_own_experience
         ))
         assert len(baseline_records) == 1
         assert len(candidate_records) == 1
-        assert baseline_records[0].metadata["run_id"].endswith(":baseline")
-        assert candidate_records[0].metadata["run_id"].endswith(":candidate")
+        assert ":baseline:" in baseline_records[0].metadata["run_id"]
+        assert ":candidate:" in candidate_records[0].metadata["run_id"]
         assert baseline_records[0].namespace != candidate_records[0].namespace
