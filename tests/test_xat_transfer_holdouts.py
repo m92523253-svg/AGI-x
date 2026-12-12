@@ -64,7 +64,7 @@ async def _promote_test_procedure(tmp_path, memory):
     store = XATStore(str(tmp_path / "strategy-verification.sqlite3"))
     store.initialize()
     task = build_task("XAT-01-ARITH-001", 11)
-    match = re.search(r"(\\d+) \\+ (\\d+) \\* (\\d+)", task.prompt)
+    match = re.search(r"(\d+) \+ (\d+) \* (\d+)", task.prompt)
     a, b, c = map(int, match.groups())
     output = str(a + b * c)
     now = utc_now()
