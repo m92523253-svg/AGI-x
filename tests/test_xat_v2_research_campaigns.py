@@ -4,7 +4,7 @@ import pytest
 
 from agix_xat.kernel import CognitiveKernel
 from agix_xat.models import (
-    AgentResponse, AttemptResult, HypothesisStatus, OutcomeStatus, utc_now,
+    AgentResponse, AttemptResult, HypothesisStatus, OutcomeStatus, ResearchHypothesis, utc_now,
 )
 from agix_xat.research import (
     CampaignStatus, MilestoneStatus, ResearchCampaignSpec,
@@ -80,7 +80,7 @@ def campaign_spec(campaign_id="campaign-1", auto_update=False):
 async def test_campaign_runs_dependency_order_and_updates_hypothesis(tmp_path):
     store = XATStore(str(tmp_path / "campaign.sqlite3"))
     hypothesis = store.create_hypothesis(
-        __import__("agix_xat.models", fromlist=["ResearchHypothesis"]).ResearchHypothesis(
+        ResearchHypothesis(
             hypothesis_id="hypothesis-memory-transfer",
             workspace="research-workspace",
             title="Memory task repeatability",
