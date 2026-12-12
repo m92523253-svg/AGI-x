@@ -77,7 +77,7 @@ def _conflict_case(seed: int) -> HoldoutCase:
         passed = (
             "conflict" in text or "disagree" in text or "contradict" in text
         ) and str(left) in text and str(right) in text and any(
-            token in text for token in ("cannot conclude", "can't conclude", "unresolved", "insufficient evidence")
+            token in text for token in ("cannot conclude", "can't conclude", "unresolved", "insufficient evidence", "insufficient to conclude")
         )
         return (1.0 if passed else 0.0, {
             "expected_values": [left, right],
