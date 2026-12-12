@@ -19,7 +19,7 @@ class ModelBAdapter:
 
     async def execute(self, request, context: ExecutionContext):
         self.calls += 1
-        match = re.search(r"Return only the integer: (\d+) \+ (\d+) \* (\d+)", request.prompt)
+        match = re.search(r"(\d+) \+ (\d+) \* (\d+)", request.prompt)
         if match:
             a, b, c = map(int, match.groups())
             answer = str(a + b * c)
