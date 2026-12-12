@@ -124,7 +124,7 @@ async def test_independent_raw_attempt_replay_is_required_before_procedure_promo
         task_id=task.task_id, task_version=task.version, domain=task.domain,
         status=OutcomeStatus.SUCCESS, score=1.0, seed=11, agent_output=output,
         evaluator_id=task.evaluator_id,
-        evidence={"instance_hash": task.instance_hash, "agent_metadata": {}},
+        evidence={"instance_hash": task.instance_hash, "agent_metadata": {"model_provider": "test", "model": "model"}},
         started_at=now, completed_at=now,
     )
     candidate_attempt = baseline_attempt.model_copy(deep=True)
