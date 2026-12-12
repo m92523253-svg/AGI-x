@@ -24,12 +24,7 @@ if str(ROOT) not in sys.path:
 
 import httpx
 
-from agix_xat.ollama_adapter import OllamaFoundationModel
-from agix_xat.runtime_adapter import AGIXRuntimeAdapter
 from agix_xat.transfer import compare_model_transfer, verify_model_transfer_pairing, verify_transfer_report
-from agix_xat.v2 import MemoryManager, SQLiteMemoryStore
-from agix_xat.v2.contracts import MemoryKind
-from agix_xat.v2.memory_lifecycle import VerificationStatus
 
 
 def load_matrix() -> list[dict[str, str]]:
@@ -59,6 +54,12 @@ async def main() -> int:
     seeds = [int(value.strip()) for value in args.seeds.split(",") if value.strip()]
     if not 1 <= len(seeds) <= 10 or not 1 <= args.repetitions <= 3:
         raise SystemExit("Use 1-10 seeds and 1-3 repetitions.")
+
+    from agix_xat.ollama_adapter import OllamaFoundationModel
+    from agix_xat.runtime_adapter import AGIXRuntimeAdapter
+    from agix_xat.v2 import MemoryManager, SQLiteMemoryStore
+    from agix_xat.v2.contracts import MemoryKind
+    from agix_xat.v2.memory_lifecycle import VerificationStatus
 
     matrix = load_matrix()
     memory_store = SQLiteMemoryStore(
