@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Model-designed paired research: a true no-memory control and memory treatment."""
 from __future__ import annotations
-import argparse, asyncio, hashlib, json, os, subprocess, sys
+import argparse, asyncio, hashlib, json, os, re, subprocess, sys
 from pathlib import Path
 from types import SimpleNamespace
 import httpx
@@ -11,6 +11,60 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from agix_xat.ollama_adapter import OllamaFoundationModel
 from agix_xat.research_design import RouterResearchDesignProposer
+
+
+def hypothesis_direction(statement: str) -> str:
+    value = re.sub(r"[^a-z0-9 ]+", " ", str(statement).casefold())
+    value = " ".join(value.split())
+    negative = (
+        "will not improve", "does not improve", "do not improve", "no improvement",
+        "will not increase", "does not increase", "no positive effect", "will have no effect",
+    )
+    if any(phrase in value for phrase in negative):
+        return "no_improvement"
+    positive = (
+        "will improve", "improves", "improve performance", "increase performance",
+        "higher mean", "positive effect",
+    )
+    if any(phrase in value for phrase in positive):
+        return "improvement"
+    return "unknown"
+
+
+def classify_hypothesis_outcome(statement: str, *, valid_experiment: bool, strict_improvement: bool) -> str:
+    if not valid_experiment:
+        return "INCONCLUSIVE_INVALID_EXPERIMENT"
+    direction = hypothesis_direction(statement)
+    if direction == "no_improvement":
+        return "FALSIFIED" if strict_improvement else "INCONCLUSIVE"
+    if direction == "improvement":
+        return "SUPPORTED" if strict_improvement else "INCONCLUSIVE"
+    return "INCONCLUSIVE_DIRECTION_UNPARSED"
+
+
+def validate_research_proposal(proposal) -> None:
+    if proposal.task_ids != ["XAT-02-FEEDBACK-001"]:
+        raise ValueError("Designer changed the frozen task ID.")
+    if proposal.seeds != [101, 211, 307] or proposal.repetitions != 2:
+        raise ValueError("Designer changed the preregistered six-pair design.")
+    if proposal.required_tools != ["arithmetic"] or not proposal.hypothesis.strip():
+        raise ValueError("Designer exceeded tool scope or omitted a hypothesis.")
+    rule = proposal.decision_rule.casefold()
+    if not all(token in rule for token in ("treatment", "control", "mean")) or "strict" not in rule:
+        raise ValueError("Research decision rule does not define strict treatment/control mean comparison.")
+    evidence = " ".join(proposal.evidence_requirements).casefold()
+    if re.search(r"no paired regression analysis is required|paired regression.*not required", evidence):
+        raise ValueError("Research proposal incorrectly waives the preregistered paired non-regression check.")
+    has_pair_check = any(
+        "pair" in item.casefold() and ("non-regress" in item.casefold() or "regression" in item.casefold())
+        for item in proposal.evidence_requirements
+    )
+    has_repeat_check = any(
+        "repeat" in item.casefold() and ("stability" in item.casefold() or "stable" in item.casefold())
+        for item in proposal.evidence_requirements
+    )
+    if not has_pair_check or not has_repeat_check:
+        raise ValueError("Research evidence requirements omit paired non-regression or repeat-stability checks.")
 
 
 class OllamaResearchRouter:
@@ -60,18 +114,15 @@ async def main():
         "the same historical failure lesson. The seeds field must be the exact JSON array "
         "[101, 211, 307] with three separate integer elements (never concatenate digits). "
         "Use exactly two repetitions, six matched pairs and twelve attempts. Hold model digest, task hashes, evaluator, "
-        "runtime and budgets constant; arithmetic is the only tool. Improvement requires "
-        "treatment mean strictly greater than control, no paired regression, repeat stability "
-        "and all integrity/retrieval checks. Falsifier: any failed integrity check, missing "
-        "retrieval, regression, instability or no strict improvement. Do not claim significance."
+        "runtime and budgets constant; arithmetic is the only tool. The decision rule must require "
+        "treatment mean strictly greater than control, no paired treatment regression, and "
+        "repeat stability for both arms. Evidence requirements must explicitly include paired "
+        "non-regression and repeat-stability checks; do not say these checks are unnecessary. "
+        "Falsifier: any failed integrity check, missing retrieval, regression, instability or "
+        "no strict improvement. Do not claim significance."
     )
     proposal = await proposer.propose(question)
-    if proposal.task_ids != ["XAT-02-FEEDBACK-001"]:
-        raise ValueError("Designer changed the frozen task ID.")
-    if proposal.seeds != [101, 211, 307] or proposal.repetitions != 2:
-        raise ValueError("Designer changed the preregistered six-pair design.")
-    if proposal.required_tools != ["arithmetic"] or not proposal.hypothesis.strip():
-        raise ValueError("Designer exceeded tool scope or omitted a hypothesis.")
+    validate_research_proposal(proposal)
 
     out = Path(args.output)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -95,6 +146,10 @@ async def main():
         and acceptance.get("all_candidate_attempts_retrieved_experience") is True
     )
     improved = acceptance.get("strict_paired_improvement") is True
+    direction = hypothesis_direction(proposal.hypothesis)
+    hypothesis_outcome = classify_hypothesis_outcome(
+        proposal.hypothesis, valid_experiment=valid, strict_improvement=improved,
+    )
     artifact = {
         "schema": "agix-xat-autonomous-paired-research-v1",
         "model_identity": f"ollama/{args.model}@{digest}",
@@ -111,12 +166,29 @@ async def main():
             "tool_allowlist": ["arithmetic"],
         },
         "paired_experiment": paired,
+        "hypothesis_evaluation": {
+            "model_generated_hypothesis": proposal.hypothesis,
+            "direction": direction,
+            "outcome": hypothesis_outcome,
+            "note": "A positive observed treatment effect falsifies a no-improvement hypothesis; it must never be labelled as support for that negative hypothesis.",
+        },
         "acceptance": {
             "all_six_pairs_valid": valid,
             "twelve_raw_attempts": len(paired.get("pairs", [])) == 6,
+            "candidate_mean_higher": acceptance.get("candidate_mean_higher") is True,
             "strict_paired_improvement": improved,
-            "hypothesis_supported": valid and improved,
-            "interpretation": "improvement demonstrated under this bounded protocol" if valid and improved else "no demonstrated improvement; hypothesis remains inconclusive",
+            "observed_experience_benefit": valid and acceptance.get("candidate_mean_higher") is True,
+            "hypothesis_supported": hypothesis_outcome == "SUPPORTED",
+            "hypothesis_falsified": hypothesis_outcome == "FALSIFIED",
+            "hypothesis_outcome": hypothesis_outcome,
+            "research_cycle_completed": valid,
+            "interpretation": (
+                "model-generated no-improvement hypothesis was falsified by the preregistered paired result"
+                if hypothesis_outcome == "FALSIFIED" else
+                "positive directional hypothesis supported by the preregistered paired result"
+                if hypothesis_outcome == "SUPPORTED" else
+                "experiment completed but the model-generated hypothesis remains inconclusive"
+            ),
         },
         "execution_stdout": result.stdout[-3000:],
     }
