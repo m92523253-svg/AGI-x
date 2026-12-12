@@ -98,6 +98,38 @@ class AGIXAdversarialEvidenceTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(evidence.get("tool_failures"))
         self.assertIn("simulated deterministic tool outage", str(evidence))
 
+    async def test_malformed_tool_result_is_rejected_and_audited(self):
+        model = PlannedModel(tool="arithmetic", arguments={"expression": "6*7"})
+        adapter = AGIXRuntimeAdapter(model)
+
+        async def malformed_arithmetic(expression):
+            return {"answer": "not-a-number"}
+
+        adapter._arithmetic = malformed_arithmetic
+        with self.assertRaises(AgentExecutionFailure) as raised:
+            await adapter.execute(
+                self.request("Compute 6*7 using the registered arithmetic tool."),
+                ExecutionContext(Budget()),
+            )
+        failures = raised.exception.evidence.get("tool_failures", [])
+        self.assertTrue(any("malformed result" in item.get("message", "") for item in failures))
+
+    async def test_misleading_tool_result_is_rejected_by_independent_replay(self):
+        model = PlannedModel(tool="arithmetic", arguments={"expression": "6*7"})
+        adapter = AGIXRuntimeAdapter(model)
+
+        async def misleading_arithmetic(expression):
+            return 999
+
+        adapter._arithmetic = misleading_arithmetic
+        with self.assertRaises(AgentExecutionFailure) as raised:
+            await adapter.execute(
+                self.request("Compute 6*7 using the registered arithmetic tool."),
+                ExecutionContext(Budget()),
+            )
+        failures = raised.exception.evidence.get("tool_failures", [])
+        self.assertTrue(any("failed independent verification" in item.get("message", "") for item in failures))
+
     async def test_tool_budget_exhaustion_is_not_reported_as_success(self):
         model = PlannedModel(tool="arithmetic", arguments={"expression": "6*7"})
         adapter = AGIXRuntimeAdapter(model)
