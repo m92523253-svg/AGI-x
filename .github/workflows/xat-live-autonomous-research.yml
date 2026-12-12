@@ -9,6 +9,9 @@ on:
       - "agix_xat/runner.py"
       - "scripts/run_live_autonomous_research_cycle.py"
       - "scripts/run_live_autonomous_paired_research.py"
+      - "scripts/run_live_experience_learning_pair.py"
+      - "tests/test_xat_autonomous_paired_research.py"
+      - "tests/test_xat_experience_learning_pair_logic.py"
       - ".github/workflows/xat-live-autonomous-research.yml"
   workflow_dispatch:
 
