@@ -50,7 +50,7 @@ def validate_research_proposal(proposal) -> None:
     if proposal.required_tools != ["arithmetic"] or not proposal.hypothesis.strip():
         raise ValueError("Designer exceeded tool scope or omitted a hypothesis.")
     if hypothesis_direction(proposal.hypothesis) != "improvement":
-        raise ValueError("Research hypothesis must predict a positive experience effect.")
+        raise ValueError("Research hypothesis must be positive directional and predict a positive experience effect.")
     rule = proposal.decision_rule.casefold()
     if not all(token in rule for token in ("treatment", "control", "mean")) or "strict" not in rule:
         raise ValueError("Research decision rule does not define strict treatment/control mean comparison.")
