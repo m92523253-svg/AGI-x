@@ -88,6 +88,9 @@ async def test_metacognition_flags_failure_and_confidence_miscalibration(tmp_pat
     assert report.uncertainty_level == "high"
     assert report.improvement_trigger_recommended is True
     assert any("confidence" in item.casefold() for item in report.recommended_actions)
+    assert any("self_correction" in item for item in report.capability_limitations)
+    assert "self_correction" in report.next_research_objective
+    assert "confidence calibration" in report.next_research_objective
 
 
 @pytest.mark.asyncio
