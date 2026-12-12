@@ -51,6 +51,12 @@ Authenticated API routes allow clients and future research agents to create, lis
 
 A hypothesis retains its workspace, confidence, next action, evidence references, related run/task IDs and revision across process restarts and model changes.
 
+## Verification evidence
+
+- Checkpoint, model-switch simulation, job-worker restart and hypothesis-ledger unit tests: [Task 003 run #48952374201](https://github.com/m92523253-svg/AGI-x/actions/runs/48952374201) — successful.
+- Pinned runtime integration and independent service/container checks: [run #48952115933](https://github.com/m92523253-svg/AGI-x/actions/runs/48952115933) — successful.
+- The unit test simulates an interrupted job by persisting a completed attempt, leaving the job in `running`, starting a new worker, and confirming only the unfinished task is executed by a different model identity. It also verifies checkpoint tamper detection and evidence-gated hypothesis closure.
+
 ## Remaining Stage 4 work
 
 - End-to-end job-worker crash injection after a subset of attempts, followed by restart and proof that completed attempts are not rerun.
