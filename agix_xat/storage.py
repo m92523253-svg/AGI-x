@@ -814,12 +814,13 @@ class XATStore:
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute(
-                "SELECT status, result_json, result_sha256 FROM xat_campaign_activities WHERE campaign_id=? AND activity_key=?",
+                "SELECT status, intent_json, result_json, result_sha256 FROM xat_campaign_activities WHERE campaign_id=? AND activity_key=?",
                 (campaign_id, activity_key),
             ).fetchone()
             if row:
                 db.execute("COMMIT")
-                return {"status": row["status"], "result_json": row["result_json"],
+                return {"status": row["status"], "intent_json": row["intent_json"],
+                        "result_json": row["result_json"],
                         "result_sha256": row["result_sha256"], "reused": True}
             db.execute(
                 """INSERT INTO xat_campaign_activities
