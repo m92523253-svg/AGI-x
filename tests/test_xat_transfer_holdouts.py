@@ -171,3 +171,20 @@ async def test_independent_raw_attempt_replay_is_required_before_procedure_promo
     procedure = await memory.store.get("verified-strategies", "procedure:experiment-verified")
     assert procedure.metadata["verification_status"] == "verified"
     assert procedure.metadata["verification"]["verifier_id"] == "AGI-XAT-IndependentRawReplayVerifier-v1"
+
+
+def test_live_transfer_matrix_requires_two_to_four_valid_provider_models(monkeypatch):
+    from scripts.run_xat_transfer_holdouts import load_matrix
+
+    monkeypatch.setenv(
+        "AGIX_XAT_TRANSFER_MATRIX",
+        '[{"provider":"ollama","model":"qwen2.5:3b"},{"provider":"openai","model":"gpt-4.1-mini"}]',
+    )
+    matrix = load_matrix()
+    assert matrix == [
+        {"provider": "ollama", "model": "qwen2.5:3b"},
+        {"provider": "openai", "model": "gpt-4.1-mini"},
+    ]
+    monkeypatch.setenv("AGIX_XAT_TRANSFER_MATRIX", '[{"provider":"unknown","model":"x"}]')
+    with pytest.raises(SystemExit):
+        load_matrix()
