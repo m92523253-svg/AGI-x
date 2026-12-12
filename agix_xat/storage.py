@@ -1,13 +1,14 @@
 """SQLite ledgers for immutable AGI-XAT run records and recoverable async jobs."""
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .models import RunRecord, XATRunRequest
+from .models import AttemptResult, RunRecord, XATRunRequest
 
 
 def _now() -> str:
@@ -60,6 +61,23 @@ class XATStore:
                 CREATE INDEX IF NOT EXISTS idx_xat_jobs_queue
                 ON xat_jobs(status, created_at)
             """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS xat_attempt_checkpoints (
+                    run_id TEXT NOT NULL,
+                    task_id TEXT NOT NULL,
+                    seed INTEGER NOT NULL,
+                    task_version TEXT NOT NULL,
+                    instance_hash TEXT NOT NULL,
+                    attempt_json TEXT NOT NULL,
+                    attempt_sha256 TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY(run_id, task_id, seed)
+                )
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_xat_checkpoints_run
+                ON xat_attempt_checkpoints(run_id, updated_at)
+            """)
 
     def save(self, record: RunRecord) -> None:
         payload = record.model_dump_json()
@@ -86,6 +104,69 @@ class XATStore:
             rows = db.execute(
                 "SELECT run_id,status,created_at,completed_at FROM xat_runs "
                 "ORDER BY created_at DESC LIMIT ?", (max(1, min(limit, 200)),)
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def save_checkpoint(
+        self, run_id: str, attempt: AttemptResult, instance_hash: str,
+    ) -> None:
+        """Atomically persist one completed task attempt for resumable runs."""
+        if not run_id.strip() or not instance_hash.strip():
+            raise ValueError("run_id and instance_hash must be non-empty")
+        payload = attempt.model_dump_json()
+        digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+        with self._connect() as db:
+            db.execute(
+                """
+                INSERT INTO xat_attempt_checkpoints (
+                    run_id, task_id, seed, task_version, instance_hash,
+                    attempt_json, attempt_sha256, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(run_id, task_id, seed) DO UPDATE SET
+                    task_version=excluded.task_version,
+                    instance_hash=excluded.instance_hash,
+                    attempt_json=excluded.attempt_json,
+                    attempt_sha256=excluded.attempt_sha256,
+                    updated_at=excluded.updated_at
+                """,
+                (
+                    run_id, attempt.task_id, attempt.seed, attempt.task_version,
+                    instance_hash, payload, digest, _now(),
+                ),
+            )
+
+    def get_checkpoint(self, run_id: str, task_id: str, seed: int) -> dict[str, Any] | None:
+        with self._connect() as db:
+            row = db.execute(
+                """
+                SELECT run_id, task_id, seed, task_version, instance_hash,
+                       attempt_json, attempt_sha256, updated_at
+                FROM xat_attempt_checkpoints
+                WHERE run_id=? AND task_id=? AND seed=?
+                """,
+                (run_id, task_id, seed),
+            ).fetchone()
+        if row is None:
+            return None
+        payload = row["attempt_json"]
+        digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+        if digest != row["attempt_sha256"]:
+            raise RuntimeError("AGI-XAT checkpoint integrity check failed")
+        result = dict(row)
+        result["attempt"] = AttemptResult.model_validate_json(payload)
+        result.pop("attempt_json")
+        return result
+
+    def list_checkpoints(self, run_id: str) -> list[dict[str, Any]]:
+        with self._connect() as db:
+            rows = db.execute(
+                """
+                SELECT task_id, seed, task_version, instance_hash,
+                       attempt_sha256, updated_at
+                FROM xat_attempt_checkpoints
+                WHERE run_id=? ORDER BY task_id, seed
+                """,
+                (run_id,),
             ).fetchall()
         return [dict(row) for row in rows]
 
