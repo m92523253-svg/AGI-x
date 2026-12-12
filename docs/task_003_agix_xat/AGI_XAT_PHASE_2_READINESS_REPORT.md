@@ -9,12 +9,12 @@ This is an interim evidence report. It does not declare Phase 2 open or complete
 
 ## 1. Persistent recovery and worker evidence
 
-The Task 003 CI run [#48969319974](https://github.com/m92523253-svg/AGI-x/actions/runs/48969319974) passed on commit `7709bd627a73220244f8d99c69aaa25f8267bb1a`:
+The latest Task 003 CI run [#48969724459](https://github.com/m92523253-svg/AGI-x/actions/runs/48969724459) passed on commit `2623f696d39e2e9f8c56c181dca98596cd3aa481`:
 
 - 75 pytest tests passed.
 - 7 unittest checks passed.
-- Includes tests for explicit activation, lease contention/expiry, fencing, pause revocation, completed sub-operation replay without a second provider call, process-kill recovery, and uncertain-operation pause.
-- A further test refinement specifically models a provider response held in worker memory before its journal commit. That refinement is on the branch after this CI run and requires a fresh green CI result.
+- Includes tests for explicit activation, lease contention/expiry, fencing, pause revocation, completed sub-operation replay without a second provider call, process-kill recovery, and a process kill after a provider result is held in worker memory but before its journal commit.
+- Model-transfer pairing tests also require matching task hashes and distinct immutable model digests.
 
 Runtime integration workflow [#48969292056](https://github.com/m92523253-svg/AGI-x/actions/runs/48969292056) passed, including the independent runtime container build, Compose validation and controlled cross-session memory experiment.
 
@@ -41,7 +41,7 @@ An audit found that public memory methods could previously mark a procedural rec
 
 Positive and negative tests exercise real raw-run replay fixtures and attempts to forge verified status through public memory methods.
 
-The 75-test run above passed these changes. The later test-only refinement still needs its own CI completion.
+The 75-test run above passed these changes, including the negative tests for forged procedural verification and the positive raw-run promotion path.
 
 ## 3. Historical learning retest artifact inspection
 
