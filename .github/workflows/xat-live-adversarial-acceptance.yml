@@ -2,11 +2,14 @@ name: AGI-XAT — live adversarial acceptance
 
 on:
   push:
-    branches: [research/agix-xat-persistent-autonomy]
+    branches: [research/agix-xat-persistent-autonomy, research/agix-xat-2.0-stage3]
     paths:
       - "agix_xat/runtime_adapter.py"
       - "scripts/xat_live_adversarial.py"
       - "xat_tests/test_agix_adversarial.py"
+      - "xat_tests/test_agix_adversarial_evidence.py"
+      - "xat_tests/test_agix_jobs.py"
+      - "scripts/xat_cross_session_memory_experiment.py"
       - ".github/workflows/xat-live-adversarial-acceptance.yml"
       - "AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip"
   workflow_dispatch:
@@ -55,8 +58,14 @@ jobs:
                       dest.write_bytes(z.read(item))
           PY
           python -m pip install -e .xat-runtime
-      - name: Run deterministic adversarial boundary suite
-        run: python -m unittest xat_tests.test_agix_adversarial -v
+      - name: Run deterministic adversarial, failure, and recovery suites
+        run: |
+          mkdir -p xat-full-data
+          set -o pipefail
+          python -m unittest \\
+            xat_tests.test_agix_adversarial \\
+            xat_tests.test_agix_adversarial_evidence \\
+            xat_tests.test_agix_jobs -v 2>&1 | tee xat-full-data/adversarial-unit-tests.log
       - name: Install pinned Ollama and live model
         run: |
           curl -fsSL https://ollama.com/install.sh | env OLLAMA_VERSION=0.40.22 sh
@@ -86,6 +95,7 @@ jobs:
           name: agix-xat-live-adversarial-${{ github.run_id }}
           path: |
             xat-full-data/live-adversarial.json
+            xat-full-data/adversarial-unit-tests.log
             /tmp/ollama.log
           if-no-files-found: warn
           retention-days: 90
