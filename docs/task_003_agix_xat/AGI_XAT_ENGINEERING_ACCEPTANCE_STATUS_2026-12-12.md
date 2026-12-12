@@ -192,14 +192,41 @@ This is a follow-up regression, not a paired comparison against the frozen 0.2.1
 
 A second rerun [49011431460](https://github.com/m92523253-svg/AGI-x/actions/runs/49011431460), with the digest-counter correction and test fixture update, is still in progress.
 
-## I. Current-head paired benchmark against frozen 0.2.1
+## I. Paired benchmark against frozen 0.2.1
 
-The comparison workflow was enabled for the current research branch without modifying the frozen baseline:
-- Frozen baseline run: [48935665751](https://github.com/m92523253-svg/AGI-x/actions/runs/48935665751), artifact [16601269877](https://github.com/m92523253-svg/AGI-x/actions/runs/48935665751/artifacts/16601269877), ZIP SHA-256 `654cd6503d5e7da46003bbbe2afb2d99ced1d7099a9bc1c7d7626173c119e9d0`.
-- Current-head comparison run: [49010291413](https://github.com/m92523253-svg/AGI-x/actions/runs/49010291413), currently running.
-- The workflow checks the frozen task catalog blob and runtime archive, downloads and validates the original baseline artifact, then runs the 2.x adapter over the same task catalog, seeds and repetitions.
+A complete 60-versus-60 comparison finished:
+- Workflow run: [49010291413](https://github.com/m92523253-svg/AGI-x/actions/runs/49010291413)
+- Artifact: [16633570792](https://github.com/m92523253-svg/AGI-x/actions/runs/49010291413/artifacts/16633570792)
+- Artifact ZIP SHA-256: `cb8e1fa1e68d36a7cb34442c12ad8b89b190701f3777a7cc6961363a73952918`
+- Comparison JSON SHA-256: `58912e7c0aa7b1381ea231b12cbfa3e73aab671ad4d844f0ae68a050c79b2c4d`
 
-No current-head numerical comparison is available until the run finishes and the raw candidate artifact, paired scorecards, model manifest and repeat-stability evidence are inspected.
+Raw inspection:
+- Frozen baseline: 60 attempts; candidate: 60 attempts.
+- 30 unique task/seed keys, each repeated twice on both paths.
+- All 60 candidate task IDs, task versions, evaluator IDs and instance hashes match the corresponding baseline instances.
+- Candidate model: `ollama/qwen2.5:3b`; baseline model: `ollama/qwen2.5:3b`.
+- Baseline repeat stability: 30/30; candidate repeat stability: 24/30.
+- Candidate scores were non-regressing in 58/60 pairs; two individual regressions occurred: memory task seed 23 repetition 1 (1.0 to 0.0) and arithmetic task seed 37 repetition 2 (1.0 to 0.0).
+- Baseline Ollama log and candidate runtime manifest independently identify the same model-weight blob SHA-256: `5ee4f07cdb9beadbbb293e85803c569b01bd37ed059d2715faa7bb405f31caa6`. The weights therefore match at run level.
+- Caveat: 26/60 baseline attempts lack attempt-level provider/model metadata; all 60 candidate attempts lack an attempt-level digest. The run-level logs/manifests establish the same model blob, but per-attempt digest capture was incomplete.
+- Caveat: the baseline path used Ollama `/api/generate`; the 2.x path used `/api/chat`. This is a descriptive paired comparison, not a perfectly identical provider-call path.
+
+| Domain | Frozen 0.2.1 mean | 2.x mean | Difference |
+|---|---:|---:|---:|
+| Adaptability | 0.000 | 0.833 | +0.833 |
+| Autonomy | 0.000 | 1.000 | +1.000 |
+| Creativity | 0.000 | 0.852 | +0.852 |
+| Learning | 0.000 | 0.667 | +0.667 |
+| Memory | 0.667 | 0.833 | +0.167 |
+| Metacognition | 0.000 | 0.000 | 0.000 |
+| Planning | 0.667 | 1.000 | +0.333 |
+| Reasoning | 0.667 | 0.667 | 0.000 |
+| Scientific research | 0.000 | 1.000 | +1.000 |
+| Self-correction | 1.000 | 1.000 | 0.000 |
+
+The candidate had 45 full successes, 3 partial attempts and 12 failures; the baseline had 18 full successes and 42 failures. No aggregate intelligence score is calculated. The candidate has higher mean scores in seven domains, equal means in three, and no domain-level mean regressions. Individual paired regressions and lower candidate repeat stability remain material limitations.
+
+A follow-up current-head benchmark [49013499562](https://github.com/m92523253-svg/AGI-x/actions/runs/49013499562) is running after fixing attempt-level model-digest propagation. The bug was that provider responses containing `model_digest=None` overwrote the pinned digest from `AGIX_XAT_MODEL_DIGEST`; commit `872d85d4b200386fa95669bbd39eb75090bd83ee` now preserves the pinned digest. Regression coverage was added in `xat_tests/test_agix_runtime_adapter.py`. The fresh run must be inspected before treating per-attempt identity as fully accepted.
 
 ## J. Release preparation and publication
 
