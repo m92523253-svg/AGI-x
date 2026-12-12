@@ -1,6 +1,14 @@
 name: AGI-XAT 2.x — affected-domain follow-up regression
 
 on:
+  push:
+    branches: [research/agix-xat-2.0-stage3]
+    paths:
+      - "agix_xat/runtime_adapter.py"
+      - "agix_xat/runner.py"
+      - "agix_xat/tournament.py"
+      - "scripts/xat_domain_regression_report.py"
+      - ".github/workflows/xat-v2-domain-regression.yml"
   workflow_dispatch:
 
 
