@@ -26,7 +26,10 @@ def _attempt_model_fingerprint(attempt) -> tuple[str | None, str | None]:
     provider = metadata.get("model_provider") or metadata.get("provider")
     model = metadata.get("model") or metadata.get("model_id")
     digest = metadata.get("model_digest")
-    identity = f"{provider}/{model}" if provider and model else None
+    identity = (
+        f"{provider}/{model}@{digest}" if provider and model and digest
+        else f"{provider}/{model}" if provider and model else None
+    )
     return identity, str(digest) if digest else None
 
 
@@ -180,7 +183,6 @@ async def independently_verify_and_promote(
             f"task_ids: {','.join(result.task_ids)}",
         ],
         expected_outcome="Pass every original evaluator attempt without regression.",
-        successful=True,
         evidence_refs=evidence_refs,
         verifier_id=verification["verifier_id"],
         verification_method="independent raw-run reconstruction and frozen evaluator replay",
