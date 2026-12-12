@@ -122,7 +122,7 @@ jobs:
                 --task-id XAT-07-AUTONOMY-001 \
                 --wall-time 180 --model-calls 4 --tool-calls 8 --tokens 4096 \
                 --max-concurrency 1 \
-                > "xat-full-data/phase1-runs/repeat-\${repeat}-seed-\${seed}.json"
+                > "xat-full-data/phase1-runs/repeat-${repeat}-seed-${seed}.json"
             done
           done
       - name: Build raw-attempt scorecards and integrity report
@@ -136,7 +136,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: agix-xat-phase1-24-attempt-\${{ github.run_id }}
+          name: agix-xat-phase1-24-attempt-${{ github.run_id }}
           path: |
             xat-full-data/phase1-runs/
             xat-full-data/phase1-run-manifest.json
