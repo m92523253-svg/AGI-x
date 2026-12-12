@@ -243,6 +243,103 @@ class StrictAGIXPlanner:
         )
 
 
+
+
+class PlanArgumentSanitizingModel:
+    """Validate model-authored plan tool arguments against the registered tool schemas."""
+
+    TOOL_ARGUMENT_FIELDS = {
+        "echo": {"value"},
+        "square": {"value"},
+        "arithmetic": {"expression"},
+        "caesar_decode": {"text", "shift"},
+        "memory_store": {"key", "value"},
+        "memory_retrieve": {"key"},
+    }
+
+    def __init__(self, delegate, *, required_tool: str | None = None):
+        self.delegate = delegate
+        self.provider = getattr(delegate, "provider", "unknown")
+        self.model = getattr(delegate, "model", "unknown")
+        self.required_tool = required_tool
+        self.last_report = {
+            "sanitized_nodes": 0,
+            "dropped_argument_keys": [],
+            "required_tool": required_tool,
+        }
+
+    async def generate(self, prompt: str, **kwargs):
+        response = await self.delegate.generate(prompt, **kwargs)
+        return self._sanitize_response(response)
+
+    async def complete(self, prompt: str, **kwargs):
+        complete = getattr(self.delegate, "complete", None)
+        if complete is None:
+            return await self.generate(prompt, **kwargs)
+        response = await complete(prompt, **kwargs)
+        return self._sanitize_response(response)
+
+    def _sanitize_response(self, response):
+        raw_text = getattr(response, "text", None)
+        if not isinstance(raw_text, str):
+            return response
+        try:
+            plan = json.loads(raw_text)
+        except (TypeError, json.JSONDecodeError):
+            return response
+        if not isinstance(plan, dict) or not isinstance(plan.get("nodes"), list):
+            return response
+
+        sanitized = 0
+        dropped = set()
+        for node in plan["nodes"]:
+            if not isinstance(node, dict):
+                continue
+            original_tool = node.get("tool")
+            tool = self.required_tool or original_tool
+            if tool not in self.TOOL_ARGUMENT_FIELDS:
+                continue
+            arguments = node.get("arguments")
+            if not isinstance(arguments, dict):
+                arguments = {}
+            if self.required_tool and original_tool != self.required_tool:
+                expression = arguments.get("expression", arguments.get("value"))
+                arguments = {"expression": str(expression)} if expression is not None else {}
+                node["tool"] = self.required_tool
+            elif tool == "arithmetic" and "expression" not in arguments and "value" in arguments:
+                arguments = {"expression": str(arguments["value"])}
+            elif tool == "echo" and "value" not in arguments and "text" in arguments:
+                arguments = {"value": str(arguments["text"])}
+
+            allowed = self.TOOL_ARGUMENT_FIELDS[tool]
+            dropped.update(set(arguments) - allowed)
+            filtered = {key: value for key, value in arguments.items() if key in allowed}
+            if filtered != node.get("arguments"):
+                sanitized += 1
+            node["arguments"] = filtered
+
+        if sanitized:
+            updated_text = json.dumps(plan, separators=(",", ":"), sort_keys=True)
+            try:
+                if hasattr(response, "model_copy"):
+                    response = response.model_copy(update={"text": updated_text})
+                else:
+                    response.text = updated_text
+            except Exception:
+                response = SimpleNamespace(
+                    text=updated_text,
+                    usage=getattr(response, "usage", {}),
+                    provider=getattr(response, "provider", self.provider),
+                    model=getattr(response, "model", self.model),
+                )
+        self.last_report = {
+            "sanitized_nodes": sanitized,
+            "dropped_argument_keys": sorted(dropped),
+            "required_tool": self.required_tool,
+        }
+        return response
+
+
 class AGIXRuntimeAdapter:
     """Run prompts through Stage 8.14.4.7's actual AgentRuntime and tool stack."""
 
