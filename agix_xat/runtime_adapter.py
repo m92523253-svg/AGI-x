@@ -522,7 +522,7 @@ class AGIXRuntimeAdapter:
         safety = self._SafetyEngine()
         sanitizing_model = PlanArgumentSanitizingModel(self.model, required_tool=required_tool)
         runtime = AgentRuntime(
-            planner=StrictAGIXPlanner(sanitizing_model, allowed_tools, self.max_plan_nodes, min_plan_nodes),
+            planner=StrictAGIXPlanner(sanitizing_model, allowed_tools, max_plan_nodes, min_plan_nodes),
             dag=self._DAGExecutor(
                 self._ToolExecutor(
                     registry, safety,
@@ -577,7 +577,7 @@ class AGIXRuntimeAdapter:
                 "for every plan node; do not use echo. Create at least two sequential arithmetic "
                 "actions. Each expression must be valid numeric arithmetic, with no symbolic node "
                 "references. The final node must calculate the total including tax and return "
-                "the numeric result rounded to two decimal places.\\n\\n"
+                "the numeric result rounded to two decimal places.\n\n"
                 + objective
             )
         elif request.domain.value == "creativity":
@@ -585,7 +585,7 @@ class AGIXRuntimeAdapter:
                 "Constraint checklist: return exactly three numbered steps, one complete step "
                 "per plan node. The final combined answer must explicitly contain the literal "
                 "terms cross-ventilation, shade, and evaporative cooling. Do not replace these "
-                "required concepts with synonyms. Check all three constraints before returning.\\n\\n"
+                "required concepts with synonyms. Check all three constraints before returning.\n\n"
                 + objective
             )
         task = Task(
@@ -597,7 +597,15 @@ class AGIXRuntimeAdapter:
             current_state={"xat_task_id": request.task_id, "xat_seed": request.seed},
         )
         session_id = request.session_id or request.task_id
-        min_plan_nodes = 2 if request.domain.value == "autonomy" else 1
+        if request.domain.value == "autonomy":
+            min_plan_nodes = 2
+            max_plan_nodes = 2
+        elif request.domain.value == "creativity":
+            min_plan_nodes = 3
+            max_plan_nodes = 3
+        else:
+            min_plan_nodes = 1
+            max_plan_nodes = 1 if request.domain.value == "scientific_research" else self.max_plan_nodes
         domain_tools = {
             "reasoning": {"echo", "arithmetic", "square"},
             "learning": {"echo", "arithmetic"},
@@ -705,7 +713,7 @@ class AGIXRuntimeAdapter:
                 "missing_runtime_output", "AGI-X completed without an inspectable tool result."
             )
         if request.domain.value == "creativity":
-            rendered = "\\n".join(
+            rendered = "\n".join(
                 item if isinstance(item, str) else json.dumps(item, sort_keys=True)
                 for item in outputs
             )
