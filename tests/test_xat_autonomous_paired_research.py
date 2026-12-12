@@ -61,3 +61,17 @@ def test_research_proposal_rejects_null_hypothesis_when_positive_direction_is_pr
     invalid = _proposal(hypothesis="Experience will not improve performance.")
     with pytest.raises(ValueError, match="positive directional"):
         validate_research_proposal(invalid)
+
+
+def test_positive_hypothesis_wording_with_improved_performance_is_recognized():
+    statement = "Retrieving prior experience will show improved performance on an unseen task."
+    assert hypothesis_direction(statement) == "improvement"
+    validate_research_proposal(_proposal(hypothesis=statement))
+
+
+def test_research_proposal_rejects_unjustified_statistical_significance_claim():
+    invalid = _proposal(hypothesis=(
+        "Retrieving experience will show a statistically significant improvement in performance."
+    ))
+    with pytest.raises(ValueError, match="statistical-significance"):
+        validate_research_proposal(invalid)
