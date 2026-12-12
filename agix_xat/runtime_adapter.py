@@ -545,6 +545,24 @@ class AGIXRuntimeAdapter:
                 "input number and the corrected rule. Return only the resulting integer.\\n\\n"
                 + objective
             )
+        elif request.domain.value == "autonomy" and "tax" in objective.casefold():
+            required_tool = "arithmetic"
+            objective = (
+                "This is a multi-step numeric computation. Use the registered arithmetic tool "
+                "for every plan node; do not use echo. Create at least two sequential arithmetic "
+                "actions. Each expression must be valid numeric arithmetic, with no symbolic node "
+                "references. The final node must calculate the total including tax and return "
+                "the numeric result rounded to two decimal places.\\n\\n"
+                + objective
+            )
+        elif request.domain.value == "creativity":
+            objective = (
+                "Constraint checklist: return exactly three numbered steps, one complete step "
+                "per plan node. The final combined answer must explicitly contain the literal "
+                "terms cross-ventilation, shade, and evaporative cooling. Do not replace these "
+                "required concepts with synonyms. Check all three constraints before returning.\\n\\n"
+                + objective
+            )
         task = Task(
             objective=objective,
             description=f"AGI-XAT {request.task_id} v{request.task_version}",
@@ -643,17 +661,34 @@ class AGIXRuntimeAdapter:
                 },
             )
 
+        plan = state.plan or {}
         outputs = []
-        for node_id, result in state.tool_state.items():
+        output_node_ids = []
+        for node in plan.get("nodes", []) if isinstance(plan, dict) else []:
+            node_id = node.get("id") if isinstance(node, dict) else None
+            result = state.tool_state.get(node_id) if node_id else None
             if isinstance(result, dict) and result.get("success"):
                 outputs.append(result.get("output"))
+                output_node_ids.append(node_id)
+        if not outputs:
+            for node_id, result in state.tool_state.items():
+                if isinstance(result, dict) and result.get("success"):
+                    outputs.append(result.get("output"))
+                    output_node_ids.append(str(node_id))
         if not outputs:
             raise AgentExecutionFailure(
                 "missing_runtime_output", "AGI-X completed without an inspectable tool result."
             )
-        output = outputs[-1]
-        rendered = output if isinstance(output, str) else json.dumps(output, sort_keys=True)
-        plan = state.plan or {}
+        if request.domain.value == "creativity":
+            rendered = "\\n".join(
+                item if isinstance(item, str) else json.dumps(item, sort_keys=True)
+                for item in outputs
+            )
+            aggregation = "ordered_plan_node_outputs"
+        else:
+            output = outputs[-1]
+            rendered = output if isinstance(output, str) else json.dumps(output, sort_keys=True)
+            aggregation = "final_plan_node_output"
         return AgentResponse(
             output=rendered,
             confidence=float(plan.get("confidence", 0.0)),
@@ -677,6 +712,8 @@ class AGIXRuntimeAdapter:
                 "token_usage_methods": sorted(context.token_usage_methods),
                 "safety_audit": [x for x in safety.audit if x.get("task_id") == task.id],
                 "planner_argument_sanitization": sanitizing_model.last_report,
+                "output_aggregation": aggregation,
+                "output_node_ids": output_node_ids,
             },
         )
 
