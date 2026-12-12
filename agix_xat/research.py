@@ -191,7 +191,8 @@ class ResearchCoordinator:
         return campaign
 
     def get(self, campaign_id: str, *, workspace: str) -> ResearchCampaign | None:
-        return self.store.get_campaign(campaign_id, workspace=workspace)
+        record = self.store.get_campaign(campaign_id, workspace=workspace)
+        return ResearchCampaign.model_validate(record) if record is not None else None
 
     def list(self, workspace: str, limit: int = 50) -> list[ResearchCampaign]:
         return [ResearchCampaign.model_validate(item) for item in self.store.list_campaigns(workspace, limit=limit)]
@@ -259,7 +260,7 @@ class ResearchCoordinator:
                 "next_action": "all_milestones_completed" if all_completed else "blocked_by_dependencies_or_failed_milestone",
             })
             updated = self._save(updated, campaign.revision, "research-coordinator", "campaign_terminal_state")
-            return CampaignAdvanceResult(campaign=updated, action=updated.status)
+            return CampaignAdvanceResult(campaign=updated, action=updated.status.value)
 
         milestones = list(campaign.milestones)
         milestone = milestones[milestone_index]
@@ -275,6 +276,24 @@ class ResearchCoordinator:
             )
             milestones = list(campaign.milestones)
             milestone = milestones[milestone_index]
+
+        if milestone.current_run_id is None:
+            budget = milestone.budget
+            if (
+                campaign.total_attempts + 1 > campaign.max_total_attempts
+                or campaign.total_wall_time_seconds + budget.wall_time_seconds > campaign.max_total_wall_time_seconds
+                or campaign.total_model_calls + budget.max_model_calls > campaign.max_total_model_calls
+                or campaign.total_tool_calls + budget.max_tool_calls > campaign.max_total_tool_calls
+            ):
+                updated = campaign.model_copy(update={
+                    "status": CampaignStatus.PAUSED,
+                    "next_action": "next_attempt_would_exceed_campaign_budget",
+                })
+                updated = self._save(
+                    updated, campaign.revision, "research-coordinator",
+                    "campaign_budget_reserve_rejected",
+                )
+                return CampaignAdvanceResult(campaign=updated, action="budget_reserve_rejected")
 
         planned = [
             (repetition, task_id, seed)
