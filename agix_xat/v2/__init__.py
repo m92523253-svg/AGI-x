@@ -1,19 +1,21 @@
 """AGI-XAT 2.x provider-independent architecture contracts and adapters."""
-
 from .contracts import (
     EvaluationInput, EvaluationResult, Evaluator, EvidenceEvent, EvidenceSink,
     MemoryKind, MemoryQuery, MemoryRecord, MemoryStore, ModelMessage,
     ModelProvider, ModelRequest, ModelResponse, ModelUsage, Plan, PlanRequest,
     PlanStep, Planner, TokenBudget,
 )
+from .json_memory import JsonFileMemoryStore
 from .memory import SQLiteMemoryStore
 from .providers import OllamaProvider, OpenAICompatibleProvider, ProviderRequestError
+from .routing import ModelRouter, ProviderNotFoundError, ProviderRegistry, RoutingBudget, RoutingExhaustedError
 
 __all__ = [
     "EvaluationInput", "EvaluationResult", "Evaluator", "EvidenceEvent",
-    "EvidenceSink", "MemoryKind", "MemoryQuery", "MemoryRecord", "MemoryStore",
-    "ModelMessage", "ModelProvider", "ModelRequest", "ModelResponse",
-    "ModelUsage", "OllamaProvider", "OpenAICompatibleProvider", "Plan",
-    "PlanRequest", "PlanStep", "Planner", "ProviderRequestError",
-    "SQLiteMemoryStore", "TokenBudget",
+    "EvidenceSink", "JsonFileMemoryStore", "MemoryKind", "MemoryQuery",
+    "MemoryRecord", "MemoryStore", "ModelMessage", "ModelProvider", "ModelRequest",
+    "ModelResponse", "ModelUsage", "ModelRouter", "OllamaProvider",
+    "OpenAICompatibleProvider", "Plan", "PlanRequest", "PlanStep", "Planner",
+    "ProviderNotFoundError", "ProviderRegistry", "ProviderRequestError",
+    "RoutingBudget", "RoutingExhaustedError", "SQLiteMemoryStore", "TokenBudget",
 ]
