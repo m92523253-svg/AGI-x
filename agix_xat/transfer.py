@@ -246,9 +246,25 @@ async def run_transfer_suite(
                         completed_at=datetime.now(timezone.utc).isoformat(),
                     ))
                 except Exception as exc:
+                    model_wrapper = getattr(adapter, "model", None)
+                    provider = (
+                        getattr(adapter, "provider", None)
+                        or getattr(model_wrapper, "provider", None)
+                    )
+                    model_name = (
+                        getattr(adapter, "model_name", None)
+                        or getattr(model_wrapper, "model", None)
+                    )
+                    model_digest = (
+                        getattr(model_wrapper, "model_digest", None)
+                        or getattr(adapter, "model_digest", None)
+                    )
                     attempts.append(TransferAttempt(
                         task_id=case.task_id, evaluator_id=case.evaluator_id,
                         seed=int(seed), repetition=repetition,
+                        model_provider=str(provider) if provider else None,
+                        model_id=str(model_name) if model_name else None,
+                        model_digest=str(model_digest) if model_digest else None,
                         prompt_sha256=prompt_hash, prompt=case.prompt, score=0.0, passed=False,
                         evaluator_evidence={"exception_type": type(exc).__name__},
                         error=type(exc).__name__, started_at=started,
