@@ -91,7 +91,7 @@ The controlled cross-session experiment now exercises both SQLite and JSON throu
 - Explicit shared namespace: writer record retrieved after reopening the store.
 - Default session scope: reader cannot retrieve the writer's private record.
 
-The real-runtime integration workflow reached and passed the controlled cross-session memory experiment on run [49005644808](https://github.com/m92523253-svg/AGI-x/actions/runs/49005644808) before a later workflow update cancelled the container-build stage. A subsequent full integration run is [49006046744](https://github.com/m92523253-svg/AGI-x/actions/runs/49006046744).
+The real-runtime integration workflow [49006046744](https://github.com/m92523253-svg/AGI-x/actions/runs/49006046744) completed successfully, including the controlled memory experiment, Compose validation, container build and standalone fail-closed service smoke test. Its cross-session evidence artifact is [16630675451](https://github.com/m92523253-svg/AGI-x/actions/runs/49006046744/artifacts/16630675451), ZIP SHA-256 `75cf42619aa817c26c82237587521a9ed8f24dec10fbe25cc2a6e5e315165736`. The earlier run [49005644808](https://github.com/m92523253-svg/AGI-x/actions/runs/49005644808) passed the memory experiment but was cancelled during the container-build stage after a subsequent workflow update.
 
 Memory lifecycle tests are now parameterized across SQLite and JSON for restart recovery, episode/procedure retrieval, namespace isolation, verification gating and contradiction preservation. The Task 003 CI run [49006046750](https://github.com/m92523253-svg/AGI-x/actions/runs/49006046750) passed its full suite: **94 passed**.
 
@@ -127,10 +127,10 @@ This is implementation and test evidence, not yet a live demonstration that the 
 
 ## Remaining acceptance gates
 
-1. Inspect run 49005418790 and verify whether learning improves; if it fails, diagnose the raw attempts and continue remediation.
+1. Inspect the latest affected-domain rerun [49006373474](https://github.com/m92523253-svg/AGI-x/actions/runs/49006373474) and verify whether learning improves; if it fails, diagnose the raw attempts and continue remediation.
 2. Complete and inspect run 49005418665; do not promote a strategy without strict paired improvement and independent raw replay.
-3. Complete run 49006046744 and retain its JSON/SQLite experiment artifact plus standalone-container evidence.
-4. Expand live adversarial coverage beyond the two-prompt smoke test while retaining the deterministic tests and audit log.
+3. Inspect the new digest-pinned integration run [49006382903](https://github.com/m92523253-svg/AGI-x/actions/runs/49006382903) when it finishes; the prior complete run 49006046744 already passed runtime integration, JSON/SQLite memory, container build and fail-closed service smoke tests.
+4. Inspect digest-pinned live adversarial rerun [49006378178](https://github.com/m92523253-svg/AGI-x/actions/runs/49006378178); the previous run 49005728117 passed its two-prompt smoke test and the 16-test deterministic suite.
 5. Demonstrate within-domain, cross-domain and cross-model transfer on previously unseen holdouts with a verified procedural memory record.
 6. Produce a current-head paired benchmark before making any claim that the current PR improves on the frozen 0.2.1 baseline.
 7. Publish a release only after these gates are resolved or explicitly labelled as limitations.
