@@ -111,7 +111,7 @@ class SQLiteMemoryStore:
         await self._ensure_ready()
 
         def write() -> None:
-            with self._connect() as db:
+            with self._connection() as db:
                 db.execute(
                     """
                     INSERT INTO xat_memory (
@@ -142,7 +142,7 @@ class SQLiteMemoryStore:
         await self._ensure_ready()
 
         def read():
-            with self._connect() as db:
+            with self._connection() as db:
                 return db.execute(
                     "SELECT * FROM xat_memory WHERE namespace=? AND record_id=?",
                     (namespace, record_id),
