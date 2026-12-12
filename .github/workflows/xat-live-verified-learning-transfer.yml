@@ -8,6 +8,8 @@ on:
       - "scripts/run_live_procedural_promotion.py"
       - "scripts/run_xat_transfer_holdouts.py"
       - "agix_xat/strategy_verification.py"
+      - "agix_xat/runtime_adapter.py"
+      - "tests/test_xat_planner_evidence_regressions.py"
       - "agix_xat/transfer.py"
       - ".github/workflows/xat-live-verified-learning-transfer.yml"
   workflow_dispatch:
