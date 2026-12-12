@@ -14,7 +14,7 @@ class TournamentAdapter:
 
     async def execute(self, request, context: ExecutionContext):
         is_good = "strategy-good" in request.prompt
-        match = re.search(r"(\\d+) \\+ (\\d+) \\* (\\d+)", request.prompt)
+        match = re.search(r"(\d+) \+ (\d+) \* (\d+)", request.prompt)
         a, b, c = map(int, match.groups()) if match else (0, 0, 0)
         output = str(a + b * c) if is_good else "0"
         return AgentResponse(
