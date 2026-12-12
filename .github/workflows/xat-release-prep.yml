@@ -97,6 +97,8 @@ jobs:
                   "corrected_validator_run": 49014598059,
                   "corrected_validator_outcome": "BOUNDED_REPAIR_EXHAUSTED_DUE_TO_HYPOTHESIS_WORDING_PARSER",
                   "corrected_validator_artifact": 16633414722,
+                  "latest_design_validated_run": 49015131137,
+                  "latest_design_validated_status": "proposal validated; paired execution in progress",
                   "latest_repair_run": 49015700993
               },
               "baseline_comparison": {
@@ -118,16 +120,16 @@ jobs:
               "pending_acceptance": {
                   "autonomous_paired_research_repair_loop": "latest branch run pending",
                   "strategy_and_cross_model_transfer": 49013414543,
-                  "affected_domain_digest_pinned_rerun": 49013414505,
                   "current_head_frozen_baseline_comparison_with_attempt_digests": 49014886648,
                   "affected_domain_with_runtime_context": 49014886546,
                   "strategy_and_transfer_with_runtime_context": 49014886503,
                   "paired_experience_with_revised_lesson": 49015688383
               },
               "validation": {
-                  "task_003_ci_run": 49015700989,
+                  "task_003_ci_run": 49016013755,
                   "tests_passed": 120,
-                  "runtime_integration_run": 49015538186
+                  "runtime_integration_run": 49015538186,
+                  "latest_runtime_integration_run": 49016013743
               },
               "limitations": [
                   "Evidence is task-specific and does not establish AGI.",
@@ -135,7 +137,7 @@ jobs:
                   "Second paired treatment arm was not repeat-stable.",
                   "No verified strategy promotion.",
                   "No cross-model transfer demonstrated.",
-                  "Autonomous research design validator rejected a proposal before execution; bounded repair loop is under test.",
+                  "Earlier autonomous proposals were rejected by the design validator; the latest run passed design validation and paired execution is still in progress.",
                   "Completed 0.2.1 paired comparison is descriptive; a rerun with per-attempt digest propagation is pending.",
                   "Adversarial live validation is limited and not comprehensive red teaming.",
                   "No multi-host replication or distributed recovery claim.",
