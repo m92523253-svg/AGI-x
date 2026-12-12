@@ -128,13 +128,14 @@ async def independently_verify_and_promote(
         len(scores) == 1 for scores in repeat_candidate.values()
     ) and all(len(scores) == 1 for scores in repeat_baseline.values())
     candidate_full_success = bool(candidate_scores) and all(score == 1.0 for score in candidate_scores)
+    strict_improvement = bool(baseline_scores) and mean(candidate_scores) > mean(baseline_scores)
     same_model = (
         len(result.baseline_model_identities) == 1
         and result.baseline_model_identities == result.candidate_model_identities
     )
     passed = (
         all_replayed and no_regression and repeat_stable
-        and candidate_full_success and same_model
+        and candidate_full_success and strict_improvement and same_model
         and len(checks) == len(result.paired_attempts)
     )
     verification = {
@@ -147,6 +148,7 @@ async def independently_verify_and_promote(
         "no_paired_regressions": no_regression,
         "repeat_stable": repeat_stable,
         "candidate_all_successful": candidate_full_success,
+        "strict_improvement": strict_improvement,
         "same_model_identity": same_model,
         "checks": checks,
     }
