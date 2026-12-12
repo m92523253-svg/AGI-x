@@ -53,7 +53,7 @@ def validate_research_proposal(proposal) -> None:
     if not all(token in rule for token in ("treatment", "control", "mean")) or "strict" not in rule:
         raise ValueError("Research decision rule does not define strict treatment/control mean comparison.")
     evidence = " ".join(proposal.evidence_requirements).casefold()
-    if re.search(r"\b(no|not|unnecessary|unneeded)\b.{0,40}\\bpaired\\b.{0,30}\\bregression\\b|\\bpaired\\b.{0,40}\\bregression\\b.{0,30}\\b(not required|not necessary|unnecessary)\\b", evidence):
+    if re.search(r"\b(no|not|unnecessary|unneeded)\b.{0,40}\bpaired\b.{0,30}\bregression\b|\bpaired\b.{0,40}\bregression\b.{0,30}\b(not required|not necessary|unnecessary)\b", evidence):
         raise ValueError("Research proposal incorrectly waives the preregistered paired non-regression check.")
     has_pair_check = any(
         "pair" in item.casefold() and (
