@@ -90,6 +90,15 @@ class MetacognitiveMonitor:
 
         mean_confidence = mean(confidences) if confidences else None
         calibration_gap = mean(gaps) if gaps else None
+        identities = set(run.config.get("model_identities", []))
+        if not identities:
+            for item in attempts:
+                metadata = item.evidence.get("agent_metadata", {})
+                provider = metadata.get("model_provider")
+                model = metadata.get("model")
+                if provider or model:
+                    identities.add(f"{provider or 'unknown'}/{model or 'unknown'}")
+
         domain_scores = {
             key: round(mean(values), 6)
             for key, values in sorted(domain_values.items())
@@ -129,15 +138,6 @@ class MetacognitiveMonitor:
             uncertainty = "medium"
         else:
             uncertainty = "low"
-
-        identities = set(run.config.get("model_identities", []))
-        if not identities:
-            for item in attempts:
-                metadata = item.evidence.get("agent_metadata", {})
-                provider = metadata.get("model_provider")
-                model = metadata.get("model")
-                if provider or model:
-                    identities.add(f"{provider or 'unknown'}/{model or 'unknown'}")
 
         return MetacognitiveReport(
             run_id=run.run_id,
