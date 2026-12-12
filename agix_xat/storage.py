@@ -677,14 +677,17 @@ class XATStore:
             if int(row["revision"]) != expected_revision:
                 db.execute("ROLLBACK")
                 raise ValueError("stale campaign revision")
+            active_lease = db.execute(
+                "SELECT lease_token FROM xat_campaign_leases WHERE campaign_id=? AND expires_at>?",
+                (campaign.campaign_id, _now()),
+            ).fetchone()
             if lease_token is not None:
-                lease = db.execute(
-                    "SELECT 1 FROM xat_campaign_leases WHERE campaign_id=? AND lease_token=? AND expires_at>?",
-                    (campaign.campaign_id, lease_token, _now()),
-                ).fetchone()
-                if lease is None:
+                if active_lease is None or active_lease["lease_token"] != lease_token:
                     db.execute("ROLLBACK")
                     raise ValueError("campaign lease expired or was fenced by a newer worker")
+            elif active_lease is not None:
+                db.execute("ROLLBACK")
+                raise ValueError("campaign has an active worker lease; operator must revoke it before writing")
             db.execute(
                 """
                 UPDATE xat_research_campaigns
@@ -790,6 +793,15 @@ class XATStore:
             cursor = db.execute(
                 "DELETE FROM xat_campaign_leases WHERE campaign_id=? AND lease_token=?",
                 (campaign_id, lease_token),
+            )
+            return cursor.rowcount == 1
+
+    def revoke_campaign_lease(self, campaign_id: str) -> bool:
+        """Operator-only revocation; the next worker claim receives a higher fence."""
+        with self._connect() as db:
+            cursor = db.execute(
+                "DELETE FROM xat_campaign_leases WHERE campaign_id=?",
+                (campaign_id,),
             )
             return cursor.rowcount == 1
 
