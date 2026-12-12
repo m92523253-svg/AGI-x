@@ -210,6 +210,10 @@ class ResearchCoordinator:
 
     def pause(self, campaign_id: str, *, workspace: str, actor: str = "user") -> ResearchCampaign:
         campaign = self._require(campaign_id, workspace)
+        if self.lease_token is None:
+            # An operator pause revokes the current worker lease. Its fencing token
+            # can no longer commit after this point.
+            self.store.revoke_campaign_lease(campaign_id)
         if campaign.status in {CampaignStatus.COMPLETED, CampaignStatus.BLOCKED}:
             raise ValueError(f"campaign cannot be paused from status {campaign.status}")
         updated = campaign.model_copy(update={
