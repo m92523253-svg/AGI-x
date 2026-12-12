@@ -245,6 +245,8 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("2. Provide shade.", response.output)
         self.assertIn("3. Add evaporative cooling.", response.output)
         self.assertEqual(response.metadata["output_aggregation"], "ordered_plan_node_outputs")
+        self.assertEqual(len(response.output.splitlines()), 3)
+        self.assertEqual(response.metadata["plan_node_count"], 3)
         self.assertEqual(len(response.metadata["output_node_ids"]), 3)
 
     async def test_scientific_research_returns_one_complete_json_output(self):
