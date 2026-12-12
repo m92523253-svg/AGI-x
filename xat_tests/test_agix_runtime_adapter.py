@@ -155,7 +155,6 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
                             "arguments": {"value": "4.25 + 2.50 + 1.25", "risk": "LOW"},
                             "depends_on": [],
                             "risk": "LOW",
-                            "expected_value": 8.0,
                         },
                         {
                             "id": "total",
@@ -164,7 +163,6 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
                             "arguments": {"value": "8.0 + 8.0 * 0.08", "risk": "LOW"},
                             "depends_on": ["subtotal"],
                             "risk": "LOW",
-                            "expected_value": 8.64,
                         },
                     ],
                     "assumptions": [],
