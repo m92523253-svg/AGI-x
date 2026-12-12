@@ -1,0 +1,296 @@
+"""Lifecycle and integrity layer for provider-independent persistent memory.
+
+The underlying MemoryStore owns durability. This layer owns typed memory
+semantics, provenance, verification state, explicit relationships and safe
+contradiction handling. It never asks an LLM to silently choose which fact wins.
+"""
+from __future__ import annotations
+
+import asyncio
+from dataclasses import replace
+from datetime import datetime, timezone
+from enum import Enum
+from typing import Any, Mapping, Sequence
+
+from .contracts import MemoryKind, MemoryQuery, MemoryRecord, MemoryStore
+
+
+class VerificationStatus(str, Enum):
+    UNVERIFIED = "unverified"
+    VERIFIED = "verified"
+    DISPUTED = "disputed"
+    REJECTED = "rejected"
+
+
+class RelationType(str, Enum):
+    SUPPORTS = "supports"
+    CONTRADICTS = "contradicts"
+    SUPERSEDES = "supersedes"
+    DERIVED_FROM = "derived_from"
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _relations(record: MemoryRecord) -> list[dict[str, str]]:
+    raw = record.metadata.get("relations", [])
+    if not isinstance(raw, list):
+        return []
+    return [dict(x) for x in raw if isinstance(x, Mapping)]
+
+
+def _with_relation(record: MemoryRecord, relation: RelationType, target_id: str) -> MemoryRecord:
+    metadata = dict(record.metadata)
+    items = _relations(record)
+    edge = {"type": relation.value, "target_record_id": target_id}
+    if edge not in items:
+        items.append(edge)
+    metadata["relations"] = items
+    return replace(record, metadata=metadata)
+
+
+class MemoryManager:
+    """Typed memory lifecycle over any durable AGI-XAT MemoryStore.
+
+    Namespaces are explicit and independent of model/provider identity. SQLite
+    is recommended for single-host concurrent access; the manager serializes
+    contradiction updates within this process. Multi-host conflict resolution
+    requires a transactional shared store and is intentionally not implied.
+    """
+
+    def __init__(self, store: MemoryStore, *, namespace: str, scan_limit: int = 2000):
+        if not namespace or not namespace.strip():
+            raise ValueError("memory namespace must be non-empty")
+        if scan_limit < 1:
+            raise ValueError("scan_limit must be positive")
+        self.store = store
+        self.namespace = namespace.strip()
+        self.scan_limit = min(int(scan_limit), 10000)
+        self._write_lock = asyncio.Lock()
+
+    async def remember(self, record: MemoryRecord) -> str:
+        if record.namespace != self.namespace:
+            raise ValueError("record namespace does not match this MemoryManager")
+        if record.kind == MemoryKind.SEMANTIC:
+            claim_key = record.metadata.get("claim_key")
+            claim_value = record.metadata.get("claim_value")
+            if bool(claim_key) != bool(claim_value):
+                raise ValueError("semantic claim_key and claim_value must be supplied together")
+        async with self._write_lock:
+            if record.kind != MemoryKind.SEMANTIC or not record.metadata.get("claim_key"):
+                return await self.store.put(record)
+            claim_key = str(record.metadata["claim_key"])
+            claim_value = str(record.metadata["claim_value"])
+            existing = await self.store.search(
+                MemoryQuery(self.namespace, "", kinds=[MemoryKind.SEMANTIC], limit=self.scan_limit)
+            )
+            conflicts = [
+                item for item in existing
+                if item.record_id != record.record_id
+                and item.metadata.get("claim_key") == claim_key
+                and str(item.metadata.get("claim_value")) != claim_value
+                and item.metadata.get("verification_status", VerificationStatus.UNVERIFIED.value)
+                    not in (VerificationStatus.REJECTED.value,)
+            ]
+            if conflicts:
+                now = _utc_now().isoformat()
+                new_metadata = dict(record.metadata)
+                new_metadata["verification_status"] = VerificationStatus.DISPUTED.value
+                new_metadata["disputed_at"] = now
+                new_record = replace(record, metadata=new_metadata)
+                for old in conflicts:
+                    old_metadata = dict(old.metadata)
+                    old_metadata["verification_status"] = VerificationStatus.DISPUTED.value
+                    old_metadata["disputed_at"] = now
+                    old_record = replace(old, metadata=old_metadata)
+                    old_record = _with_relation(old_record, RelationType.CONTRADICTS, record.record_id)
+                    await self.store.put(old_record)
+                    new_record = _with_relation(new_record, RelationType.CONTRADICTS, old.record_id)
+                return await self.store.put(new_record)
+            return await self.store.put(record)
+
+    async def record_episode(
+        self, *, record_id: str, task_id: str, objective: str, outcome: str,
+        actions: Sequence[str] = (), source: str = "AGI-XAT runtime",
+        model_id: str | None = None, evidence_refs: Sequence[str] = (),
+        confidence: float | None = None, metadata: Mapping[str, Any] | None = None,
+    ) -> str:
+        if not task_id.strip() or not objective.strip() or not outcome.strip():
+            raise ValueError("episode task_id, objective and outcome must be non-empty")
+        extra = dict(metadata or {})
+        extra.update({
+            "event_type": "task_episode",
+            "task_id": task_id,
+            "objective": objective,
+            "outcome": outcome,
+            "actions": list(actions),
+            "evidence_refs": list(evidence_refs),
+            "model_id": model_id,
+            "verification_status": VerificationStatus.UNVERIFIED.value,
+        })
+        return await self.remember(MemoryRecord(
+            record_id=record_id, namespace=self.namespace, kind=MemoryKind.EPISODIC,
+            content=f"Task {task_id}: {objective}\nOutcome: {outcome}",
+            provenance={"source": source, "task_id": task_id, "model_id": model_id},
+            created_at=_utc_now(), confidence=confidence, metadata=extra,
+        ))
+
+    async def record_fact(
+        self, *, record_id: str, claim_key: str, claim_value: str, content: str,
+        source: str, source_ref: str | None = None, confidence: float = 0.5,
+        evidence_refs: Sequence[str] = (), metadata: Mapping[str, Any] | None = None,
+    ) -> str:
+        if not claim_key.strip() or not claim_value.strip() or not content.strip() or not source.strip():
+            raise ValueError("semantic fact claim, content and source must be non-empty")
+        extra = dict(metadata or {})
+        extra.update({
+            "claim_key": claim_key.strip(),
+            "claim_value": claim_value.strip(),
+            "evidence_refs": list(evidence_refs),
+            "verification_status": VerificationStatus.UNVERIFIED.value,
+            "relations": list(extra.get("relations", [])),
+        })
+        provenance = {"source": source}
+        if source_ref:
+            provenance["source_ref"] = source_ref
+        return await self.remember(MemoryRecord(
+            record_id=record_id, namespace=self.namespace, kind=MemoryKind.SEMANTIC,
+            content=content, provenance=provenance, created_at=_utc_now(),
+            confidence=confidence, metadata=extra,
+        ))
+
+    async def record_procedure(
+        self, *, record_id: str, name: str, strategy: str,
+        preconditions: Sequence[str] = (), expected_outcome: str = "",
+        successful: bool = False, evidence_refs: Sequence[str] = (),
+        verifier_id: str | None = None, verification_method: str | None = None,
+        confidence: float = 0.5, source: str = "AGI-XAT experiment",
+    ) -> str:
+        if not name.strip() or not strategy.strip():
+            raise ValueError("procedure name and strategy must be non-empty")
+        status = VerificationStatus.UNVERIFIED
+        verified_at = None
+        verification = None
+        if successful and evidence_refs and verifier_id and verification_method:
+            status = VerificationStatus.VERIFIED
+            verified_at = _utc_now().isoformat()
+            verification = {
+                "verifier_id": verifier_id,
+                "method": verification_method,
+                "verified_at": verified_at,
+                "evidence_refs": list(evidence_refs),
+            }
+        metadata = {
+            "procedure_name": name,
+            "strategy": strategy,
+            "preconditions": list(preconditions),
+            "expected_outcome": expected_outcome,
+            "successful": bool(successful),
+            "evidence_refs": list(evidence_refs),
+            "verification_status": status.value,
+            "verification": verification,
+        }
+        return await self.remember(MemoryRecord(
+            record_id=record_id, namespace=self.namespace, kind=MemoryKind.PROCEDURAL,
+            content=f"{name}\n{strategy}", provenance={"source": source},
+            created_at=_utc_now(), confidence=confidence, metadata=metadata,
+        ))
+
+    async def verify(
+        self, record_id: str, *, verifier_id: str, method: str,
+        evidence_refs: Sequence[str], confidence: float | None = None,
+    ) -> MemoryRecord:
+        if not verifier_id.strip() or not method.strip() or not evidence_refs:
+            raise ValueError("verification requires verifier_id, method and evidence_refs")
+        record = await self.store.get(self.namespace, record_id)
+        if record is None:
+            raise KeyError(record_id)
+        if record.metadata.get("verification_status") == VerificationStatus.DISPUTED.value:
+            raise ValueError("disputed memory must be resolved explicitly before verification")
+        metadata = dict(record.metadata)
+        metadata["verification_status"] = VerificationStatus.VERIFIED.value
+        metadata["verification"] = {
+            "verifier_id": verifier_id,
+            "method": method,
+            "verified_at": _utc_now().isoformat(),
+            "evidence_refs": list(evidence_refs),
+        }
+        metadata["evidence_refs"] = list(dict.fromkeys(
+            list(metadata.get("evidence_refs", [])) + list(evidence_refs)
+        ))
+        updated = replace(
+            record, metadata=metadata,
+            confidence=record.confidence if confidence is None else confidence,
+        )
+        await self.store.put(updated)
+        return updated
+
+    async def resolve_conflict(
+        self, *, winning_record_id: str, verifier_id: str, method: str,
+        evidence_refs: Sequence[str],
+    ) -> list[MemoryRecord]:
+        if not verifier_id.strip() or not method.strip() or not evidence_refs:
+            raise ValueError("conflict resolution requires verifier_id, method and evidence_refs")
+        async with self._write_lock:
+            winner = await self.store.get(self.namespace, winning_record_id)
+            if winner is None or winner.kind != MemoryKind.SEMANTIC:
+                raise KeyError(winning_record_id)
+            claim_key = winner.metadata.get("claim_key")
+            if not claim_key:
+                raise ValueError("winning record has no claim_key")
+            candidates = await self.store.search(
+                MemoryQuery(self.namespace, "", kinds=[MemoryKind.SEMANTIC], limit=self.scan_limit)
+            )
+            related = [x for x in candidates if x.metadata.get("claim_key") == claim_key]
+            now = _utc_now().isoformat()
+            changed = []
+            for item in related:
+                metadata = dict(item.metadata)
+                is_winner = item.record_id == winning_record_id
+                metadata["verification_status"] = (
+                    VerificationStatus.VERIFIED.value if is_winner
+                    else VerificationStatus.REJECTED.value
+                )
+                metadata["verification"] = {
+                    "verifier_id": verifier_id,
+                    "method": method,
+                    "verified_at": now,
+                    "evidence_refs": list(evidence_refs),
+                    "resolution": "selected" if is_winner else "rejected_conflicting_claim",
+                    "winning_record_id": winning_record_id,
+                }
+                metadata["evidence_refs"] = list(dict.fromkeys(
+                    list(metadata.get("evidence_refs", [])) + list(evidence_refs)
+                ))
+                updated = replace(item, metadata=metadata)
+                if not is_winner:
+                    updated = _with_relation(updated, RelationType.SUPERSEDES, winning_record_id)
+                await self.store.put(updated)
+                changed.append(updated)
+            return changed
+
+    async def retrieve(
+        self, text: str = "", *, kinds: Sequence[MemoryKind] = (),
+        limit: int = 10, min_confidence: float | None = None,
+        verification: VerificationStatus | None = None,
+    ) -> list[MemoryRecord]:
+        records = await self.store.search(MemoryQuery(
+            self.namespace, text, kinds=kinds, limit=limit,
+            min_confidence=min_confidence,
+        ))
+        if verification is not None:
+            records = [
+                item for item in records
+                if item.metadata.get("verification_status", VerificationStatus.UNVERIFIED.value)
+                    == verification.value
+            ]
+        return list(records)
+
+    async def retrieve_verified_facts(
+        self, text: str = "", *, limit: int = 10, min_confidence: float = 0.0,
+    ) -> list[MemoryRecord]:
+        return await self.retrieve(
+            text, kinds=[MemoryKind.SEMANTIC], limit=limit,
+            min_confidence=min_confidence, verification=VerificationStatus.VERIFIED,
+        )
