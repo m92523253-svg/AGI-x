@@ -147,10 +147,10 @@ async def main():
             "experiment_executed": False,
             "acceptance": {"research_cycle_completed": False, "hypothesis_supported": False},
         }
-        payload = json.dumps(rejected, indent=2, sort_keys=True) + "\\n"
+        payload = json.dumps(rejected, indent=2, sort_keys=True) + "\n"
         out.write_text(payload, encoding="utf-8")
         sha = hashlib.sha256(out.read_bytes()).hexdigest()
-        Path(str(out) + ".sha256").write_text(sha + "  " + out.name + "\\n")
+        Path(str(out) + ".sha256").write_text(sha + "  " + out.name + "\n")
         print(json.dumps({"artifact": str(out), "sha256": sha, "design_rejected": True, "error": str(exc)}, indent=2))
         return 2
     paired_path = out.with_name("autonomous-paired-experiment.json")
