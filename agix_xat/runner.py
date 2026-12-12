@@ -330,7 +330,7 @@ class XATRunner:
                             "learning_strategy": (
                                 (await HeuristicStrategyProposer().propose(diagnosis)).instruction
                                 if diagnosis.category != "no_observed_failure"
-                                else "The prior attempt passed the unchanged evaluator; preserve its verified task-solving approach without copying its answer."
+                                else "The prior attempt passed the unchanged evaluator; treat its approach as a candidate lesson, not a verified procedure, and do not copy its answer."
                             ),
                             "transfer_scope": (
                                 "cross_domain_candidate"
