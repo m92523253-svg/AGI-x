@@ -25,7 +25,7 @@ A paired within-domain experiment on frozen task `XAT-02-FEEDBACK-001` compared 
 
 All six pairs passed task-hash, evaluator, model-identity and digest checks. All treatment attempts retrieved the intended memory record. Neither arm regressed between its two repetitions.
 
-An independent second paired run also showed a higher treatment mean (5/6 versus 0/6; 0.833 versus 0.000), but treatment repeat stability failed on one seed. The result is limited to one task, one model and one experimental setup. It does not establish general learning, cross-domain transfer, cross-model memory transfer or AGI.
+A second paired run showed a higher treatment mean (5/6 versus 0/6; 0.833 versus 0.000), but treatment repeat stability failed. A third run scored 1/6 in the treatment arm (mean 0.167 versus control 0.000) and also failed repeat stability. Only the first of the three paired runs passed the full strict gate. Overall, the positive direction is promising but not robustly replicated. The result is limited to one task, one model and one experimental setup. It does not establish general learning, cross-domain transfer, cross-model memory transfer or AGI.
 
 ## What is implemented
 
@@ -42,8 +42,8 @@ An independent second paired run also showed a higher treatment mean (5/6 versus
 ## Known limitations
 
 - Latest cross-model holdout scored 0/18 for each tested model; pairing and independent replay passed, but transfer was not demonstrated.
-- Strategy promotion has not demonstrated a strict verified improvement: baseline and candidate both scored 1.000 and no procedure was promoted.
-- Earlier autonomous research runs did not correctly isolate control and treatment arms; a corrected paired workflow is under evaluation.
+- Strategy promotion has not demonstrated a strict verified improvement: baseline and candidate both scored 1.000 and no procedure was promoted. A newer strategy/transfer rerun is still pending.
+- Earlier autonomous research runs did not correctly isolate control and treatment arms. The corrected run's model-generated no-improvement hypothesis was incorrectly labelled supported despite a positive treatment result, and its evidence requirements waived paired regression checks. A stricter validator and hypothesis-outcome classifier are being tested in a new run.
 - A fresh current-head comparison against the unchanged AGI-XAT 0.2.1 baseline is still running.
 - Latest affected-domain regression (24 attempts): learning 4/6, mean 0.667, not repeat-stable; creativity 3/6, mean 0.852, not repeat-stable; scientific research and autonomy 6/6 each, both repeat-stable. Task/evaluator integrity and model name/digest consistency passed.
 - Tests do not prove multi-host replication, broad adversarial robustness or general intelligence.
