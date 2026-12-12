@@ -65,6 +65,80 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(context.tool_calls_used, 1)
         self.assertEqual(model.calls, 1)
 
+    async def test_planner_argument_metadata_is_removed_before_tool_validation(self):
+        class DirtyArgsModel(ScriptedFoundationModel):
+            async def generate(self, prompt, **kwargs):
+                response = await super().generate(prompt, **kwargs)
+                plan = json.loads(response.text)
+                plan["nodes"][0]["arguments"].update({
+                    "depends_on": [], "risk": "LOW", "expected_value": 1.0,
+                    "timeout_seconds": 10, "retries": 0,
+                    "idempotency_key": None, "success_condition": "done",
+                })
+                response.text = json.dumps(plan)
+                return response
+
+        adapter = AGIXRuntimeAdapter(DirtyArgsModel(value="42"))
+        request = AgentRequest(
+            task_id="XAT-SANITIZE-001", task_version="1.0.0",
+            domain=Domain.REASONING, prompt="Return the answer 42.",
+            seed=18, mode="baseline",
+        )
+        response = await adapter.execute(request, ExecutionContext(Budget()))
+        self.assertEqual(response.output, "42")
+        sanitation = response.metadata["planner_argument_sanitization"]
+        self.assertEqual(sanitation["sanitized_nodes"], 1)
+        self.assertIn("depends_on", sanitation["dropped_argument_keys"])
+
+    async def test_learning_feedback_turn_forces_arithmetic_and_returns_applied_rule(self):
+        class LearningModel:
+            provider = "test"
+            model = "scripted-learning-model"
+
+            async def generate(self, prompt, **kwargs):
+                plan = {
+                    "objective": "apply corrected rule",
+                    "nodes": [{
+                        "id": "answer",
+                        "description": "Calculate the corrected rule",
+                        "tool": "echo",
+                        "arguments": {
+                            "value": "4 * 5 + 2",
+                            "depends_on": [],
+                            "risk": "LOW",
+                            "expected_value": 1,
+                        },
+                        "depends_on": [],
+                        "risk": "LOW",
+                        "expected_value": 1,
+                        "timeout_seconds": 10,
+                        "retries": 0,
+                    }],
+                    "assumptions": [],
+                    "success_criteria": ["correct integer"],
+                    "confidence": 0.9,
+                }
+                return SimpleNamespace(
+                    text=json.dumps(plan),
+                    usage={"input": 10, "output": 20},
+                    provider=self.provider,
+                    model=self.model,
+                )
+
+        adapter = AGIXRuntimeAdapter(LearningModel())
+        request = AgentRequest(
+            task_id="XAT-LEARNING-INTEGRATION-001", task_version="1.0.0",
+            domain=Domain.LEARNING,
+            prompt="Feedback: the correct rule is multiply by 4 then add 2. Apply it to input 5.",
+            seed=19, mode="baseline", turn_index=1,
+        )
+        response = await adapter.execute(request, ExecutionContext(Budget()))
+        self.assertEqual(response.output, "22")
+        self.assertEqual(
+            response.metadata["planner_argument_sanitization"]["required_tool"],
+            "arithmetic",
+        )
+
     async def test_tool_budget_is_enforced_by_native_runtime_ledger(self):
         adapter = AGIXRuntimeAdapter(ScriptedFoundationModel(value="42"))
         request = AgentRequest(
