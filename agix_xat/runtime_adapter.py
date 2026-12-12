@@ -512,5 +512,9 @@ class AGIXRuntimeAdapter:
 
 
     async def end_session(self, session_id: str) -> None:
-        """Discard isolated session memory after the benchmark attempt."""
+        """Discard only in-process fallback memory for this benchmark session.
+
+        Records written through an injected durable MemoryStore intentionally
+        survive cleanup; benchmark namespaces keep attempts isolated.
+        """
         self._session_memories.pop(session_id, None)
