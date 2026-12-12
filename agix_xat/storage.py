@@ -8,7 +8,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .models import AttemptResult, RunRecord, XATRunRequest
+from .models import (
+    AttemptResult, HypothesisStatus, ResearchHypothesis, RunRecord, XATRunRequest, utc_now,
+)
 
 
 def _now() -> str:
@@ -77,6 +79,39 @@ class XATStore:
             db.execute("""
                 CREATE INDEX IF NOT EXISTS idx_xat_checkpoints_run
                 ON xat_attempt_checkpoints(run_id, updated_at)
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS xat_research_hypotheses (
+                    hypothesis_id TEXT PRIMARY KEY,
+                    workspace TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    revision INTEGER NOT NULL,
+                    record_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_xat_hypotheses_workspace
+                ON xat_research_hypotheses(workspace, status, updated_at DESC)
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS xat_hypothesis_events (
+                    event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    hypothesis_id TEXT NOT NULL,
+                    workspace TEXT NOT NULL,
+                    revision INTEGER NOT NULL,
+                    from_status TEXT,
+                    to_status TEXT NOT NULL,
+                    actor TEXT NOT NULL,
+                    note TEXT NOT NULL,
+                    evidence_refs_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_xat_hypothesis_events
+                ON xat_hypothesis_events(workspace, hypothesis_id, event_id)
             """)
 
     def save(self, record: RunRecord) -> None:
@@ -172,6 +207,192 @@ class XATStore:
                 (run_id,),
             ).fetchall()
         return [dict(row) for row in rows]
+
+    def create_hypothesis(
+        self, hypothesis: ResearchHypothesis, *, actor: str = "system",
+        note: str = "hypothesis_created",
+    ) -> ResearchHypothesis:
+        self.initialize()
+        if not actor.strip():
+            raise ValueError("hypothesis event actor must be non-empty")
+        payload = hypothesis.model_dump_json()
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            existing = db.execute(
+                "SELECT 1 FROM xat_research_hypotheses WHERE hypothesis_id=?",
+                (hypothesis.hypothesis_id,),
+            ).fetchone()
+            if existing is not None:
+                db.execute("ROLLBACK")
+                raise ValueError(f"hypothesis already exists: {hypothesis.hypothesis_id}")
+            db.execute(
+                """
+                INSERT INTO xat_research_hypotheses (
+                    hypothesis_id, workspace, status, revision,
+                    record_json, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    hypothesis.hypothesis_id, hypothesis.workspace,
+                    hypothesis.status.value, hypothesis.revision, payload,
+                    hypothesis.created_at.isoformat(), hypothesis.updated_at.isoformat(),
+                ),
+            )
+            db.execute(
+                """
+                INSERT INTO xat_hypothesis_events (
+                    hypothesis_id, workspace, revision, from_status, to_status,
+                    actor, note, evidence_refs_json, created_at
+                ) VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?)
+                """,
+                (
+                    hypothesis.hypothesis_id, hypothesis.workspace, hypothesis.revision,
+                    hypothesis.status.value, actor, note, json.dumps(hypothesis.evidence_refs),
+                    _now(),
+                ),
+            )
+            db.execute("COMMIT")
+        return hypothesis
+
+    def get_hypothesis(
+        self, hypothesis_id: str, *, workspace: str | None = None,
+    ) -> ResearchHypothesis | None:
+        self.initialize()
+        query = "SELECT record_json FROM xat_research_hypotheses WHERE hypothesis_id=?"
+        params: tuple[Any, ...] = (hypothesis_id,)
+        if workspace is not None:
+            query += " AND workspace=?"
+            params += (workspace,)
+        with self._connect() as db:
+            row = db.execute(query, params).fetchone()
+        return ResearchHypothesis.model_validate_json(row["record_json"]) if row else None
+
+    def list_hypotheses(
+        self, workspace: str, *,
+        statuses: list[HypothesisStatus] | None = None, limit: int = 100,
+    ) -> list[ResearchHypothesis]:
+        self.initialize()
+        query = "SELECT record_json FROM xat_research_hypotheses WHERE workspace=?"
+        params: list[Any] = [workspace]
+        if statuses:
+            values = [item.value if isinstance(item, HypothesisStatus) else str(item) for item in statuses]
+            query += " AND status IN (" + ",".join("?" for _ in values) + ")"
+            params.extend(values)
+        query += " ORDER BY updated_at DESC LIMIT ?"
+        params.append(max(1, min(int(limit), 500)))
+        with self._connect() as db:
+            rows = db.execute(query, tuple(params)).fetchall()
+        return [ResearchHypothesis.model_validate_json(row["record_json"]) for row in rows]
+
+    def update_hypothesis(
+        self, hypothesis_id: str, workspace: str, *, expected_revision: int,
+        status: HypothesisStatus | str | None = None,
+        confidence: float | None = None, next_action: str | None = None,
+        evidence_refs: list[str] | None = None,
+        related_run_ids: list[str] | None = None,
+        related_task_ids: list[str] | None = None,
+        actor: str = "system", note: str = "",
+    ) -> ResearchHypothesis:
+        self.initialize()
+        if not actor.strip():
+            raise ValueError("hypothesis event actor must be non-empty")
+        if confidence is not None and not 0.0 <= confidence <= 1.0:
+            raise ValueError("hypothesis confidence must be between 0 and 1")
+        new_status = (
+            status if isinstance(status, HypothesisStatus)
+            else HypothesisStatus(status) if status is not None else None
+        )
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                """
+                SELECT record_json FROM xat_research_hypotheses
+                WHERE hypothesis_id=? AND workspace=?
+                """,
+                (hypothesis_id, workspace),
+            ).fetchone()
+            if row is None:
+                db.execute("ROLLBACK")
+                raise KeyError(hypothesis_id)
+            current = ResearchHypothesis.model_validate_json(row["record_json"])
+            if current.revision != expected_revision:
+                db.execute("ROLLBACK")
+                raise ValueError(
+                    f"stale hypothesis revision: expected {expected_revision}, current {current.revision}"
+                )
+            next_status = new_status or current.status
+            merged_evidence = list(dict.fromkeys(
+                current.evidence_refs + list(evidence_refs or [])
+            ))
+            if next_status in {
+                HypothesisStatus.SUPPORTED, HypothesisStatus.REFUTED,
+                HypothesisStatus.INCONCLUSIVE,
+            } and not merged_evidence:
+                db.execute("ROLLBACK")
+                raise ValueError("terminal hypothesis status requires evidence_refs")
+            merged_runs = list(dict.fromkeys(
+                current.related_run_ids + list(related_run_ids or [])
+            ))
+            merged_tasks = list(dict.fromkeys(
+                current.related_task_ids + list(related_task_ids or [])
+            ))
+            updated = current.model_copy(update={
+                "status": next_status,
+                "confidence": current.confidence if confidence is None else confidence,
+                "next_action": current.next_action if next_action is None else next_action,
+                "evidence_refs": merged_evidence,
+                "related_run_ids": merged_runs,
+                "related_task_ids": merged_tasks,
+                "updated_at": utc_now(),
+                "revision": current.revision + 1,
+            })
+            db.execute(
+                """
+                UPDATE xat_research_hypotheses
+                SET status=?, revision=?, record_json=?, updated_at=?
+                WHERE hypothesis_id=? AND workspace=? AND revision=?
+                """,
+                (
+                    updated.status.value, updated.revision, updated.model_dump_json(),
+                    updated.updated_at.isoformat(), hypothesis_id, workspace, expected_revision,
+                ),
+            )
+            db.execute(
+                """
+                INSERT INTO xat_hypothesis_events (
+                    hypothesis_id, workspace, revision, from_status, to_status,
+                    actor, note, evidence_refs_json, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    hypothesis_id, workspace, updated.revision, current.status.value,
+                    updated.status.value, actor, note, json.dumps(list(evidence_refs or [])),
+                    updated.updated_at.isoformat(),
+                ),
+            )
+            db.execute("COMMIT")
+        return updated
+
+    def list_hypothesis_events(
+        self, hypothesis_id: str, *, workspace: str,
+    ) -> list[dict[str, Any]]:
+        self.initialize()
+        with self._connect() as db:
+            rows = db.execute(
+                """
+                SELECT event_id, revision, from_status, to_status, actor, note,
+                       evidence_refs_json, created_at
+                FROM xat_hypothesis_events
+                WHERE hypothesis_id=? AND workspace=? ORDER BY event_id
+                """,
+                (hypothesis_id, workspace),
+            ).fetchall()
+        events = []
+        for row in rows:
+            item = dict(row)
+            item["evidence_refs"] = json.loads(item.pop("evidence_refs_json"))
+            events.append(item)
+        return events
 
     def enqueue_job(self, job_id: str, request: XATRunRequest, max_pending: int = 20) -> None:
         now = _now()
