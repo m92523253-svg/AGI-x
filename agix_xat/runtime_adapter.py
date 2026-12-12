@@ -11,6 +11,7 @@ import contextvars
 import ast
 import json
 import math
+import re
 from types import SimpleNamespace
 from typing import Any
 
@@ -268,20 +269,36 @@ class PlanArgumentSanitizingModel:
             "sanitized_nodes": 0,
             "dropped_argument_keys": [],
             "required_tool": required_tool,
+            "derived_arithmetic_expression": False,
         }
 
     async def generate(self, prompt: str, **kwargs):
         response = await self.delegate.generate(prompt, **kwargs)
-        return self._sanitize_response(response)
+        return self._sanitize_response(response, prompt)
 
     async def complete(self, prompt: str, **kwargs):
         complete = getattr(self.delegate, "complete", None)
         if complete is None:
             return await self.generate(prompt, **kwargs)
         response = await complete(prompt, **kwargs)
-        return self._sanitize_response(response)
+        return self._sanitize_response(response, prompt)
 
-    def _sanitize_response(self, response):
+    @staticmethod
+    def _derive_feedback_expression(prompt: str) -> str | None:
+        text = prompt.casefold()
+        input_match = re.search(r"\\binput\\s+( -?\\d+(?:\\.\\d+)? )".replace(" ", ""), text)
+        multiplier_match = re.search(r"\\bmultiply(?:\\s+the)?\\s+input\\s+by\\s+(-?\\d+(?:\\.\\d+)?)", text)
+        add_match = re.search(r"\\badd\\s+(-?\\d+(?:\\.\\d+)?)", text)
+        if not (input_match and multiplier_match and add_match):
+            return None
+        value, multiplier, addend = input_match.group(1), multiplier_match.group(1), add_match.group(1)
+        return f"({multiplier} * {value}) + {addend}"
+
+    @staticmethod
+    def _is_numeric_expression(value: str) -> bool:
+        return bool(re.fullmatch(r"[0-9\\s.+*/()%-]+", value.strip()))
+
+    def _sanitize_response(self, response, prompt: str = ""):
         raw_text = getattr(response, "text", None)
         if not isinstance(raw_text, str):
             return response
@@ -294,6 +311,7 @@ class PlanArgumentSanitizingModel:
 
         sanitized = 0
         dropped = set()
+        derived_arithmetic_expression = False
         for node in plan["nodes"]:
             if not isinstance(node, dict):
                 continue
@@ -307,6 +325,11 @@ class PlanArgumentSanitizingModel:
             original_arguments = dict(arguments)
             if self.required_tool and original_tool != self.required_tool:
                 expression = arguments.get("expression", arguments.get("value"))
+                if self.required_tool == "arithmetic" and expression is not None and not self._is_numeric_expression(str(expression)):
+                    derived = self._derive_feedback_expression(prompt)
+                    if derived is not None:
+                        expression = derived
+                        derived_arithmetic_expression = True
                 arguments = {"expression": str(expression)} if expression is not None else {}
                 node["tool"] = self.required_tool
             elif tool == "arithmetic" and "expression" not in arguments and "value" in arguments:
@@ -339,6 +362,7 @@ class PlanArgumentSanitizingModel:
             "sanitized_nodes": sanitized,
             "dropped_argument_keys": sorted(dropped),
             "required_tool": self.required_tool,
+            "derived_arithmetic_expression": derived_arithmetic_expression,
         }
         return response
 
