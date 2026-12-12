@@ -8,6 +8,7 @@ on:
       - "agix_xat/research.py"
       - "agix_xat/runner.py"
       - "scripts/run_live_autonomous_research_cycle.py"
+      - "scripts/run_live_autonomous_paired_research.py"
       - ".github/workflows/xat-live-autonomous-research.yml"
   workflow_dispatch:
 
@@ -78,13 +79,11 @@ jobs:
       - name: Execute bounded design-activate-run-evaluate cycle
         run: |
           mkdir -p artifacts
-          python scripts/run_live_autonomous_research_cycle.py \
+          python scripts/run_live_autonomous_paired_research.py \
             --model qwen2.5:3b \
-            --namespace agix-xat-autonomous-research \
             --memory-db artifacts/autonomous-research-memory.sqlite3 \
             --runs-db artifacts/autonomous-research-runs.sqlite3 \
-            --output artifacts/autonomous-research-cycle.json \
-            --activate
+            --output artifacts/autonomous-research-cycle.json
           sha256sum artifacts/autonomous-research-cycle.json artifacts/autonomous-research-cycle.json.sha256
       - name: Upload raw research, memory, and audit evidence
         if: always()
@@ -96,6 +95,8 @@ jobs:
             artifacts/autonomous-research-cycle.json.sha256
             artifacts/autonomous-research-memory.sqlite3
             artifacts/autonomous-research-runs.sqlite3
+            artifacts/autonomous-paired-experiment.json
+            artifacts/autonomous-paired-experiment.json.sha256
             /tmp/ollama-autonomous-research.log
           if-no-files-found: warn
           retention-days: 90
