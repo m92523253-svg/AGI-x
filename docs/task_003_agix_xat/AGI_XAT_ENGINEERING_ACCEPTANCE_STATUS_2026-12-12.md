@@ -301,8 +301,8 @@ The HF Space README draft is present at `huggingface/README.md` in the GitHub br
 
 ## Validation status
 
-- Task 003 CI [49013470255](https://github.com/m92523253-svg/AGI-x/actions/runs/49013470255): **108 passed**, one deprecation warning. The runtime adapter model-digest fallback regression is covered by the new test.
-- Real-runtime integration [49011634271](https://github.com/m92523253-svg/AGI-x/actions/runs/49011634271): success.
+- Task 003 CI [49015700989](https://github.com/m92523253-svg/AGI-x/actions/runs/49015700989): **120 passed**, one Starlette/httpx deprecation warning. This includes model-digest fallback, runtime domain/turn context, hypothesis falsification, design validation and paired strict-gate tests.
+- Real-runtime integration [49015538186](https://github.com/m92523253-svg/AGI-x/actions/runs/49015538186): success. A further integration run [49015782489](https://github.com/m92523253-svg/AGI-x/actions/runs/49015782489) is running on the latest branch.
 - Earlier deterministic adversarial suite: 16/16 passed; live adversarial probes remain a two-probe smoke test, not comprehensive red teaming.
 
 ## Remaining acceptance gates
