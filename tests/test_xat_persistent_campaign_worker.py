@@ -274,6 +274,15 @@ def test_operator_pause_revokes_worker_lease_and_fences_inflight_writer(tmp_path
         owner_id="active-worker", lease_seconds=30,
     )
     assert lease is not None
+    unfenced = campaign.model_copy(update={
+        "revision": campaign.revision + 1,
+        "next_action": "unfenced_write",
+    })
+    with pytest.raises(ValueError, match="active worker lease"):
+        store.update_campaign(
+            unfenced, expected_revision=campaign.revision,
+            actor="unfenced-writer",
+        )
 
     operator = ResearchCoordinator(store, CognitiveKernel(store))
     paused = operator.pause(
