@@ -2,7 +2,7 @@ name: AGI-XAT — live unseen-task and model-transfer holdouts
 
 on:
   push:
-    branches: [research/agix-xat-persistent-autonomy]
+    branches: [research/agix-xat-persistent-autonomy, research/agix-xat-2.0-stage3]
     paths:
       - "docs/task_003_agix_xat/LIVE_TRANSFER_TRIGGER.md"
       - "scripts/run_xat_transfer_holdouts.py"
