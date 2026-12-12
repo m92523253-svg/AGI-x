@@ -6,6 +6,7 @@ import logging
 import os
 
 from fastapi import APIRouter, Header, HTTPException
+from pydantic import BaseModel, Field
 
 from .jobs import XATJobManager
 from .models import XATRunRequest
@@ -24,6 +25,45 @@ _job_manager = XATJobManager(
     _store, lambda: _adapter, max_pending=20, max_attempts=2,
     memory_manager_getter=lambda: _memory_manager,
 )
+
+class MemoryFactRequest(BaseModel):
+    record_id: str = Field(min_length=1, max_length=200)
+    claim_key: str = Field(min_length=1, max_length=300)
+    claim_value: str = Field(min_length=1, max_length=1000)
+    content: str = Field(min_length=1, max_length=20000)
+    source: str = Field(min_length=1, max_length=500)
+    source_ref: str | None = Field(default=None, max_length=2000)
+    confidence: float = Field(default=0.5, ge=0.0, le=1.0)
+    evidence_refs: list[str] = Field(default_factory=list)
+
+
+class MemoryVerificationRequest(BaseModel):
+    verifier_id: str = Field(min_length=1, max_length=300)
+    method: str = Field(min_length=1, max_length=1000)
+    evidence_refs: list[str] = Field(min_length=1)
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+
+
+class MemoryConflictResolutionRequest(BaseModel):
+    winning_record_id: str = Field(min_length=1, max_length=200)
+    verifier_id: str = Field(min_length=1, max_length=300)
+    method: str = Field(min_length=1, max_length=1000)
+    evidence_refs: list[str] = Field(min_length=1)
+
+
+class MemoryProcedureRequest(BaseModel):
+    record_id: str = Field(min_length=1, max_length=200)
+    name: str = Field(min_length=1, max_length=300)
+    strategy: str = Field(min_length=1, max_length=20000)
+    preconditions: list[str] = Field(default_factory=list)
+    expected_outcome: str = Field(default="", max_length=4000)
+    successful: bool = False
+    evidence_refs: list[str] = Field(default_factory=list)
+    verifier_id: str | None = None
+    verification_method: str | None = None
+    confidence: float = Field(default=0.5, ge=0.0, le=1.0)
+    source: str = Field(default="AGI-XAT experiment", min_length=1, max_length=500)
+
 
 
 def _authorize_api_request(provided_key: str | None) -> None:
@@ -53,21 +93,8 @@ def get_memory_manager():
 
 
 def configure_adapter_from_environment() -> bool:
-    """Opt-in live model setup; no credentials or provider are assumed by default."""
-    global _adapter, _configuration_status
-    provider = os.getenv("AGIX_XAT_MODEL_PROVIDER", "").strip().lower()
-    if not provider:
-        _adapter = None
-        _memory_manager = None
-        _configuration_status = "not_configured"
-        return False
-    model_name = os.getenv("AGIX_XAT_MODEL", "").strip()
-    if not model_name:
-        _adapter = None
-        _memory_manager = None
-        _configuration_status = "configuration_error"
-        _logger.error("AGI-XAT model provider is set but AGIX_XAT_MODEL is missing")
-        return False
+    """Initialize durable memory independently, then optionally configure live inference."""
+    global _adapter, _memory_manager, _configuration_status
     try:
         persistent_enabled = os.getenv(
             "AGIX_XAT_PERSISTENT_MEMORY_ENABLED", "true"
@@ -93,11 +120,30 @@ def configure_adapter_from_environment() -> bool:
             memory_namespace_prefix if memory_scope == "shared"
             else f"{memory_namespace_prefix}:workspace",
         ).strip()
-        memory_manager = (
+        _memory_manager = (
             MemoryManager(memory_store, namespace=persistent_namespace)
             if memory_store is not None else None
         )
+    except Exception as exc:
+        _adapter = None
+        _memory_manager = None
+        _configuration_status = "configuration_error"
+        _logger.error("AGI-XAT memory initialization failed (%s)", type(exc).__name__)
+        return False
 
+    provider = os.getenv("AGIX_XAT_MODEL_PROVIDER", "").strip().lower()
+    if not provider:
+        _adapter = None
+        _configuration_status = "not_configured"
+        return False
+    model_name = os.getenv("AGIX_XAT_MODEL", "").strip()
+    if not model_name:
+        _adapter = None
+        _configuration_status = "configuration_error"
+        _logger.error("AGI-XAT model provider is set but AGIX_XAT_MODEL is missing")
+        return False
+
+    try:
         if provider == "ollama" and os.getenv("AGIX_XAT_USE_V2_ROUTER", "false").strip().lower() == "true":
             from .v2 import ModelRouter, OllamaProvider, ProviderRegistry, RoutingBudget
             timeout = max(5.0, min(float(os.getenv("AGIX_XAT_MODEL_TIMEOUT", "180")), 600.0))
@@ -125,7 +171,7 @@ def configure_adapter_from_environment() -> bool:
                 memory_store=memory_store,
                 memory_namespace_prefix=memory_namespace_prefix,
                 memory_namespace_scope=memory_scope,
-            ), memory_manager)
+            ), _memory_manager)
             return True
         elif provider == "ollama":
             from .ollama_adapter import OllamaFoundationModel
@@ -160,11 +206,10 @@ def configure_adapter_from_environment() -> bool:
             memory_store=memory_store,
             memory_namespace_prefix=memory_namespace_prefix,
             memory_namespace_scope=memory_scope,
-        ), memory_manager)
+        ), _memory_manager)
         return True
     except Exception as exc:
         _adapter = None
-        _memory_manager = None
         _configuration_status = "configuration_error"
         _logger.error(
             "AGI-XAT runtime configuration failed (%s); details are intentionally not logged",
@@ -196,8 +241,125 @@ def get_runtime_status():
         "adapter_id": getattr(_adapter, "adapter_id", None),
         "live_evaluation_enabled": _adapter is not None,
         "execution": "durable_sqlite_job_queue",
+        "persistent_memory": {
+            "enabled": _memory_manager is not None,
+            "namespace": getattr(_memory_manager, "namespace", None),
+            "model_independent": True,
+        },
         "deployment": "independent",
     }
+
+
+@router.get("/memory/search")
+async def search_memory(
+    q: str = "",
+    kind: str | None = None,
+    verification: str | None = None,
+    limit: int = 20,
+    x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
+):
+    _authorize_api_request(x_agix_xat_key)
+    if _memory_manager is None:
+        raise HTTPException(status_code=503, detail="Persistent memory is not configured")
+    from .v2 import MemoryKind, VerificationStatus
+    try:
+        kinds = [MemoryKind(kind)] if kind else []
+        status = VerificationStatus(verification) if verification else None
+        records = await _memory_manager.retrieve(
+            q, kinds=kinds, limit=max(1, min(limit, 100)), verification=status
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {
+        "namespace": _memory_manager.namespace,
+        "count": len(records),
+        "records": [{
+            "record_id": item.record_id,
+            "kind": item.kind.value,
+            "content": item.content,
+            "provenance": dict(item.provenance),
+            "created_at": item.created_at.isoformat(),
+            "confidence": item.confidence,
+            "metadata": dict(item.metadata),
+        } for item in records],
+    }
+
+
+@router.post("/memory/facts", status_code=201)
+async def create_memory_fact(
+    request: MemoryFactRequest,
+    x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
+):
+    _authorize_api_request(x_agix_xat_key)
+    if _memory_manager is None:
+        raise HTTPException(status_code=503, detail="Persistent memory is not configured")
+    try:
+        record_id = await _memory_manager.record_fact(**request.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"record_id": record_id, "verification_status": "unverified"}
+
+
+@router.post("/memory/facts/{record_id}/verify")
+async def verify_memory_fact(
+    record_id: str,
+    request: MemoryVerificationRequest,
+    x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
+):
+    _authorize_api_request(x_agix_xat_key)
+    if _memory_manager is None:
+        raise HTTPException(status_code=503, detail="Persistent memory is not configured")
+    try:
+        record = await _memory_manager.verify(record_id, **request.model_dump())
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Memory record not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {
+        "record_id": record.record_id,
+        "verification_status": record.metadata.get("verification_status"),
+        "verification": record.metadata.get("verification"),
+    }
+
+
+@router.post("/memory/conflicts/resolve")
+async def resolve_memory_conflict(
+    request: MemoryConflictResolutionRequest,
+    x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
+):
+    _authorize_api_request(x_agix_xat_key)
+    if _memory_manager is None:
+        raise HTTPException(status_code=503, detail="Persistent memory is not configured")
+    try:
+        records = await _memory_manager.resolve_conflict(**request.model_dump())
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Winning memory record not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {"resolved_records": [{
+        "record_id": item.record_id,
+        "verification_status": item.metadata.get("verification_status"),
+    } for item in records]}
+
+
+@router.post("/memory/procedures", status_code=201)
+async def create_memory_procedure(
+    request: MemoryProcedureRequest,
+    x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
+):
+    _authorize_api_request(x_agix_xat_key)
+    if _memory_manager is None:
+        raise HTTPException(status_code=503, detail="Persistent memory is not configured")
+    try:
+        record_id = await _memory_manager.record_procedure(**request.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    record = await _memory_manager.store.get(_memory_manager.namespace, record_id)
+    return {
+        "record_id": record_id,
+        "verification_status": record.metadata.get("verification_status") if record else None,
+    }
+
 
 
 @router.get("/tasks")
