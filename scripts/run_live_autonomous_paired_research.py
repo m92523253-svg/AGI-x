@@ -128,11 +128,31 @@ async def main():
         "Falsifier: any failed integrity check, missing retrieval, regression, instability or "
         "no strict improvement. Do not claim significance."
     )
-    proposal = await proposer.propose(question)
-    validate_research_proposal(proposal)
-
     out = Path(args.output)
     out.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        proposal = await proposer.propose(question)
+        validate_research_proposal(proposal)
+    except Exception as exc:
+        rejected = {
+            "schema": "agix-xat-autonomous-paired-research-v1",
+            "model_identity": f"ollama/{args.model}@{digest}",
+            "research_question": question,
+            "design_validation": {
+                "passed": False,
+                "status": "DESIGN_REJECTED_BEFORE_EXECUTION",
+                "error_type": type(exc).__name__,
+                "error": str(exc),
+            },
+            "experiment_executed": False,
+            "acceptance": {"research_cycle_completed": False, "hypothesis_supported": False},
+        }
+        payload = json.dumps(rejected, indent=2, sort_keys=True) + "\\n"
+        out.write_text(payload, encoding="utf-8")
+        sha = hashlib.sha256(out.read_bytes()).hexdigest()
+        Path(str(out) + ".sha256").write_text(sha + "  " + out.name + "\\n")
+        print(json.dumps({"artifact": str(out), "sha256": sha, "design_rejected": True, "error": str(exc)}, indent=2))
+        return 2
     paired_path = out.with_name("autonomous-paired-experiment.json")
     command = [
         sys.executable, str(ROOT / "scripts/run_live_experience_learning_pair.py"),
@@ -162,6 +182,7 @@ async def main():
         "model_identity": f"ollama/{args.model}@{digest}",
         "research_question": question,
         "design_proposal": proposal.model_dump(mode="json"),
+        "design_validation": {"passed": True, "status": "PREREGISTERED_DESIGN_ACCEPTED"},
         "activation": {"explicit": True, "actor": "explicit-ci-operator"},
         "preregistered_protocol": {
             "control": "no memory store attached",
