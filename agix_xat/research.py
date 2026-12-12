@@ -71,10 +71,10 @@ class ResearchCampaignSpec(BaseModel):
     title: str = Field(min_length=1, max_length=500)
     objective: str = Field(min_length=1, max_length=10000)
     milestones: list[ResearchMilestoneSpec] = Field(min_length=1, max_length=10)
-    max_total_attempts: int = Field(default=100, ge=1, le=200)
+    max_total_attempts: int = Field(default=20, ge=1, le=200)
     max_total_wall_time_seconds: int = Field(default=3600, ge=1, le=86400)
-    max_total_model_calls: int = Field(default=200, ge=1, le=500)
-    max_total_tool_calls: int = Field(default=400, ge=1, le=1000)
+    max_total_model_calls: int = Field(default=80, ge=1, le=500)
+    max_total_tool_calls: int = Field(default=160, ge=1, le=1000)
     auto_update_hypotheses: bool = False
 
 
@@ -122,6 +122,9 @@ class ResearchCoordinator:
             raise ValueError("milestone IDs must be unique")
         known_tasks = set(frozen_task_ids())
         total_attempts = 0
+        planned_wall_time = 0
+        planned_model_calls = 0
+        planned_tool_calls = 0
         for milestone in spec.milestones:
             if len(set(milestone.task_ids)) != len(milestone.task_ids):
                 raise ValueError(f"duplicate task ID in milestone {milestone.milestone_id}")
@@ -138,9 +141,21 @@ class ResearchCoordinator:
                 or budget.max_output_chars > 12000
             ):
                 raise ValueError("milestone budget exceeds fixed per-attempt safety limits")
-            total_attempts += len(milestone.task_ids) * len(milestone.seeds) * milestone.repetitions
+            planned = len(milestone.task_ids) * len(milestone.seeds) * milestone.repetitions
+            if planned > 50:
+                raise ValueError(f"milestone {milestone.milestone_id} exceeds 50 planned attempts")
+            total_attempts += planned
+            planned_wall_time += planned * budget.wall_time_seconds
+            planned_model_calls += planned * budget.max_model_calls
+            planned_tool_calls += planned * budget.max_tool_calls
         if total_attempts > spec.max_total_attempts:
             raise ValueError("campaign planned attempts exceed max_total_attempts")
+        if planned_wall_time > spec.max_total_wall_time_seconds:
+            raise ValueError("campaign planned wall-time budget exceeds max_total_wall_time_seconds")
+        if planned_model_calls > spec.max_total_model_calls:
+            raise ValueError("campaign planned model calls exceed max_total_model_calls")
+        if planned_tool_calls > spec.max_total_tool_calls:
+            raise ValueError("campaign planned tool calls exceed max_total_tool_calls")
 
         # Validate the dependency graph is acyclic before storing any work.
         graph = {item.milestone_id: set(item.depends_on) for item in spec.milestones}
@@ -206,7 +221,7 @@ class ResearchCoordinator:
     ) -> CampaignAdvanceResult:
         campaign = self._require(campaign_id, workspace)
         if campaign.status in {CampaignStatus.PAUSED, CampaignStatus.COMPLETED, CampaignStatus.BLOCKED}:
-            return CampaignAdvanceResult(campaign=campaign, action=f"campaign_{campaign.status}")
+            return CampaignAdvanceResult(campaign=campaign, action=f"campaign_{campaign.status.value}")
 
         if (
             campaign.total_attempts >= campaign.max_total_attempts
