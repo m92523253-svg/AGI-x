@@ -27,6 +27,8 @@ class MetacognitiveReport(BaseModel):
     mean_wall_time_seconds: float
     total_tool_calls: int
     failure_categories: dict[str, int]
+    capability_limitations: list[str] = Field(default_factory=list)
+    next_research_objective: str = ""
     recommended_actions: list[str] = Field(default_factory=list)
     improvement_trigger_recommended: bool = False
     created_at: datetime = Field(default_factory=utc_now)
@@ -88,6 +90,37 @@ class MetacognitiveMonitor:
 
         mean_confidence = mean(confidences) if confidences else None
         calibration_gap = mean(gaps) if gaps else None
+        domain_scores = {
+            key: round(mean(values), 6)
+            for key, values in sorted(domain_values.items())
+        }
+        capability_limitations = [
+            f"{domain} remains incompletely demonstrated (mean evaluator score {score:.3f})."
+            for domain, score in domain_scores.items() if score < 1.0
+        ]
+        if not identities:
+            capability_limitations.append("Model identity is incomplete; results cannot be fully attributed.")
+        if calibration_gap is None:
+            capability_limitations.append("Confidence calibration is unknown because attempts supplied no confidence.")
+        elif calibration_gap >= 0.15:
+            capability_limitations.append(
+                f"Confidence is miscalibrated against evaluator outcomes (mean absolute gap {calibration_gap:.3f})."
+            )
+        if domain_scores:
+            weakest_domain, weakest_score = min(domain_scores.items(), key=lambda item: (item[1], item[0]))
+            if weakest_score < 1.0:
+                next_research_objective = (
+                    f"Investigate {weakest_domain}: identify the dominant failure mechanism, "
+                    "then run a bounded multi-seed strategy comparison on frozen holdout instances."
+                )
+            else:
+                next_research_objective = (
+                    "Run a fresh-seed holdout evaluation to test repeat stability and transfer."
+                )
+        else:
+            next_research_objective = "Collect an initial domain-scored benchmark before selecting a research target."
+        if calibration_gap is not None and calibration_gap >= 0.15:
+            next_research_objective += " Include confidence calibration as a separate measured outcome."
         if calibration_gap is None:
             uncertainty = "unknown"
         elif calibration_gap >= 0.35:
@@ -116,10 +149,9 @@ class MetacognitiveMonitor:
             invalid_count=statuses[OutcomeStatus.INVALID],
             success_rate=round(statuses[OutcomeStatus.SUCCESS] / len(attempts), 6),
             mean_score=round(mean(scores), 6),
-            domain_scores={
-                key: round(mean(values), 6)
-                for key, values in sorted(domain_values.items())
-            },
+            domain_scores=domain_scores,
+            capability_limitations=capability_limitations,
+            next_research_objective=next_research_objective,
             mean_confidence=round(mean_confidence, 6) if mean_confidence is not None else None,
             confidence_score_gap=round(calibration_gap, 6) if calibration_gap is not None else None,
             uncertainty_level=uncertainty,
