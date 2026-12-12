@@ -79,6 +79,11 @@ class XATJobManager:
             try:
                 existing = self.store.get(job_id)
                 if existing is not None:
+                    if existing.attempts and self.store.get_metacognitive_report(job_id) is None:
+                        CognitiveKernel(
+                            self.store,
+                            memory_manager=self.memory_manager_getter(),
+                        ).assess_existing(existing)
                     self.store.complete_job(job_id, existing.run_id)
                     continue
                 adapter = self.adapter_getter()
