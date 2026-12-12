@@ -181,7 +181,8 @@ class MemoryManager:
             and gate.get("repeat_stable") is True
             and gate.get("independent_verification_passed") is True
             and paired_count > 0 and paired_count == expected_count
-            and bool(gate.get("independent_verifier"))
+            and gate.get("independent_verifier") == "AGI-XAT-IndependentRawReplayVerifier-v1"
+            and verifier_id == gate.get("independent_verifier")
             and len(set(evidence_refs)) >= 2
         )
         if successful and evidence_refs and verifier_id and verification_method and gate_passed:
