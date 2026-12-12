@@ -1,0 +1,194 @@
+name: AGI-XAT 2.x — paired frozen-baseline comparison
+
+on:
+  push:
+    branches: [research/agix-xat-persistent-autonomy]
+    paths:
+      - ".github/workflows/xat-v2-comparison.yml"
+      - "agix_xat/**"
+      - "scripts/xat_compare_runs.py"
+      - "AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: agix-xat-v2-paired-comparison
+  cancel-in-progress: false
+
+jobs:
+  paired-live-comparison:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout 2.x research branch
+        uses: actions/checkout@v4
+      - name: Checkout immutable 0.2.1 reference branch
+        uses: actions/checkout@v4
+        with:
+          ref: baseline/agix-xat-0.2.1-live
+          path: baseline-source
+      - name: Download the original frozen six-run artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: agix-xat-full-baseline-48935665751
+          run-id: 48935665751
+          github-token: ${{ github.token }}
+          path: baseline-artifact
+      - name: Verify frozen task catalog, runtime archive and baseline raw evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          EXPECTED_TASK_BLOB=9840824826b4d61ee3b476ad778253a9142c2bcc
+          CURRENT_TASK_BLOB="$(git hash-object agix_xat/tasks.py)"
+          BASELINE_TASK_BLOB="$(git -C baseline-source rev-parse baseline/agix-xat-0.2.1-live:agix_xat/tasks.py)"
+          test "$CURRENT_TASK_BLOB" = "$EXPECTED_TASK_BLOB"
+          test "$BASELINE_TASK_BLOB" = "$EXPECTED_TASK_BLOB"
+          CURRENT_RUNTIME_BLOB="$(git rev-parse HEAD:AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip)"
+          BASELINE_RUNTIME_BLOB="$(git -C baseline-source rev-parse baseline/agix-xat-0.2.1-live:AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip)"
+          test "$CURRENT_RUNTIME_BLOB" = "$BASELINE_RUNTIME_BLOB"
+          BASELINE_RUNS="$(find baseline-artifact -type d -path '*/xat-full-data/runs' -print -quit)"
+          test -n "$BASELINE_RUNS"
+          BASELINE_DATA="$(dirname "$BASELINE_RUNS")"
+          (cd "$BASELINE_DATA" && sha256sum -c "$GITHUB_WORKSPACE/baseline-source/xat-full-data/baseline-0.2.1/MANIFEST.sha256")
+          echo "BASELINE_RUNS=$BASELINE_RUNS" >> "$GITHUB_ENV"
+          echo "BASELINE_TASK_BLOB=$BASELINE_TASK_BLOB" >> "$GITHUB_ENV"
+          echo "BASELINE_RUNTIME_BLOB=$BASELINE_RUNTIME_BLOB" >> "$GITHUB_ENV"
+          echo "Frozen baseline source and raw evidence verified."
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Extract and install the same pinned AGI-X runtime
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          archive = Path("AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip")
+          target = Path(".xat-runtime")
+          with ZipFile(archive) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"Runtime archive CRC failure: {bad}")
+              root = "AGI-X-Stage8.14.4.7-Independent-Host-Deployment/"
+              for item in z.infolist():
+                  if not item.filename.startswith(root):
+                      continue
+                  relative = item.filename[len(root):]
+                  if not relative:
+                      continue
+                  destination = (target / relative).resolve()
+                  if target.resolve() not in destination.parents and destination != target.resolve():
+                      raise SystemExit("Unsafe archive path")
+                  if item.is_dir():
+                      destination.mkdir(parents=True, exist_ok=True)
+                  else:
+                      destination.parent.mkdir(parents=True, exist_ok=True)
+                      destination.write_bytes(z.read(item))
+          PY
+          python -m pip install -e .xat-runtime
+      - name: Install the baseline Ollama version
+        env:
+          OLLAMA_VERSION: 0.40.22
+        run: |
+          curl -fsSL https://ollama.com/install.sh | env OLLAMA_VERSION="$OLLAMA_VERSION" sh
+          ollama --version | tee /tmp/ollama-version.txt
+          grep -q "0.40.22" /tmp/ollama-version.txt
+          ollama serve > /tmp/ollama.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
+      - name: Pull the exact baseline model tag
+        run: ollama pull qwen2.5:3b
+      - name: Execute the unchanged 0.2.1 catalog through the integrated 2.x router and SQLite store
+        env:
+          AGIX_XAT_MODEL_PROVIDER: ollama
+          AGIX_XAT_MODEL: qwen2.5:3b
+          AGIX_XAT_USE_V2_ROUTER: "true"
+          OLLAMA_BASE_URL: http://127.0.0.1:11434
+          AGIX_XAT_MODEL_TIMEOUT: "180"
+          AGIX_XAT_DB_PATH: ./xat-full-data/agix_xat.sqlite3
+          AGIX_XAT_MEMORY_DB_PATH: ./xat-full-data/agix_xat_memory.sqlite3
+          AGIX_XAT_MEMORY_NAMESPACE: xat-v2-comparison
+          AGIX_XAT_MEMORY_SCOPE: session
+        run: |
+          set -euo pipefail
+          mkdir -p xat-full-data/runs
+          for repeat in 1 2; do
+            for seed in 11 23 37; do
+              echo "2.x run repetition=$repeat seed=$seed"
+              python -m agix_xat.cli --seed "$seed" --wall-time 180 --model-calls 4 --tool-calls 8 --tokens 4096 > "xat-full-data/runs/repeat-${repeat}-seed-${seed}.json"
+            done
+          done
+      - name: Verify model weight digest and capture execution manifest
+        env:
+          EXPECTED_MODEL_BLOB: 5ee4f07cdb9beadbbb293e85803c569b01bd37ed059d2715faa7bb405f31caa6
+          TASK_BLOB: ${{ env.BASELINE_TASK_BLOB }}
+          RUNTIME_BLOB: ${{ env.BASELINE_RUNTIME_BLOB }}
+        run: |
+          set -euo pipefail
+          VERSION="$(ollama --version | awk '{print $NF}')"
+          MODEL_BLOB="$(grep -oE 'model=[^ ]*/blobs/sha256-[0-9a-f]+' /tmp/ollama.log | head -1 | sed 's/.*sha256-//')"
+          test -n "$MODEL_BLOB"
+          test "$MODEL_BLOB" = "$EXPECTED_MODEL_BLOB"
+          grep -q "default_num_ctx=4096" /tmp/ollama.log
+          export VERSION MODEL_BLOB
+          python - <<'PY'
+          import json, os, subprocess
+          from pathlib import Path
+          manifest = {
+              "candidate_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+              "task_catalog_blob_sha": os.environ["TASK_BLOB"],
+              "pinned_runtime_archive_git_blob": os.environ["RUNTIME_BLOB"],
+              "model": "qwen2.5:3b",
+              "model_weight_blob_sha256": os.environ["MODEL_BLOB"],
+              "ollama_version": os.environ["VERSION"],
+              "provider": "ollama",
+              "provider_api": "/api/chat",
+              "baseline_provider_api": "/api/generate",
+              "temperature": 0.0,
+              "effective_context_tokens": 4096,
+              "task_budget": {
+                  "wall_time_seconds": 180,
+                  "max_model_calls": 4,
+                  "max_tool_calls": 8,
+                  "max_tokens": 4096,
+                  "max_concurrency": 2
+              },
+              "router_budget": {
+                  "max_total_attempts_per_model_call": 1,
+                  "max_attempts_per_provider": 1,
+                  "max_elapsed_seconds": 180
+              },
+              "memory_backend": "SQLiteMemoryStore",
+              "memory_namespace_scope": "session",
+              "baseline_run_id": 48935665751,
+              "baseline_artifact_id": 16601269877,
+              "baseline_artifact_sha256": "654cd6503d5e7da46003bbbe2afb2d99ced1d7099a9bc1c7d7626173c119e9d0"
+          }
+          Path("xat-full-data/runtime-manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+          print(json.dumps(manifest, indent=2, sort_keys=True))
+          PY
+      - name: Produce paired domain scorecards and reproducibility comparison
+        run: |
+          python scripts/xat_compare_runs.py \
+            --baseline-dir "$BASELINE_RUNS" \
+            --candidate-dir xat-full-data/runs \
+            --output-dir xat-full-data/comparison \
+            --metadata xat-full-data/runtime-manifest.json
+          cat xat-full-data/comparison/comparison.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload all 2.x raw attempts and comparison evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agix-xat-v2-paired-comparison-${{ github.run_id }}
+          path: |
+            xat-full-data/
+            /tmp/ollama.log
+            /tmp/ollama-version.txt
+          if-no-files-found: warn
+          retention-days: 90
