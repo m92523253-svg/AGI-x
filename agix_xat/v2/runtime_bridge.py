@@ -36,7 +36,7 @@ class RouterFoundationModel:
         request = ModelRequest(
             messages=messages,
             budget=TokenBudget(
-                max_input_tokens=max(1, min(32768, max(1, len(prompt) // 3))),
+                max_input_tokens=32768,
                 max_output_tokens=output_limit,
             ),
             response_schema=kwargs.get("format") if isinstance(kwargs.get("format"), dict) else None,
