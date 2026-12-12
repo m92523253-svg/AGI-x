@@ -28,6 +28,7 @@ on:
     branches: [feature/task-003-agix-awakening-test]
     paths:
       - ".github/workflows/xat-full-baseline.yml"
+      - "scripts/xat_live_adversarial.py"
 
 jobs:
   full-baseline:
@@ -120,6 +121,7 @@ jobs:
           python - <<'PY'
           import json
           from pathlib import Path
+          Path("xat-full-data").mkdir(parents=True, exist_ok=True)
           candidates = sorted(Path("xat-full-data/runs").glob("*.json"))
           if not candidates:
               Path("xat-full-data/summary.md").write_text("# AGI-XAT live benchmark\\nNo benchmark reports were produced.\\n")
