@@ -9,7 +9,7 @@ on:
         required: true
         default: qwen2.5:3b
         type: string
-      seed:
+      seeds:
         description: Comma-separated deterministic seeds (minimum three recommended)
         required: true
         default: "11,23,37"
