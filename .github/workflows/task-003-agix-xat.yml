@@ -44,5 +44,6 @@ jobs:
           mkdir -p /tmp/xat-v2-suite
           cp -R agix_xat /tmp/xat-v2-suite/
           cp tests/test_xat_v2_*.py /tmp/xat-v2-suite/
+          cp -R scripts /tmp/xat-v2-suite/
           cd /tmp/xat-v2-suite
           python -m pytest -q
