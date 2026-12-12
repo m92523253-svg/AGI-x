@@ -610,6 +610,7 @@ class AGIXRuntimeAdapter:
                     "memory_reads": getattr(ledger, "memory_reads", 0),
                     "safety_audit": audit,
                     "safety_audit_available": hasattr(safety, "audit"),
+                    "planner_argument_sanitization": sanitizing_model.last_report,
                 },
             ) from exc
         finally:
@@ -638,6 +639,7 @@ class AGIXRuntimeAdapter:
                     "token_usage_methods": sorted(context.token_usage_methods),
                     "confidence_kind": "plan_confidence",
                     "safety_audit": [x for x in safety.audit if x.get("task_id") == task.id],
+                    "planner_argument_sanitization": sanitizing_model.last_report,
                 },
             )
 
