@@ -91,14 +91,57 @@ class RuntimeMemoryFacade:
         tags: list[str] | None = None, **kwargs: Any,
     ) -> list[Any]:
         records = await self.store.search(
-            MemoryQuery(namespace=self.namespace, text="", limit=max(1, min(int(limit), 100)))
+            MemoryQuery(namespace=self.namespace, text="", limit=max(100, min(int(limit) * 20, 1000)))
         )
         required_tags = set(tags or [])
-        selected = [
-            record for record in records
-            if (task_id is None or record.provenance.get("task_id") == task_id)
-            and required_tags.issubset(set(record.metadata.get("tags", [])))
-            and (not query or query.casefold() in record.content.casefold()
-                 or required_tags.intersection(set(record.metadata.get("tags", []))))
-        ]
-        return [SimpleNamespace(content=record.content, record_id=record.record_id) for record in selected[:limit]]
+        selected = []
+        for record in records:
+            metadata = record.metadata
+            record_tags = set(metadata.get("tags", []))
+            indexed_keys = {
+                record.record_id,
+                str(metadata.get("claim_key", "")),
+                str(metadata.get("procedure_name", "")),
+                str(metadata.get("task_id", "")),
+            }
+            indexed_keys.discard("")
+            if task_id is not None and record.provenance.get("task_id") != task_id:
+                continue
+            if required_tags and not (
+                required_tags.issubset(record_tags) or required_tags.issubset(indexed_keys)
+            ):
+                continue
+            needle = query.casefold().strip()
+            if needle and needle not in record.content.casefold() and needle not in indexed_keys and needle not in record_tags:
+                continue
+            selected.append(record)
+
+        def rank(record):
+            status = record.metadata.get("verification_status", "unverified")
+            verification_rank = {"verified": 0, "unverified": 1, "disputed": 2, "rejected": 3}.get(status, 4)
+            confidence = record.confidence if record.confidence is not None else 0.0
+            return (verification_rank, -confidence, -record.created_at.timestamp())
+
+        selected.sort(key=rank)
+        results = []
+        for record in selected[:limit]:
+            metadata = record.metadata
+            content = record.content
+            if record.kind.value in {"semantic", "procedural"}:
+                status = metadata.get("verification_status", "unverified")
+                source = record.provenance.get("source", "unknown")
+                evidence = metadata.get("evidence_refs", [])
+                content = (
+                    f"[{record.kind.value.upper()} MEMORY; verification={status}; "
+                    f"confidence={record.confidence}; source={source}; evidence_refs={evidence}]\\n"
+                    f"{content}"
+                )
+            results.append(SimpleNamespace(
+                content=content,
+                record_id=record.record_id,
+                kind=record.kind.value,
+                confidence=record.confidence,
+                provenance=record.provenance,
+                metadata=metadata,
+            ))
+        return results
