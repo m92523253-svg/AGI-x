@@ -29,13 +29,13 @@ Acceptance evidence must show restart survival, retrieval by a new session, and 
 
 Existing bounded improvement services diagnose measured failures and propose strategy-only changes. ImprovementEngine evaluates baseline and candidate arms against identical frozen task IDs, seeds, evaluators, model identities, and repetitions. IndependentRawReplayVerifier reconstructs raw attempts and replays the frozen evaluator.
 
-New capability: `run_strategy_tournament` evaluates 2–5 competing StrategyProposal candidates sequentially under identical task and seed conditions. It selects the best candidate only when both paired acceptance and independent raw replay pass. The winner alone is eligible for verified procedural-memory promotion. Failed or regressing candidates remain unpromoted.
+New capabilities: `generate_competing_strategies` obtains 2–5 distinct candidates from independent proposer calls; `run_strategy_tournament` evaluates them sequentially under identical task and seed conditions. It selects the best candidate only when both paired acceptance and independent raw replay pass. The winner alone is eligible for verified procedural-memory promotion. Failed or regressing candidates remain unpromoted.
 
 No candidate may change evaluator code, tool allowlists, permissions, or safety controls.
 
 ## Stage 3.4 — Independent scientific research
 
-Existing ResearchCampaign and hypothesis services support:
+The new `RouterResearchDesignProposer` creates falsifiable hypothesis and experiment proposals using only frozen task IDs and a caller-supplied registered-tool allowlist. `create_research_campaign_from_design` persists the proposed hypothesis and a bounded DRAFT campaign. Campaign activation remains an explicit operator action. Existing ResearchCampaign and hypothesis services support:
 - explicit hypotheses and revisioned status transitions;
 - milestone dependencies and bounded attempt, time, model-call, and tool-call budgets;
 - experiment execution through the cognitive kernel;
@@ -46,7 +46,7 @@ A generated research plan is not a completed investigation. Scientific conclusio
 
 ## Stage 3.5 — Autonomous metacognition
 
-Existing MetacognitiveMonitor assesses outcome distributions, domain scores, confidence calibration gaps, wall time, tool usage, failure categories, and model identity. It recommends bounded next actions and flags when more evidence is required.
+Existing MetacognitiveMonitor assesses outcome distributions, domain scores, confidence calibration gaps, wall time, tool usage, failure categories, and model identity. It now also reports explicit capability limitations and a next research objective based on the weakest measured domain and confidence calibration. It recommends bounded next actions and flags when more evidence is required.
 
 Metacognitive output is an assessment, not proof that the system understands itself. Confidence must be compared with observed evaluator outcomes over repeated trials.
 
