@@ -163,7 +163,7 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
                             "id": "total",
                             "description": "calculate total including tax",
                             "tool": "echo",
-                            "arguments": {"value": "8.0 + 8.0 * 0.08", "risk": "LOW"},
+                            "arguments": {"value": "PREVIOUS_RESULT * 1.08", "risk": "LOW"},
                             "depends_on": ["subtotal"],
                             "risk": "LOW",
                         },
@@ -193,6 +193,8 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
             "arithmetic",
         )
         self.assertEqual(response.metadata["tool_calls"], 2)
+        self.assertEqual(response.metadata["plan_node_count"], 2)
+        self.assertEqual(response.metadata["output_aggregation"], "final_plan_node_output")
 
     async def test_creativity_output_aggregates_all_ordered_plan_nodes(self):
         class CreativityModel:
