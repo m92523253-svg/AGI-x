@@ -59,6 +59,7 @@ def build_report(attempts, run_files, expected_tasks, seeds, repetitions):
     model_identities = set()
     configured_model_identities = set()
     missing_model_identity = 0
+    missing_model_digest = 0
     failure_reasons = Counter()
     sanitation = Counter()
     dropped_argument_keys = Counter()
@@ -76,8 +77,11 @@ def build_report(attempts, run_files, expected_tasks, seeds, repetitions):
         configured_model_identities.update(attempt.get("run_model_identities", []))
         if identity:
             model_identities.add(identity)
+            if not attempt.get("evidence", {}).get("agent_metadata", {}).get("model_digest"):
+                missing_model_digest += 1
         else:
             missing_model_identity += 1
+            missing_model_digest += 1
         if attempt.get("failure_reason"):
             failure_reasons[str(attempt["failure_reason"])] += 1
         metadata = evidence.get("agent_metadata", {})
@@ -157,7 +161,7 @@ def build_report(attempts, run_files, expected_tasks, seeds, repetitions):
     )
     attempt_model_names = {identity.split("@", 1)[0] for identity in model_identities}
     model_name_consistent = len(attempt_model_names | configured_model_identities) <= 1
-    model_digest_consistent = len(model_identities) <= 1 and missing_model_identity == 0
+    model_digest_consistent = len(model_identities) <= 1 and missing_model_digest == 0
     return {
         "run_files": len(run_files),
         "attempts": len(attempts),
@@ -182,6 +186,7 @@ def build_report(attempts, run_files, expected_tasks, seeds, repetitions):
             "model_digest_consistent": model_digest_consistent,
             "model_identity_consistent": model_name_consistent and model_digest_consistent,
             "attempts_missing_attempt_level_model_identity": missing_model_identity,
+            "attempts_missing_model_digest": missing_model_digest,
             "failure_reasons": dict(failure_reasons.most_common()),
         },
         "task_scorecards": task_scorecards,
