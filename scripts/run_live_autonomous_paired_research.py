@@ -61,6 +61,8 @@ def validate_research_proposal(proposal) -> None:
         "pair" in item.casefold() and (
             "non-regress" in item.casefold()
             or "not score below" in item.casefold()
+            or "not regress" in item.casefold()
+            or "no lower" in item.casefold()
             or "at least as high" in item.casefold()
             or "regression check" in item.casefold()
         )
