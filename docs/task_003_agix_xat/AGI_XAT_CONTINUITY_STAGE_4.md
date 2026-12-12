@@ -1,7 +1,7 @@
 # AGI-XAT continuity and recovery — Stage 4
 
 **Work branch:** `research/agix-xat-persistent-autonomy`  
-**Status:** Per-attempt checkpointing and integrity validation implemented; unfinished-hypothesis ledger is the next implementation item.  
+**Status:** Per-attempt checkpointing, integrity validation and durable hypothesis ledger implemented; full crash-injection acceptance remains open.  
 **Baseline:** Frozen `0.2.1` tasks and evaluators remain unchanged.
 
 ## Recovery contract
@@ -38,11 +38,21 @@ A model change during recovery is therefore permitted but visible. The platform 
 - Checkpoint payload tampering is detected by SHA-256 verification.
 - Frozen task version, evaluator and instance hash must match before reuse.
 
+## Hypothesis continuity
+
+The same durable run database now includes a hypothesis ledger with proposed, active, testing, supported, refuted, inconclusive and blocked states. Every state transition increments an optimistic-concurrency revision and appends an audit event containing the actor, timestamp, prior/new status, rationale and evidence references. Supported/refuted/inconclusive terminal states are rejected unless evidence references are present.
+
+Authenticated API routes allow clients and future research agents to create, list, inspect and update hypotheses:
+- `POST /api/xat/research/hypotheses`
+- `GET /api/xat/research/hypotheses?workspace=...`
+- `GET /api/xat/research/hypotheses/{id}?workspace=...`
+- `PATCH /api/xat/research/hypotheses/{id}`
+- `GET /api/xat/research/hypotheses/{id}/events?workspace=...`
+
+A hypothesis retains its workspace, confidence, next action, evidence references, related run/task IDs and revision across process restarts and model changes.
+
 ## Remaining Stage 4 work
 
-- Durable hypothesis ledger with proposed/active/testing/supported/refuted/inconclusive/blocked states.
-- Append-only hypothesis transition history with actor, timestamp, rationale and evidence references.
-- API to list unfinished hypotheses and update their next actions after restart.
 - End-to-end job-worker crash injection after a subset of attempts, followed by restart and proof that completed attempts are not rerun.
 - A model-switch continuity experiment where model B resumes a partially completed investigation using model A's verified findings and active hypotheses.
 - Longer-term research checkpoints for intermediate experiment state, not only completed task attempts.
