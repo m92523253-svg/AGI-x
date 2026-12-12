@@ -1,6 +1,10 @@
 # AGI-X
 
 <p align="center">
+  <img src="assets/agix-mark.svg" alt="AGI-X project mark" width="150" />
+</p>
+
+<p align="center">
   <strong>An experimental platform for autonomous intelligence research.</strong>
   <br />
   <sub>Measure capabilities through reproducible experiments—not architectural claims.</sub>
@@ -18,6 +22,7 @@ AGI-X is a modular research platform for building, testing, and evaluating auton
 
 ## Contents
 
+- [Documentation hub](docs/README.md)
 - [Project overview](#project-overview)
 - [Current research](#current-research)
 - [Platform capabilities](#platform-capabilities)
@@ -144,6 +149,12 @@ For node provisioning and peer operations, begin with the [Stage 8.14.4.7 releas
 
 ## Project documentation
 
+- [Documentation hub](docs/README.md) — architecture, research, benchmarks, roadmap, and contribution standards.
+- [Architecture](docs/architecture/README.md) — system boundaries and architecture diagrams.
+- [Research](docs/research/README.md) — experiment design and reproducibility requirements.
+- [Benchmarks](docs/benchmarks/README.md) — evaluation methodology and evidence standards.
+- [Roadmap](docs/roadmap/README.md) — development workstreams and milestone acceptance.
+- [Contributing](.github/CONTRIBUTING.md) — engineering and research contribution guidance.
 - [Stage 8.14.4.7 release notes](RELEASE_NOTES_STAGE_8_14_4_7.md) — delivered functionality, validation, and deployment limitations.
 - [Master project archive](README_MASTER.md) — historical continuity reference and project background.
 - [AGI-XAT 2.0 implementation](https://github.com/m92523253-svg/AGI-x/tree/research/agix-xat-2.0-stage3) — current Stage 3 research branch.
