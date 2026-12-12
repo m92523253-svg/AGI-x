@@ -11,6 +11,7 @@ import contextvars
 import ast
 import json
 import math
+from types import SimpleNamespace
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, StrictStr
