@@ -71,6 +71,9 @@ class XATRunner:
                         if (checkpoint["task_version"] != task.version
                                 or checkpoint["instance_hash"] != task.instance_hash
                                 or saved.task_version != task.version
+                                or saved.task_id != task.task_id
+                                or saved.seed != seed
+                                or saved.evidence.get("instance_hash") != task.instance_hash
                                 or saved.evaluator_id != task.evaluator_id):
                             raise RuntimeError(
                                 f"checkpoint does not match frozen task/evaluator: {task_id} seed {seed}"
