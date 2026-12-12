@@ -470,6 +470,28 @@ def get_research_hypothesis_events(
 
 
 
+@router.get("/learning/experiments")
+def list_learning_experiments(
+    limit: int = 50,
+    x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
+):
+    _authorize_api_request(x_agix_xat_key)
+    return {"experiments": _store.list_improvement_experiments(limit=limit)}
+
+
+@router.get("/learning/experiments/{experiment_id}")
+def get_learning_experiment(
+    experiment_id: str,
+    x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
+):
+    _authorize_api_request(x_agix_xat_key)
+    result = _store.get_improvement_experiment(experiment_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Learning experiment not found")
+    return result
+
+
+
 @router.get("/tasks")
 def get_tasks():
     return {"benchmark_id": "AGI-XAT", "version": "0.2.1", "tasks": list_tasks()}
