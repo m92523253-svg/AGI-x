@@ -119,3 +119,6 @@ The Hugging Face upload path is prepared in `.github/workflows/publish-agix-xat-
 ## Latest validation update
 
 Task 003 CI run [49015700989](https://github.com/m92523253-svg/AGI-x/actions/runs/49015700989) passed **120 tests** with one Starlette/httpx deprecation warning. The latest paired experience-learning run [49015688383](https://github.com/m92523253-svg/AGI-x/actions/runs/49015688383) and autonomous research run [49015700993](https://github.com/m92523253-svg/AGI-x/actions/runs/49015700993) are pending. The paired experiment uses the revised memory lesson derived from both observed failure modes and checks the exact attempt-level model digest. The autonomous run includes bounded proposal repair and hypothesis falsification checks.
+
+
+Autonomous research update: run [49015131137](https://github.com/m92523253-svg/AGI-x/actions/runs/49015131137) passed the research-design validator and reached the bounded experiment-execution step. It must still complete and pass the 12-attempt raw-evidence checks. A further run [49015700993](https://github.com/m92523253-svg/AGI-x/actions/runs/49015700993) is queued with the latest lesson/prompt refinements.
