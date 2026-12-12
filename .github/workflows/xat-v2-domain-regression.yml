@@ -69,6 +69,9 @@ jobs:
           done
           curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
           ollama pull qwen2.5:3b
+          MODEL_DIGEST="$(curl -fsS http://127.0.0.1:11434/api/tags | python -c 'import json,sys; print(next((m.get("digest", "") for m in json.load(sys.stdin).get("models", []) if m.get("name") == "qwen2.5:3b"), ""))')"
+          test -n "$MODEL_DIGEST"
+          echo "AGIX_XAT_MODEL_DIGEST=$MODEL_DIGEST" >> "$GITHUB_ENV"
       - name: Rerun remaining affected frozen task IDs with original seeds and budgets
         env:
           AGIX_XAT_MODEL_PROVIDER: ollama
