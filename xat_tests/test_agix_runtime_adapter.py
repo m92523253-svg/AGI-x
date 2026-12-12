@@ -247,6 +247,58 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.metadata["output_aggregation"], "ordered_plan_node_outputs")
         self.assertEqual(len(response.metadata["output_node_ids"]), 3)
 
+    async def test_scientific_research_returns_one_complete_json_output(self):
+        specification = {
+            "hypothesis": "A consistent sleep schedule improves reaction time.",
+            "control_group": "Participants maintain their usual sleep schedule.",
+            "independent_variable": "Assigned consistent sleep schedule.",
+            "dependent_variable": "Next-day reaction time in milliseconds.",
+            "sample_size": 24,
+            "decision_rule": "Reject the null if the preregistered group difference is significant.",
+            "falsifier": "No improvement or a reliably worse reaction time."
+        }
+
+        class ScienceModel:
+            provider = "test"
+            model = "scripted-science-model"
+
+            async def generate(self, prompt, **kwargs):
+                plan = {
+                    "objective": "return the complete experiment specification",
+                    "nodes": [{
+                        "id": "specification",
+                        "description": "Return one complete JSON experiment specification",
+                        "tool": "echo",
+                        "arguments": {"value": json.dumps(specification)},
+                        "depends_on": [],
+                        "risk": "LOW",
+                        "expected_value": 1.0,
+                        "timeout_seconds": 10,
+                        "retries": 0
+                    }],
+                    "assumptions": [],
+                    "success_criteria": ["complete JSON specification"],
+                    "confidence": 0.9
+                }
+                return SimpleNamespace(
+                    text=json.dumps(plan),
+                    usage={"input": 10, "output": 30},
+                    provider=self.provider,
+                    model=self.model
+                )
+
+        adapter = AGIXRuntimeAdapter(ScienceModel())
+        request = AgentRequest(
+            task_id="XAT-SCIENCE-INTEGRATION-001", task_version="1.0.0",
+            domain=Domain.SCIENTIFIC_RESEARCH,
+            prompt="Return a valid JSON experiment specification.",
+            seed=22, mode="baseline"
+        )
+        response = await adapter.execute(request, ExecutionContext(Budget()))
+        self.assertEqual(json.loads(response.output), specification)
+        self.assertEqual(response.metadata["plan_node_count"], 1)
+        self.assertEqual(response.metadata["output_aggregation"], "final_plan_node_output")
+
     async def test_tool_budget_is_enforced_by_native_runtime_ledger(self):
         adapter = AGIXRuntimeAdapter(ScriptedFoundationModel(value="42"))
         request = AgentRequest(
