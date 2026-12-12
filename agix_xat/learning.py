@@ -577,8 +577,11 @@ class ImprovementEngine:
                     "repeat_stable": accepted and all(
                         len(scores) == 1 for scores in candidate_repeat_scores.values()
                     ) and all(len(scores) == 1 for scores in baseline_repeat_scores.values()),
-                    "independent_verification_passed": accepted,
-                    "independent_verifier": "frozen-original-evaluator-paired-replay",
+                    # Paired evaluator acceptance is necessary but is not a separate
+                    # independent verification. Keep the procedure unverified until
+                    # the dedicated verifier has replayed the raw evidence.
+                    "independent_verification_passed": False,
+                    "independent_verifier": None,
                 },
                 confidence=candidate_mean,
                 source="AGI-XAT bounded strategy experiment",
