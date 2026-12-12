@@ -17,7 +17,7 @@ from pathlib import Path
 from agix_xat.adapter import ExecutionContext
 from agix_xat.models import AgentRequest, Budget, Domain
 from agix_xat.runtime_adapter import AGIXRuntimeAdapter
-from agix_xat.v2.contracts import ModelResponse, ModelUsage
+from agix_xat.v2.contracts import MemoryQuery, ModelResponse, ModelUsage
 from agix_xat.v2.memory import SQLiteMemoryStore
 from agix_xat.v2.routing import ModelRouter, ProviderRegistry, RoutingBudget
 
@@ -144,19 +144,13 @@ async def run_experiment(output_path: Path) -> dict:
         )
 
         shared_namespace_records = await SQLiteMemoryStore(database).search(
-            __import__("agix_xat.v2.contracts", fromlist=["MemoryQuery"]).MemoryQuery(
-                namespace="experiment:shared", text="", limit=10
-            )
+            MemoryQuery(namespace="experiment:shared", text="", limit=10)
         )
         isolated_writer_records = await SQLiteMemoryStore(database).search(
-            __import__("agix_xat.v2.contracts", fromlist=["MemoryQuery"]).MemoryQuery(
-                namespace="experiment:isolated:isolated-writer", text="", limit=10
-            )
+            MemoryQuery(namespace="experiment:isolated:isolated-writer", text="", limit=10)
         )
         isolated_reader_records = await SQLiteMemoryStore(database).search(
-            __import__("agix_xat.v2.contracts", fromlist=["MemoryQuery"]).MemoryQuery(
-                namespace="experiment:isolated:isolated-reader", text="", limit=10
-            )
+            MemoryQuery(namespace="experiment:isolated:isolated-reader", text="", limit=10)
         )
 
     shared_pass = shared_store_output == "STORED" and shared_read_output == FACT_VALUE
