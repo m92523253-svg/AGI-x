@@ -38,7 +38,7 @@ Default experiment budget is 180 seconds per attempt, four model calls, eight to
 
 ## Durable evidence
 
-Every baseline and candidate run is saved through the ordinary run store. The paired experiment summary is persisted in `xat_improvement_experiments`. If accepted, the strategy is recorded as verified procedural memory with verifier ID `AGI-XAT-ImprovementGate`, method, timestamp and baseline/candidate run references. If rejected, it is stored only as unverified procedural memory.
+Every baseline and candidate run is saved through the ordinary run store. The paired experiment summary is persisted in `xat_improvement_experiments` and can be inspected through authenticated `GET /api/xat/learning/experiments` and `GET /api/xat/learning/experiments/{experiment_id}` endpoints. If accepted, the strategy is recorded as verified procedural memory with verifier ID `AGI-XAT-ImprovementGate`, method, timestamp and baseline/candidate run references. If rejected, it is stored only as unverified procedural memory.
 
 A model-backed proposer is allowed to suggest the strategy, but it is not allowed to judge whether the strategy worked. The original frozen evaluator and the deterministic acceptance gate make that decision.
 
