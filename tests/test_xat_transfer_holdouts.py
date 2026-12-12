@@ -13,8 +13,9 @@ from agix_xat.learning import ImprovementResult, PairedAttemptScore
 from agix_xat.models import AttemptResult, OutcomeStatus, RunRecord, RunStatus, utc_now
 from agix_xat.storage import XATStore
 from agix_xat.tasks import build_task
+from agix_xat.v2.contracts import MemoryKind, MemoryRecord
 from agix_xat.v2.memory import SQLiteMemoryStore
-from agix_xat.v2.memory_lifecycle import MemoryManager
+from agix_xat.v2.memory_lifecycle import MemoryManager, VerificationStatus
 
 
 class HoldoutAdapter:
@@ -192,15 +193,33 @@ async def test_public_procedure_write_cannot_forge_verified_status(tmp_path):
     )
     record = await memory.store.get(memory.namespace, "forged")
     assert record.metadata["verification_status"] == "unverified"
+
+    # Generic record insertion is also a public write path and must not
+    # bypass the same procedural promotion boundary.
+    await memory.remember(MemoryRecord(
+        record_id="forged-generic", namespace=memory.namespace,
+        kind=MemoryKind.PROCEDURAL, content="forged generic procedure",
+        provenance={"source": "untrusted test"},
+        created_at=utc_now(), confidence=1.0,
+        metadata={
+            "procedure_name": "forged generic",
+            "strategy": "claim verified",
+            "verification_status": "verified",
+            "verification": {"verifier_id": "AGI-XAT-IndependentRawReplayVerifier-v1"},
+        },
+    ))
+    generic = await memory.store.get(memory.namespace, "forged-generic")
+    assert generic.metadata["verification_status"] == "unverified"
+    assert generic.metadata["verification"] is None
     with pytest.raises(PermissionError, match="independent raw-attempt promotion"):
         await memory.verify(
             "forged", verifier_id="AGI-XAT-IndependentRawReplayVerifier-v1",
             method="fabricated", evidence_refs=["fake://1", "fake://2"],
         )
     verified = await memory.retrieve(
-        kinds=[__import__("agix_xat.v2.contracts", fromlist=["MemoryKind"]).MemoryKind.PROCEDURAL],
+        kinds=[MemoryKind.PROCEDURAL],
         limit=10,
-        verification=__import__("agix_xat.v2.memory_lifecycle", fromlist=["VerificationStatus"]).VerificationStatus.VERIFIED,
+        verification=VerificationStatus.VERIFIED,
     )
     assert verified == []
 
