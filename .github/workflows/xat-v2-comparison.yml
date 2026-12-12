@@ -6,6 +6,9 @@ on:
     branches: [research/agix-xat-2.0-stage3]
     paths:
       - ".github/workflows/xat-v2-comparison.yml"
+      - "agix_xat/runtime_adapter.py"
+      - "scripts/xat_v2_cli.py"
+      - "scripts/xat_compare_runs.py"
 
 permissions:
   contents: read
