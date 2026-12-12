@@ -44,6 +44,12 @@ The model-router proposer can also be configured independently from the model ex
 
 The current unit tests cover model replacement across runs, persistent episodic memory, provider attribution, metacognitive calibration and authenticated report retrieval. These tests use deterministic adapters. They prove the architecture is provider-independent at its interfaces; they do not yet prove that two live, different providers can transfer and apply a learned strategy on a novel task.
 
+## Verification evidence
+
+- Cognitive-kernel model-switch, persistent-memory, metacognition and authenticated report API tests: [Task 003 run #48953792498](https://github.com/m92523253-svg/AGI-x/actions/runs/48953792498) — successful.
+- Pinned AGI-X runtime integration, container build and service health checks: [run #48953776251](https://github.com/m92523253-svg/AGI-x/actions/runs/48953776251) — successful.
+- Provider A/model A and provider B/model B were simulated with deterministic adapters. The workspace and memory manager remained the same; provider attribution changed in each attempt/report. This verifies the interface and persistence boundary, not live cross-provider reasoning transfer.
+
 ## Remaining Stage 5 work
 
 - Run a live provider-A to provider-B transfer experiment using the same verified memory snapshot and a related, previously unseen task.
