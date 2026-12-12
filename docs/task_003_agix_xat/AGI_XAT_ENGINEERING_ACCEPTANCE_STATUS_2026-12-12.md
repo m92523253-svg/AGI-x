@@ -191,20 +191,35 @@ The comparison workflow was enabled for the current research branch without modi
 
 No current-head numerical comparison is available until the run finishes and the raw candidate artifact, paired scorecards, model manifest and repeat-stability evidence are inspected.
 
-## G. Release disposition
+## J. Release preparation and publication
+
+A pre-release bundle has been built and size-checked:
+- Workflow run: [49011897322](https://github.com/m92523253-svg/AGI-x/actions/runs/49011897322)
+- Artifact: [16632691466](https://github.com/m92523253-svg/AGI-x/actions/runs/49011897322/artifacts/16632691466)
+- GitHub Actions artifact ZIP SHA-256: `3bed89a8d9809efcfd055179bc063c1ffd79dbade44240a0ac70d9b8524ab51a`
+- Inner pre-release ZIP: 15,024,560 bytes (about 14.3 MiB), below the 25 MB project limit.
+- Inner ZIP SHA-256: `b476522ffe1bdcd3f5947e569202717cc9cd7e08e3b86d3e4429b8ab7f1b386f`
+- Contains 84 files: source, scripts, tests, pinned Stage 8.14.4.7 runtime archive, evidence ledger, release notes draft, Hugging Face Space README draft and an evidence manifest.
+- Manifest explicitly marks the package `PRE_RELEASE_DRAFT_NOT_PUBLISHED`; raw GitHub Actions artifacts remain separate and are referenced by run/artifact ID.
+
+The HF Space README draft is present at `huggingface/README.md` in the GitHub branch. It has not been uploaded to `AGIXResearch/AGI-X-Demo`; no authenticated Hugging Face write was performed. The public Space/model repo must be checked after a real upload before saying publication is complete.
 
 - PR #9 remains draft and unmerged.
-- The 0.2.1 baseline and its original artifact remain unchanged.
-- The paired 60-versus-60 report is preserved as historical evidence; it is not relabelled as a current-head result.
-- Raw artifacts are retained as GitHub Actions artifacts with their IDs and ZIP hashes recorded above.
-- Do not claim general intelligence, verified learning transfer, broad adversarial safety or multi-host persistence.
-- Hugging Face publication is not recorded as complete in this ledger.
+- The frozen 0.2.1 baseline and original artifact remain unchanged.
+- No public release, AGI certification, verified transfer, broad adversarial robustness or multi-host replication claim is made.
+
+## Validation status
+
+- Task 003 CI [49011634270](https://github.com/m92523253-svg/AGI-x/actions/runs/49011634270): **108 passed**, one deprecation warning.
+- Real-runtime integration [49011634271](https://github.com/m92523253-svg/AGI-x/actions/runs/49011634271): success.
+- Earlier deterministic adversarial suite: 16/16 passed; live adversarial probes remain a two-probe smoke test, not comprehensive red teaming.
 
 ## Remaining acceptance gates
 
-1. Inspect the second paired experience-learning run [49009584616](https://github.com/m92523253-svg/AGI-x/actions/runs/49009584616) and the model-designed paired autonomous research run [49010560861](https://github.com/m92523253-svg/AGI-x/actions/runs/49010560861); require 12 raw attempts, six valid pairs, retrieval proof, pinned model identity, repeat stability and strict non-regressing improvement.
-2. Inspect strategy promotion and independent replay from [49008774643](https://github.com/m92523253-svg/AGI-x/actions/runs/49008774643); then inspect the latest queued transfer rerun [49009584586](https://github.com/m92523253-svg/AGI-x/actions/runs/49009584586). Keep cross-model capability transfer separate from verified-memory transfer.
-3. Inspect the latest affected-domain regression [49009584588](https://github.com/m92523253-svg/AGI-x/actions/runs/49009584588), including all raw attempts and the model-identity consistency flag.
-4. Inspect current-head paired baseline comparison [49010291413](https://github.com/m92523253-svg/AGI-x/actions/runs/49010291413), all 60 candidate attempts, all paired keys, model manifest, scorecards and repeat stability.
-5. Reconcile all evidence and limitations in the report. Keep PR #9 draft/unmerged until the user explicitly approves a release/merge.
-6. Prepare Hugging Face publication only after a reproducible release bundle is assembled and authenticated write access is available. No publication claim until the Space/model repo reflects the release.
+1. Inspect corrected model-designed autonomous paired research [49011247318](https://github.com/m92523253-svg/AGI-x/actions/runs/49011247318), including its proposal, all 12 raw attempts, paired scorecards, memory record IDs, model digest and independent evaluator evidence.
+2. Inspect latest strategy/cross-model rerun [49009584586](https://github.com/m92523253-svg/AGI-x/actions/runs/49009584586); require strict paired improvement and independent replay before promoting a procedure. Distinguish model transfer from verified-memory transfer.
+3. Inspect affected-domain regression [49011078662](https://github.com/m92523253-svg/AGI-x/actions/runs/49011078662) and queued rerun [49011431460](https://github.com/m92523253-svg/AGI-x/actions/runs/49011431460); verify 24 raw attempts, model digest completeness, corrected identity consistency and repeat stability.
+4. Inspect current-head paired comparison [49010291413](https://github.com/m92523253-svg/AGI-x/actions/runs/49010291413), all 60 candidate attempts, all 60 paired keys, manifest, scorecards and repeat stability. The candidate runtime code has not changed since the workflow's checkout commit; later changes are research-design/reporting/tests/docs.
+5. Update the evidence manifest and rebuild the pre-release bundle after pending evidence changes.
+6. Publish the Hugging Face Space only after the final evidence bundle is reviewed and authenticated write access is available; verify the actual Space contents after upload.
+7. Keep PR #9 draft/unmerged until the user explicitly approves merge/release.
