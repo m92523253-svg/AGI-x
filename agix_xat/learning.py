@@ -568,6 +568,18 @@ class ImprovementEngine:
                     "paired replay using unchanged frozen tasks and original evaluators"
                     if accepted else None
                 ),
+                promotion_evidence={
+                    "paired_attempt_count": len(paired),
+                    "expected_paired_attempt_count": expected_pairs,
+                    "regression_passed": accepted and all(
+                        item.candidate_score >= item.baseline_score for item in paired
+                    ),
+                    "repeat_stable": accepted and all(
+                        len(scores) == 1 for scores in candidate_repeat_scores.values()
+                    ) and all(len(scores) == 1 for scores in baseline_repeat_scores.values()),
+                    "independent_verification_passed": accepted,
+                    "independent_verifier": "frozen-original-evaluator-paired-replay",
+                },
                 confidence=candidate_mean,
                 source="AGI-XAT bounded strategy experiment",
             )
