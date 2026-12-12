@@ -51,13 +51,15 @@ async def main():
     proposer = RouterResearchDesignProposer(
         OllamaResearchRouter(args.model, args.base_url), route="research",
         allowed_tools={"arithmetic"}, max_input_tokens=4096, max_output_tokens=1600,
+        fixed_seeds=[101, 211, 307],
     )
     question = (
         "Propose a falsifiable hypothesis for frozen task XAT-02-FEEDBACK-001. "
         "Test whether evaluator-grounded experience improves unseen-task performance. "
         "Use a paired control/treatment design: control has no memory; treatment retrieves "
-        "the same historical failure lesson. Exactly seeds 101,211,307, two repetitions, "
-        "six matched pairs and twelve attempts. Hold model digest, task hashes, evaluator, "
+        "the same historical failure lesson. The seeds field must be the exact JSON array "
+        "[101, 211, 307] with three separate integer elements (never concatenate digits). "
+        "Use exactly two repetitions, six matched pairs and twelve attempts. Hold model digest, task hashes, evaluator, "
         "runtime and budgets constant; arithmetic is the only tool. Improvement requires "
         "treatment mean strictly greater than control, no paired regression, repeat stability "
         "and all integrity/retrieval checks. Falsifier: any failed integrity check, missing "
