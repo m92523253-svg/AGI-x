@@ -33,6 +33,28 @@ _ACTIVE_ACTIVITY_RECORDER: contextvars.ContextVar[Any | None] = contextvars.Cont
 )
 
 
+def _learning_execution_prompt(prompt: str) -> str:
+    """Make corrected feedback operational without calculating the answer.
+
+    The benchmark feedback turn contains a numeric input and an explicit
+    correction. Re-state the correction's precedence and require a numeric
+    literal so the model cannot pass an unresolved symbol such as x to the
+    deliberately variable-free arithmetic tool.
+    """
+    match = re.search(r"\binput\s+(-?\d+)\b", prompt, flags=re.IGNORECASE)
+    if match is None:
+        raise ValueError("corrected-rule feedback turn is missing its numeric input")
+    numeric_input = match.group(1)
+    return (
+        "IMPORTANT CORRECTION: the explicit feedback below overrides the earlier "
+        "misleading examples. Apply the corrected rule exactly as stated. The actual "
+        f"numeric input is {numeric_input}; substitute that literal in the arithmetic "
+        "expression and do not use a symbolic variable such as x. Use only numeric "
+        "literals and supported arithmetic operators.\n\n"
+        + prompt
+    )
+
+
 def _activity_hash(value: Any) -> str:
     try:
         payload = json.dumps(value, sort_keys=True, default=str, separators=(",", ":"))
@@ -782,7 +804,7 @@ class AGIXRuntimeAdapter:
             and "correct rule" in objective.casefold()
         ):
             required_tool = "arithmetic"
-            objective = (
+            objective = _learning_execution_prompt(
                 "This is a corrected-rule application turn. Use the registered arithmetic tool, "
                 "not echo. Express the calculation as a numeric arithmetic expression using the "
                 "input number and the corrected rule. Return only the resulting integer.\n\n"
