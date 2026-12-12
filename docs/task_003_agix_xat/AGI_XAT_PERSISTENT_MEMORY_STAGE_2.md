@@ -42,6 +42,8 @@ The system does not silently overwrite an older claim or ask the generating mode
 - `XATRunner` writes one episodic record per evaluated attempt after the run. Persistence errors are captured in run configuration and do not rewrite evaluator outcomes.
 - Runtime retrieval matches explicit tags, semantic claim keys, procedure names and task identifiers. Semantic/procedural results are returned with verification status, confidence, source and evidence references visible to the model.
 - The CLI and asynchronous job worker both pass the configured memory manager to the runner.
+- Memory initializes independently of model configuration, so the durable workspace can exist and be inspected even when no inference provider is connected.
+- Authenticated service endpoints expose `GET /api/xat/memory/search`, `POST /api/xat/memory/facts`, `POST /api/xat/memory/facts/{record_id}/verify`, `POST /api/xat/memory/conflicts/resolve`, and `POST /api/xat/memory/procedures`. The runtime status endpoint reports whether persistent memory is configured and its namespace.
 
 Default configuration for a single-owner service:
 - `AGIX_XAT_PERSISTENT_MEMORY_ENABLED=true`
@@ -50,6 +52,15 @@ Default configuration for a single-owner service:
 - `AGIX_XAT_MEMORY_SCOPE=shared` (stable workspace namespace)
 
 Use a distinct memory namespace or separate service/database per tenant. A shared namespace is a workspace boundary, not a substitute for multi-tenant authorization. Set `AGIX_XAT_MEMORY_SCOPE=session` when a task must not retrieve records from other sessions; the runner's episodic workspace remains separately namespaced.
+
+## Verification evidence
+
+- Lifecycle and API unit tests: [Task 003 run #48951478808](https://github.com/m92523253-svg/AGI-x/actions/runs/48951478808) — successful.
+- Pinned real-runtime integration, Compose validation, container build and standalone health check: [run #48951400582](https://github.com/m92523253-svg/AGI-x/actions/runs/48951400582) — successful.
+- Controlled cross-session experiment: [run #48951177911](https://github.com/m92523253-svg/AGI-x/actions/runs/48951177911), [artifact #16607505084](https://github.com/m92523253-svg/AGI-x/actions/runs/48951177911/artifacts/16607505084), ZIP SHA-256 `fff0b25ceeed56615b06e9a78ebbbb4968f278e7809fc92079fe16d8d506ed8a`.
+  - Shared-scope positive control: passed using separate adapter instances and a reopened SQLite store; one record was retrieved.
+  - Session-isolation negative control: passed; the reader namespace returned no record.
+  - Provider was deterministic; this validates runtime/store wiring, not live-model memory quality.
 
 ## Current tests
 
