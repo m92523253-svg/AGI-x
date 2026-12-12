@@ -184,7 +184,7 @@ class SQLiteMemoryStore:
         params.append(query.limit)
 
         def read():
-            with self._connect() as db:
+            with self._connection() as db:
                 return db.execute(sql, params).fetchall()
         rows = await asyncio.to_thread(read)
         needle = query.text.casefold().strip()
