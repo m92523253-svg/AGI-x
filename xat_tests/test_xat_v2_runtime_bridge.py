@@ -72,6 +72,13 @@ def _router(provider):
 
 
 class RuntimeBridgeIntegrationTests(unittest.IsolatedAsyncioTestCase):
+    def test_shared_memory_scope_requires_explicit_store(self):
+        with self.assertRaisesRegex(ValueError, "requires an explicit durable MemoryStore"):
+            AGIXRuntimeAdapter(
+                model=object(),
+                memory_namespace_scope="shared",
+            )
+
     async def test_runner_inference_reaches_model_router(self):
         provider = RuntimePathProvider()
         adapter = AGIXRuntimeAdapter(router=_router(provider), route="xat")
