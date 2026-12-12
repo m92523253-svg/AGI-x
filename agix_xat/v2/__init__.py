@@ -9,6 +9,7 @@ from .json_memory import JsonFileMemoryStore
 from .memory import SQLiteMemoryStore
 from .providers import OllamaProvider, OpenAICompatibleProvider, ProviderRequestError
 from .routing import ModelRouter, ProviderNotFoundError, ProviderRegistry, RoutingBudget, RoutingExhaustedError
+from .runtime_bridge import RouterFoundationModel, RuntimeMemoryFacade
 
 __all__ = [
     "EvaluationInput", "EvaluationResult", "Evaluator", "EvidenceEvent",
@@ -17,5 +18,6 @@ __all__ = [
     "ModelResponse", "ModelUsage", "ModelRouter", "OllamaProvider",
     "OpenAICompatibleProvider", "Plan", "PlanRequest", "PlanStep", "Planner",
     "ProviderNotFoundError", "ProviderRegistry", "ProviderRequestError",
-    "RoutingBudget", "RoutingExhaustedError", "SQLiteMemoryStore", "TokenBudget",
+    "RoutingBudget", "RoutingExhaustedError", "RouterFoundationModel",
+    "RuntimeMemoryFacade", "SQLiteMemoryStore", "TokenBudget",
 ]
