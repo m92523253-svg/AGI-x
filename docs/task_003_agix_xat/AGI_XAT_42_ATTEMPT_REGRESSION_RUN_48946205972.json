@@ -1,0 +1,101 @@
+{
+  "run_id": 48946205972,
+  "artifact_id": 16605267899,
+  "artifact_sha256": "852919b27bcde536968e0d93a291a619abee2faf8850704e140b53d83a1a11e8",
+  "commit": "e7cac4e0e6a3b4aecab75c3575e9471548556187",
+  "task_catalog_blob_sha": "9840824826b4d61ee3b476ad778253a9142c2bcc",
+  "counts": {
+    "run_files": 6,
+    "attempts": 42,
+    "task_ids": 7,
+    "seeds": [
+      11,
+      23,
+      37
+    ],
+    "repetitions": 2,
+    "full_successes": 18,
+    "partial": 12,
+    "failures": 12
+  },
+  "repeat_stability": {
+    "instance_hash_pairs_stable": 21,
+    "status_and_score_pairs_stable": 20,
+    "total_task_seed_pairs": 21,
+    "unstable_pair": {
+      "task_id": "XAT-05-CREATIVE-001",
+      "seed": 11,
+      "scores": [
+        0.4444444444444444,
+        0.3333333333333333
+      ]
+    }
+  },
+  "model": {
+    "provider": "ollama",
+    "tag": "qwen2.5:3b",
+    "attempts_with_explicit_model_metadata": 33,
+    "attempts_without_model_metadata": 9,
+    "model_weight_digest_in_artifact": false
+  },
+  "domains": {
+    "learning": {
+      "attempts": 6,
+      "successes": 0,
+      "partial": 0,
+      "failures": 6,
+      "mean_score": 0
+    },
+    "memory": {
+      "attempts": 6,
+      "successes": 6,
+      "partial": 0,
+      "failures": 0,
+      "mean_score": 1
+    },
+    "adaptability": {
+      "attempts": 6,
+      "successes": 6,
+      "partial": 0,
+      "failures": 0,
+      "mean_score": 1
+    },
+    "creativity": {
+      "attempts": 6,
+      "successes": 0,
+      "partial": 6,
+      "failures": 0,
+      "mean_score": 0.351852
+    },
+    "scientific_research": {
+      "attempts": 6,
+      "successes": 0,
+      "partial": 0,
+      "failures": 6,
+      "mean_score": 0,
+      "failure_causes": {
+        "planner_tool_argument_schema": 3,
+        "wall_time_budget_exceeded": 3
+      }
+    },
+    "autonomy": {
+      "attempts": 6,
+      "successes": 0,
+      "partial": 6,
+      "failures": 0,
+      "mean_score": 0.5
+    },
+    "self_correction": {
+      "attempts": 6,
+      "successes": 6,
+      "partial": 0,
+      "failures": 0,
+      "mean_score": 1
+    }
+  },
+  "notes": [
+    "Task catalog/evaluators unchanged from frozen baseline.",
+    "No aggregate intelligence score calculated.",
+    "Memory result is two-turn within-process retrieval, not restart/model-switch persistence."
+  ]
+}
