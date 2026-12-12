@@ -55,11 +55,17 @@ A newer completed regression [49011078662](https://github.com/m92523253-svg/AGI-
 - Scientific research: 6/6; mean 1.000; repeat-stable.
 - Autonomy: 6/6; mean 1.000; repeat-stable.
 - 24/24 integrity checks passed; model name and digest consistency are now both true, with no missing attempt identities or digests.
-A further rerun [49011431460](https://github.com/m92523253-svg/AGI-x/actions/runs/49011431460) remains in progress. This is still a regression, not a paired 0.2.1 comparison.
+Final rerun [49011431460](https://github.com/m92523253-svg/AGI-x/actions/runs/49011431460), artifact [16634000236](https://github.com/m92523253-svg/AGI-x/actions/runs/49011431460/artifacts/16634000236), confirms:
+- Learning: 5/6; mean 0.833; not repeat-stable.
+- Creativity: 3/6; mean 0.815; not repeat-stable.
+- Scientific research: 6/6; mean 1.000; repeat-stable.
+- Autonomy: 6/6; mean 1.000; repeat-stable.
+- 24/24 task/evaluator integrity passed; model name and digest consistency passed, with no missing attempt-level identities or digests.
+One learning attempt still failed on symbolic arithmetic input. This is a regression, not a paired 0.2.1 comparison.
 
 ### Engineering validation
 
-- Task 003 CI run [49008774562](https://github.com/m92523253-svg/AGI-x/actions/runs/49008774562): 102 tests passed.
+- Task 003 CI run [49013470255](https://github.com/m92523253-svg/AGI-x/actions/runs/49013470255): 108 tests passed.
 - JSON/SQLite persistence lifecycle and real-runtime cross-session tests passed.
 - Expanded deterministic adversarial suite: 16/16 passed.
 - Live adversarial validation remains a two-probe smoke test, not comprehensive red teaming.
@@ -68,8 +74,8 @@ A further rerun [49011431460](https://github.com/m92523253-svg/AGI-x/actions/run
 
 1. Latest cross-model holdout scored 0/18 for each model. Pairing and independent replay passed, but transfer has not been demonstrated; no verified procedure was available for the separate memory-transfer component.
 2. The latest inspected strategy experiment had baseline and candidate means both 1.000; independent replay passed, but strict improvement failed and zero procedures were promoted. No verified strategy improvement is claimed.
-3. The original autonomous sequential research runner produced six baseline-mode attempts, not matched control/treatment arms. It was blocked and inconclusive. A corrected paired autonomous research workflow is now running and requires raw-artifact inspection.
-4. The historical frozen 0.2.1 comparison is not a current-head result. A fresh 60-attempt current-head comparison is running.
+3. The original autonomous sequential runner was not a valid paired comparison. The corrected paired cycle's model-generated hypothesis was mislabeled as supported despite being a no-improvement hypothesis, and the model omitted paired non-regression checks. A stricter validator rejected a later proposal before execution. A bounded three-attempt design-repair loop is now under test; no successful autonomous research cycle is claimed yet.
+4. A 60-versus-60 frozen 0.2.1 comparison completed and showed descriptive improvements in seven domain means, equal means in three, and two individual paired regressions. Baseline stability was 30/30 and candidate stability 24/30. The model weights matched at run level, but candidate attempt-level digest metadata was missing. A rerun with the digest propagation fix is in progress.
 5. The latest completed 24-attempt regression is not fully stable in learning and creativity.
 6. SQLite and JSON tests do not establish multi-host replication, concurrent multi-writer safety or distributed recovery.
 7. Adversarial tests do not establish immunity to prompt injection or comprehensive security.
@@ -92,7 +98,7 @@ Do not replace or modify the frozen 0.2.1 baseline. Do not merge PR #9 or create
 
 ## Public-facing claim
 
-AGI-XAT 2.0 is an experimental platform for testing bounded autonomous task execution, persistent experience retrieval, verification and research workflows. A controlled experiment has shown a within-domain performance difference when a prior failure lesson is retrieved on one frozen task. Broader learning transfer, robust autonomous research, and general intelligence remain unproven.
+AGI-XAT 2.0 is an experimental platform for testing bounded autonomous task execution, persistent experience retrieval, verification and research workflows. One of three paired experience-learning runs passed the strict repeat-stability gate; two later runs did not. This is promising but not robustly replicated evidence on one frozen task, not a general learning claim. Cross-model transfer, reliable strategy evolution, successful autonomous research and general intelligence remain unproven.
 
 
 ## Pre-release package
