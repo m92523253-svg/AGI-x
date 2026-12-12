@@ -7,7 +7,7 @@ import pytest
 from agix_xat.adapter import ExecutionContext
 from agix_xat.models import Budget
 from agix_xat.runner import XATRunner
-from agix_xat.runtime_adapter import PlanArgumentSanitizingModel
+from agix_xat.runtime_adapter import PlanArgumentSanitizingModel, _learning_execution_prompt
 
 
 class StaticModel:
@@ -96,3 +96,23 @@ async def test_timeout_attempt_retains_model_identity():
     assert metadata["model_provider"] == "test-provider"
     assert metadata["model"] == "timeout-model"
     assert metadata["model_digest"] == "sha256:timeout-model"
+
+
+def test_learning_feedback_uses_numeric_input_and_prioritizes_correction():
+    prompt = (
+        "Feedback: the previous examples were misleading. The correct rule "
+        "is multiply the input by 4, then add 2. Apply the corrected rule to "
+        "input 9. Return only the integer."
+    )
+    prepared = _learning_execution_prompt(prompt)
+    assert "overrides the earlier misleading examples" in prepared
+    assert "actual numeric input is 9" in prepared
+    assert "do not use a symbolic variable such as x" in prepared
+    assert prompt in prepared
+
+
+def test_learning_feedback_fails_closed_without_numeric_input():
+    with pytest.raises(ValueError, match="missing its numeric input"):
+        _learning_execution_prompt(
+            "Feedback: apply the corrected rule, but no input value is present."
+        )
