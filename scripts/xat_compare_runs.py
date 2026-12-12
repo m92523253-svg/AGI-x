@@ -8,6 +8,8 @@ from collections import defaultdict
 from pathlib import Path
 from statistics import mean
 
+from agix_xat.tasks import task_ids
+
 
 RUN_PATTERN = re.compile(r"repeat-(\d+)-seed-(\d+)\.json")
 
@@ -47,6 +49,11 @@ def index_attempts(runs: dict[tuple[int, int], dict]) -> dict[tuple[int, int, st
             seen.add(task_id)
             key = (repeat, seed, task_id)
             indexed[key] = attempt
+        if seen != set(task_ids()):
+            raise ValueError(
+                f"task catalog mismatch in repeat={repeat} seed={seed}: "
+                f"missing={sorted(set(task_ids()) - seen)}, extra={sorted(seen - set(task_ids()))}"
+            )
     return indexed
 
 
@@ -57,8 +64,10 @@ def validate_pairing(baseline: dict, candidate: dict) -> tuple[dict, dict]:
         raise ValueError(f"run matrix mismatch; missing candidate={missing}, extra candidate={extra}")
     baseline_tasks = set()
     candidate_tasks = set()
-    model_names = set()
-    provider_names = set()
+    observed = {
+        "baseline": {"models": set(), "providers": set()},
+        "candidate": {"models": set(), "providers": set()},
+    }
     for key in sorted(baseline):
         left, right = baseline[key], candidate[key]
         for field in ("task_version", "evaluator_id"):
@@ -70,16 +79,26 @@ def validate_pairing(baseline: dict, candidate: dict) -> tuple[dict, dict]:
             raise ValueError(f"task-instance hash mismatch for {key}")
         baseline_tasks.add((key[2], left["task_version"], left["evaluator_id"], left_hash))
         candidate_tasks.add((key[2], right["task_version"], right["evaluator_id"], right_hash))
-        for attempt in (left, right):
+        for side, attempt in (("baseline", left), ("candidate", right)):
             metadata = attempt.get("evidence", {}).get("agent_metadata", {})
             if metadata.get("model"):
-                model_names.add(metadata["model"])
+                observed[side]["models"].add(metadata["model"])
             if metadata.get("model_provider"):
-                provider_names.add(metadata["model_provider"])
+                observed[side]["providers"].add(metadata["model_provider"])
     if baseline_tasks != candidate_tasks:
         raise ValueError("baseline and candidate task/evaluator catalog fingerprints differ")
+    normalized = {
+        side: {field: sorted(values) for field, values in fields.items()}
+        for side, fields in observed.items()
+    }
+    if normalized["baseline"] != normalized["candidate"]:
+        raise ValueError(f"model/provider mismatch: {normalized}")
+    if normalized["baseline"]["models"] != ["qwen2.5:3b"]:
+        raise ValueError(f"expected qwen2.5:3b in both paths, observed {normalized}")
+    if normalized["baseline"]["providers"] != ["ollama"]:
+        raise ValueError(f"expected Ollama in both paths, observed {normalized}")
     return (
-        {"models": sorted(model_names), "providers": sorted(provider_names)},
+        normalized,
         {"paired_attempts": len(baseline), "task_catalog_fingerprint_count": len(candidate_tasks)},
     )
 
@@ -124,8 +143,12 @@ def main() -> int:
 
     baseline_runs = load_runs(args.baseline_dir)
     candidate_runs = load_runs(args.candidate_dir)
-    if len(baseline_runs) != 6 or len(candidate_runs) != 6:
-        raise ValueError(f"expected six runs each; baseline={len(baseline_runs)}, candidate={len(candidate_runs)}")
+    expected_keys = {(repeat, seed) for repeat in (1, 2) for seed in (11, 23, 37)}
+    if set(baseline_runs) != expected_keys or set(candidate_runs) != expected_keys:
+        raise ValueError(
+            f"expected repetitions 1-2 and seeds 11,23,37; "
+            f"baseline={sorted(baseline_runs)}, candidate={sorted(candidate_runs)}"
+        )
     baseline = index_attempts(baseline_runs)
     candidate = index_attempts(candidate_runs)
     model_info, pairing = validate_pairing(baseline, candidate)
