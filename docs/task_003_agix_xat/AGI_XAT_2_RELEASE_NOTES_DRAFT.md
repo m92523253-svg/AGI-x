@@ -81,3 +81,8 @@ Do not replace or modify the frozen 0.2.1 baseline. Do not merge PR #9 or create
 ## Public-facing claim
 
 AGI-XAT 2.0 is an experimental platform for testing bounded autonomous task execution, persistent experience retrieval, verification and research workflows. A controlled experiment has shown a within-domain performance difference when a prior failure lesson is retrieved on one frozen task. Broader learning transfer, robust autonomous research, and general intelligence remain unproven.
+
+
+## Pre-release package
+
+A pre-release source/evidence bundle was built by workflow [49011897322](https://github.com/m92523253-svg/AGI-x/actions/runs/49011897322), artifact [16632691466](https://github.com/m92523253-svg/AGI-x/actions/runs/49011897322/artifacts/16632691466). The inner ZIP is 15,024,560 bytes, below the 25 MB limit; SHA-256: `b476522ffe1bdcd3f5947e569202717cc9cd7e08e3b86d3e4429b8ab7f1b386f`. Its manifest marks it as an unpublished pre-release draft. It is not a GitHub Release and not a Hugging Face publication.
