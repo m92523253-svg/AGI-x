@@ -57,7 +57,39 @@ def configure_adapter_from_environment() -> bool:
         _logger.error("AGI-XAT model provider is set but AGIX_XAT_MODEL is missing")
         return False
     try:
-        if provider == "ollama":
+        if provider == "ollama" and os.getenv("AGIX_XAT_USE_V2_ROUTER", "false").strip().lower() == "true":
+            from .v2 import ModelRouter, OllamaProvider, ProviderRegistry, RoutingBudget, SQLiteMemoryStore
+            timeout = max(5.0, min(float(os.getenv("AGIX_XAT_MODEL_TIMEOUT", "180")), 600.0))
+            ollama = OllamaProvider(
+                base_url=os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434"),
+                model=model_name,
+                timeout=timeout,
+            )
+            registry = ProviderRegistry()
+            registry.register("primary", ollama)
+            router = ModelRouter(
+                registry,
+                {"xat": ["primary"]},
+                budget=RoutingBudget(
+                    max_total_attempts=1,
+                    max_attempts_per_provider=1,
+                    max_elapsed_seconds=timeout,
+                    retry_backoff_seconds=0.0,
+                ),
+            )
+            memory_store = SQLiteMemoryStore(
+                os.getenv("AGIX_XAT_MEMORY_DB_PATH", "./data/agix_xat_memory.sqlite3")
+            )
+            from .runtime_adapter import AGIXRuntimeAdapter
+            configure_adapter(AGIXRuntimeAdapter(
+                router=router,
+                route="xat",
+                memory_store=memory_store,
+                memory_namespace_prefix=os.getenv("AGIX_XAT_MEMORY_NAMESPACE", "agix-xat"),
+                memory_namespace_scope=os.getenv("AGIX_XAT_MEMORY_SCOPE", "session"),
+            ))
+            return True
+        elif provider == "ollama":
             from .ollama_adapter import OllamaFoundationModel
             model = OllamaFoundationModel(
                 model=model_name,
