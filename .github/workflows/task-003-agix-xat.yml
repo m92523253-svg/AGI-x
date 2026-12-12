@@ -37,7 +37,7 @@ jobs:
       - name: Install project and test dependencies
         run: python -m pip install -e ".[dev]"
       - name: Compile AGI-XAT
-        run: python -m compileall -q agix_xat
+        run: python -m compileall -q agix_xat scripts
       - name: Run AGI-XAT tests
         run: |
           python -m unittest xat_tests.test_agix_xat -v
