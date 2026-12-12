@@ -213,6 +213,7 @@ A pre-release bundle has been built and size-checked:
 - Manifest explicitly marks the package `PRE_RELEASE_DRAFT_NOT_PUBLISHED`; raw GitHub Actions artifacts remain separate and are referenced by run/artifact ID.
 
 The HF Space README draft is present at `huggingface/README.md` in the GitHub branch. It has not been uploaded to `AGIXResearch/AGI-X-Demo`; no authenticated Hugging Face write was performed. The public Space/model repo must be checked after a real upload before saying publication is complete.
+- An approval-gated workflow `.github/workflows/publish-agix-xat-hf.yml` is prepared. It requires a configured `HF_TOKEN` secret and an explicit manual `confirm_publication=yes` dispatch. It has not been run; no Hugging Face upload is claimed.
 
 - PR #9 remains draft and unmerged.
 - The frozen 0.2.1 baseline and original artifact remain unchanged.
