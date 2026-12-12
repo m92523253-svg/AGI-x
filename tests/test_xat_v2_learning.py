@@ -79,8 +79,8 @@ async def test_autonomous_strategy_improvement_is_retained_only_after_paired_ver
     assert result.baseline_mean_score == 0.0
     assert result.candidate_mean_score == 1.0
     assert len(result.paired_attempts) == 6
-    assert result.baseline_model_identities == ["test-provider/deterministic-1"]
-    assert result.candidate_model_identities == ["test-provider/deterministic-1"]
+    assert result.baseline_model_identities == ["test-provider/deterministic-1@sha256:test-deterministic-1"]
+    assert result.candidate_model_identities == ["test-provider/deterministic-1@sha256:test-deterministic-1"]
     assert result.rejection_reasons == []
     assert result.procedure_record_id == "procedure:improvement-accepted-1"
 
