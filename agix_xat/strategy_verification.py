@@ -18,13 +18,15 @@ def _signature(attempt) -> tuple:
     )
 
 
-def _attempt_model_identity(attempt) -> str | None:
+def _attempt_model_fingerprint(attempt) -> tuple[str | None, str | None]:
     metadata = attempt.evidence.get("agent_metadata", {})
     if not isinstance(metadata, dict):
-        return None
+        return None, None
     provider = metadata.get("model_provider") or metadata.get("provider")
     model = metadata.get("model") or metadata.get("model_id")
-    return f"{provider}/{model}" if provider and model else None
+    digest = metadata.get("model_digest")
+    identity = f"{provider}/{model}" if provider and model else None
+    return identity, str(digest) if digest else None
 
 
 async def independently_verify_and_promote(
@@ -88,11 +90,17 @@ async def independently_verify_and_promote(
                 candidate_attempt.agent_output,
                 candidate_attempt.evidence.get("agent_metadata"),
             )[0]
-        baseline_identity = _attempt_model_identity(baseline_attempt) if baseline_attempt is not None else None
-        candidate_identity = _attempt_model_identity(candidate_attempt) if candidate_attempt is not None else None
+        baseline_identity, baseline_digest = (
+            _attempt_model_fingerprint(baseline_attempt) if baseline_attempt is not None else (None, None)
+        )
+        candidate_identity, candidate_digest = (
+            _attempt_model_fingerprint(candidate_attempt) if candidate_attempt is not None else (None, None)
+        )
         identity_ok = (
             baseline_identity is not None
             and baseline_identity == candidate_identity == pair.model_identity
+            and baseline_digest is not None
+            and baseline_digest == candidate_digest
         )
         baseline_ok = baseline_attempt is not None and baseline_replay == pair.baseline_score
         candidate_ok = candidate_attempt is not None and candidate_replay == pair.candidate_score
@@ -104,6 +112,7 @@ async def independently_verify_and_promote(
             "baseline_evaluator_replay_matches": baseline_ok,
             "candidate_evaluator_replay_matches": candidate_ok,
             "attempt_level_model_identity_matches": identity_ok,
+            "model_digest_matches": baseline_digest is not None and baseline_digest == candidate_digest,
         })
         if baseline_ok and candidate_ok and common and identity_ok:
             baseline_scores.append(float(baseline_replay))
