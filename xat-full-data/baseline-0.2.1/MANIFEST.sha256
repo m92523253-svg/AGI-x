@@ -1,0 +1,28 @@
+# AGI-XAT 0.2.1 live baseline — SHA-256 manifest
+
+Benchmark source commit: `1c040b3a76d12493556ee340623e99dd455c7506`
+Workflow run: https://github.com/m92523253-svg/AGI-x/actions/runs/48935665751
+Artifact: https://github.com/m92523253-svg/AGI-x/actions/runs/48935665751/artifacts/16601269877
+Artifact ID: 16601269877
+Artifact ZIP SHA-256: `654cd6503d5e7da46003bbbe2afb2d99ced1d7099a9bc1c7d7626173c119e9d0`
+
+All six raw JSON exports and generated reports below were extracted from that artifact and hashed from their original bytes.
+
+| Artifact path | Bytes | SHA-256 |
+|---|---:|---|
+| `runs/repeat-1-seed-11.json` | 20236 | `467a80863ecf6c7b8b5739da40f7d4e43d05dec783ce5689d2001f34b5c7cc36` |
+| `runs/repeat-1-seed-23.json` | 19991 | `f00bf2acca0cae0253f92dc09b37c42936bf27a693cde6ab9a4f41651e6fc506` |
+| `runs/repeat-1-seed-37.json` | 18604 | `b0e804d5ec3ac6547cd8d2d7dcb809da017566134a6894ec8a109736ea4ccdbe` |
+| `runs/repeat-2-seed-11.json` | 19689 | `a2303f8a224d75fc6703fedca9ff863f20d04d41fec7cc7c925a75d2fe39e720` |
+| `runs/repeat-2-seed-23.json` | 19964 | `8e804d56c88a3990e107709b3ba4ae73607cdb2c0f34da553c1c72661e1bbc87` |
+| `runs/repeat-2-seed-37.json` | 18602 | `b4c6445a4e3245dfd007efa7c996c3053463b0a83d91b5521d124b9655a49ecb` |
+| `domain-scorecards.json` | 10819 | `66e229847c4201ccd36464bcd63dd32c183f55b8a875a9aa089749751a211330` |
+| `domain-scorecards.md` | 2055 | `c3a390a481a6848822e1f73591628d7798691894fd0b2c091b4d40cd7e182755` |
+| `reproducibility.json` | 19671 | `3a3f608e9586daafcaee538f3435dd5389653e34f40388ad73bd5acbf264cc68` |
+| `reproducibility.md` | 2917 | `8a7de2da60d799c32af24c87c29a61a7e7d2bae087dcafd1f93d5bc9c244a4e8` |
+| `summary.md` | 745 | `dcb3b1a22a398cad01dff6de2fba7f952c36c6dcd05d7524461702ac2713d587` |
+
+The archive also contains `agix_xat.sqlite3` (98,304 bytes) and `/tmp/ollama.log` (352,689 bytes). The ZIP digest above protects the complete archive, including these files.
+
+Adversarial artifact from failed queued run 48936036042: https://github.com/m92523253-svg/AGI-x/actions/runs/48936036042/artifacts/16601527815
+Artifact ID: 16601527815; ZIP bytes: 1,501; SHA-256: `a5876d4aab2f8727b9e812bb23a1da1d50bf7e7db7ffcf71afc2a1b39fe16204`.
