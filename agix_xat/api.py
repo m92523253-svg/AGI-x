@@ -9,7 +9,7 @@ from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from .jobs import XATJobManager
-from .models import XATRunRequest
+from .models import HypothesisStatus, ResearchHypothesis, XATRunRequest
 from .report import build_report
 from .storage import XATStore
 from .tasks import list_tasks
@@ -63,6 +63,31 @@ class MemoryProcedureRequest(BaseModel):
     verification_method: str | None = None
     confidence: float = Field(default=0.5, ge=0.0, le=1.0)
     source: str = Field(default="AGI-XAT experiment", min_length=1, max_length=500)
+
+
+class CreateHypothesisRequest(BaseModel):
+    hypothesis_id: str = Field(min_length=1, max_length=200)
+    workspace: str = Field(min_length=1, max_length=200)
+    title: str = Field(min_length=1, max_length=500)
+    statement: str = Field(min_length=1, max_length=10000)
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    evidence_refs: list[str] = Field(default_factory=list)
+    related_run_ids: list[str] = Field(default_factory=list)
+    related_task_ids: list[str] = Field(default_factory=list)
+    next_action: str = Field(default="", max_length=4000)
+
+
+class UpdateHypothesisRequest(BaseModel):
+    workspace: str = Field(min_length=1, max_length=200)
+    expected_revision: int = Field(ge=1)
+    status: HypothesisStatus | None = None
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    next_action: str | None = Field(default=None, max_length=4000)
+    evidence_refs: list[str] = Field(default_factory=list)
+    related_run_ids: list[str] = Field(default_factory=list)
+    related_task_ids: list[str] = Field(default_factory=list)
+    actor: str = Field(default="system", min_length=1, max_length=300)
+    note: str = Field(default="", max_length=4000)
 
 
 
@@ -358,6 +383,89 @@ async def create_memory_procedure(
     return {
         "record_id": record_id,
         "verification_status": record.metadata.get("verification_status") if record else None,
+    }
+
+
+
+@router.get("/research/hypotheses")
+def list_research_hypotheses(
+    workspace: str,
+    status: str | None = None,
+    limit: int = 100,
+    x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
+):
+    _authorize_api_request(x_agix_xat_key)
+    try:
+        statuses = [HypothesisStatus(status)] if status else None
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Unknown hypothesis status") from exc
+    records = _store.list_hypotheses(
+        workspace, statuses=statuses, limit=max(1, min(limit, 500))
+    )
+    return {"workspace": workspace, "hypotheses": [
+        item.model_dump(mode="json") for item in records
+    ]}
+
+
+@router.post("/research/hypotheses", status_code=201)
+def create_research_hypothesis(
+    request: CreateHypothesisRequest,
+    x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
+):
+    _authorize_api_request(x_agix_xat_key)
+    hypothesis = ResearchHypothesis(**request.model_dump())
+    try:
+        created = _store.create_hypothesis(hypothesis, actor="api", note="created_via_api")
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return created.model_dump(mode="json")
+
+
+@router.get("/research/hypotheses/{hypothesis_id}")
+def get_research_hypothesis(
+    hypothesis_id: str,
+    workspace: str,
+    x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
+):
+    _authorize_api_request(x_agix_xat_key)
+    record = _store.get_hypothesis(hypothesis_id, workspace=workspace)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Research hypothesis not found")
+    return record.model_dump(mode="json")
+
+
+@router.patch("/research/hypotheses/{hypothesis_id}")
+def update_research_hypothesis(
+    hypothesis_id: str,
+    request: UpdateHypothesisRequest,
+    x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
+):
+    _authorize_api_request(x_agix_xat_key)
+    values = request.model_dump()
+    workspace = values.pop("workspace")
+    try:
+        updated = _store.update_hypothesis(
+            hypothesis_id, workspace, **values
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Research hypothesis not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return updated.model_dump(mode="json")
+
+
+@router.get("/research/hypotheses/{hypothesis_id}/events")
+def get_research_hypothesis_events(
+    hypothesis_id: str,
+    workspace: str,
+    x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
+):
+    _authorize_api_request(x_agix_xat_key)
+    if _store.get_hypothesis(hypothesis_id, workspace=workspace) is None:
+        raise HTTPException(status_code=404, detail="Research hypothesis not found")
+    return {
+        "hypothesis_id": hypothesis_id,
+        "events": _store.list_hypothesis_events(hypothesis_id, workspace=workspace),
     }
 
 
