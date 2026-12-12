@@ -1,0 +1,87 @@
+name: AGI-XAT — real runtime integration
+
+on:
+  push:
+    branches: [feature/task-003-agix-awakening-test]
+    paths:
+      - "agix_xat/**"
+      - "xat_tests/**"
+      - "AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip"
+      - ".github/workflows/xat-runtime-integration.yml"
+  pull_request:
+    branches: [deployment/rsi-backend]
+    paths:
+      - "agix_xat/**"
+      - "xat_tests/**"
+      - "AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip"
+      - ".github/workflows/xat-runtime-integration.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  runtime-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Extract the pinned AGI-X Stage 8.14.4.7 source
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          archive = Path("AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip")
+          target = Path(".xat-runtime")
+          with ZipFile(archive) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"Archive CRC failure: {bad}")
+              root = "AGI-X-Stage8.14.4.7-Independent-Host-Deployment/"
+              for item in z.infolist():
+                  if not item.filename.startswith(root):
+                      continue
+                  relative = item.filename[len(root):]
+                  if not relative:
+                      continue
+                  destination = (target / relative).resolve()
+                  if target.resolve() not in destination.parents and destination != target.resolve():
+                      raise SystemExit("Unsafe archive path")
+                  if item.is_dir():
+                      destination.mkdir(parents=True, exist_ok=True)
+                  else:
+                      destination.parent.mkdir(parents=True, exist_ok=True)
+                      destination.write_bytes(z.read(item))
+          print("Pinned AGI-X runtime extracted and CRC-verified.")
+          PY
+      - name: Install the pinned AGI-X runtime
+        run: python -m pip install -e .xat-runtime
+      - name: Compile AGI-XAT and runtime adapter
+        run: python -m compileall -q agix_xat xat_tests
+      - name: Run AGI-XAT and real-runtime integration tests
+        run: python -m unittest discover -s xat_tests -v
+      - name: Validate local Ollama and AGI-XAT Compose stack
+        run: docker compose -f docker-compose.xat.yml config --quiet
+      - name: Build the independent AGI-XAT container
+        run: docker build -f Dockerfile.xat -t agix-xat:ci .
+      - name: Smoke-test standalone service without a paid model key
+        run: |
+          docker run -d --name agix-xat-ci -p 8000:8000 agix-xat:ci
+          trap 'docker rm -f agix-xat-ci >/dev/null 2>&1 || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/health >/tmp/xat-health.json; then break; fi
+            sleep 2
+          done
+          python - <<'PY'
+          import json, urllib.request
+          health = json.load(open("/tmp/xat-health.json"))
+          runtime = json.load(urllib.request.urlopen("http://127.0.0.1:8000/api/xat/runtime"))
+          assert health["service"] == "agix-xat"
+          assert runtime["runtime_status"] == "not_configured"
+          assert runtime["live_evaluation_enabled"] is False
+          print("Standalone container health and fail-closed runtime status: PASS")
+          PY

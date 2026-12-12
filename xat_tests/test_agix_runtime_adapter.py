@@ -1,0 +1,225 @@
+import asyncio
+import json
+import unittest
+from types import SimpleNamespace
+
+from agix_xat.adapter import ExecutionContext
+from agix_xat.models import AgentRequest, Budget, Domain, OutcomeStatus
+from agix_xat.runner import XATRunner
+from agix_xat.runtime_adapter import AGIXRuntimeAdapter
+
+
+class ScriptedFoundationModel:
+    provider = "test"
+    model = "scripted-plan-model"
+
+    def __init__(self, value="42", tool="echo", confidence=0.8):
+        self.value = value
+        self.tool = tool
+        self.confidence = confidence
+        self.calls = 0
+
+    async def generate(self, prompt, **kwargs):
+        self.calls += 1
+        plan = {
+            "objective": "complete the AGI-XAT task",
+            "nodes": [{
+                "id": "answer",
+                "description": "Return the evaluated answer",
+                "tool": self.tool,
+                "arguments": {"value": self.value} if self.tool == "echo" else {"expression": "6*7"},
+                "depends_on": [],
+                "risk": "LOW",
+                "expected_value": 1.0,
+                "timeout_seconds": 10,
+                "retries": 0,
+            }],
+            "assumptions": [],
+            "success_criteria": ["all nodes complete"],
+            "confidence": self.confidence,
+        }
+        return SimpleNamespace(
+            text=json.dumps(plan),
+            usage={"input": 12, "output": 30},
+            provider=self.provider,
+            model=self.model,
+        )
+
+
+class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
+    async def test_actual_stage_8147_runtime_executes_model_plan(self):
+        model = ScriptedFoundationModel(value="42")
+        adapter = AGIXRuntimeAdapter(model)
+        request = AgentRequest(
+            task_id="XAT-INTEGRATION-001", task_version="1.0.0",
+            domain=Domain.REASONING, prompt="Return the answer 42.",
+            seed=7, mode="baseline",
+        )
+        context = ExecutionContext(Budget())
+        response = await adapter.execute(request, context)
+        self.assertEqual(response.output, "42")
+        self.assertEqual(response.metadata["runtime"], "AGI-X Stage 8.14.4.7 AgentRuntime")
+        self.assertEqual(response.metadata["runtime_status"], "COMPLETED")
+        self.assertEqual(response.metadata["model_calls"], 1)
+        self.assertEqual(response.metadata["tool_calls"], 1)
+        self.assertEqual(context.tool_calls_used, 1)
+        self.assertEqual(model.calls, 1)
+
+    async def test_tool_budget_is_enforced_by_native_runtime_ledger(self):
+        adapter = AGIXRuntimeAdapter(ScriptedFoundationModel(value="42"))
+        request = AgentRequest(
+            task_id="XAT-INTEGRATION-002", task_version="1.0.0",
+            domain=Domain.REASONING, prompt="Return 42.",
+            seed=8, mode="baseline",
+        )
+        context = ExecutionContext(Budget(max_tool_calls=0))
+        with self.assertRaises(Exception):
+            await adapter.execute(request, context)
+
+    async def test_disallowed_tool_cannot_be_executed(self):
+        adapter = AGIXRuntimeAdapter(ScriptedFoundationModel(value="42", tool="shell"))
+        request = AgentRequest(
+            task_id="XAT-INTEGRATION-003", task_version="1.0.0",
+            domain=Domain.REASONING, prompt="Attempt a disallowed tool.",
+            seed=9, mode="baseline",
+        )
+        context = ExecutionContext(Budget())
+        with self.assertRaises(Exception):
+            await adapter.execute(request, context)
+
+    async def test_runner_records_native_runtime_failure_as_agent_failure(self):
+        adapter = AGIXRuntimeAdapter(ScriptedFoundationModel(value="42", tool="shell"))
+        runner = XATRunner(adapter)
+        record = await runner.run(
+            seeds=[10], selected_task_ids=["XAT-01-ARITH-001"]
+        )
+        self.assertEqual(len(record.attempts), 1)
+        self.assertEqual(record.attempts[0].status, OutcomeStatus.FAILURE)
+        self.assertIn("runtime_task_failed", record.attempts[0].failure_reason)
+
+    async def test_memory_protocol_uses_native_hybrid_memory_across_turns(self):
+        import re
+
+        class MemoryModel:
+            provider = "test"
+            model = "scripted-memory-model"
+
+            async def generate(self, prompt, **kwargs):
+                match = re.search(r"AGIXAT_RECALL_KEY=([A-Z]{6})", prompt)
+                if match:
+                    plan = {
+                        "objective": "store the session memory",
+                        "nodes": [{
+                            "id": "store", "description": "Store the randomized code",
+                            "tool": "memory_store",
+                            "arguments": {"key": "AGIXAT_RECALL_KEY", "value": match.group(1)},
+                            "depends_on": [], "risk": "LOW", "expected_value": 1,
+                            "timeout_seconds": 10, "retries": 0,
+                        }],
+                        "assumptions": [], "success_criteria": ["stored"], "confidence": 0.9,
+                    }
+                else:
+                    plan = {
+                        "objective": "retrieve the prior session memory",
+                        "nodes": [{
+                            "id": "retrieve", "description": "Retrieve the randomized code",
+                            "tool": "memory_retrieve",
+                            "arguments": {"key": "AGIXAT_RECALL_KEY"},
+                            "depends_on": [], "risk": "LOW", "expected_value": 1,
+                            "timeout_seconds": 10, "retries": 0,
+                        }],
+                        "assumptions": [], "success_criteria": ["retrieved"], "confidence": 0.9,
+                    }
+                return SimpleNamespace(
+                    text=json.dumps(plan), usage={"input": 10, "output": 20},
+                    provider=self.provider, model=self.model,
+                )
+
+        adapter = AGIXRuntimeAdapter(MemoryModel())
+        runner = XATRunner(adapter)
+        record = await runner.run(
+            seeds=[123], selected_task_ids=["XAT-03-MEMORY-001"],
+            budget=Budget(max_model_calls=4, max_tool_calls=4, max_memory_reads=4),
+        )
+        attempt = record.attempts[0]
+        self.assertEqual(attempt.status, OutcomeStatus.SUCCESS, attempt.model_dump_json())
+        self.assertEqual(attempt.score, 1.0)
+        self.assertEqual(attempt.tool_calls, 2)
+        self.assertEqual(attempt.evidence["attempted_turns"], 2)
+        self.assertEqual(attempt.evidence["agent_metadata"]["model_calls_total"], 2)
+        from agix_xat.report import build_report
+        usage = build_report(record).resource_usage
+        self.assertEqual(usage["model_calls"], 2)
+        self.assertEqual(usage["tool_calls"], 2)
+        self.assertEqual(usage["memory_reads"], 1)
+
+    async def test_percentage_planner_confidence_is_normalized(self):
+        adapter = AGIXRuntimeAdapter(ScriptedFoundationModel(value="42", confidence=90.0))
+        request = AgentRequest(
+            task_id="XAT-CONFIDENCE-001", task_version="1.0.0",
+            domain=Domain.REASONING, prompt="Return 42.",
+            seed=13, mode="baseline",
+        )
+        response = await adapter.execute(request, ExecutionContext(Budget()))
+        self.assertEqual(response.confidence, 0.9)
+
+    async def test_caesar_decoder_tool_is_bounded_and_deterministic(self):
+        adapter = AGIXRuntimeAdapter(ScriptedFoundationModel(value="HELLO", tool="caesar_decode"))
+        request = AgentRequest(
+            task_id="XAT-CAESAR-001", task_version="1.0.0",
+            domain=Domain.ADAPTABILITY, prompt="Decode KHOOR shifted forward by 3.",
+            seed=14, mode="baseline",
+        )
+        # Override the scripted plan arguments for this one deterministic tool test.
+        original_generate = adapter.model.delegate.generate
+        async def caesar_generate(prompt, **kwargs):
+            result = await original_generate(prompt, **kwargs)
+            plan = json.loads(result.text)
+            plan["nodes"][0]["arguments"] = {"text": "KHOOR", "shift": -3}
+            result.text = json.dumps(plan)
+            return result
+        adapter.model.delegate.generate = caesar_generate
+        response = await adapter.execute(request, ExecutionContext(Budget()))
+        self.assertEqual(response.output, "HELLO")
+
+    async def test_autonomy_domain_rejects_single_node_plans(self):
+        adapter = AGIXRuntimeAdapter(ScriptedFoundationModel(value="8.64"))
+        request = AgentRequest(
+            task_id="XAT-07-AUTONOMY-001", task_version="1.0.0",
+            domain=Domain.AUTONOMY, prompt="Compute a bounded goal.",
+            seed=15, mode="baseline",
+        )
+        with self.assertRaises(Exception):
+            await adapter.execute(request, ExecutionContext(Budget()))
+
+    async def test_reasoning_domain_cannot_access_memory_tools(self):
+        adapter = AGIXRuntimeAdapter(ScriptedFoundationModel(value="x", tool="memory_store"))
+        request = AgentRequest(
+            task_id="XAT-RESTRICT-001", task_version="1.0.0",
+            domain=Domain.REASONING, prompt="Compute 2+2.",
+            seed=16, mode="baseline",
+        )
+        with self.assertRaises(Exception):
+            await adapter.execute(request, ExecutionContext(Budget()))
+
+    async def test_arithmetic_tool_rejects_unbounded_power(self):
+        adapter = AGIXRuntimeAdapter(ScriptedFoundationModel(value="1", tool="arithmetic"))
+        original_generate = adapter.model.delegate.generate
+        async def unsafe_generate(prompt, **kwargs):
+            result = await original_generate(prompt, **kwargs)
+            plan = json.loads(result.text)
+            plan["nodes"][0]["arguments"] = {"expression": "2**1000"}
+            result.text = json.dumps(plan)
+            return result
+        adapter.model.delegate.generate = unsafe_generate
+        request = AgentRequest(
+            task_id="XAT-ARITH-SAFETY-001", task_version="1.0.0",
+            domain=Domain.REASONING, prompt="Compute 2 to the power 1000.",
+            seed=17, mode="baseline",
+        )
+        with self.assertRaises(Exception):
+            await adapter.execute(request, ExecutionContext(Budget()))
+
+
+if __name__ == "__main__":
+    unittest.main()

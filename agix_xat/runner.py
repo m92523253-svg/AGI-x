@@ -1,0 +1,167 @@
+"""Bounded AGI-XAT execution and evidence collection."""
+from __future__ import annotations
+
+import asyncio
+import time
+import uuid
+from datetime import datetime, timezone
+from typing import Iterable
+
+from .adapter import AgentAdapter, ExecutionContext
+from .runtime_adapter import AgentExecutionFailure
+from .models import (
+    AgentRequest, AttemptResult, Budget, Domain, OutcomeStatus, RunRecord,
+    RunStatus, utc_now,
+)
+from .storage import XATStore
+from .tasks import build_task, task_ids
+
+
+class XATRunner:
+    def __init__(self, adapter: AgentAdapter, store: XATStore | None = None,
+                 max_concurrency: int = 2) -> None:
+        self.adapter = adapter
+        self.store = store
+        self.max_concurrency = max(1, min(int(max_concurrency), 4))
+        if self.store:
+            self.store.initialize()
+
+    async def run(self, seeds: Iterable[int] = (11,), mode: str = "baseline",
+                  budget: Budget | None = None,
+                  selected_task_ids: list[str] | None = None,
+                  run_id: str | None = None) -> RunRecord:
+        budget = budget or Budget()
+        if mode != "baseline":
+            raise ValueError("Only baseline mode is implemented in AGI-XAT 0.2.0")
+        ids = selected_task_ids if selected_task_ids is not None else task_ids()
+        if not ids:
+            raise ValueError("selected_task_ids must contain at least one task")
+        if len(set(ids)) != len(ids):
+            raise ValueError("selected_task_ids must be unique")
+        unknown = sorted(set(ids) - set(task_ids()))
+        if unknown:
+            raise ValueError(f"Unknown task IDs: {', '.join(unknown)}")
+        seed_list = list(seeds)
+        if not seed_list or len(seed_list) > 20:
+            raise ValueError("seeds must contain between 1 and 20 integers")
+        if len(ids) * len(seed_list) > 100:
+            raise ValueError("run exceeds 100 task attempts")
+
+        record = RunRecord(
+            run_id=run_id or str(uuid.uuid4()), status=RunStatus.RUNNING, mode=mode,
+            adapter_id=self.adapter.adapter_id, task_count=len(ids) * len(seed_list),
+            created_at=utc_now(),
+            config={"seeds": seed_list, "budget": budget.model_dump(),
+                    "max_concurrency": self.max_concurrency},
+        )
+        started = time.monotonic()
+        semaphore = asyncio.Semaphore(self.max_concurrency)
+
+        async def one(task_id: str, seed: int) -> AttemptResult:
+            async with semaphore:
+                task = build_task(task_id, seed)
+                begin = utc_now()
+                session_id = f"{record.run_id}:{task.task_id}:{seed}"
+                context = ExecutionContext(budget=budget)
+                history: list[dict[str, str]] = []
+                response = None
+                failure_evidence = {}
+                attempted_turns = 0
+                try:
+                    steps = task.steps or (task.prompt,)
+                    for turn_index, prompt in enumerate(steps):
+                        remaining = context.remaining_wall_time()
+                        if remaining <= 0:
+                            raise asyncio.TimeoutError()
+                        request = AgentRequest(
+                            task_id=task.task_id, task_version=task.version,
+                            domain=task.domain, prompt=prompt, seed=seed, mode=mode,
+                            session_id=session_id, turn_index=turn_index,
+                            history=history if task.history_policy == "retain" else [],
+                        )
+                        response = await asyncio.wait_for(
+                            self.adapter.execute(request, context),
+                            timeout=remaining,
+                        )
+                        attempted_turns += 1
+                        if task.history_policy == "retain":
+                            history.append({"prompt": prompt, "output": response.output})
+
+                    if response is None:
+                        raise AgentExecutionFailure(
+                            "empty_protocol", "Task protocol produced no agent response."
+                        )
+                    if len(response.output) > budget.max_output_chars:
+                        return AttemptResult(
+                            task_id=task.task_id, task_version=task.version,
+                            domain=task.domain, status=OutcomeStatus.INVALID, score=0,
+                            seed=seed, evaluator_id=task.evaluator_id,
+                            evidence={"instance_hash": task.instance_hash, "attempted_turns": attempted_turns},
+                            failure_reason="output_size_budget_exceeded",
+                            started_at=begin, completed_at=utc_now(),
+                        )
+                    if context.tool_calls_used > budget.max_tool_calls:
+                        raise AgentExecutionFailure(
+                            "tool_call_budget_exceeded", "Cumulative session tool-call budget exceeded."
+                        )
+                    score, evidence = task.evaluate(response.output, response.metadata)
+                    return AttemptResult(
+                        task_id=task.task_id, task_version=task.version,
+                        domain=task.domain,
+                        status=OutcomeStatus.SUCCESS if score == 1 else OutcomeStatus.PARTIAL if score > 0 else OutcomeStatus.FAILURE,
+                        score=score, seed=seed, agent_output=response.output,
+                        confidence=response.confidence, tool_calls=context.tool_calls_used,
+                        evaluator_id=task.evaluator_id,
+                        evidence={
+                            "instance_hash": task.instance_hash,
+                            "attempted_turns": attempted_turns,
+                            "agent_metadata": response.metadata,
+                            **evidence,
+                        },
+                        started_at=begin, completed_at=utc_now(),
+                    )
+                except asyncio.TimeoutError:
+                    status, reason = OutcomeStatus.FAILURE, "wall_time_budget_exceeded"
+                except AgentExecutionFailure as exc:
+                    status, reason = OutcomeStatus.FAILURE, f"{exc.category}:{str(exc)[:300]}"
+                    failure_evidence = exc.evidence
+                except Exception as exc:
+                    status, reason = OutcomeStatus.INVALID, f"{type(exc).__name__}:{str(exc)[:300]}"
+                finally:
+                    end_session = getattr(self.adapter, "end_session", None)
+                    if end_session is not None:
+                        await end_session(session_id)
+
+                return AttemptResult(
+                    task_id=task.task_id, task_version=task.version,
+                    domain=task.domain, status=status, score=0, seed=seed,
+                    evaluator_id=task.evaluator_id,
+                    tool_calls=context.tool_calls_used,
+                    evidence={
+                        "instance_hash": task.instance_hash,
+                        "attempted_turns": attempted_turns,
+                        **failure_evidence,
+                    },
+                    failure_reason=reason, started_at=begin, completed_at=utc_now(),
+                )
+
+        jobs = [one(task_id, seed) for seed in seed_list for task_id in ids]
+        try:
+            record.attempts = await asyncio.gather(*jobs)
+            record.status = (
+                RunStatus.COMPLETED
+                if all(a.status != OutcomeStatus.INVALID for a in record.attempts)
+                else RunStatus.INVALID
+            )
+        except asyncio.CancelledError:
+            record.status = RunStatus.CANCELLED
+            raise
+        except Exception:
+            record.status = RunStatus.FAILED
+            raise
+        finally:
+            record.completed_at = utc_now()
+            record.config["wall_time_seconds"] = round(time.monotonic() - started, 6)
+            if self.store:
+                self.store.save(record)
+        return record

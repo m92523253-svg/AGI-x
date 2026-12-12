@@ -1,0 +1,110 @@
+"""Bounded asynchronous AGI-XAT job worker backed by SQLite."""
+from __future__ import annotations
+
+import asyncio
+import logging
+import uuid
+from typing import Callable
+
+from .models import XATRunRequest
+from .runner import XATRunner
+from .storage import XATStore
+
+
+logger = logging.getLogger("agix_xat.jobs")
+
+
+class XATJobManager:
+    def __init__(
+        self,
+        store: XATStore,
+        adapter_getter: Callable[[], object | None],
+        *,
+        max_pending: int = 20,
+        max_attempts: int = 2,
+    ):
+        self.store = store
+        self.adapter_getter = adapter_getter
+        self.max_pending = max(1, min(max_pending, 100))
+        self.max_attempts = max(1, min(max_attempts, 3))
+        self._worker_task: asyncio.Task | None = None
+        self._wake_event: asyncio.Event | None = None
+        self._stopping = False
+
+    async def start(self) -> None:
+        if self._worker_task is not None and not self._worker_task.done():
+            return
+        self.store.initialize()
+        recovery = self.store.recover_interrupted_jobs(self.max_attempts)
+        if recovery["requeued"] or recovery["failed"]:
+            logger.warning("Recovered interrupted AGI-XAT jobs: %s", recovery)
+        self._stopping = False
+        self._wake_event = asyncio.Event()
+        self._worker_task = asyncio.create_task(self._worker_loop(), name="agix-xat-worker")
+        self._wake_event.set()
+
+    async def stop(self) -> None:
+        self._stopping = True
+        if self._wake_event is not None:
+            self._wake_event.set()
+        if self._worker_task is not None:
+            await self._worker_task
+        self._worker_task = None
+        self._wake_event = None
+
+    async def submit(self, request: XATRunRequest) -> str:
+        await self.start()
+        job_id = str(uuid.uuid4())
+        self.store.enqueue_job(job_id, request, max_pending=self.max_pending)
+        if self._wake_event is not None:
+            self._wake_event.set()
+        return job_id
+
+    async def _worker_loop(self) -> None:
+        while not self._stopping:
+            job = self.store.claim_next_job(self.max_attempts)
+            if job is None:
+                if self._wake_event is None:
+                    return
+                self._wake_event.clear()
+                try:
+                    await asyncio.wait_for(self._wake_event.wait(), timeout=1.0)
+                except asyncio.TimeoutError:
+                    pass
+                continue
+
+            job_id = job["job_id"]
+            try:
+                existing = self.store.get(job_id)
+                if existing is not None:
+                    self.store.complete_job(job_id, existing.run_id)
+                    continue
+                adapter = self.adapter_getter()
+                if adapter is None:
+                    raise RuntimeError("AGI-XAT runtime adapter is not configured")
+                request = XATRunRequest.model_validate_json(job["request_json"])
+                runner = XATRunner(adapter, store=self.store, max_concurrency=2)
+                record = await runner.run(
+                    seeds=request.seeds,
+                    mode=request.mode,
+                    budget=request.budget,
+                    selected_task_ids=request.task_ids,
+                    run_id=job_id,
+                )
+                self.store.complete_job(job_id, record.run_id)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                existing = self.store.get(job_id)
+                if existing is not None:
+                    self.store.complete_job(job_id, existing.run_id)
+                    continue
+                message = f"{type(exc).__name__}: job execution failed; inspect service-side diagnostics"
+                logger.error("AGI-XAT job %s failed (%s)", job_id, type(exc).__name__)
+                self.store.fail_job(job_id, message)
+
+    def get(self, job_id: str):
+        return self.store.get_job(job_id)
+
+    def list(self, limit: int = 50):
+        return self.store.list_jobs(limit)

@@ -29,7 +29,8 @@ agix-recovery-chaos = "agix.infrastructure.recovery_chaos:main"
 agix-node = "agix.agir.node_cli:main"
 agix-peer = "agix.agir.peer_cli:main"
 [tool.setuptools.packages.find]
-where = ["src"]
+where = [".", "src"]
+include = ["agix", "agix.*", "agix_xat", "agix_xat.*"]
 [tool.pytest.ini_options]
 asyncio_mode="auto"
 

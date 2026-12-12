@@ -1,0 +1,213 @@
+"""FastAPI routes for AGI-XAT with a durable asynchronous job interface."""
+from __future__ import annotations
+
+import hmac
+import logging
+import os
+
+from fastapi import APIRouter, Header, HTTPException
+
+from .jobs import XATJobManager
+from .models import XATRunRequest
+from .report import build_report
+from .storage import XATStore
+from .tasks import list_tasks
+
+
+router = APIRouter(prefix="/api/xat", tags=["AGI-XAT"])
+_store = XATStore(os.getenv("AGIX_XAT_DB_PATH", "./data/agix_xat.sqlite3"))
+_adapter = None
+_configuration_status = "not_configured"
+_logger = logging.getLogger("agix_xat")
+_job_manager = XATJobManager(_store, lambda: _adapter, max_pending=20, max_attempts=2)
+
+
+def _authorize_api_request(provided_key: str | None) -> None:
+    expected_key = os.getenv("AGIX_XAT_API_KEY", "")
+    allow_local = os.getenv("AGIX_XAT_ALLOW_UNAUTHENTICATED", "false").strip().lower() == "true"
+    if expected_key:
+        if not provided_key or not hmac.compare_digest(provided_key, expected_key):
+            raise HTTPException(status_code=401, detail="A valid X-AGIX-XAT-Key header is required")
+    elif not allow_local:
+        raise HTTPException(
+            status_code=503,
+            detail="Configure AGIX_XAT_API_KEY or explicitly enable loopback-only unauthenticated mode.",
+        )
+
+
+def configure_adapter(adapter) -> None:
+    """Install the real AGI-X runtime adapter during application composition."""
+    global _adapter, _configuration_status
+    _adapter = adapter
+    _configuration_status = "configured" if adapter is not None else "not_configured"
+
+
+def configure_adapter_from_environment() -> bool:
+    """Opt-in live model setup; no credentials or provider are assumed by default."""
+    global _adapter, _configuration_status
+    provider = os.getenv("AGIX_XAT_MODEL_PROVIDER", "").strip().lower()
+    if not provider:
+        _adapter = None
+        _configuration_status = "not_configured"
+        return False
+    model_name = os.getenv("AGIX_XAT_MODEL", "").strip()
+    if not model_name:
+        _adapter = None
+        _configuration_status = "configuration_error"
+        _logger.error("AGI-XAT model provider is set but AGIX_XAT_MODEL is missing")
+        return False
+    try:
+        if provider == "ollama":
+            from .ollama_adapter import OllamaFoundationModel
+            model = OllamaFoundationModel(
+                model=model_name,
+                base_url=os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434"),
+                timeout_seconds=float(os.getenv("AGIX_XAT_MODEL_TIMEOUT", "180")),
+            )
+        elif provider == "openai":
+            from agix.models.adapters.openai import OpenAIAdapter
+            key = os.getenv("OPENAI_API_KEY", "")
+            if not key:
+                raise RuntimeError("OPENAI_API_KEY is not configured")
+            model = OpenAIAdapter(api_key=key, model=model_name)
+        elif provider == "anthropic":
+            from agix.models.adapters.anthropic import AnthropicAdapter
+            key = os.getenv("ANTHROPIC_API_KEY", "")
+            if not key:
+                raise RuntimeError("ANTHROPIC_API_KEY is not configured")
+            model = AnthropicAdapter(api_key=key, model=model_name)
+        elif provider == "google":
+            from agix.models.adapters.google import GoogleAdapter
+            key = os.getenv("GOOGLE_API_KEY", "")
+            if not key:
+                raise RuntimeError("GOOGLE_API_KEY is not configured")
+            model = GoogleAdapter(api_key=key, model=model_name)
+        else:
+            raise ValueError("AGIX_XAT_MODEL_PROVIDER must be ollama, openai, anthropic, or google")
+        from .runtime_adapter import AGIXRuntimeAdapter
+        configure_adapter(AGIXRuntimeAdapter(model))
+        return True
+    except Exception as exc:
+        _adapter = None
+        _configuration_status = "configuration_error"
+        _logger.error(
+            "AGI-XAT runtime configuration failed (%s); details are intentionally not logged",
+            type(exc).__name__,
+        )
+        return False
+
+
+def get_adapter():
+    """Return the configured adapter for CLI and service composition."""
+    return _adapter
+
+
+async def start_job_worker() -> None:
+    await _job_manager.start()
+
+
+async def stop_job_worker() -> None:
+    await _job_manager.stop()
+
+
+@router.get("/runtime")
+def get_runtime_status():
+    return {
+        "benchmark_id": "AGI-XAT",
+        "version": "0.2.1",
+        "runtime_status": _configuration_status,
+        "adapter_configured": _adapter is not None,
+        "adapter_id": getattr(_adapter, "adapter_id", None),
+        "live_evaluation_enabled": _adapter is not None,
+        "execution": "durable_sqlite_job_queue",
+        "deployment": "independent",
+    }
+
+
+@router.get("/tasks")
+def get_tasks():
+    return {"benchmark_id": "AGI-XAT", "version": "0.2.1", "tasks": list_tasks()}
+
+
+@router.post("/runs", status_code=202)
+async def create_run(
+    request: XATRunRequest,
+    x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
+):
+    if _adapter is None:
+        raise HTTPException(
+            status_code=503,
+            detail="No AGI-XAT runtime adapter is configured; no capability test has been run.",
+        )
+    _authorize_api_request(x_agix_xat_key)
+    try:
+        job_id = await _job_manager.submit(request)
+        return {
+            "job_id": job_id,
+            "status": "queued",
+            "status_url": f"/api/xat/jobs/{job_id}",
+            "result_url": f"/api/xat/jobs/{job_id}/result",
+        }
+    except OverflowError as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/jobs")
+def list_jobs(limit: int = 50, x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key")):
+    _authorize_api_request(x_agix_xat_key)
+    _store.initialize()
+    return {"jobs": _job_manager.list(limit=limit)}
+
+
+@router.get("/jobs/{job_id}")
+def get_job(job_id: str, x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key")):
+    _authorize_api_request(x_agix_xat_key)
+    job = _job_manager.get(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="AGI-XAT job not found")
+    return job
+
+
+@router.get("/jobs/{job_id}/result")
+def get_job_result(job_id: str, x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key")):
+    _authorize_api_request(x_agix_xat_key)
+    job = _job_manager.get(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="AGI-XAT job not found")
+    if job["status"] != "completed" or not job.get("run_id"):
+        return {"job": job, "run": None, "report": None}
+    record = _store.get(job["run_id"])
+    if record is None:
+        raise HTTPException(status_code=500, detail="Completed AGI-XAT job has no persisted run record")
+    return {
+        "job": job,
+        "run": record.model_dump(mode="json"),
+        "report": build_report(record).model_dump(mode="json"),
+    }
+
+
+@router.get("/runs")
+def list_runs(limit: int = 50, x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key")):
+    _authorize_api_request(x_agix_xat_key)
+    _store.initialize()
+    return {"runs": _store.list(limit=limit)}
+
+
+@router.get("/runs/{run_id}")
+def get_run(run_id: str, x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key")):
+    _authorize_api_request(x_agix_xat_key)
+    record = _store.get(run_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="AGI-XAT run not found")
+    return record.model_dump(mode="json")
+
+
+@router.get("/runs/{run_id}/report")
+def get_run_report(run_id: str, x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key")):
+    _authorize_api_request(x_agix_xat_key)
+    record = _store.get(run_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="AGI-XAT run not found")
+    return build_report(record).model_dump(mode="json")

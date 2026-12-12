@@ -1,0 +1,493 @@
+"""Adapter that executes AGI-XAT tasks through the pinned AGI-X AgentRuntime.
+
+The module imports AGI-X lazily so the RSI API can still start when the optional
+Stage 8.14.4.7 runtime package has not been installed. It never substitutes the
+AGI-X MockModel or Planner fallback for a missing live model.
+"""
+from __future__ import annotations
+
+import asyncio
+import contextvars
+import ast
+import json
+import math
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, StrictStr
+
+from .adapter import AgentAdapter, ExecutionContext
+from .models import AgentRequest, AgentResponse
+
+
+_ACTIVE_LEDGER: contextvars.ContextVar[Any | None] = contextvars.ContextVar(
+    "agix_xat_active_budget_ledger", default=None
+)
+
+
+class _ToolArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class _EchoArgs(_ToolArgs):
+    value: StrictStr | StrictInt | StrictFloat
+
+
+class _SquareArgs(_ToolArgs):
+    value: float = Field(ge=-1_000_000, le=1_000_000)
+
+
+class _ArithmeticArgs(_ToolArgs):
+    expression: StrictStr = Field(min_length=1, max_length=160)
+
+
+class _CaesarArgs(_ToolArgs):
+    text: StrictStr = Field(min_length=1, max_length=64, pattern="^[A-Z]+$")
+    shift: int = Field(ge=-25, le=25)
+
+
+class _MemoryStoreArgs(_ToolArgs):
+    key: StrictStr = Field(min_length=1, max_length=64)
+    value: StrictStr = Field(min_length=1, max_length=200)
+
+
+class _MemoryRetrieveArgs(_ToolArgs):
+    key: StrictStr = Field(min_length=1, max_length=64)
+
+
+class AgentExecutionFailure(RuntimeError):
+    """A valid agent execution failed; keep it distinct from evaluator invalidity."""
+
+    def __init__(self, category: str, message: str, evidence: dict | None = None):
+        super().__init__(message)
+        self.category = category
+        self.evidence = evidence or {}
+
+
+class BudgetedFoundationModel:
+    """Meter calls and token usage against the real AGI-X per-task BudgetLedger."""
+
+    def __init__(self, delegate: Any):
+        self.delegate = delegate
+        self.provider = getattr(delegate, "provider", "unknown")
+        self.model = getattr(delegate, "model", "unknown")
+        self.supports_json_schema = bool(getattr(delegate, "supports_json_schema", False))
+
+    async def generate(self, prompt: str, **kwargs):
+        ledger = _ACTIVE_LEDGER.get()
+        if ledger is not None:
+            ledger.model()
+        if ledger is not None:
+            remaining = ledger.limit.tokens - ledger.tokens
+            if remaining <= 0:
+                raise RuntimeError("AGI-X token budget exhausted")
+            requested = int(kwargs.get("max_tokens", 4096))
+            kwargs["max_tokens"] = max(1, min(requested, remaining))
+        response = await self.delegate.generate(prompt, **kwargs)
+        usage = getattr(response, "usage", None)
+        if isinstance(usage, dict) and "input" in usage and "output" in usage:
+            input_tokens = int(usage.get("input", 0))
+            output_tokens = int(usage.get("output", 0))
+            usage_method = "provider_reported"
+        else:
+            input_tokens = max(1, math.ceil(len(prompt) / 4))
+            output_tokens = max(1, math.ceil(len(getattr(response, "text", "")) / 4))
+            usage_method = "estimated_chars_div4"
+        if ledger is not None:
+            ledger.xat_token_usage_method = usage_method
+            ledger.tokens += input_tokens + output_tokens
+            if ledger.tokens > ledger.limit.tokens:
+                raise RuntimeError("AGI-X token budget exhausted")
+            ledger.check_wall()
+        return response
+
+    async def embed(self, texts: list[str], **kwargs):
+        embed = getattr(self.delegate, "embed", None)
+        if embed is None:
+            raise RuntimeError("configured FoundationModel does not support embeddings")
+        return await embed(texts, **kwargs)
+
+
+class StrictAGIXPlanner:
+    """Use AGI-X's Plan schema, but fail closed instead of silent echo-plan fallback."""
+
+    def __init__(self, model: BudgetedFoundationModel, allowed_tools: set[str], max_plan_nodes: int = 12, min_plan_nodes: int = 1):
+        self.model = model
+        self.allowed_tools = frozenset(allowed_tools)
+        self.max_plan_nodes = max_plan_nodes
+        self.min_plan_nodes = min_plan_nodes
+
+    async def plan(self, objective: str, context: str = ""):
+        from agix.core.types import Plan
+
+        prompt = (
+            "Create an executable plan for the supplied AGI-XAT objective. "
+            "Return only JSON matching the Plan schema. "
+            "AVAILABLE TOOLS AND EXACT ARGUMENT SHAPES: "
+            + self._tool_instructions() + "\n"
+            "For echo, value must be the actual final answer, never a restatement of the task prompt. "
+            "For arithmetic, expression may contain only numeric literals, parentheses, and + - * / **; "
+            "no names, variables, or function calls. "
+            "For structured tasks, put the complete JSON document in echo.value. "
+            "The final tool result must contain the answer. Do not claim success without executing a tool.\n"
+            f"OBJECTIVE:\n{objective}\nCONTEXT:\n{context}\n"
+            "SCHEMA: {id, objective, nodes:[{id,description,tool,arguments,"
+            "depends_on,risk,expected_value,timeout_seconds,retries,"
+            "idempotency_key,success_condition}], assumptions, success_criteria, confidence}"
+        )
+        generation_options = {}
+        if self.model.supports_json_schema:
+            schema = Plan.model_json_schema()
+            def constrain_tools(value):
+                if isinstance(value, dict):
+                    properties = value.get("properties", {})
+                    if "tool" in properties:
+                        properties["tool"]["enum"] = sorted(self.allowed_tools)
+                    for child in value.values():
+                        constrain_tools(child)
+                elif isinstance(value, list):
+                    for child in value:
+                        constrain_tools(child)
+            constrain_tools(schema)
+            generation_options["format"] = schema
+        response = await self.model.generate(
+            prompt,
+            system=(
+                "You are AGI-X strict planning engine. Return one JSON object only. "
+                "Use a JSON array for nodes and depends_on, an object for arguments, "
+                "and a valid risk enum. Never use markdown or explanatory prose."
+            ),
+            temperature=0.0, max_tokens=1800, **generation_options,
+        )
+        try:
+            plan = Plan.model_validate_json(response.text)
+        except Exception as exc:
+            raise ValueError(f"AGI-X planner returned an invalid Plan: {exc}") from exc
+        # Native ObjectiveVerifier owns execution-completion checks; AGI-XAT's
+        # independent evaluator owns answer correctness. Do not let model-authored
+        # free-text success criteria silently redefine the native runtime gate.
+        plan.success_criteria = ["all nodes complete"]
+        if len(plan.nodes) < self.min_plan_nodes or len(plan.nodes) > self.max_plan_nodes:
+            raise ValueError("AGI-X planner produced a plan outside the required node-count bounds")
+        node_ids = {node.id for node in plan.nodes}
+        if len(node_ids) != len(plan.nodes):
+            raise ValueError("AGI-X plan contains duplicate node IDs")
+        if self.min_plan_nodes > 1 and not any(node.depends_on for node in plan.nodes):
+            raise ValueError("multi-step autonomy task requires an explicit dependency edge")
+        for node in plan.nodes:
+            if node.tool not in self.allowed_tools:
+                raise PermissionError(f"AGI-XAT tool is not allowlisted: {node.tool}")
+            if node.risk.value != "LOW":
+                raise PermissionError(f"AGI-XAT permits only LOW risk plan nodes, received {node.risk.value}")
+            if not set(node.depends_on).issubset(node_ids):
+                raise ValueError(f"AGI-X plan node {node.id} has an unknown dependency")
+            node.timeout_seconds = max(1, min(node.timeout_seconds, 30))
+            node.retries = 0
+            node.idempotency_key = None
+        if plan.confidence > 1.0 and plan.confidence <= 100.0:
+            plan.confidence = plan.confidence / 100.0
+        if not 0.0 <= plan.confidence <= 1.0:
+            raise ValueError("AGI-X planner confidence must be between 0 and 1 or 0 and 100 percent")
+        return plan
+
+    def _tool_instructions(self) -> str:
+        descriptions = {
+            "echo": "echo(value: string or number) returns the supplied final answer",
+            "square": "square(value: number) returns value squared",
+            "arithmetic": "arithmetic(expression: bounded numeric expression) evaluates arithmetic",
+            "caesar_decode": "caesar_decode(text: uppercase letters, shift: signed integer -25..25) applies that shift; negative shifts move backward",
+            "memory_store": "memory_store(key: string, value: string) stores one session memory",
+            "memory_retrieve": "memory_retrieve(key: string) retrieves one session memory",
+        }
+        return "; ".join(descriptions[name] for name in sorted(self.allowed_tools))
+
+    async def replan(self, objective: str, failed_node: str, error: str, completed=None):
+        raise AgentExecutionFailure(
+            "planner_recovery_disabled",
+            "AGI-XAT strict planner refuses an unreviewed fallback recovery plan.",
+            {"failed_node": failed_node, "error": str(error)[:500]},
+        )
+
+
+class AGIXRuntimeAdapter:
+    """Run prompts through Stage 8.14.4.7's actual AgentRuntime and tool stack."""
+
+    adapter_id = "agix-stage-8.14.4.7-agent-runtime-v1"
+
+    def __init__(self, model: Any, *, max_plan_nodes: int = 12):
+        try:
+            from agix.core.runtime import AgentRuntime
+            from agix.core.types import ResourceBudget, ToolSpec
+            from agix.core.budget import BudgetLedger
+            from agix.planning.dag import DAGExecutor
+            from agix.memory.hybrid import HybridMemory
+            from agix.tools.registry import ToolRegistry
+            from agix.tools.executor import ToolExecutor
+            from agix.tools.builtin.basic import echo, square, arithmetic
+            from agix.safety.policy import SafetyEngine
+        except ImportError as exc:
+            raise RuntimeError(
+                "AGI-X Stage 8.14.4.7 runtime package is not installed; "
+                "install the pinned source archive before enabling live AGI-XAT."
+            ) from exc
+
+        self._types = {"ResourceBudget": ResourceBudget}
+        self._BudgetLedger = BudgetLedger
+        self._DAGExecutor = DAGExecutor
+        self._HybridMemory = HybridMemory
+        self._ToolRegistry = ToolRegistry
+        self._ToolExecutor = ToolExecutor
+        self._SafetyEngine = SafetyEngine
+        self._ToolSpec = ToolSpec
+        self._tools = {"echo": echo, "square": square}
+        self._arithmetic = arithmetic
+        self.model = BudgetedFoundationModel(model)
+        self.provider = self.model.provider
+        self.model_name = self.model.model
+        self.adapter_id = f"agix-stage-8.14.4.7-agent-runtime-v1:{self.provider}:{self.model_name}"
+        self.max_plan_nodes = max_plan_nodes
+        self.runtime = None
+        self.safety = None
+        self._session_memories = {}
+
+    def _build_runtime(self, session_id: str, allowed_tools: set[str], min_plan_nodes: int = 1):
+        from agix.core.runtime import AgentRuntime
+        from agix.core.types import MemoryItem
+        registry = self._ToolRegistry()
+        memory = self._session_memories.get(session_id)
+        if memory is None:
+            memory = self._HybridMemory()
+            self._session_memories[session_id] = memory
+
+        async def memory_store(key: str, value: str):
+            await memory.add(MemoryItem(
+                content=value, task_id=session_id, source="AGI-XAT memory tool",
+                tags=[key], importance=1.0, reliability=1.0,
+            ))
+            return "STORED"
+
+        async def memory_retrieve(key: str):
+            active_ledger = _ACTIVE_LEDGER.get()
+            if active_ledger is not None:
+                active_ledger.memory()
+            items = await memory.retrieve(key, limit=3, task_id=session_id, tags=[key])
+            return items[0].content if items else ""
+
+        async def caesar_decode(text: str, shift: int):
+            shift = shift % 26
+            return "".join(chr((ord(char) - 65 + shift) % 26 + 65) for char in text)
+
+        async def bounded_arithmetic(expression: str):
+            tree = ast.parse(expression, mode="eval")
+            nodes = list(ast.walk(tree))
+            if len(nodes) > 40:
+                raise ValueError("arithmetic expression is too complex")
+            allowed_binary = (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow)
+            for node in nodes:
+                if isinstance(node, ast.Constant):
+                    if not isinstance(node.value, (int, float)) or abs(node.value) > 1_000_000:
+                        raise ValueError("arithmetic constant is outside the allowed range")
+                elif isinstance(node, ast.BinOp):
+                    if not isinstance(node.op, allowed_binary):
+                        raise ValueError("arithmetic operator denied")
+                    if isinstance(node.op, ast.Pow):
+                        if not isinstance(node.right, ast.Constant) or not isinstance(node.right.value, (int, float)) or abs(node.right.value) > 8:
+                            raise ValueError("power exponent must be a literal with magnitude at most 8")
+                elif isinstance(node, (ast.Expression, ast.Load, ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow)):
+                    continue
+                elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+                    continue
+                elif isinstance(node, ast.USub):
+                    continue
+                else:
+                    raise ValueError("arithmetic expression contains a denied syntax node")
+            result = await self._arithmetic(expression)
+            if not math.isfinite(float(result)) or abs(float(result)) > 1e12:
+                raise ValueError("arithmetic result is outside the allowed range")
+            return result
+
+        tools = {
+            "echo": (self._tools["echo"], _EchoArgs),
+            "square": (self._tools["square"], _SquareArgs),
+            "arithmetic": (bounded_arithmetic, _ArithmeticArgs),
+            "caesar_decode": (caesar_decode, _CaesarArgs),
+            "memory_store": (memory_store, _MemoryStoreArgs),
+            "memory_retrieve": (memory_retrieve, _MemoryRetrieveArgs),
+        }
+        for name, (fn, input_model) in tools.items():
+            if name not in allowed_tools:
+                continue
+            registry.register(
+                self._ToolSpec(
+                    name=name, description=f"AGI-XAT deterministic {name} tool",
+                    input_schema=input_model.model_json_schema(), risk="LOW", permissions=[],
+                ),
+                fn, input_model=input_model,
+            )
+        safety = self._SafetyEngine()
+        runtime = AgentRuntime(
+            planner=StrictAGIXPlanner(self.model, allowed_tools, self.max_plan_nodes, min_plan_nodes),
+            dag=self._DAGExecutor(
+                self._ToolExecutor(
+                    registry, safety,
+                    self._BudgetLedger(self._types["ResourceBudget"]()),
+                ),
+                max_parallel=2,
+            ),
+            memory=memory,
+        )
+        return runtime, safety
+
+    async def execute(self, request: AgentRequest, context: ExecutionContext) -> AgentResponse:
+        from agix.core.types import ResourceBudget, Task
+
+        remaining_wall = context.remaining_wall_time()
+        if remaining_wall <= 0:
+            raise AgentExecutionFailure("wall_time_budget_exceeded", "AGI-XAT session wall-time budget exhausted.")
+        remaining_models = context.budget.max_model_calls - context.model_calls_used
+        remaining_tokens = context.budget.max_tokens - context.tokens_used
+        remaining_tools = context.budget.max_tool_calls - context.tool_calls_used
+        remaining_memory_reads = context.budget.max_memory_reads - context.memory_reads_used
+        if remaining_models <= 0 or remaining_tokens <= 0:
+            raise AgentExecutionFailure("model_budget_exceeded", "AGI-XAT model-call or token budget exhausted.")
+        resource_budget = ResourceBudget(
+            tokens=max(0, int(remaining_tokens)),
+            model_calls=max(0, int(remaining_models)),
+            tool_calls=max(0, int(remaining_tools)),
+            searches=0,
+            memory_reads=max(0, int(remaining_memory_reads)),
+            cpu_seconds=300.0,
+            wall_seconds=max(1, int(remaining_wall)),
+        )
+        task = Task(
+            objective=request.prompt,
+            description=f"AGI-XAT {request.task_id} v{request.task_version}",
+            resource_budget=resource_budget,
+            permissions=[],
+            success_conditions=["all nodes complete"],
+            current_state={"xat_task_id": request.task_id, "xat_seed": request.seed},
+        )
+        session_id = request.session_id or request.task_id
+        min_plan_nodes = 2 if request.domain.value == "autonomy" else 1
+        domain_tools = {
+            "reasoning": {"echo", "arithmetic", "square"},
+            "learning": {"echo", "arithmetic"},
+            "memory": {"memory_store", "memory_retrieve", "echo"},
+            "adaptability": {"echo", "caesar_decode"},
+            "creativity": {"echo"},
+            "scientific_research": {"echo"},
+            "autonomy": {"echo", "arithmetic"},
+            "planning": {"echo", "arithmetic"},
+            "self_correction": {"echo", "arithmetic"},
+            "metacognition": {"echo"},
+        }
+        allowed_tools = domain_tools[request.domain.value]
+        runtime, safety = self._build_runtime(session_id, allowed_tools, min_plan_nodes=min_plan_nodes)
+        await runtime.create_task(task)
+        if request.history:
+            runtime.states[task.id].working_memory.append({
+                "id": f"xat-history-{request.turn_index}",
+                "content": request.history,
+                "source": "AGI-XAT session protocol",
+            })
+        ledger = runtime.ledgers[task.id]
+        runtime.dag.executor.ledger = ledger
+        token = _ACTIVE_LEDGER.set(ledger)
+        try:
+            completed = await asyncio.wait_for(
+                runtime.run_task(task.id),
+                timeout=context.remaining_wall_time(),
+            )
+        except asyncio.TimeoutError as exc:
+            raise AgentExecutionFailure(
+                "wall_time_budget_exceeded", "AGI-X runtime exceeded the wall-time budget."
+            ) from exc
+        except Exception as exc:
+            # Preserve inspectable failure evidence for adversarial/tool-failure
+            # analysis. Never include prompt contents or secrets in this audit.
+            audit = [
+                item for item in getattr(safety, "audit", [])
+                if item.get("task_id") == task.id
+            ]
+            raise AgentExecutionFailure(
+                "runtime_exception",
+                f"{type(exc).__name__}: {str(exc)[:300]}",
+                {
+                    "runtime_status": "EXCEPTION",
+                    "exception_type": type(exc).__name__,
+                    "model_calls": getattr(ledger, "model_calls", 0),
+                    "tool_calls": getattr(ledger, "tool_calls", 0),
+                    "tokens": getattr(ledger, "tokens", 0),
+                    "memory_reads": getattr(ledger, "memory_reads", 0),
+                    "safety_audit": audit,
+                    "safety_audit_available": hasattr(safety, "audit"),
+                },
+            ) from exc
+        finally:
+            context.model_calls_used += ledger.model_calls
+            context.tokens_used += ledger.tokens
+            context.tool_calls_used += ledger.tool_calls
+            context.memory_reads_used += ledger.memory_reads
+            context.token_usage_methods.add(getattr(ledger, "xat_token_usage_method", "unavailable"))
+            _ACTIVE_LEDGER.reset(token)
+
+        state = runtime.states[task.id]
+        if completed.status.value != "COMPLETED":
+            error = completed.current_state.get("error", completed.status.value)
+            raise AgentExecutionFailure(
+                "runtime_task_failed", str(error)[:500],
+                {
+                    "runtime_status": completed.status.value,
+                    "runtime_error": str(error)[:500],
+                    "model_calls": ledger.model_calls,
+                    "tool_calls": ledger.tool_calls,
+                    "tokens": ledger.tokens,
+                    "model_calls_total": context.model_calls_used,
+                    "tokens_total": context.tokens_used,
+                    "tool_calls_total": context.tool_calls_used,
+                    "memory_reads_total": context.memory_reads_used,
+                    "token_usage_methods": sorted(context.token_usage_methods),
+                    "confidence_kind": "plan_confidence",
+                    "safety_audit": [x for x in safety.audit if x.get("task_id") == task.id],
+                },
+            )
+
+        outputs = []
+        for node_id, result in state.tool_state.items():
+            if isinstance(result, dict) and result.get("success"):
+                outputs.append(result.get("output"))
+        if not outputs:
+            raise AgentExecutionFailure(
+                "missing_runtime_output", "AGI-X completed without an inspectable tool result."
+            )
+        output = outputs[-1]
+        rendered = output if isinstance(output, str) else json.dumps(output, sort_keys=True)
+        plan = state.plan or {}
+        return AgentResponse(
+            output=rendered,
+            confidence=float(plan.get("confidence", 0.0)),
+            tool_calls=ledger.tool_calls,
+            metadata={
+                "runtime": "AGI-X Stage 8.14.4.7 AgentRuntime",
+                "runtime_task_id": task.id,
+                "runtime_status": completed.status.value,
+                "plan_id": plan.get("id"),
+                "plan_node_count": len(plan.get("nodes", [])),
+                "model_provider": self.model.provider,
+                "model": self.model.model,
+                "model_calls": ledger.model_calls,
+                "tokens": ledger.tokens,
+                "tool_calls": ledger.tool_calls,
+                "model_calls_total": context.model_calls_used,
+                "tokens_total": context.tokens_used,
+                "tool_calls_total": context.tool_calls_used,
+                "memory_reads_total": context.memory_reads_used,
+                "confidence_kind": "plan_confidence",
+                "token_usage_methods": sorted(context.token_usage_methods),
+                "safety_audit": [x for x in safety.audit if x.get("task_id") == task.id],
+            },
+        )
+
+
+    async def end_session(self, session_id: str) -> None:
+        """Discard isolated session memory after the benchmark attempt."""
+        self._session_memories.pop(session_id, None)

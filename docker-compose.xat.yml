@@ -1,0 +1,50 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: agix-xat-ollama
+    volumes:
+      - ollama_models:/root/.ollama
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  ollama-model-init:
+    image: ollama/ollama:latest
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      AGIX_XAT_MODEL: ${AGIX_XAT_MODEL:-qwen2.5:3b}
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["ollama pull \"$$AGIX_XAT_MODEL\""]
+    restart: "no"
+
+  xat:
+    build:
+      context: .
+      dockerfile: Dockerfile.xat
+    container_name: agix-xat-service
+    depends_on:
+      ollama-model-init:
+        condition: service_completed_successfully
+    environment:
+      PORT: "8000"
+      AGIX_XAT_MODEL_PROVIDER: ollama
+      AGIX_XAT_ALLOW_UNAUTHENTICATED: "true"
+      AGIX_XAT_MODEL: ${AGIX_XAT_MODEL:-qwen2.5:3b}
+      OLLAMA_BASE_URL: http://ollama:11434
+      AGIX_XAT_DB_PATH: /data/agix_xat.sqlite3
+      AGIX_XAT_MODEL_TIMEOUT: "180"
+    ports:
+      - "127.0.0.1:${AGIX_XAT_PORT:-8000}:8000"
+    volumes:
+      - xat_results:/data
+    restart: unless-stopped
+
+volumes:
+  ollama_models:
+  xat_results:

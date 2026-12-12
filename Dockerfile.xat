@@ -1,0 +1,42 @@
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    AGIX_XAT_DB_PATH=/data/agix_xat.sqlite3
+
+WORKDIR /app
+COPY AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip /tmp/agix-runtime.zip
+RUN python - <<'PY'
+from pathlib import Path
+from zipfile import ZipFile
+archive = Path("/tmp/agix-runtime.zip")
+target = Path("/opt/agix")
+with ZipFile(archive) as z:
+    bad = z.testzip()
+    if bad:
+        raise SystemExit(f"Runtime archive CRC failure: {bad}")
+    root = "AGI-X-Stage8.14.4.7-Independent-Host-Deployment/"
+    for item in z.infolist():
+        if not item.filename.startswith(root):
+            continue
+        relative = item.filename[len(root):]
+        if not relative:
+            continue
+        destination = (target / relative).resolve()
+        if target.resolve() not in destination.parents and destination != target.resolve():
+            raise SystemExit("Unsafe runtime archive path")
+        if item.is_dir():
+            destination.mkdir(parents=True, exist_ok=True)
+        else:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes(z.read(item))
+PY
+RUN python -m pip install --no-cache-dir /opt/agix
+
+COPY agix_xat /app/agix_xat
+RUN python -m pip install --no-cache-dir "fastapi>=0.115,<1" "uvicorn>=0.30,<1" "pydantic>=2.8,<3" "httpx>=0.27,<1"
+
+RUN useradd --create-home --uid 10001 xat && mkdir -p /data && chown -R xat:xat /app /data
+USER xat
+EXPOSE 8000
+CMD ["sh", "-c", "uvicorn agix_xat.service:app --host 0.0.0.0 --port ${PORT:-8000}"]
