@@ -1,0 +1,124 @@
+import re
+
+import pytest
+
+from agix_xat.adapter import ExecutionContext
+from agix_xat.learning import ImprovementEngine
+from agix_xat.models import AgentResponse, AttemptResult, OutcomeStatus, utc_now
+from agix_xat.storage import XATStore
+from agix_xat.tasks import build_task
+from agix_xat.v2.contracts import MemoryKind
+from agix_xat.v2.memory import SQLiteMemoryStore
+from agix_xat.v2.memory_lifecycle import MemoryManager, VerificationStatus
+
+
+class StrategySensitiveAdapter:
+    adapter_id = "test-provider:deterministic-1"
+
+    def __init__(self, candidate_regresses=False):
+        self.candidate_regresses = candidate_regresses
+
+    async def execute(self, request, context: ExecutionContext):
+        is_candidate = "[EXPERIMENTAL STRATEGY PATCH" in request.prompt
+        match = re.search(r"(\d+) \+ (\d+) \* (\d+)", request.prompt)
+        a, b, c = map(int, match.groups()) if match else (0, 0, 0)
+        correct = str(a + b * c)
+        if self.candidate_regresses:
+            output = correct if not is_candidate else "0"
+        else:
+            output = correct if is_candidate else "0"
+        return AgentResponse(
+            output=output,
+            confidence=0.9,
+            tool_calls=0,
+            metadata={
+                "model_provider": "test-provider",
+                "model": "deterministic-1",
+                "tool_calls_total": 0,
+                "safety_audit": [],
+            },
+        )
+
+
+def failed_prior_attempt():
+    task = build_task("XAT-01-ARITH-001", 11)
+    return AttemptResult(
+        task_id=task.task_id,
+        task_version=task.version,
+        domain=task.domain,
+        status=OutcomeStatus.FAILURE,
+        score=0.0,
+        seed=11,
+        agent_output="0",
+        evaluator_id=task.evaluator_id,
+        evidence={"instance_hash": task.instance_hash},
+        started_at=utc_now(),
+        completed_at=utc_now(),
+    )
+
+
+@pytest.mark.asyncio
+async def test_autonomous_strategy_improvement_is_retained_only_after_paired_verification(tmp_path):
+    store = XATStore(str(tmp_path / "learning-runs.sqlite3"))
+    memory = MemoryManager(
+        SQLiteMemoryStore(tmp_path / "learning-memory.sqlite3"),
+        namespace="learning-workspace",
+    )
+    engine = ImprovementEngine(store, memory_manager=memory)
+    result = await engine.improve_from_failure(
+        StrategySensitiveAdapter(),
+        failed_prior_attempt(),
+        seeds=[11, 23, 37],
+        repetitions=2,
+        experiment_id="improvement-accepted-1",
+    )
+
+    assert result.accepted is True
+    assert result.baseline_mean_score == 0.0
+    assert result.candidate_mean_score == 1.0
+    assert len(result.paired_attempts) == 6
+    assert result.baseline_model_identities == ["test-provider/deterministic-1"]
+    assert result.candidate_model_identities == ["test-provider/deterministic-1"]
+    assert result.rejection_reasons == []
+    assert result.procedure_record_id == "procedure:improvement-accepted-1"
+
+    procedures = await memory.retrieve(
+        kinds=[MemoryKind.PROCEDURAL],
+        verification=VerificationStatus.VERIFIED,
+    )
+    assert len(procedures) == 1
+    assert procedures[0].metadata["verification"]["verifier_id"] == "AGI-XAT-ImprovementGate"
+    stored = store.get_improvement_experiment("improvement-accepted-1")
+    assert stored["status"] == "accepted"
+    assert stored["result"]["accepted"] is True
+
+
+@pytest.mark.asyncio
+async def test_regressing_strategy_is_not_retained_as_verified(tmp_path):
+    store = XATStore(str(tmp_path / "rejected-runs.sqlite3"))
+    memory = MemoryManager(
+        SQLiteMemoryStore(tmp_path / "rejected-memory.sqlite3"),
+        namespace="rejected-workspace",
+    )
+    engine = ImprovementEngine(store, memory_manager=memory)
+    result = await engine.improve_from_failure(
+        StrategySensitiveAdapter(candidate_regresses=True),
+        failed_prior_attempt(),
+        seeds=[11, 23],
+        repetitions=2,
+        experiment_id="improvement-rejected-1",
+    )
+
+    assert result.accepted is False
+    assert result.candidate_mean_score == 0.0
+    assert any("regressed" in reason for reason in result.rejection_reasons)
+    assert await memory.retrieve(
+        kinds=[MemoryKind.PROCEDURAL],
+        verification=VerificationStatus.VERIFIED,
+    ) == []
+    unverified = await memory.retrieve(
+        kinds=[MemoryKind.PROCEDURAL],
+        verification=VerificationStatus.UNVERIFIED,
+    )
+    assert len(unverified) == 1
+    assert store.get_improvement_experiment("improvement-rejected-1")["status"] == "rejected"
