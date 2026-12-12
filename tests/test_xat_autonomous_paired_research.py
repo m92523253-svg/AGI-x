@@ -1,0 +1,57 @@
+from types import SimpleNamespace
+
+import pytest
+
+from scripts.run_live_autonomous_paired_research import (
+    classify_hypothesis_outcome,
+    hypothesis_direction,
+    validate_research_proposal,
+)
+
+
+def _proposal(evidence=None, hypothesis="Retrieved experience will improve unseen-task performance."):
+    return SimpleNamespace(
+        task_ids=["XAT-02-FEEDBACK-001"],
+        seeds=[101, 211, 307],
+        repetitions=2,
+        required_tools=["arithmetic"],
+        hypothesis=hypothesis,
+        decision_rule="The treatment mean must be strictly greater than the control mean.",
+        evidence_requirements=evidence or [
+            "Check every matched pair for non-regression.",
+            "Verify repeat stability for both arms.",
+            "Check all task hashes and evaluator identifiers.",
+        ],
+    )
+
+
+def test_negative_model_hypothesis_is_falsified_by_strict_improvement():
+    statement = "Evaluator-grounded experience will not improve unseen-task performance."
+    assert hypothesis_direction(statement) == "no_improvement"
+    assert classify_hypothesis_outcome(
+        statement, valid_experiment=True, strict_improvement=True
+    ) == "FALSIFIED"
+
+
+def test_positive_model_hypothesis_is_supported_only_by_strict_improvement():
+    statement = "Retrieving prior experience will improve performance."
+    assert hypothesis_direction(statement) == "improvement"
+    assert classify_hypothesis_outcome(
+        statement, valid_experiment=True, strict_improvement=True
+    ) == "SUPPORTED"
+    assert classify_hypothesis_outcome(
+        statement, valid_experiment=True, strict_improvement=False
+    ) == "INCONCLUSIVE"
+
+
+def test_invalid_experiment_never_supports_or_falsifies_hypothesis():
+    assert classify_hypothesis_outcome(
+        "Experience improves performance.", valid_experiment=False, strict_improvement=True
+    ) == "INCONCLUSIVE_INVALID_EXPERIMENT"
+
+
+def test_research_proposal_requires_paired_non_regression_and_repeat_stability():
+    validate_research_proposal(_proposal())
+    invalid = _proposal(evidence=["No paired regression analysis is required.", "Repeat stability is checked."])
+    with pytest.raises(ValueError, match="waives"):
+        validate_research_proposal(invalid)
