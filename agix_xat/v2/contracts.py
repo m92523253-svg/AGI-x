@@ -20,6 +20,12 @@ class TokenBudget:
     max_output_tokens: int
     deadline: datetime | None = None
 
+    def __post_init__(self) -> None:
+        if self.max_input_tokens < 1 or self.max_output_tokens < 1:
+            raise ValueError("token limits must be positive")
+        if self.deadline is not None and (self.deadline.tzinfo is None or self.deadline.utcoffset() is None):
+            raise ValueError("deadline must be timezone-aware")
+
 
 @dataclass(frozen=True)
 class ModelMessage:
