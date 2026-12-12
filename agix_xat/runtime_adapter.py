@@ -431,7 +431,7 @@ class AGIXRuntimeAdapter:
 
     def _build_runtime(
         self, session_id: str, allowed_tools: set[str], min_plan_nodes: int = 1,
-        required_tool: str | None = None,
+        required_tool: str | None = None, max_plan_nodes: int | None = None,
     ):
         from agix.core.runtime import AgentRuntime
         from agix.core.types import MemoryItem
@@ -522,7 +522,7 @@ class AGIXRuntimeAdapter:
         safety = self._SafetyEngine()
         sanitizing_model = PlanArgumentSanitizingModel(self.model, required_tool=required_tool)
         runtime = AgentRuntime(
-            planner=StrictAGIXPlanner(sanitizing_model, allowed_tools, max_plan_nodes, min_plan_nodes),
+            planner=StrictAGIXPlanner(sanitizing_model, allowed_tools, max_plan_nodes or self.max_plan_nodes, min_plan_nodes),
             dag=self._DAGExecutor(
                 self._ToolExecutor(
                     registry, safety,
@@ -621,7 +621,7 @@ class AGIXRuntimeAdapter:
         allowed_tools = domain_tools[request.domain.value]
         runtime, safety, sanitizing_model = self._build_runtime(
             session_id, allowed_tools, min_plan_nodes=min_plan_nodes,
-            required_tool=required_tool,
+            required_tool=required_tool, max_plan_nodes=max_plan_nodes,
         )
         await runtime.create_task(task)
         if request.history:
