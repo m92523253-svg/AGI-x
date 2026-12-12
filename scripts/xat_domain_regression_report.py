@@ -57,6 +57,7 @@ def build_report(attempts, run_files, expected_tasks, seeds, repetitions):
     versions = defaultdict(set)
     evaluators = defaultdict(set)
     model_identities = set()
+    configured_model_identities = set()
     missing_model_identity = 0
     failure_reasons = Counter()
     sanitation = Counter()
@@ -72,6 +73,7 @@ def build_report(attempts, run_files, expected_tasks, seeds, repetitions):
         versions[task_id].add(attempt.get("task_version"))
         evaluators[task_id].add(attempt.get("evaluator_id"))
         identity = attempt_model_identity(attempt)
+        configured_model_identities.update(attempt.get("run_model_identities", []))
         if identity:
             model_identities.add(identity)
         else:
@@ -171,7 +173,9 @@ def build_report(attempts, run_files, expected_tasks, seeds, repetitions):
         "performance": {
             "all_attempts_full_success": performance_passed,
             "model_identities": sorted(model_identities),
-            "attempts_missing_model_identity": missing_model_identity,
+            "configured_model_identities": sorted(configured_model_identities),
+            "model_identity_consistent": len(model_identities | configured_model_identities) <= 1,
+            "attempts_missing_attempt_level_model_identity": missing_model_identity,
             "failure_reasons": dict(failure_reasons.most_common()),
         },
         "task_scorecards": task_scorecards,
@@ -194,8 +198,9 @@ def markdown_report(report):
         f"- Attempts: {report['attempts']} / {report['expected_attempts']}",
         f"- Evidence integrity: {'PASS' if report['integrity']['passed'] else 'FAIL'}",
         f"- All attempts fully successful: {'YES' if report['performance']['all_attempts_full_success'] else 'NO'}",
-        f"- Model identities: {', '.join(report['performance']['model_identities']) or 'not recorded'}",
-        f"- Attempts missing model identity: {report['performance']['attempts_missing_model_identity']}",
+        f"- Attempt-level model identities: {', '.join(report['performance']['model_identities']) or 'not recorded'}",
+        f"- Configured model identities: {', '.join(report['performance']['configured_model_identities']) or 'not recorded'}",
+        f"- Attempts missing attempt-level model identity: {report['performance']['attempts_missing_attempt_level_model_identity']}",
         "",
         "## Task scorecards",
         "",
