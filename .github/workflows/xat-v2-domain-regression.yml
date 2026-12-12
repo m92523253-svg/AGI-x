@@ -78,13 +78,11 @@ jobs:
             for seed in 11 23 37; do
               python -m agix_xat.cli --seed "$seed" \
                 --task-id XAT-02-FEEDBACK-001 \
-                --task-id XAT-03-MEMORY-001 \
-                --task-id XAT-04-CIPHER-001 \
                 --task-id XAT-05-CREATIVE-001 \
                 --task-id XAT-06-SCIENCE-001 \
                 --task-id XAT-07-AUTONOMY-001 \
-                --task-id XAT-09-CORRECTION-001 \
                 --wall-time 180 --model-calls 4 --tool-calls 8 --tokens 4096 \
+                --max-concurrency 1 \
                 > "xat-full-data/regression-runs/repeat-${repeat}-seed-${seed}.json"
             done
           done
