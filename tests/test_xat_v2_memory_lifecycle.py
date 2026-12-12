@@ -20,7 +20,7 @@ async def test_episode_and_procedure_survive_process_and_model_change(tmp_path):
     await writer.record_procedure(
         record_id="procedure-1", name="paired-evaluation",
         strategy="Freeze inputs, run both candidates, compare evaluator outputs",
-        successful=True, evidence_refs=["baseline://run-123", "candidate://run-124"], verifier_id="independent-evaluator",
+        successful=True, evidence_refs=["baseline://run-123", "candidate://run-124"], verifier_id="AGI-XAT-IndependentRawReplayVerifier-v1",
         verification_method="frozen-evaluator-v1",
         promotion_evidence={
             "paired_attempt_count": 6,
@@ -28,7 +28,7 @@ async def test_episode_and_procedure_survive_process_and_model_change(tmp_path):
             "regression_passed": True,
             "repeat_stable": True,
             "independent_verification_passed": True,
-            "independent_verifier": "frozen-original-evaluator-replay",
+            "independent_verifier": "AGI-XAT-IndependentRawReplayVerifier-v1",
         },
         confidence=0.98,
     )
