@@ -175,7 +175,7 @@ class BudgetedFoundationModel:
                 text=cached["response_text"],
                 provider=cached.get("provider", self.provider),
                 model=cached.get("model", self.model),
-                model_digest=cached.get("model_digest", self.model_digest),
+                model_digest=cached.get("model_digest") or self.model_digest,
                 usage=cached.get("usage"),
             )
         else:
@@ -191,9 +191,9 @@ class BudgetedFoundationModel:
                     {
                         "response_sha256": hashlib.sha256(str(getattr(response, "text", "")).encode("utf-8")).hexdigest(),
                         "response_text": str(getattr(response, "text", "")),
-                        "provider": getattr(response, "provider", self.provider),
-                        "model": getattr(response, "model", self.model),
-                        "model_digest": getattr(response, "model_digest", self.model_digest),
+                        "provider": getattr(response, "provider", None) or self.provider,
+                        "model": getattr(response, "model", None) or self.model,
+                        "model_digest": getattr(response, "model_digest", None) or self.model_digest,
                         "usage": (
                             getattr(response, "usage", None)
                             if isinstance(getattr(response, "usage", None), dict) else None
@@ -201,9 +201,9 @@ class BudgetedFoundationModel:
                     },
                 )
 
-        self.provider = getattr(response, "provider", self.provider)
-        self.model = getattr(response, "model", self.model)
-        self.model_digest = getattr(response, "model_digest", self.model_digest)
+        self.provider = getattr(response, "provider", None) or self.provider
+        self.model = getattr(response, "model", None) or self.model
+        self.model_digest = getattr(response, "model_digest", None) or self.model_digest
         usage = getattr(response, "usage", None)
         if isinstance(usage, dict) and "input" in usage and "output" in usage:
             input_tokens = int(usage.get("input", 0))
