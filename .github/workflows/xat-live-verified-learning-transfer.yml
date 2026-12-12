@@ -1,0 +1,119 @@
+name: AGI-XAT — live verified learning and cross-model transfer
+
+on:
+  push:
+    branches: [research/agix-xat-persistent-autonomy]
+    paths:
+      - "docs/task_003_agix_xat/LIVE_VERIFIED_TRANSFER_TRIGGER.md"
+      - "scripts/run_live_procedural_promotion.py"
+      - "scripts/run_xat_transfer_holdouts.py"
+      - "agix_xat/strategy_verification.py"
+      - "agix_xat/transfer.py"
+      - ".github/workflows/xat-live-verified-learning-transfer.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agix-xat-live-verified-learning-transfer
+  cancel-in-progress: false
+
+jobs:
+  verified-learning-transfer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      OLLAMA_BASE_URL: http://127.0.0.1:11434
+      AGIX_XAT_MODEL_TIMEOUT: "60"
+      AGIX_XAT_USE_V2_ROUTER: "true"
+      AGIX_XAT_PERSISTENT_MEMORY_ENABLED: "true"
+      AGIX_XAT_MEMORY_DB_PATH: ./artifacts/transfer-memory.sqlite3
+      AGIX_XAT_PERSISTENT_MEMORY_NAMESPACE: agix-xat-live-transfer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install AGI-XAT and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Install the pinned AGI-X cognitive runtime
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          archive = Path("AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip")
+          target = Path(".xat-runtime")
+          with ZipFile(archive) as z:
+              if z.testzip():
+                  raise SystemExit("Pinned runtime archive CRC failure")
+              root = "AGI-X-Stage8.14.4.7-Independent-Host-Deployment/"
+              for item in z.infolist():
+                  if not item.filename.startswith(root):
+                      continue
+                  relative = item.filename[len(root):]
+                  if not relative:
+                      continue
+                  dest = (target / relative).resolve()
+                  if target.resolve() not in dest.parents and dest != target.resolve():
+                      raise SystemExit("Unsafe archive path")
+                  if item.is_dir():
+                      dest.mkdir(parents=True, exist_ok=True)
+                  else:
+                      dest.parent.mkdir(parents=True, exist_ok=True)
+                      dest.write_bytes(z.read(item))
+          PY
+          python -m pip install -e .xat-runtime
+      - name: Install and start Ollama
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve > /tmp/ollama-verified-transfer.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:11434/api/tags >/dev/null && break
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
+      - name: Pull two model versions
+        run: |
+          ollama pull qwen2.5:3b
+          ollama pull qwen2.5:1.5b
+      - name: Run live paired strategy experiment and independent promotion
+        id: promotion
+        run: |
+          mkdir -p artifacts
+          python scripts/run_live_procedural_promotion.py \
+            --model qwen2.5:3b \
+            --seeds 11,23,37 \
+            --repetitions 2 \
+            --runs-db artifacts/live-learning-runs.sqlite3 \
+            --memory-db artifacts/transfer-memory.sqlite3 \
+            --namespace agix-xat-live-transfer \
+            --output artifacts/live-procedural-promotion.json
+          sha256sum artifacts/live-procedural-promotion.json > artifacts/live-procedural-promotion.sha256
+      - name: Run fresh-session cross-model transfer
+        if: steps.promotion.outcome == 'success'
+        env:
+          AGIX_XAT_TRANSFER_MATRIX: '[{"provider":"ollama","model":"qwen2.5:3b"},{"provider":"ollama","model":"qwen2.5:1.5b"}]'
+        run: |
+          python scripts/run_xat_transfer_holdouts.py \
+            --seeds 101,211,307 \
+            --repetitions 2 \
+            --require-memory-transfer \
+            --output artifacts/xat-live-verified-transfer.json
+          sha256sum artifacts/xat-live-verified-transfer.json > artifacts/xat-live-verified-transfer.sha256
+      - name: Upload raw promotion, memory and transfer evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agix-xat-live-verified-learning-transfer-${{ github.run_id }}
+          path: |
+            artifacts/live-learning-runs.sqlite3
+            artifacts/transfer-memory.sqlite3
+            artifacts/live-procedural-promotion.json
+            artifacts/live-procedural-promotion.sha256
+            artifacts/xat-live-verified-transfer.json
+            artifacts/xat-live-verified-transfer.sha256
+            /tmp/ollama-verified-transfer.log
+          if-no-files-found: warn
+          retention-days: 90
