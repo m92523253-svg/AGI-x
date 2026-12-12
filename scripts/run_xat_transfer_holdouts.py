@@ -27,6 +27,22 @@ import httpx
 from agix_xat.transfer import compare_model_transfer, verify_model_transfer_pairing, verify_transfer_report
 
 
+def memory_transfer_acceptance(reports, verified_procedure_count: int, seeds, repetitions: int) -> dict:
+    rows = [
+        [attempt for attempt in report.attempts if attempt.task_id == "XAT-HOLDOUT-MEMORY-TRANSFER-001"]
+        for report in reports
+    ]
+    expected = len(seeds) * repetitions
+    included = bool(verified_procedure_count) and bool(rows) and all(len(item) == expected for item in rows)
+    passed = included and all(all(attempt.passed for attempt in item) for item in rows)
+    return {
+        "included": bool(verified_procedure_count) and any(rows),
+        "attempts_per_model": [len(item) for item in rows],
+        "expected_attempts_per_model": expected,
+        "passed_all_models": passed,
+    }
+
+
 def load_matrix() -> list[dict[str, str]]:
     raw = os.getenv("AGIX_XAT_TRANSFER_MATRIX", "")
     if not raw:
@@ -129,14 +145,10 @@ async def main() -> int:
         await verify_transfer_report(report, memory_manager=memory_manager)
         for report in reports
     ]
-    memory_transfer_rows = [
-        [attempt for attempt in report.attempts if attempt.task_id == "XAT-HOLDOUT-MEMORY-TRANSFER-001"]
-        for report in reports
-    ]
-    memory_transfer_passed = bool(verified) and all(
-        len(rows) == len(seeds) * args.repetitions and all(item.passed for item in rows)
-        for rows in memory_transfer_rows
+    memory_transfer = memory_transfer_acceptance(
+        reports, len(verified), seeds, args.repetitions,
     )
+    memory_transfer_passed = memory_transfer["passed_all_models"]
     artifact = {
         "artifact_schema": "agix-xat-transfer-artifact-v1",
         "matrix": matrix,
@@ -145,7 +157,7 @@ async def main() -> int:
         "memory_namespace": memory_manager.namespace,
         "verified_procedure_count": len(verified),
         "cross_session_memory_holdout_included": bool(verified),
-        "memory_transfer_attempts_per_model": [len(rows) for rows in memory_transfer_rows],
+        "memory_transfer": memory_transfer,
         "memory_transfer_passed_all_models": memory_transfer_passed,
         "pairing_verification": pairing,
         "independent_replay_verification": replay,
