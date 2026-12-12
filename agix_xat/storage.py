@@ -126,6 +126,18 @@ class XATStore:
                 CREATE INDEX IF NOT EXISTS idx_xat_improvement_created
                 ON xat_improvement_experiments(updated_at DESC)
             """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS xat_metacognitive_reports (
+                    run_id TEXT PRIMARY KEY,
+                    report_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_xat_metacognition_updated
+                ON xat_metacognitive_reports(updated_at DESC)
+            """)
 
     def save(self, record: RunRecord) -> None:
         payload = record.model_dump_json()
@@ -458,6 +470,41 @@ class XATStore:
                 (max(1, min(int(limit), 200)),),
             ).fetchall()
         return [dict(row) for row in rows]
+
+    def save_metacognitive_report(self, run_id: str, report_json: str) -> None:
+        if not run_id.strip():
+            raise ValueError("metacognitive report run_id must be non-empty")
+        json.loads(report_json)
+        now = _now()
+        self.initialize()
+        with self._connect() as db:
+            db.execute(
+                """
+                INSERT INTO xat_metacognitive_reports (
+                    run_id, report_json, created_at, updated_at
+                ) VALUES (?, ?, ?, ?)
+                ON CONFLICT(run_id) DO UPDATE SET
+                    report_json=excluded.report_json,
+                    updated_at=excluded.updated_at
+                """,
+                (run_id, report_json, now, now),
+            )
+
+    def get_metacognitive_report(self, run_id: str) -> dict[str, Any] | None:
+        self.initialize()
+        with self._connect() as db:
+            row = db.execute(
+                """
+                SELECT run_id, report_json, created_at, updated_at
+                FROM xat_metacognitive_reports WHERE run_id=?
+                """,
+                (run_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        result = dict(row)
+        result["report"] = json.loads(result.pop("report_json"))
+        return result
 
     def enqueue_job(self, job_id: str, request: XATRunRequest, max_pending: int = 20) -> None:
         now = _now()
