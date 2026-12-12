@@ -1,5 +1,8 @@
 import re
 import sqlite3
+import multiprocessing
+import time
+import hashlib
 
 import pytest
 
@@ -10,6 +13,36 @@ from agix_xat.research import ResearchCampaignSpec, ResearchCoordinator, Researc
 from agix_xat.storage import XATStore
 from agix_xat.runtime_adapter import BudgetedFoundationModel, _ACTIVE_ACTIVITY_RECORDER
 from agix_xat.tasks import build_task
+
+
+def _crash_after_journal_write(db_path, campaign_id, workspace, prompt, output, complete_suboperation, ready):
+    store = XATStore(db_path)
+    lease = store.claim_campaign_lease(
+        campaign_id, workspace=workspace, owner_id="subprocess-worker", lease_seconds=10,
+    )
+    parent_key = "single:1|XAT-01-ARITH-001|11"
+    store.begin_campaign_activity(
+        "subprocess-parent", campaign_id, workspace, parent_key,
+        lease_token=lease["lease_token"], fencing_token=lease["fencing_token"],
+        intent={"attempt_key": "1|XAT-01-ARITH-001|11"},
+    )
+    nested_key = parent_key + ":op:1:model_call:fake.generate"
+    nested_intent = {
+        "kind": "model_call", "name": "fake.generate",
+        "request_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
+    }
+    store.begin_campaign_activity(
+        "subprocess-model-call", campaign_id, workspace, nested_key,
+        lease_token=lease["lease_token"], fencing_token=lease["fencing_token"],
+        intent=nested_intent,
+    )
+    if complete_suboperation:
+        store.finish_campaign_activity(
+            campaign_id, nested_key, lease_token=lease["lease_token"],
+            status="completed", result={"output": output},
+        )
+    ready.set()
+    time.sleep(120)
 
 
 class DeterministicAdapter:
@@ -227,30 +260,25 @@ async def test_worker_replays_completed_suboperation_after_interruption(tmp_path
     expected = str(a + b * c)
     parent_key = "single:1|XAT-01-ARITH-001|11"
 
-    old_lease = store.claim_campaign_lease(
-        campaign.campaign_id, workspace=campaign.workspace,
-        owner_id="crashed-worker", lease_seconds=10,
+    ready = multiprocessing.Event()
+    crashed_process = multiprocessing.Process(
+        target=_crash_after_journal_write,
+        args=(store.db_path, campaign.campaign_id, campaign.workspace,
+              task.prompt, expected, True, ready),
     )
-    store.begin_campaign_activity(
-        "parent-activity", campaign.campaign_id, campaign.workspace, parent_key,
-        lease_token=old_lease["lease_token"], fencing_token=old_lease["fencing_token"],
-        intent={"attempt_key": "1|XAT-01-ARITH-001|11"},
-    )
-    nested_key = parent_key + ":op:1:model_call:fake.generate"
-    nested_intent = {
-        "kind": "model_call", "name": "fake.generate",
-        "request_sha256": __import__("hashlib").sha256(task.prompt.encode()).hexdigest(),
-    }
-    store.begin_campaign_activity(
-        "completed-model-activity", campaign.campaign_id, campaign.workspace, nested_key,
-        lease_token=old_lease["lease_token"], fencing_token=old_lease["fencing_token"],
-        intent=nested_intent,
-    )
-    store.finish_campaign_activity(
-        campaign.campaign_id, nested_key, lease_token=old_lease["lease_token"],
-        status="completed", result={"output": expected},
-    )
-    store.release_campaign_lease(campaign.campaign_id, lease_token=old_lease["lease_token"])
+    crashed_process.start()
+    assert ready.wait(timeout=15), "crash-injection worker did not persist its activity journal"
+    crashed_process.terminate()
+    crashed_process.join(timeout=5)
+    assert crashed_process.exitcode is not None
+
+    # Simulate the lease timeout that permits a replacement process to claim
+    # the abandoned campaign with a higher fencing token.
+    with sqlite3.connect(store.db_path) as db:
+        db.execute(
+            "UPDATE xat_campaign_leases SET expires_at='2000-01-01T00:00:00+00:00' WHERE campaign_id=?",
+            (campaign.campaign_id,),
+        )
 
     adapter = JournalAwareAdapter(expected)
     worker = ResearchCampaignWorker(
@@ -303,3 +331,42 @@ def test_operator_pause_revokes_worker_lease_and_fences_inflight_writer(tmp_path
             stale, expected_revision=paused.revision,
             actor="stale-worker", lease_token=lease["lease_token"],
         )
+
+
+@pytest.mark.asyncio
+async def test_process_kill_during_unfinished_suboperation_pauses_without_reexecution(tmp_path):
+    store = XATStore(str(tmp_path / "worker-uncertain.sqlite3"))
+    coordinator = ResearchCoordinator(store, CognitiveKernel(store))
+    campaign = coordinator.create(one_attempt_campaign("uncertain-process-campaign"))
+    campaign = coordinator.activate(campaign.campaign_id, workspace=campaign.workspace)
+    task = build_task("XAT-01-ARITH-001", 11)
+
+    ready = multiprocessing.Event()
+    crashed_process = multiprocessing.Process(
+        target=_crash_after_journal_write,
+        args=(store.db_path, campaign.campaign_id, campaign.workspace,
+              task.prompt, "unused", False, ready),
+    )
+    crashed_process.start()
+    assert ready.wait(timeout=15), "crash-injection worker did not persist its in-flight activity"
+    crashed_process.terminate()
+    crashed_process.join(timeout=5)
+    assert crashed_process.exitcode is not None
+
+    with sqlite3.connect(store.db_path) as db:
+        db.execute(
+            "UPDATE xat_campaign_leases SET expires_at='2000-01-01T00:00:00+00:00' WHERE campaign_id=?",
+            (campaign.campaign_id,),
+        )
+
+    adapter = DeterministicAdapter()
+    worker = ResearchCampaignWorker(
+        store, lambda: adapter, owner_id="recovery-worker", poll_seconds=0.25, lease_seconds=10,
+    )
+    assert await worker._advance_one(campaign.campaign_id, campaign.workspace) is True
+    restored = coordinator.get(campaign.campaign_id, workspace=campaign.workspace)
+    assert restored.status.value == "paused"
+    assert adapter.calls == 0
+    journal = store.list_campaign_activities(campaign.campaign_id, workspace=campaign.workspace)
+    nested = next(x for x in journal if ":op:" in x["activity_key"])
+    assert nested["status"] == "uncertain"
