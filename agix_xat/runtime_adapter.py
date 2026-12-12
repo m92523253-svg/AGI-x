@@ -11,6 +11,7 @@ import contextvars
 import ast
 import json
 import math
+import os
 import re
 from types import SimpleNamespace
 from typing import Any
@@ -73,6 +74,7 @@ class BudgetedFoundationModel:
         self.delegate = delegate
         self.provider = getattr(delegate, "provider", "unknown")
         self.model = getattr(delegate, "model", "unknown")
+        self.model_digest = os.getenv("AGIX_XAT_MODEL_DIGEST") or getattr(delegate, "model_digest", None)
         self.supports_json_schema = bool(getattr(delegate, "supports_json_schema", False))
 
     async def generate(self, prompt: str, **kwargs):
@@ -88,6 +90,7 @@ class BudgetedFoundationModel:
         response = await self.delegate.generate(prompt, **kwargs)
         self.provider = getattr(response, "provider", self.provider)
         self.model = getattr(response, "model", self.model)
+        self.model_digest = getattr(response, "model_digest", self.model_digest)
         usage = getattr(response, "usage", None)
         if isinstance(usage, dict) and "input" in usage and "output" in usage:
             input_tokens = int(usage.get("input", 0))
@@ -780,6 +783,7 @@ class AGIXRuntimeAdapter:
                 "plan_node_count": len(plan.get("nodes", [])),
                 "model_provider": self.model.provider,
                 "model": self.model.model,
+                "model_digest": self.model.model_digest,
                 "model_calls": ledger.model_calls,
                 "tokens": ledger.tokens,
                 "tool_calls": ledger.tool_calls,
