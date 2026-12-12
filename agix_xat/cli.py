@@ -6,7 +6,7 @@ import asyncio
 import json
 import os
 
-from .api import configure_adapter_from_environment, get_adapter
+from .api import configure_adapter_from_environment, get_adapter, get_memory_manager
 from .models import Budget
 from .report import build_report
 from .runner import XATRunner
@@ -39,7 +39,7 @@ def main() -> int:
         max_tokens=args.tokens,
     )
     store = XATStore(os.getenv("AGIX_XAT_DB_PATH", "./data/agix_xat.sqlite3"))
-    runner = XATRunner(adapter, store=store)
+    runner = XATRunner(adapter, store=store, memory_manager=get_memory_manager())
     record = asyncio.run(runner.run(
         seeds=args.seeds or [11],
         budget=budget,
