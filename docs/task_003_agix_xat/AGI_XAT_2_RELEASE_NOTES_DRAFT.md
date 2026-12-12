@@ -63,6 +63,8 @@ Final rerun [49011431460](https://github.com/m92523253-svg/AGI-x/actions/runs/49
 - 24/24 task/evaluator integrity passed; model name and digest consistency passed, with no missing attempt-level identities or digests.
 One learning attempt still failed on symbolic arithmetic input. This is a regression, not a paired 0.2.1 comparison.
 
+A later digest-pinned run [49013414505](https://github.com/m92523253-svg/AGI-x/actions/runs/49013414505), artifact [16633953167](https://github.com/m92523253-svg/AGI-x/actions/runs/49013414505/artifacts/16633953167), reports learning 5/6 (mean 0.833, unstable), creativity 4/6 (mean 0.889, stable), science 6/6 and autonomy 5/6 (mean 0.833, unstable). All 24 attempts have consistent model identities and digests. Remaining failures were one symbolic arithmetic expression and one ambiguous planner dependency. A further rerun [49014886546](https://github.com/m92523253-svg/AGI-x/actions/runs/49014886546) includes the new runtime domain/turn-context fix and is pending.
+
 ### Engineering validation
 
 - Task 003 CI run [49013470255](https://github.com/m92523253-svg/AGI-x/actions/runs/49013470255): 108 tests passed.
