@@ -180,12 +180,9 @@ class ResearchCampaignWorker:
                 return True
             milestone_id, attempt_key = next_item
             activity_key = f"{milestone_id}:{attempt_key}"
-            prior = next(
-                (entry for entry in self.store.list_campaign_activities(
-                    campaign_id, workspace=workspace
-                ) if entry["activity_key"] == activity_key),
-                None,
-            )
+            activity_rows = self.store.list_campaign_activities(campaign_id, workspace=workspace)
+            prior = next((entry for entry in activity_rows if entry["activity_key"] == activity_key), None)
+            resume_existing = False
             if prior and prior["status"] == "started":
                 completed = any(
                     m.milestone_id == milestone_id and attempt_key in m.completed_attempt_keys
@@ -197,17 +194,28 @@ class ResearchCampaignWorker:
                         result={"reconciled_from_campaign_checkpoint": True},
                     )
                     return True
-                self.store.finish_campaign_activity(
-                    campaign_id, activity_key, lease_token=token, status="uncertain",
-                    result={"reason": "worker_interrupted_before_durable_attempt_completion"},
-                )
-                coordinator.pause(campaign_id, workspace=workspace, actor="recovery-guard")
-                return True
+                nested = [
+                    entry for entry in activity_rows
+                    if entry["activity_key"].startswith(activity_key + ":op:")
+                ]
+                # Completed sub-operations can be replayed by their stable keys.
+                # An unfinished/failed sub-operation has an ambiguous external outcome:
+                # stop and require reconciliation rather than issue it again.
+                if any(entry["status"] != "completed" for entry in nested):
+                    for active in activity_rows:
+                        if active["status"] == "started":
+                            self.store.finish_campaign_activity(
+                                campaign_id, active["activity_key"], lease_token=token,
+                                status="uncertain",
+                                result={"reason": "interrupted_suboperation_requires_reconciliation"},
+                            )
+                    coordinator.pause(campaign_id, workspace=workspace, actor="recovery-guard")
+                    return True
+                resume_existing = True
             if prior and prior["status"] in {"uncertain", "failed"}:
                 coordinator.pause(campaign_id, workspace=workspace, actor="recovery-guard")
                 return True
             if prior and prior["status"] == "completed":
-                # A completed journal record must correspond to a completed campaign checkpoint.
                 completed = any(
                     m.milestone_id == milestone_id and attempt_key in m.completed_attempt_keys
                     for m in campaign.milestones
@@ -217,17 +225,18 @@ class ResearchCampaignWorker:
                     return True
                 return True
 
-            intent = {
-                "campaign_revision": campaign.revision,
-                "milestone_id": milestone_id,
-                "attempt_key": attempt_key,
-                "fencing_token": fence,
-                "operation": "one_bounded_research_coordinator_advance",
-            }
-            self.store.begin_campaign_activity(
-                str(uuid.uuid4()), campaign_id, workspace, activity_key,
-                lease_token=token, fencing_token=fence, intent=intent,
-            )
+            if not resume_existing:
+                intent = {
+                    "campaign_revision": campaign.revision,
+                    "milestone_id": milestone_id,
+                    "attempt_key": attempt_key,
+                    "fencing_token": fence,
+                    "operation": "one_bounded_research_coordinator_advance",
+                }
+                self.store.begin_campaign_activity(
+                    str(uuid.uuid4()), campaign_id, workspace, activity_key,
+                    lease_token=token, fencing_token=fence, intent=intent,
+                )
             adapter = self.adapter_getter()
             if adapter is None:
                 self.store.finish_campaign_activity(
