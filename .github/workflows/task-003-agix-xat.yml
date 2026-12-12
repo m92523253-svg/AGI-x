@@ -7,6 +7,7 @@ on:
       - "agix_xat/**"
       - "xat_tests/**"
       - "tests/test_xat_*.py"
+      - "scripts/**"
       - "xat_tests_v2/**"
       - "app.py"
       - "pyproject.toml"
