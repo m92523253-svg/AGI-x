@@ -287,7 +287,7 @@ class PlanArgumentSanitizingModel:
     def _derive_feedback_expression(prompt: str) -> str | None:
         text = prompt.casefold()
         input_match = re.search(r"\binput\s+(-?\d+(?:\.\d+)?)", text)
-        multiplier_match = re.search(r"\bmultiply(?:\s+the)?\s+input\s+by\s+(-?\d+(?:\.\d+)?)", text)
+        multiplier_match = re.search(r"\bmultiply\s+(?:the\s+)?(?:input\s+)?by\s+(-?\d+(?:\.\d+)?)", text)
         add_match = re.search(r"\badd\s+(-?\d+(?:\.\d+)?)", text)
         if not (input_match and multiplier_match and add_match):
             return None
@@ -567,7 +567,7 @@ class AGIXRuntimeAdapter:
             objective = (
                 "This is a corrected-rule application turn. Use the registered arithmetic tool, "
                 "not echo. Express the calculation as a numeric arithmetic expression using the "
-                "input number and the corrected rule. Return only the resulting integer.\\n\\n"
+                "input number and the corrected rule. Return only the resulting integer.\n\n"
                 + objective
             )
         elif request.domain.value == "autonomy" and "tax" in objective.casefold():
