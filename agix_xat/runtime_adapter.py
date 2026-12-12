@@ -136,7 +136,10 @@ class BudgetedFoundationModel:
                         "provider": getattr(response, "provider", self.provider),
                         "model": getattr(response, "model", self.model),
                         "model_digest": getattr(response, "model_digest", self.model_digest),
-                        "usage": getattr(response, "usage", None),
+                        "usage": (
+                            getattr(response, "usage", None)
+                            if isinstance(getattr(response, "usage", None), dict) else None
+                        ),
                     },
                 )
 
