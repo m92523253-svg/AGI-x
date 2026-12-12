@@ -637,6 +637,20 @@ class XATStore:
             ).fetchall()
         return [json.loads(row["record_json"]) for row in rows]
 
+    def list_active_campaigns(self, limit: int = 50) -> list[dict[str, Any]]:
+        self.initialize()
+        with self._connect() as db:
+            rows = db.execute(
+                """SELECT campaign_id, workspace, record_json FROM xat_research_campaigns
+                   WHERE status='active' ORDER BY updated_at LIMIT ?""",
+                (max(1, min(int(limit), 100)),),
+            ).fetchall()
+        return [
+            {"campaign_id": row["campaign_id"], "workspace": row["workspace"],
+             "campaign": json.loads(row["record_json"])}
+            for row in rows
+        ]
+
     def update_campaign(
         self, campaign, *, expected_revision: int,
         actor: str = "system", note: str = "campaign_updated",
