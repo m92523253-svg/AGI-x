@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import unittest
 from datetime import datetime, timezone
-from types import SimpleNamespace
 
 from agix_xat.adapter import ExecutionContext
 from agix_xat.models import AgentResponse, Budget, Domain
@@ -51,22 +50,16 @@ class CapturingAdapter:
 
 def episode(*, record_id, domain, task_id, transfer_scope, strategy):
     return MemoryRecord(
-        record_id=record_id,
-        namespace="xat-test",
-        kind=MemoryKind.EPISODIC,
+        record_id=record_id, namespace="xat-test", kind=MemoryKind.EPISODIC,
         content="PRIVATE_RAW_ANSWER_MUST_NOT_BE_INJECTED",
-        provenance={"source": "test"},
-        created_at=datetime.now(timezone.utc),
+        provenance={"source": "test"}, created_at=datetime.now(timezone.utc),
         confidence=0.5,
         metadata={
-            "domain": domain,
-            "task_id": task_id,
-            "status": "failure",
-            "score": 0.0,
+            "domain": domain, "task_id": task_id, "task_version": "1.0.0",
+            "evaluator_id": "exact-match-v1", "status": "failure", "score": 0.0,
             "failure_category": "evaluator_mismatch",
             "improvement_hypothesis": "Check the requested operation before answering.",
-            "learning_strategy": strategy,
-            "transfer_scope": transfer_scope,
+            "learning_strategy": strategy, "transfer_scope": transfer_scope,
         },
     )
 
@@ -74,23 +67,17 @@ def episode(*, record_id, domain, task_id, transfer_scope, strategy):
 class ExperienceRetrievalTests(unittest.IsolatedAsyncioTestCase):
     async def test_same_domain_experience_is_injected_and_audited_without_old_answer(self):
         record = episode(
-            record_id="episode:prior",
-            domain=Domain.REASONING.value,
-            task_id="XAT-01-ARITH-001",
-            transfer_scope="within_domain",
+            record_id="episode:prior", domain=Domain.REASONING.value,
+            task_id="XAT-01-ARITH-001", transfer_scope="within_domain",
             strategy="Use order of operations and independently check the arithmetic.",
         )
         store = FakeMemoryStore([record])
         manager = FakeMemoryManager(store)
         adapter = CapturingAdapter()
-
         run = await XATRunner(adapter, memory_manager=manager).run(
-            seeds=[11],
-            selected_task_ids=["XAT-01-ARITH-001"],
-            budget=Budget(max_memory_reads=1),
-            run_id="experience-same-domain",
+            seeds=[11], selected_task_ids=["XAT-01-ARITH-001"],
+            budget=Budget(max_memory_reads=1), run_id="experience-same-domain",
         )
-
         self.assertEqual(len(store.queries), 1)
         self.assertEqual(store.queries[0].namespace, manager.namespace)
         self.assertIn("independently check the arithmetic", adapter.requests[0].prompt)
@@ -100,42 +87,55 @@ class ExperienceRetrievalTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(manager.episodes[0]["metadata"]["domain"], Domain.REASONING.value)
         self.assertIn("learning_strategy", manager.episodes[0]["metadata"])
 
-    async def test_explicitly_scoped_general_strategy_can_be_tested_cross_domain(self):
+    async def test_unverified_cross_domain_episode_is_not_retrieved(self):
         record = episode(
-            record_id="episode:transfer-candidate",
-            domain=Domain.REASONING.value,
-            task_id="XAT-01-ARITH-001",
-            transfer_scope="cross_domain_candidate",
+            record_id="episode:unverified-transfer", domain=Domain.REASONING.value,
+            task_id="XAT-01-ARITH-001", transfer_scope="cross_domain_candidate",
             strategy="Inspect the registered tool schema before constructing tool arguments.",
         )
         store = FakeMemoryStore([record])
         manager = FakeMemoryManager(store)
         adapter = CapturingAdapter()
-
         run = await XATRunner(adapter, memory_manager=manager).run(
-            seeds=[11],
-            selected_task_ids=["XAT-02-FEEDBACK-001"],
-            budget=Budget(max_memory_reads=1),
-            run_id="experience-cross-domain-candidate",
+            seeds=[11], selected_task_ids=["XAT-02-FEEDBACK-001"],
+            budget=Budget(max_memory_reads=1), run_id="experience-unverified-cross-domain",
         )
+        self.assertNotIn("Inspect the registered tool schema", adapter.requests[0].prompt)
+        retrieval = run.attempts[0].evidence["experience_retrieval"]
+        self.assertEqual(retrieval["records_used"], 0)
+        self.assertEqual(retrieval["reason"], "no_verified_or_relevant_experience")
 
+    async def test_independently_verified_procedure_can_transfer_across_domains(self):
+        record = MemoryRecord(
+            record_id="procedure:verified-tool-schema", namespace="xat-test",
+            kind=MemoryKind.PROCEDURAL, content="",
+            provenance={"source": "independent paired evaluator replay"},
+            created_at=datetime.now(timezone.utc), confidence=1.0,
+            metadata={
+                "verification_status": "verified",
+                "strategy": "Inspect the registered tool schema before constructing tool arguments.",
+            },
+        )
+        store = FakeMemoryStore([record])
+        manager = FakeMemoryManager(store)
+        adapter = CapturingAdapter()
+        run = await XATRunner(adapter, memory_manager=manager).run(
+            seeds=[11], selected_task_ids=["XAT-02-FEEDBACK-001"],
+            budget=Budget(max_memory_reads=1), run_id="experience-verified-cross-domain",
+        )
         self.assertIn("Inspect the registered tool schema", adapter.requests[0].prompt)
         retrieval = run.attempts[0].evidence["experience_retrieval"]
         self.assertEqual(retrieval["records_used"], 1)
-        self.assertEqual(retrieval["record_ids"], ["episode:transfer-candidate"])
+        self.assertEqual(retrieval["record_ids"], ["procedure:verified-tool-schema"])
 
     async def test_zero_memory_read_budget_fails_closed_without_search(self):
         store = FakeMemoryStore([])
         manager = FakeMemoryManager(store)
         adapter = CapturingAdapter()
-
         run = await XATRunner(adapter, memory_manager=manager).run(
-            seeds=[11],
-            selected_task_ids=["XAT-01-ARITH-001"],
-            budget=Budget(max_memory_reads=0),
-            run_id="experience-zero-budget",
+            seeds=[11], selected_task_ids=["XAT-01-ARITH-001"],
+            budget=Budget(max_memory_reads=0), run_id="experience-zero-budget",
         )
-
         self.assertEqual(store.queries, [])
         self.assertNotIn("RETRIEVED AGI-XAT EXPERIENCE", adapter.requests[0].prompt)
         retrieval = run.attempts[0].evidence["experience_retrieval"]
