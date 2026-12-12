@@ -2,14 +2,15 @@ name: AGI-XAT — real runtime integration
 
 on:
   push:
-    branches: [feature/task-003-agix-awakening-test]
+    branches: [feature/task-003-agix-awakening-test, research/agix-xat-persistent-autonomy]
     paths:
       - "agix_xat/**"
       - "xat_tests/**"
+      - "agix_xat/v2/**"
       - "AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip"
       - ".github/workflows/xat-runtime-integration.yml"
   pull_request:
-    branches: [deployment/rsi-backend]
+    branches: [deployment/rsi-backend, research/agix-xat-persistent-autonomy]
     paths:
       - "agix_xat/**"
       - "xat_tests/**"
