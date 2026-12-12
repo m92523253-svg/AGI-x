@@ -334,7 +334,7 @@ def test_operator_pause_revokes_worker_lease_and_fences_inflight_writer(tmp_path
 
 
 @pytest.mark.asyncio
-async def test_process_kill_during_unfinished_suboperation_pauses_without_reexecution(tmp_path):
+async def test_process_kill_after_provider_result_before_journal_commit_pauses_without_reexecution(tmp_path):
     store = XATStore(str(tmp_path / "worker-uncertain.sqlite3"))
     coordinator = ResearchCoordinator(store, CognitiveKernel(store))
     campaign = coordinator.create(one_attempt_campaign("uncertain-process-campaign"))
@@ -345,7 +345,7 @@ async def test_process_kill_during_unfinished_suboperation_pauses_without_reexec
     crashed_process = multiprocessing.Process(
         target=_crash_after_journal_write,
         args=(store.db_path, campaign.campaign_id, campaign.workspace,
-              task.prompt, "unused", False, ready),
+              task.prompt, "provider-result-held-only-in-worker-memory", False, ready),
     )
     crashed_process.start()
     assert ready.wait(timeout=15), "crash-injection worker did not persist its in-flight activity"
