@@ -465,10 +465,6 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
             await adapter.execute(request, ExecutionContext(Budget()))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     async def test_pinned_model_digest_survives_provider_response_with_null_digest(self):
         class NullDigestResponseModel(ScriptedFoundationModel):
             async def generate(self, prompt, **kwargs):
@@ -485,3 +481,7 @@ if __name__ == "__main__":
             )
             response = await adapter.execute(request, ExecutionContext(Budget()))
         self.assertEqual(response.metadata["model_digest"], "sha256:pinned-runtime-digest")
+
+
+if __name__ == "__main__":
+    unittest.main()
