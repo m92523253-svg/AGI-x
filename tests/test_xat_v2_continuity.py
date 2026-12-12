@@ -131,6 +131,7 @@ async def test_job_worker_restart_resumes_from_attempt_checkpoint(tmp_path):
 
     path = tmp_path / "worker-restart.sqlite3"
     store = XATStore(str(path))
+    store.initialize()
     task = build_task("XAT-09-CORRECTION-001", 11)
     checkpoint_attempt = AttemptResult(
         task_id=task.task_id,
