@@ -16,6 +16,7 @@ def _proposal(evidence=None, hypothesis="Retrieved experience will improve unsee
         repetitions=2,
         required_tools=["arithmetic"],
         hypothesis=hypothesis,
+        objective="Determine whether retrieving prior experience improves performance.",
         decision_rule="The treatment mean must be strictly greater than the control mean.",
         evidence_requirements=evidence or [
             "Check every matched pair for non-regression.",
