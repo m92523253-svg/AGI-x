@@ -52,7 +52,7 @@ The API's `advance` operation intentionally executes one attempt, not an unbound
 
 ## Verification evidence
 
-- Campaign dependency ordering, repeated milestone acceptance, hypothesis update, process-restart checkpoint recovery and model replacement: [Task 003 run #48954701649](https://github.com/m92523253-svg/AGI-x/actions/runs/48954701649) — successful.
+- Campaign dependency ordering, repeated milestone acceptance, hypothesis update, process-restart checkpoint recovery and model replacement: [Task 003 run #48954701649](https://github.com/m92523253-svg/AGI-x/actions/runs/48954701649) — successful.\n- Pinned AGI-X runtime integration, Compose validation, container build and standalone health check: [run #48954701667](https://github.com/m92523253-svg/AGI-x/actions/runs/48954701667) — successful.
 - The model-replacement test restores a checkpoint created under provider A/model A, then executes the unfinished task under provider B/model B. Both identities remain in the campaign evidence.
 - The campaign API lifecycle tests cover creation, listing, pause/resume, revision history, authentication and the no-model guard.
 
