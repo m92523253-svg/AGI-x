@@ -54,8 +54,6 @@ jobs:
                       dest.write_bytes(z.read(item))
           PY
           python -m pip install -e .xat-runtime
-      - name: Install project test dependencies
-        run: python -m pip install -e ".[dev]"
       - name: Run deterministic and runtime integration tests
         run: python -m unittest discover -s xat_tests -v
       - name: Install pinned Ollama and model
@@ -100,7 +98,7 @@ jobs:
       - name: Summarize affected-domain regression outcomes
         if: always()
         run: |
-          python scripts/xat_domain_scorecards.py --help || true
+          mkdir -p xat-full-data
           python - <<'PY'
           import json
           from pathlib import Path
