@@ -35,9 +35,9 @@ async def test_kind_confidence_text_and_expiry_filters(store):
     assert [x.record_id for x in got]==["s"]
 
 @pytest.mark.asyncio
-async def test_restart_recovery_and_upsert(store,request,tmp_path):
+async def test_restart_recovery_and_upsert(store,tmp_path):
     await store.put(rec("r1",content="before restart"))
-    fresh=SQLiteMemoryStore(tmp_path/"memory.sqlite3") if request.param=="sqlite" else JsonFileMemoryStore(tmp_path/"memory.json")
+    fresh = (SQLiteMemoryStore(tmp_path/"memory.sqlite3") if isinstance(store, SQLiteMemoryStore) else JsonFileMemoryStore(tmp_path/"memory.json"))
     assert (await fresh.get("space-a","r1")).content=="before restart"
     await fresh.put(rec("r1",content="after update"))
     assert (await fresh.get("space-a","r1")).content=="after update"
