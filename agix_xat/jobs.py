@@ -22,9 +22,11 @@ class XATJobManager:
         *,
         max_pending: int = 20,
         max_attempts: int = 2,
+        memory_manager_getter: Callable[[], object | None] | None = None,
     ):
         self.store = store
         self.adapter_getter = adapter_getter
+        self.memory_manager_getter = memory_manager_getter or (lambda: None)
         self.max_pending = max(1, min(max_pending, 100))
         self.max_attempts = max(1, min(max_attempts, 3))
         self._worker_task: asyncio.Task | None = None
@@ -83,7 +85,10 @@ class XATJobManager:
                 if adapter is None:
                     raise RuntimeError("AGI-XAT runtime adapter is not configured")
                 request = XATRunRequest.model_validate_json(job["request_json"])
-                runner = XATRunner(adapter, store=self.store, max_concurrency=2)
+                runner = XATRunner(
+                    adapter, store=self.store, max_concurrency=2,
+                    memory_manager=self.memory_manager_getter(),
+                )
                 record = await runner.run(
                     seeds=request.seeds,
                     mode=request.mode,
