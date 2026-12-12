@@ -36,11 +36,16 @@ class CampaignActivityRecorder:
     async def start(self, kind: str, name: str, intent: dict) -> str:
         self.counter += 1
         key = f"{self.parent_key}:op:{self.counter}:{kind}:{name}"
+        current_intent = {"kind": kind, "name": name, **intent}
         entry = self.store.begin_campaign_activity(
             str(uuid.uuid4()), self.campaign_id, self.workspace, key,
             lease_token=self.lease_token, fencing_token=self.fencing_token,
-            intent={"kind": kind, "name": name, **intent},
+            intent=current_intent,
         )
+        if entry.get("reused") and entry.get("intent_json"):
+            recorded_intent = __import__("json").loads(entry["intent_json"])
+            if recorded_intent != current_intent:
+                raise RuntimeError("activity replay intent does not match the recorded operation")
         if entry.get("status") == "completed":
             raw = entry.get("result_json")
             if not raw:
