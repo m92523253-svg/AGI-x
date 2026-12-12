@@ -878,11 +878,27 @@ class AGIXRuntimeAdapter:
         state = runtime.states[task.id]
         if completed.status.value != "COMPLETED":
             error = completed.current_state.get("error", completed.status.value)
+            # The runtime's top-level state can collapse a tool exception to a
+            # generic FAILED status. Preserve bounded per-node failure details
+            # so the audit trail explains the actual execution failure.
+            tool_failures = []
+            for node_id, result in state.tool_state.items():
+                if isinstance(result, dict) and not result.get("success", False):
+                    detail = result.get("error") or result.get("message") or result.get("exception")
+                    if detail is None:
+                        detail = result
+                    tool_failures.append({
+                        "node_id": str(node_id),
+                        "detail": str(detail)[:500],
+                    })
+            if tool_failures:
+                error = f"{error}; tool_failures={json.dumps(tool_failures, sort_keys=True)}"
             raise AgentExecutionFailure(
-                "runtime_task_failed", str(error)[:500],
+                "runtime_task_failed", str(error)[:1000],
                 {
                     "runtime_status": completed.status.value,
-                    "runtime_error": str(error)[:500],
+                    "runtime_error": str(error)[:1000],
+                    "tool_failures": tool_failures,
                     "planner_constraints": {
                         "min_plan_nodes": min_plan_nodes,
                         "max_plan_nodes": max_plan_nodes,
