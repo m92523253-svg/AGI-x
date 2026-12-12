@@ -69,12 +69,18 @@ class RouterResearchDesignProposer:
         allowed_tools: set[str] | None = None,
         max_input_tokens: int = 4096,
         max_output_tokens: int = 1600,
+        fixed_seeds: list[int] | None = None,
     ):
         self.router = router
         self.route = route
         self.allowed_tools = set(allowed_tools or {"echo", "arithmetic"})
         self.max_input_tokens = max(256, min(int(max_input_tokens), 8192))
         self.max_output_tokens = max(256, min(int(max_output_tokens), 2400))
+        self.fixed_seeds = list(fixed_seeds) if fixed_seeds is not None else None
+        if self.fixed_seeds is not None and (
+            not self.fixed_seeds or len(set(self.fixed_seeds)) != len(self.fixed_seeds)
+        ):
+            raise ValueError("fixed_seeds must be a non-empty unique integer list")
 
     async def propose(self, research_question: str) -> ResearchDesignProposal:
         from .v2.contracts import ModelMessage, ModelRequest, TokenBudget
@@ -97,7 +103,16 @@ class RouterResearchDesignProposer:
                 "hypothesis": {"type": "string", "minLength": 20, "maxLength": 4000},
                 "objective": {"type": "string", "minLength": 20, "maxLength": 4000},
                 "task_ids": {"type": "array", "items": {"type": "string", "enum": task_allowlist}, "minItems": 1, "maxItems": 5, "uniqueItems": True},
-                "seeds": {"type": "array", "items": {"type": "integer"}, "minItems": 1, "maxItems": 5, "uniqueItems": True},
+                "seeds": {
+                    "type": "array",
+                    "items": (
+                        {"type": "integer", "enum": self.fixed_seeds}
+                        if self.fixed_seeds is not None else {"type": "integer"}
+                    ),
+                    "minItems": len(self.fixed_seeds) if self.fixed_seeds is not None else 1,
+                    "maxItems": len(self.fixed_seeds) if self.fixed_seeds is not None else 5,
+                    "uniqueItems": True,
+                },
                 "repetitions": {"type": "integer", "minimum": 1, "maximum": 3},
                 "required_tools": {"type": "array", "items": {"type": "string", "enum": tool_allowlist}, "minItems": 1, "maxItems": 8, "uniqueItems": True},
                 "evidence_requirements": {"type": "array", "items": {"type": "string", "minLength": 8, "maxLength": 500}, "minItems": 1, "maxItems": 10},
@@ -144,6 +159,8 @@ class RouterResearchDesignProposer:
         data["proposer_provider"] = getattr(response, "provider_id", None)
         data["proposer_model"] = getattr(response, "model_id", None)
         proposal = ResearchDesignProposal.model_validate(data)
+        if self.fixed_seeds is not None and proposal.seeds != self.fixed_seeds:
+            raise ValueError("research design did not preserve the fixed preregistered seeds")
         if set(proposal.task_ids) - set(task_allowlist):
             raise ValueError("research design references a task outside the frozen catalog")
         if set(proposal.required_tools) - self.allowed_tools:
