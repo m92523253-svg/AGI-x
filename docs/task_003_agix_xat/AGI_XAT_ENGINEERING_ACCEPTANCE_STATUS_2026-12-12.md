@@ -3,7 +3,7 @@
 **Status:** active research branch; not a release certification.  
 **PR:** https://github.com/m92523253-svg/AGI-x/pull/9  
 **Branch:** `research/agix-xat-2.0-stage3`  
-**Evidence cut:** commit `e869f0cc3e29101b1dd0ede936a18be1657d8293`
+**Evidence cut:** commit `1788b23bbcb8d27d8334c1cc0322cf0d068b4ac2`
 
 This ledger distinguishes completed evidence from engineering that is implemented but not yet demonstrated. The frozen 0.2.1 baseline is not modified.
 
@@ -97,24 +97,82 @@ Memory lifecycle tests are now parameterized across SQLite and JSON for restart 
 
 Limitations: JSON is an atomic-replacement backend for modest single-process workloads; it is not a concurrent multi-writer or distributed store. These tests do not demonstrate multi-host replication.
 
-## E. Learning transfer and strategy promotion
+## E. Paired within-domain experience learning
 
-Live unseen-task/model-transfer holdout:
+Completed live paired holdout:
+- Workflow run: [49009495079](https://github.com/m92523253-svg/AGI-x/actions/runs/49009495079)
+- Artifact: [16632410939](https://github.com/m92523253-svg/AGI-x/actions/runs/49009495079/artifacts/16632410939)
+- Artifact ZIP SHA-256: `23fb3cb81570eed3df2332c17a69b17d0edbe85f7907bd5283e30b8f350f6dbc`
+- Experiment JSON SHA-256: `1c3bd776784d17b45030a5e6636fa9c4bcfc8d2ec03d46dd46255ecd6212b13e`
+
+The artifact contains six matched pairs (12 raw attempts), all pair-valid:
+- Control (no experience): 0/6 successes; mean score 0.000.
+- Treatment (retrieved historical failure lesson): 4/6 successes; mean score 0.667.
+- All six pairs matched task ID/version, evaluator ID, instance hash, model name and immutable model digest.
+- All six treatment attempts retrieved the intended historical lesson record.
+- No treatment score regressed below its matched control.
+- Both arms were repeat-stable across the two repetitions.
+- The treatment still failed on seed 101 in both repetitions because the planner emitted an unknown/ambiguous dependency; it succeeded on seeds 211 and 307 in both repetitions.
+
+This is positive evidence of within-domain experience benefit on this one frozen task under this bounded design. It is not evidence of general learning, cross-domain transfer, cross-model memory transfer, or AGI. The historical lesson is an unverified hypothesis derived from the raw failure; it was not promoted as a verified procedure.
+
+A second run on the newer branch head, [49009584616](https://github.com/m92523253-svg/AGI-x/actions/runs/49009584616), is still running at this evidence cut. It must be inspected separately before describing the effect as replicated.
+
+## F. Strategy evolution and transfer
+
+Historical transfer evidence:
 - Workflow run: [48976663123](https://github.com/m92523253-svg/AGI-x/actions/runs/48976663123)
 - Artifact: [16618760832](https://github.com/m92523253-svg/AGI-x/actions/runs/48976663123/artifacts/16618760832)
 - Artifact ZIP SHA-256: `152fdbae5a06d13530c87d5921abff0dbf20f4d398a9c52894b7c264f4beac42`
+- Two immutable model identities, `ollama/qwen2.5:3b` and `ollama/qwen2.5:1.5b`, were paired over the same holdout prompts and task instances. Pairing and independent replay passed, but both models scored 0/18. No verified procedural memory existed, so this did not test memory transfer.
 
-The experiment paired two immutable model identities, `ollama/qwen2.5:3b` and `ollama/qwen2.5:1.5b`, over the same holdout prompts and task instances. Pairing and independent replay checks passed, but both models scored **0/18**. No verified procedural memory existed, so the cross-session memory-transfer task was not included. This does not demonstrate transfer.
+Earlier strategy promotion run [49007740817](https://github.com/m92523253-svg/AGI-x/actions/runs/49007740817) independently replayed six pairs with baseline and candidate both scoring 1.0. Promotion was correctly rejected because there was no strict improvement. No procedure was promoted. Artifact [16631555551](https://github.com/m92523253-svg/AGI-x/actions/runs/49007740817/artifacts/16631555551), ZIP SHA-256 `3aa028d1d5616685577c0753700c88e803697528cc69818283468c2c52139ce0`.
 
-A separate live strategy-promotion experiment [49007740817](https://github.com/m92523253-svg/AGI-x/actions/runs/49007740817) independently replayed six pairs, but baseline and candidate both scored 1.0. Promotion was correctly rejected because there was no strict improvement. No procedure was promoted. Its raw artifact is [16631555551](https://github.com/m92523253-svg/AGI-x/actions/runs/49007740817/artifacts/16631555551), ZIP SHA-256 `3aa028d1d5616685577c0753700c88e803697528cc69818283468c2c52139ce0`. The workflow previously skipped the cross-model holdout whenever promotion was rejected; this was a pipeline flaw, not evidence of transfer. Commit `f4665363db50a45e483772888e42b047dd9232b8` changes the workflow to run cross-model holdouts independently and explicitly report when no verified procedure exists. New run [49008536228](https://github.com/m92523253-svg/AGI-x/actions/runs/49008536228) was cancelled by a newer branch update before starting. A separate paired experience-learning holdout was added in commit `9e579adf3cfa1710fa535a6e54848ddc8b41ec23`; it compares no-memory and retrieved-experience arms over six unseen seeded instances using the same pinned live model and original evaluator. It seeds only an unverified lesson traced to the inspected historical failure artifact and cannot promote it to procedure. The workflow is [xat-live-experience-learning.yml](https://github.com/m92523253-svg/AGI-x/blob/research/agix-xat-2.0-stage3/.github/workflows/xat-live-experience-learning.yml); its run is queued/starting after commit `e869f0cc3e29101b1dd0ede936a18be1657d8293`.
+A newer strategy/transfer run [49008774643](https://github.com/m92523253-svg/AGI-x/actions/runs/49008774643) has completed its strategy-experiment step and is still executing fresh-session cross-model transfer. Its final raw artifacts are not yet available at this evidence cut. The next run on the latest code, [49009584586](https://github.com/m92523253-svg/AGI-x/actions/runs/49009584586), is queued behind it. Do not claim strategy promotion or transfer until raw artifacts and independent replay are inspected.
 
-A newer verified-learning/cross-model-transfer workflow is run [49005418665](https://github.com/m92523253-svg/AGI-x/actions/runs/49005418665); its result is pending at this evidence cut.
+## G. Autonomous research cycle
 
-## F. Metacognition and autonomous research
+Two live runs of the original sequential campaign runner completed with workflow success:
+- [49008677764](https://github.com/m92523253-svg/AGI-x/actions/runs/49008677764), artifact [16632445315](https://github.com/m92523253-svg/AGI-x/actions/runs/49008677764/artifacts/16632445315), ZIP SHA-256 `4d0a9670a9fa26500378e3f661a7b0a9fa7e72f75a10a31447ab40292d5e556b`.
+- [49009584576](https://github.com/m92523253-svg/AGI-x/actions/runs/49009584576), artifact [16631748901](https://github.com/m92523253-svg/AGI-x/actions/runs/49009584576/artifacts/16631748901), experiment JSON SHA-256 `1e6372bd847fdfa6e6dcd8374b49ac57a2bc23722e1228e8bc57ab5b3ac04515`.
 
-The PR contains metacognitive reporting, confidence/uncertainty handling, capability-limit identification, research-design proposals, falsifiable experiment fields, bounded strategy tournaments and operator-gated campaign activation. Unit tests are part of the passing 94-test suite.
+Raw review shows these are **not valid control-versus-treatment research experiments**:
+- All six attempts in each campaign were labelled `baseline`.
+- The memory namespace accumulated prior episodes, so later attempts retrieved experience; there was no isolated no-experience control arm.
+- The campaign was blocked and the hypothesis remained inconclusive.
+- The model-generated decision text was not enforced against the actual execution design.
+- The six-attempt run demonstrated live design, activation, execution, memory writes/retrieval and metacognitive artifacts, but it did not establish a causal benefit from experience.
 
-The first live autonomous-research attempt [49008243801](https://github.com/m92523253-svg/AGI-x/actions/runs/49008243801) failed before experiment execution because the script did not add the repository root to `sys.path` (`ModuleNotFoundError: agix_xat`). The script was repaired in commit `258c0cf5dabf4ef4dd70ed597e6a6ae336e6396c`; rerun [49008427976](https://github.com/m92523253-svg/AGI-x/actions/runs/49008427976) remains active at this evidence cut. Its design script still needs raw-artifact review before it can be accepted as a valid control-versus-treatment research experiment. This is implementation and test evidence, not yet a live demonstration that the system independently completes a research cycle, learns from the result, and improves on unseen tasks. Campaign activation remains an explicit operator action.
+Corrective implementation:
+- Added `scripts/run_live_autonomous_paired_research.py`, which asks the live research designer for a hypothesis, validates the frozen task/seeds/repetitions/tool allowlist, then executes a separate matched no-memory control and retrieved-memory treatment using the paired experiment runner.
+- Updated `.github/workflows/xat-live-autonomous-research.yml` to run this paired path and upload both the research artifact and the 12-attempt paired evidence.
+- Latest run [49010560861](https://github.com/m92523253-svg/AGI-x/actions/runs/49010560861) is queued/running at this evidence cut. It is not yet accepted.
+
+## H. Affected-domain regression
+
+Completed 24-attempt follow-up:
+- Workflow run: [49007516287](https://github.com/m92523253-svg/AGI-x/actions/runs/49007516287)
+- Artifact: [16631651519](https://github.com/m92523253-svg/AGI-x/actions/runs/49007516287/artifacts/16631651519)
+- Artifact ZIP SHA-256: `6b50824003e56663881dfed5652c9e56115af999faf44c460e7505805e0c6931`
+
+Raw scorecard:
+- 24/24 expected attempts present; task hashes, task versions and evaluator IDs passed integrity checks.
+- Learning: 3/6 full successes; mean 0.500; not repeat-stable.
+- Creativity: 3/6 full successes; mean 0.833; not repeat-stable.
+- Scientific research: 6/6; mean 1.000; repeat-stable.
+- Autonomy: 6/6; mean 1.000; repeat-stable.
+- All attempts contain model identity fields and the same digest was recorded, but the report's `model_identity_consistent` boolean is false because configured model identity omits the digest; reconcile this analyzer inconsistency before final acceptance.
+
+This is a follow-up regression, not a paired comparison against the frozen 0.2.1 baseline. A newer affected-domain rerun [49009584588](https://github.com/m92523253-svg/AGI-x/actions/runs/49009584588) is queued.
+
+## I. Current-head paired benchmark against frozen 0.2.1
+
+The comparison workflow was enabled for the current research branch without modifying the frozen baseline:
+- Frozen baseline run: [48935665751](https://github.com/m92523253-svg/AGI-x/actions/runs/48935665751), artifact [16601269877](https://github.com/m92523253-svg/AGI-x/actions/runs/48935665751/artifacts/16601269877), ZIP SHA-256 `654cd6503d5e7da46003bbbe2afb2d99ced1d7099a9bc1c7d7626173c119e9d0`.
+- Current-head comparison run: [49010291413](https://github.com/m92523253-svg/AGI-x/actions/runs/49010291413), currently running.
+- The workflow checks the frozen task catalog blob and runtime archive, downloads and validates the original baseline artifact, then runs the 2.x adapter over the same task catalog, seeds and repetitions.
+
+No current-head numerical comparison is available until the run finishes and the raw candidate artifact, paired scorecards, model manifest and repeat-stability evidence are inspected.
 
 ## G. Release disposition
 
@@ -127,11 +185,9 @@ The first live autonomous-research attempt [49008243801](https://github.com/m925
 
 ## Remaining acceptance gates
 
-1. Inspect the live autonomous research rerun [49008427976](https://github.com/m92523253-svg/AGI-x/actions/runs/49008427976) and its raw artifact; confirm whether its design truly compares a control and experience arm.
-2. Inspect the paired live experience-learning holdout workflow and artifact; require six valid matched pairs, retrieved-memory IDs, same model digest, repeat stability and strict non-regressing improvement before accepting within-domain learning.
-3. Inspect the latest cross-model holdout after the workflow change; distinguish ordinary model transfer from memory-based transfer and require a verified procedure for the latter.
-4. Produce a current-head paired benchmark before making any claim that the current PR improves on the frozen 0.2.1 baseline.
-5. Publish a release only after these gates are resolved or explicitly labelled as limitations.
-5. Demonstrate within-domain, cross-domain and cross-model transfer on previously unseen holdouts with a verified procedural memory record.
-6. Produce a current-head paired benchmark before making any claim that the current PR improves on the frozen 0.2.1 baseline.
-7. Publish a release only after these gates are resolved or explicitly labelled as limitations.
+1. Inspect the second paired experience-learning run [49009584616](https://github.com/m92523253-svg/AGI-x/actions/runs/49009584616) and the model-designed paired autonomous research run [49010560861](https://github.com/m92523253-svg/AGI-x/actions/runs/49010560861); require 12 raw attempts, six valid pairs, retrieval proof, pinned model identity, repeat stability and strict non-regressing improvement.
+2. Inspect strategy promotion and independent replay from [49008774643](https://github.com/m92523253-svg/AGI-x/actions/runs/49008774643); then inspect the latest queued transfer rerun [49009584586](https://github.com/m92523253-svg/AGI-x/actions/runs/49009584586). Keep cross-model capability transfer separate from verified-memory transfer.
+3. Inspect the latest affected-domain regression [49009584588](https://github.com/m92523253-svg/AGI-x/actions/runs/49009584588), including all raw attempts and the model-identity consistency flag.
+4. Inspect current-head paired baseline comparison [49010291413](https://github.com/m92523253-svg/AGI-x/actions/runs/49010291413), all 60 candidate attempts, all paired keys, model manifest, scorecards and repeat stability.
+5. Reconcile all evidence and limitations in the report. Keep PR #9 draft/unmerged until the user explicitly approves a release/merge.
+6. Prepare Hugging Face publication only after a reproducible release bundle is assembled and authenticated write access is available. No publication claim until the Space/model repo reflects the release.
