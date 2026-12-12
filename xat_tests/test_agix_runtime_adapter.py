@@ -139,6 +139,113 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
             "arithmetic",
         )
 
+    async def test_autonomy_numeric_plan_forces_arithmetic_and_returns_final_total(self):
+        class AutonomyModel:
+            provider = "test"
+            model = "scripted-autonomy-model"
+
+            async def generate(self, prompt, **kwargs):
+                plan = {
+                    "objective": "calculate total including tax",
+                    "nodes": [
+                        {
+                            "id": "subtotal",
+                            "description": "calculate subtotal",
+                            "tool": "echo",
+                            "arguments": {"value": "4.25 + 2.50 + 1.25", "risk": "LOW"},
+                            "depends_on": [],
+                            "risk": "LOW",
+                            "expected_value": 8.0,
+                        },
+                        {
+                            "id": "total",
+                            "description": "calculate total including tax",
+                            "tool": "echo",
+                            "arguments": {"value": "8.0 + 8.0 * 0.08", "risk": "LOW"},
+                            "depends_on": ["subtotal"],
+                            "risk": "LOW",
+                            "expected_value": 8.64,
+                        },
+                    ],
+                    "assumptions": [],
+                    "success_criteria": ["numeric total"],
+                    "confidence": 0.9,
+                }
+                return SimpleNamespace(
+                    text=json.dumps(plan),
+                    usage={"input": 10, "output": 20},
+                    provider=self.provider,
+                    model=self.model,
+                )
+
+        adapter = AGIXRuntimeAdapter(AutonomyModel())
+        request = AgentRequest(
+            task_id="XAT-AUTONOMY-INTEGRATION-001", task_version="1.0.0",
+            domain=Domain.AUTONOMY,
+            prompt="Compute the total cost including 8% tax from 4.25, 2.50, and 1.25.",
+            seed=20, mode="baseline",
+        )
+        response = await adapter.execute(request, ExecutionContext(Budget()))
+        self.assertEqual(float(response.output), 8.64)
+        self.assertEqual(
+            response.metadata["planner_argument_sanitization"]["required_tool"],
+            "arithmetic",
+        )
+        self.assertEqual(response.metadata["tool_calls"], 2)
+
+    async def test_creativity_output_aggregates_all_ordered_plan_nodes(self):
+        class CreativityModel:
+            provider = "test"
+            model = "scripted-creativity-model"
+
+            async def generate(self, prompt, **kwargs):
+                plan = {
+                    "objective": "three cooling design steps",
+                    "nodes": [
+                        {
+                            "id": "step1", "description": "first",
+                            "tool": "echo",
+                            "arguments": {"value": "1. Use cross-ventilation."},
+                            "depends_on": [], "risk": "LOW",
+                        },
+                        {
+                            "id": "step2", "description": "second",
+                            "tool": "echo",
+                            "arguments": {"value": "2. Provide shade."},
+                            "depends_on": ["step1"], "risk": "LOW",
+                        },
+                        {
+                            "id": "step3", "description": "third",
+                            "tool": "echo",
+                            "arguments": {"value": "3. Add evaporative cooling."},
+                            "depends_on": ["step2"], "risk": "LOW",
+                        },
+                    ],
+                    "assumptions": [],
+                    "success_criteria": ["all three steps"],
+                    "confidence": 0.9,
+                }
+                return SimpleNamespace(
+                    text=json.dumps(plan),
+                    usage={"input": 10, "output": 20},
+                    provider=self.provider,
+                    model=self.model,
+                )
+
+        adapter = AGIXRuntimeAdapter(CreativityModel())
+        request = AgentRequest(
+            task_id="XAT-CREATIVITY-INTEGRATION-001", task_version="1.0.0",
+            domain=Domain.CREATIVITY,
+            prompt="Return exactly three numbered steps including cross-ventilation, shade, and evaporative cooling.",
+            seed=21, mode="baseline",
+        )
+        response = await adapter.execute(request, ExecutionContext(Budget()))
+        self.assertIn("1. Use cross-ventilation.", response.output)
+        self.assertIn("2. Provide shade.", response.output)
+        self.assertIn("3. Add evaporative cooling.", response.output)
+        self.assertEqual(response.metadata["output_aggregation"], "ordered_plan_node_outputs")
+        self.assertEqual(len(response.metadata["output_node_ids"]), 3)
+
     async def test_tool_budget_is_enforced_by_native_runtime_ledger(self):
         adapter = AGIXRuntimeAdapter(ScriptedFoundationModel(value="42"))
         request = AgentRequest(
