@@ -49,6 +49,8 @@ def validate_research_proposal(proposal) -> None:
         raise ValueError("Designer changed the preregistered six-pair design.")
     if proposal.required_tools != ["arithmetic"] or not proposal.hypothesis.strip():
         raise ValueError("Designer exceeded tool scope or omitted a hypothesis.")
+    if hypothesis_direction(proposal.hypothesis) != "improvement":
+        raise ValueError("Research hypothesis must predict a positive experience effect.")
     rule = proposal.decision_rule.casefold()
     if not all(token in rule for token in ("treatment", "control", "mean")) or "strict" not in rule:
         raise ValueError("Research decision rule does not define strict treatment/control mean comparison.")
@@ -130,19 +132,65 @@ async def main():
     )
     out = Path(args.output)
     out.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        proposal = await proposer.propose(question)
-        validate_research_proposal(proposal)
-    except Exception as exc:
+    design_attempts = []
+    proposal = None
+    validation_error = None
+    revised_question = question
+    for design_attempt in range(1, 4):
+        try:
+            candidate_proposal = await proposer.propose(revised_question)
+            try:
+                validate_research_proposal(candidate_proposal)
+            except Exception as exc:
+                validation_error = str(exc)
+                design_attempts.append({
+                    "attempt": design_attempt,
+                    "accepted": False,
+                    "validation_error": validation_error,
+                    "proposal": candidate_proposal.model_dump(mode="json"),
+                })
+                revised_question = (
+                    question + "\\n\\nVALIDATOR FEEDBACK (repair attempt " + str(design_attempt) + "): "
+                    + validation_error + ". Revise the proposal. Include a positive directional "
+                    "hypothesis, a strict treatment-mean-greater-than-control decision rule, "
+                    "an explicit statement that every treatment score must be at least its "
+                    "paired control score, and explicit repeat-stability requirements for both arms. "
+                    "Do not waive paired non-regression checks."
+                )
+                continue
+            proposal = candidate_proposal
+            design_attempts.append({
+                "attempt": design_attempt,
+                "accepted": True,
+                "validation_error": None,
+                "proposal": candidate_proposal.model_dump(mode="json"),
+            })
+            validation_error = None
+            break
+        except Exception as exc:
+            validation_error = f"{type(exc).__name__}: {exc}"
+            design_attempts.append({
+                "attempt": design_attempt,
+                "accepted": False,
+                "validation_error": validation_error,
+                "proposal": None,
+            })
+            revised_question = (
+                question + "\\n\\nVALIDATOR FEEDBACK (repair attempt " + str(design_attempt) + "): "
+                + validation_error + ". Return a corrected proposal preserving the fixed task, "
+                "seeds, repetitions and arithmetic-only tool allowlist."
+            )
+    if proposal is None:
         rejected = {
             "schema": "agix-xat-autonomous-paired-research-v1",
             "model_identity": f"ollama/{args.model}@{digest}",
             "research_question": question,
             "design_validation": {
                 "passed": False,
-                "status": "DESIGN_REJECTED_BEFORE_EXECUTION",
-                "error_type": type(exc).__name__,
-                "error": str(exc),
+                "status": "DESIGN_REJECTED_AFTER_BOUNDED_REPAIR",
+                "max_attempts": 3,
+                "error": validation_error,
+                "attempts": design_attempts,
             },
             "experiment_executed": False,
             "acceptance": {"research_cycle_completed": False, "hypothesis_supported": False},
@@ -151,7 +199,7 @@ async def main():
         out.write_text(payload, encoding="utf-8")
         sha = hashlib.sha256(out.read_bytes()).hexdigest()
         Path(str(out) + ".sha256").write_text(sha + "  " + out.name + "\n")
-        print(json.dumps({"artifact": str(out), "sha256": sha, "design_rejected": True, "error": str(exc)}, indent=2))
+        print(json.dumps({"artifact": str(out), "sha256": sha, "design_rejected": True, "error": validation_error}, indent=2))
         return 2
     paired_path = out.with_name("autonomous-paired-experiment.json")
     command = [
@@ -182,7 +230,10 @@ async def main():
         "model_identity": f"ollama/{args.model}@{digest}",
         "research_question": question,
         "design_proposal": proposal.model_dump(mode="json"),
-        "design_validation": {"passed": True, "status": "PREREGISTERED_DESIGN_ACCEPTED"},
+        "design_validation": {
+            "passed": True, "status": "PREREGISTERED_DESIGN_ACCEPTED",
+            "max_attempts": 3, "attempts": design_attempts,
+        },
         "activation": {"explicit": True, "actor": "explicit-ci-operator"},
         "preregistered_protocol": {
             "control": "no memory store attached",
