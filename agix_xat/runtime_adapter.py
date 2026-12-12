@@ -331,9 +331,10 @@ class StrictAGIXPlanner:
             "memory_store": "memory_store(key: string, value: string) stores one session memory",
             "memory_retrieve": "memory_retrieve(key: string) retrieves one session memory",
             "experiment_design": (
-                "experiment_design(hypothesis, control_group, independent_variable, "
-                "dependent_variable, sample_size, decision_rule, falsifier) validates "
-                "and returns a complete falsifiable experiment JSON object"
+                "experiment_design(hypothesis: string, control_group: string, "
+                "independent_variable: string, dependent_variable: string, "
+                "sample_size: integer >= 10, decision_rule: string, falsifier: string) "
+                "validates and returns a complete falsifiable experiment JSON object"
             ),
         }
         return "; ".join(descriptions[name] for name in sorted(self.allowed_tools))
