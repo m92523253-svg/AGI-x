@@ -93,7 +93,7 @@ async def _promote_test_procedure(tmp_path, memory):
         task_version=task.version, evaluator_id=task.evaluator_id,
         instance_hash=task.instance_hash, baseline_status="failure",
         baseline_score=0.0, candidate_status="success",
-        candidate_score=1.0, score_delta=1.0, model_identity="test/model",
+        candidate_score=1.0, score_delta=1.0, model_identity="test/model@sha256:test-model",
     )
     result = ImprovementResult(
         experiment_id="experiment-verified", proposal_id="proposal-1",
