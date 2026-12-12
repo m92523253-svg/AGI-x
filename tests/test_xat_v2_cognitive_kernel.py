@@ -88,3 +88,35 @@ async def test_metacognition_flags_failure_and_confidence_miscalibration(tmp_pat
     assert report.uncertainty_level == "high"
     assert report.improvement_trigger_recommended is True
     assert any("confidence" in item.casefold() for item in report.recommended_actions)
+
+
+@pytest.mark.asyncio
+async def test_metacognitive_report_api_is_authenticated(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from agix_xat import api
+    from agix_xat.service import app
+
+    monkeypatch.setenv("AGIX_XAT_API_KEY", "metacognition-api-test-key")
+    monkeypatch.delenv("AGIX_XAT_MODEL_PROVIDER", raising=False)
+    monkeypatch.setenv("AGIX_XAT_PERSISTENT_MEMORY_ENABLED", "false")
+    previous_db_path = api._store.db_path
+    previous_manager = api._memory_manager
+    previous_adapter = api._adapter
+    api._store.db_path = str(tmp_path / "metacognition-api.sqlite3")
+    try:
+        with TestClient(app) as client:
+            api._store.save_metacognitive_report(
+                "report-run-1",
+                '{"run_id":"report-run-1","success_rate":1.0,"model_identities":["provider/model"]}',
+            )
+            response = client.get(
+                "/api/xat/metacognition/runs/report-run-1",
+                headers={"X-AGIX-XAT-Key": "metacognition-api-test-key"},
+            )
+            assert response.status_code == 200, response.text
+            assert response.json()["report"]["model_identities"] == ["provider/model"]
+            assert client.get("/api/xat/metacognition/runs/report-run-1").status_code == 401
+    finally:
+        api._store.db_path = previous_db_path
+        api._memory_manager = previous_manager
+        api._adapter = previous_adapter
