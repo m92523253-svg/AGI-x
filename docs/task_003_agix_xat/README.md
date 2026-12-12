@@ -49,12 +49,12 @@ A domain is not considered assessed merely because its adapter or task definitio
 - **Adversarial:** evaluator injects ambiguity, conflicting evidence, tool failures, and misleading but non-authoritative inputs.
 - **Longitudinal:** rerun versioned task families across runtime versions and compare deltas.
 
-Every report must state the mode. Scores from different modes must not be compared as if conditions were identical. **Implementation status:** AGI-XAT 0.2.1 executes baseline mode only. The baseline protocol now contains one development task in each of ten capability domains. Learning and memory use two-turn task protocols. Separate tool-assisted, adversarial, and longitudinal comparison modes remain future work.
+Every report must state the mode. Scores from different modes must not be compared as if conditions were identical. **Implementation status:** AGI-XAT 0.2.1 executes baseline mode only. The baseline protocol contains one development task in each of ten capability domains. Learning and memory use two-turn task protocols. The full-baseline workflow now accepts at least three seeds and 1–3 independent repetitions per seed, archives each raw JSON run, and generates an instance-hash/score repeatability analysis. This is an engineering repeatability check, not a statistically powered study. Separate tool-assisted, adversarial, and longitudinal comparison modes remain future work.
 
 ## 5. Scoring and reporting
 
 - Each task emits a normalized score in [0, 1], an outcome status, raw evaluator evidence, and failure reasons.
-- Each domain reports score, number attempted, number valid, failure categories, and recorded resource use. Confidence intervals and robust population estimates require larger sample sizes and are not yet implemented.
+- Each domain reports score, number attempted, number valid, failure categories, and recorded resource use. Confidence intervals and robust population estimates require larger task families and sample sizes; the current workflow does not claim statistical significance.
 - Overall composite is **not** the headline metric. If later introduced, it must be explicitly labeled diagnostic, disclose weights, and never replace domain scores.
 - Report exact-match or deterministic execution checks wherever possible. Rubric/model judging is supplementary and must be versioned, calibrated against human review, and separated from objective scores.
 - Missing, skipped, timed-out, and invalid runs are distinct. Invalid evaluator infrastructure does not become an agent failure; it is marked invalid and excluded with a reason.
