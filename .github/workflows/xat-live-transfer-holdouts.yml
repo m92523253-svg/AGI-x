@@ -5,6 +5,7 @@ on:
     branches: [research/agix-xat-persistent-autonomy]
     paths:
       - "docs/task_003_agix_xat/LIVE_TRANSFER_TRIGGER.md"
+      - "scripts/run_xat_transfer_holdouts.py"
   workflow_dispatch:
 
 permissions:
