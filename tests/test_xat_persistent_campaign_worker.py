@@ -262,3 +262,35 @@ async def test_worker_replays_completed_suboperation_after_interruption(tmp_path
     assert restored.status.value == "completed"
     journal = store.list_campaign_activities(campaign.campaign_id, workspace=campaign.workspace)
     assert next(x for x in journal if x["activity_key"] == parent_key)["status"] == "completed"
+
+
+def test_operator_pause_revokes_worker_lease_and_fences_inflight_writer(tmp_path):
+    store = XATStore(str(tmp_path / "operator-pause.sqlite3"))
+    coordinator = ResearchCoordinator(store, CognitiveKernel(store))
+    campaign = coordinator.create(one_attempt_campaign("pause-fence-campaign"))
+    campaign = coordinator.activate(campaign.campaign_id, workspace=campaign.workspace)
+    lease = store.claim_campaign_lease(
+        campaign.campaign_id, workspace=campaign.workspace,
+        owner_id="active-worker", lease_seconds=30,
+    )
+    assert lease is not None
+
+    operator = ResearchCoordinator(store, CognitiveKernel(store))
+    paused = operator.pause(
+        campaign.campaign_id, workspace=campaign.workspace, actor="operator",
+    )
+    assert paused.status.value == "paused"
+    assert store.renew_campaign_lease(
+        campaign.campaign_id, lease_token=lease["lease_token"], lease_seconds=30
+    ) is False
+
+    stale = paused.model_copy(update={
+        "status": paused.status,
+        "revision": paused.revision + 1,
+        "next_action": "stale_worker_attempt",
+    })
+    with pytest.raises(ValueError, match="fenced"):
+        store.update_campaign(
+            stale, expected_revision=paused.revision,
+            actor="stale-worker", lease_token=lease["lease_token"],
+        )
