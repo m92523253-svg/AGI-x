@@ -4,7 +4,10 @@ import re
 import pytest
 
 from agix_xat.models import AgentResponse
-from agix_xat.transfer import run_transfer_suite, compare_model_transfer
+from agix_xat.transfer import (
+    run_transfer_suite, compare_model_transfer, verify_transfer_report,
+    verify_model_transfer_pairing,
+)
 from agix_xat.v2.memory import SQLiteMemoryStore
 from agix_xat.v2.memory_lifecycle import MemoryManager
 
@@ -65,7 +68,11 @@ async def test_holdout_suite_runs_separate_unseen_tasks_and_emits_raw_provenance
         "XAT-HOLDOUT-RESEARCH-001",
     }
     assert all(item.model_digest == "digest-model-a" for item in report.attempts)
+    assert all(item.prompt for item in report.attempts)
     assert len({item.prompt_sha256 for item in report.attempts if item.task_id == "XAT-HOLDOUT-CONFLICT-001"}) == 2
+    verification = await verify_transfer_report(report)
+    assert verification["passed"] is True
+    assert verification["checks_passed"] == report.overall_attempts
 
 
 @pytest.mark.asyncio
@@ -95,4 +102,6 @@ async def test_cross_session_holdout_requires_verified_procedure_and_model_trans
         memory_attempt = next(x for x in report.attempts if x.task_id == "XAT-HOLDOUT-MEMORY-TRANSFER-001")
         assert memory_attempt.passed is True
         assert memory_attempt.evaluator_evidence["memory_record_id"] == "verified-procedure-1"
+        assert (await verify_transfer_report(report, memory_manager=memory))["passed"] is True
     assert reports[0].model_identities != reports[1].model_identities
+    assert verify_model_transfer_pairing(reports)["passed"] is True
