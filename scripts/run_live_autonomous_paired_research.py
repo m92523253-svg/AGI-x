@@ -53,10 +53,15 @@ def validate_research_proposal(proposal) -> None:
     if not all(token in rule for token in ("treatment", "control", "mean")) or "strict" not in rule:
         raise ValueError("Research decision rule does not define strict treatment/control mean comparison.")
     evidence = " ".join(proposal.evidence_requirements).casefold()
-    if re.search(r"no paired regression analysis is required|paired regression.*not required", evidence):
+    if re.search(r"\\b(no|not|unnecessary|unneeded)\\b.{0,40}\\bpaired\\b.{0,30}\\bregression\\b|\\bpaired\\b.{0,40}\\bregression\\b.{0,30}\\b(not required|not necessary|unnecessary)\\b", evidence):
         raise ValueError("Research proposal incorrectly waives the preregistered paired non-regression check.")
     has_pair_check = any(
-        "pair" in item.casefold() and ("non-regress" in item.casefold() or "regression" in item.casefold())
+        "pair" in item.casefold() and (
+            "non-regress" in item.casefold()
+            or "not score below" in item.casefold()
+            or "at least as high" in item.casefold()
+            or "regression check" in item.casefold()
+        )
         for item in proposal.evidence_requirements
     )
     has_repeat_check = any(
@@ -108,8 +113,10 @@ async def main():
         fixed_seeds=[101, 211, 307],
     )
     question = (
-        "Propose a falsifiable hypothesis for frozen task XAT-02-FEEDBACK-001. "
-        "Test whether evaluator-grounded experience improves unseen-task performance. "
+        "Propose a falsifiable positive directional hypothesis for frozen task XAT-02-FEEDBACK-001. "
+        "The hypothesis must predict that evaluator-grounded retrieved experience improves "
+        "unseen-task performance relative to no-memory control; do not state a null/no-effect "
+        "hypothesis. "
         "Use a paired control/treatment design: control has no memory; treatment retrieves "
         "the same historical failure lesson. The seeds field must be the exact JSON array "
         "[101, 211, 307] with three separate integer elements (never concatenate digits). "
