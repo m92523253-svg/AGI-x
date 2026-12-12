@@ -1,38 +1,55 @@
-# AGI-X
+<div align="center">
 
-<p align="center">
-  <img src="assets/agix-mark.svg" alt="AGI-X project mark" width="150" />
-</p>
+<img src="assets/agix-experimental-banner.svg" alt="AGI-X — Experimental Intelligence Research" width="100%" />
 
-<p align="center">
-  <strong>An experimental platform for autonomous intelligence research.</strong>
-  <br />
-  <sub>Measure capabilities through reproducible experiments—not architectural claims.</sub>
-</p>
+### AN EXPERIMENTAL INTELLIGENCE RESEARCH PLATFORM
 
-<p align="center">
-  <a href="https://github.com/m92523253-svg/AGI-x"><img src="https://img.shields.io/badge/status-research%20platform-blue" alt="Research platform" /></a>
-  <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python 3.11+" />
-  <img src="https://img.shields.io/badge/version-2.5.6-informational" alt="Version 2.5.6" />
-</p>
+**Build. Observe. Challenge. Verify. Evolve.**
 
-AGI-X is a modular research platform for building, testing, and evaluating autonomous AI systems. It brings together model interfaces, orchestration, persistent state, scientific workflows, independent verification, and safety controls.
+*An open research platform for investigating autonomous learning, persistent experience, scientific discovery, and measurable capability development.*
 
-**Scientific status:** AGI-X is an experimental research platform. This repository does not claim that artificial general intelligence has been achieved.
+[**Explore the Lab**](docs/README.md) · [**Architecture**](docs/architecture/README.md) · [**Research**](docs/research/README.md) · [**Benchmarks**](docs/benchmarks/README.md) · [**Roadmap**](docs/roadmap/README.md)
 
-## Contents
+<br/>
 
-- [Documentation hub](docs/README.md)
-- [Project overview](#project-overview)
-- [Current research](#current-research)
-- [Platform capabilities](#platform-capabilities)
-- [Architecture](#architecture)
-- [Experiments and evidence](#experiments-and-evidence)
-- [Safety and limitations](#safety-and-limitations)
-- [Getting started](#getting-started)
-- [Project documentation](#project-documentation)
-- [Development](#development)
-- [Roadmap](#roadmap)
+<a href="https://github.com/m92523253-svg/AGI-x"><img src="https://img.shields.io/badge/PROJECT-EXPERIMENTAL-0B1220?style=for-the-badge&labelColor=111C35" alt="Experimental project" /></a>
+<img src="https://img.shields.io/badge/PYTHON-3.11%2B-1677C8?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.11+" />
+<img src="https://img.shields.io/badge/VERSION-2.5.6-9B7BFF?style=for-the-badge" alt="Version 2.5.6" />
+
+</div>
+
+> [!IMPORTANT]
+> **Research status:** AGI-X is experimental software. It does not claim that artificial general intelligence has been achieved. Capabilities must be demonstrated through reproducible experiments and independent verification.
+
+---
+
+## THE RESEARCH CONSOLE
+
+| RESEARCH TRACK | FOCUS | STATUS |
+|:--|:--|:--|
+| **AGI-X Platform** | Modular runtime, model interfaces, tools, persistence, verification, and safety | Active platform |
+| **AGI-XAT 2.0** | Autonomous learning, persistent experience, capability remediation, and evaluation | Experimental |
+| **ECLIPSE** | Causal capability improvement, knowledge provenance, metacognition, and controlled evolution | Proposed research direction |
+
+<details>
+<summary><strong>How to read these statuses</strong></summary>
+
+- **Active platform** describes the current platform development line; it is not a claim that every end-to-end capability is validated.
+- **Experimental** means implementation or evaluation is still being investigated.
+- **Proposed** means the research direction is not yet an implemented subsystem.
+- No live telemetry or continuously updating metrics are implied by this table.
+
+</details>
+
+## THE EXPERIMENTAL METHOD
+
+<div align="center">
+
+`HYPOTHESIZE`　→　`IMPLEMENT`　→　`SANDBOX`　→　`MEASURE`　→　`VERIFY`　→　`LEARN`
+
+</div>
+
+AGI-X is built around one principle: **demonstrate intelligence through measurable, reproducible capabilities—not architectural claims.**
 
 ## Project overview
 
