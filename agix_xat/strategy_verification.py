@@ -18,6 +18,15 @@ def _signature(attempt) -> tuple:
     )
 
 
+def _attempt_model_identity(attempt) -> str | None:
+    metadata = attempt.evidence.get("agent_metadata", {})
+    if not isinstance(metadata, dict):
+        return None
+    provider = metadata.get("model_provider") or metadata.get("provider")
+    model = metadata.get("model") or metadata.get("model_id")
+    return f"{provider}/{model}" if provider and model else None
+
+
 async def independently_verify_and_promote(
     store: XATStore, memory_manager, result: ImprovementResult,
 ) -> dict[str, Any]:
@@ -79,6 +88,12 @@ async def independently_verify_and_promote(
                 candidate_attempt.agent_output,
                 candidate_attempt.evidence.get("agent_metadata"),
             )[0]
+        baseline_identity = _attempt_model_identity(baseline_attempt) if baseline_attempt is not None else None
+        candidate_identity = _attempt_model_identity(candidate_attempt) if candidate_attempt is not None else None
+        identity_ok = (
+            baseline_identity is not None
+            and baseline_identity == candidate_identity == pair.model_identity
+        )
         baseline_ok = baseline_attempt is not None and baseline_replay == pair.baseline_score
         candidate_ok = candidate_attempt is not None and candidate_replay == pair.candidate_score
         checks.append({
@@ -88,8 +103,9 @@ async def independently_verify_and_promote(
             "candidate_raw_attempt_found": candidate_attempt is not None,
             "baseline_evaluator_replay_matches": baseline_ok,
             "candidate_evaluator_replay_matches": candidate_ok,
+            "attempt_level_model_identity_matches": identity_ok,
         })
-        if baseline_ok and candidate_ok and common:
+        if baseline_ok and candidate_ok and common and identity_ok:
             baseline_scores.append(float(baseline_replay))
             candidate_scores.append(float(candidate_replay))
             key = (pair.task_id, pair.seed)
@@ -102,6 +118,7 @@ async def independently_verify_and_promote(
         and item["candidate_raw_attempt_found"]
         and item["baseline_evaluator_replay_matches"]
         and item["candidate_evaluator_replay_matches"]
+        and item["attempt_level_model_identity_matches"]
         for item in checks
     )
     no_regression = bool(candidate_scores) and all(
