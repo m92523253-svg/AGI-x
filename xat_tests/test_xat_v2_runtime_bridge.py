@@ -53,7 +53,7 @@ class RuntimePathProvider:
         elif "memory_retrieve" in prompt or "memory_retrieve" in prompt.casefold():
             plan = _plan("memory_retrieve", {"key": "AGIXAT_RECALL_KEY"})
         else:
-            plan = _plan("echo", {"value": "42"})
+            plan = _plan("echo", {"value": "20"})
         return ModelResponse(
             text=json.dumps(plan),
             provider_id=self.provider_id,
@@ -77,13 +77,13 @@ class RuntimeBridgeIntegrationTests(unittest.IsolatedAsyncioTestCase):
         adapter = AGIXRuntimeAdapter(router=_router(provider), route="xat")
         runner = XATRunner(adapter)
         record = await runner.run(
-            seeds=[7], selected_task_ids=["XAT-01-ARITH-001"],
+            seeds=[7], selected_task_ids=["XAT-09-CORRECTION-001"],
         )
         self.assertEqual(len(provider.requests), 1)
         self.assertEqual(provider.requests[0].metadata["temperature"], 0.0)
         self.assertEqual(provider.requests[0].messages[-1].role, "user")
         self.assertEqual(record.attempts[0].status, OutcomeStatus.SUCCESS)
-        self.assertEqual(record.attempts[0].agent_output, "42")
+        self.assertEqual(record.attempts[0].agent_output, "20")
         self.assertEqual(record.attempts[0].evidence["agent_metadata"]["model_provider"], provider.provider_id)
 
     async def test_memory_domain_uses_durable_memory_store_through_runtime(self):
