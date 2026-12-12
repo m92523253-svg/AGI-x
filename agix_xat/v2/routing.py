@@ -1,6 +1,7 @@
 """Provider registry and bounded, budget-aware model routing."""
 from __future__ import annotations
 import asyncio, time
+from datetime import datetime, timezone
 from dataclasses import dataclass
 from typing import Mapping, Sequence
 from .contracts import ModelProvider, ModelRequest, ModelResponse
@@ -45,6 +46,11 @@ class ModelRouter:
         names = self.routes.get(route)
         if names is None: raise ProviderNotFoundError(f"unknown route: {route}")
         deadline = time.monotonic() + self.budget.max_elapsed_seconds
+        if request.budget.deadline is not None:
+            remaining_wall = (request.budget.deadline - datetime.now(timezone.utc)).total_seconds()
+            if remaining_wall <= 0:
+                raise RoutingExhaustedError("request deadline already expired", ())
+            deadline = min(deadline, time.monotonic() + remaining_wall)
         attempts, failures = 0, []
         for name in names:
             provider = self.registry.get(name)
