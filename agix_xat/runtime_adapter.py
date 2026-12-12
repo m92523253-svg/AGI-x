@@ -183,9 +183,16 @@ class StrictAGIXPlanner:
     async def plan(self, objective: str, context: str = ""):
         from agix.core.types import Plan
 
+        exact_nodes = self.min_plan_nodes if self.min_plan_nodes == self.max_plan_nodes else None
+        node_rule = (
+            f"The nodes array MUST contain exactly {exact_nodes} nodes. "
+            if exact_nodes is not None else
+            f"The nodes array MUST contain between {self.min_plan_nodes} and {self.max_plan_nodes} nodes. "
+        )
         prompt = (
             "Create an executable plan for the supplied AGI-XAT objective. "
-            "Return only JSON matching the Plan schema. "
+            + node_rule
+            + "Return only JSON matching the Plan schema. "
             "AVAILABLE TOOLS AND EXACT ARGUMENT SHAPES: "
             + self._tool_instructions() + "\n"
             "For echo, value must be the actual final answer, never a restatement of the task prompt. "
@@ -217,6 +224,9 @@ class StrictAGIXPlanner:
             def constrain_tools(value):
                 if isinstance(value, dict):
                     properties = value.get("properties", {})
+                    if "nodes" in properties and isinstance(properties["nodes"], dict):
+                        properties["nodes"]["minItems"] = self.min_plan_nodes
+                        properties["nodes"]["maxItems"] = self.max_plan_nodes
                     if "tool" in properties:
                         properties["tool"]["enum"] = (
                             [required_tool] if required_tool else sorted(self.allowed_tools)
@@ -248,7 +258,10 @@ class StrictAGIXPlanner:
         # free-text success criteria silently redefine the native runtime gate.
         plan.success_criteria = ["all nodes complete"]
         if len(plan.nodes) < self.min_plan_nodes or len(plan.nodes) > self.max_plan_nodes:
-            raise ValueError("AGI-X planner produced a plan outside the required node-count bounds")
+            raise ValueError(
+                "AGI-X planner node-count violation: "
+                f"expected {self.min_plan_nodes}..{self.max_plan_nodes}, got {len(plan.nodes)}"
+            )
         # Give nodes deterministic unique IDs. If a model supplied duplicate IDs,
         # references to those IDs are ambiguous and are rejected rather than guessed.
         original_ids = [node.id for node in plan.nodes]
@@ -789,6 +802,20 @@ class AGIXRuntimeAdapter:
                 {
                     "runtime_status": "EXCEPTION",
                     "exception_type": type(exc).__name__,
+                    "exception_message": str(exc)[:500],
+                    "planner_constraints": {
+                        "min_plan_nodes": min_plan_nodes,
+                        "max_plan_nodes": max_plan_nodes,
+                        "require_sequential_numeric": require_sequential_numeric,
+                    },
+                    "agent_metadata": {
+                        "model_provider": self.model.provider,
+                        "model": self.model.model,
+                        "model_digest": self.model.model_digest,
+                        "runtime": "AGI-X Stage 8.14.4.7 AgentRuntime",
+                        "failure_stage": "planner_or_runtime",
+                        "planner_argument_sanitization": sanitizing_model.last_report,
+                    },
                     "model_calls": getattr(ledger, "model_calls", 0),
                     "tool_calls": getattr(ledger, "tool_calls", 0),
                     "tokens": getattr(ledger, "tokens", 0),
@@ -814,6 +841,19 @@ class AGIXRuntimeAdapter:
                 {
                     "runtime_status": completed.status.value,
                     "runtime_error": str(error)[:500],
+                    "planner_constraints": {
+                        "min_plan_nodes": min_plan_nodes,
+                        "max_plan_nodes": max_plan_nodes,
+                        "require_sequential_numeric": require_sequential_numeric,
+                    },
+                    "agent_metadata": {
+                        "model_provider": self.model.provider,
+                        "model": self.model.model,
+                        "model_digest": self.model.model_digest,
+                        "runtime": "AGI-X Stage 8.14.4.7 AgentRuntime",
+                        "failure_stage": "runtime_execution",
+                        "planner_argument_sanitization": sanitizing_model.last_report,
+                    },
                     "model_calls": ledger.model_calls,
                     "tool_calls": ledger.tool_calls,
                     "tokens": ledger.tokens,
