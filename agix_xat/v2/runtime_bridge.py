@@ -93,16 +93,16 @@ class RuntimeMemoryFacade:
         records = await self.store.search(
             MemoryQuery(namespace=self.namespace, text="", limit=max(100, min(int(limit) * 20, 1000)))
         )
-        required_tags = set(tags or [])
+        required_tags = {str(tag).casefold() for tag in (tags or [])}
         selected = []
         for record in records:
             metadata = record.metadata
-            record_tags = set(metadata.get("tags", []))
+            record_tags = {str(tag).casefold() for tag in metadata.get("tags", [])}
             indexed_keys = {
-                record.record_id,
-                str(metadata.get("claim_key", "")),
-                str(metadata.get("procedure_name", "")),
-                str(metadata.get("task_id", "")),
+                record.record_id.casefold(),
+                str(metadata.get("claim_key", "")).casefold(),
+                str(metadata.get("procedure_name", "")).casefold(),
+                str(metadata.get("task_id", "")).casefold(),
             }
             indexed_keys.discard("")
             if task_id is not None and record.provenance.get("task_id") != task_id:
