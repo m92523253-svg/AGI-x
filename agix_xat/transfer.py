@@ -300,19 +300,29 @@ async def verify_transfer_report(report: TransferReport, *, memory_manager=None)
         if case is None:
             checks.append({"task_id": attempt.task_id, "seed": attempt.seed, "passed": False, "reason": "holdout_definition_unavailable"})
             continue
-        score, evidence = case.evaluate(attempt.output or "")
+        if attempt.error is not None:
+            # A captured execution failure is valid raw evidence, but it is not
+            # a capability pass and must remain visibly failed in the report.
+            score = 0.0
+            evidence = {"exception_type": attempt.error}
+            replay_matches = (
+                attempt.score == 0.0 and attempt.passed is False
+                and evidence == attempt.evaluator_evidence
+            )
+        else:
+            score, evidence = case.evaluate(attempt.output or "")
+            replay_matches = score == attempt.score and evidence == attempt.evaluator_evidence
         checks.append({
             "task_id": attempt.task_id, "seed": attempt.seed,
             "repetition": attempt.repetition,
             "prompt_hash_matches": prompt_hash == attempt.prompt_sha256,
             "evaluator_id_matches": case.evaluator_id == attempt.evaluator_id,
-            "score_matches": score == attempt.score,
+            "score_matches": replay_matches,
             "evidence_matches": evidence == attempt.evaluator_evidence,
             "passed": (
                 prompt_hash == attempt.prompt_sha256
                 and case.evaluator_id == attempt.evaluator_id
-                and score == attempt.score
-                and evidence == attempt.evaluator_evidence
+                and replay_matches
             ),
         })
     return {
