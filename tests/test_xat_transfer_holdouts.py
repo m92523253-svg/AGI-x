@@ -241,3 +241,22 @@ async def test_transfer_replay_preserves_model_execution_failures_as_failed_atte
     verification = await verify_transfer_report(report)
     assert verification["passed"] is True
     assert verification["checks_passed"] == 3
+
+
+@pytest.mark.asyncio
+async def test_model_transfer_pairing_requires_immutable_distinct_digests():
+    reports = await compare_model_transfer(
+        [HoldoutAdapter("model-a"), HoldoutAdapter("model-b")],
+        seeds=[101], repetitions=1,
+    )
+    assert verify_model_transfer_pairing(reports)["passed"] is True
+
+    missing_digest = reports[1].model_copy(update={"model_digests": []}, deep=True)
+    result = verify_model_transfer_pairing([reports[0], missing_digest])
+    assert result["passed"] is False
+    assert result["immutable_model_digests_present"] is False
+
+    same_digest = reports[1].model_copy(update={"model_digests": reports[0].model_digests}, deep=True)
+    result = verify_model_transfer_pairing([reports[0], same_digest])
+    assert result["passed"] is False
+    assert result["distinct_model_digests"] is False
