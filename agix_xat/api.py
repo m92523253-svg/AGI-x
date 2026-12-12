@@ -17,9 +17,13 @@ from .tasks import list_tasks
 router = APIRouter(prefix="/api/xat", tags=["AGI-XAT"])
 _store = XATStore(os.getenv("AGIX_XAT_DB_PATH", "./data/agix_xat.sqlite3"))
 _adapter = None
+_memory_manager = None
 _configuration_status = "not_configured"
 _logger = logging.getLogger("agix_xat")
-_job_manager = XATJobManager(_store, lambda: _adapter, max_pending=20, max_attempts=2)
+_job_manager = XATJobManager(
+    _store, lambda: _adapter, max_pending=20, max_attempts=2,
+    memory_manager_getter=lambda: _memory_manager,
+)
 
 
 def _authorize_api_request(provided_key: str | None) -> None:
@@ -35,11 +39,17 @@ def _authorize_api_request(provided_key: str | None) -> None:
         )
 
 
-def configure_adapter(adapter) -> None:
-    """Install the real AGI-X runtime adapter during application composition."""
-    global _adapter, _configuration_status
+def configure_adapter(adapter, memory_manager=None) -> None:
+    """Install the runtime adapter and its model-independent memory workspace."""
+    global _adapter, _memory_manager, _configuration_status
     _adapter = adapter
+    _memory_manager = memory_manager
     _configuration_status = "configured" if adapter is not None else "not_configured"
+
+
+def get_memory_manager():
+    """Return the configured persistent memory workspace, if enabled."""
+    return _memory_manager
 
 
 def configure_adapter_from_environment() -> bool:
@@ -48,17 +58,48 @@ def configure_adapter_from_environment() -> bool:
     provider = os.getenv("AGIX_XAT_MODEL_PROVIDER", "").strip().lower()
     if not provider:
         _adapter = None
+        _memory_manager = None
         _configuration_status = "not_configured"
         return False
     model_name = os.getenv("AGIX_XAT_MODEL", "").strip()
     if not model_name:
         _adapter = None
+        _memory_manager = None
         _configuration_status = "configuration_error"
         _logger.error("AGI-XAT model provider is set but AGIX_XAT_MODEL is missing")
         return False
     try:
+        persistent_enabled = os.getenv(
+            "AGIX_XAT_PERSISTENT_MEMORY_ENABLED", "true"
+        ).strip().lower() == "true"
+        memory_namespace_prefix = os.getenv("AGIX_XAT_MEMORY_NAMESPACE", "agix-xat").strip()
+        memory_scope = os.getenv(
+            "AGIX_XAT_MEMORY_SCOPE",
+            "shared" if persistent_enabled else "session",
+        ).strip().lower()
+        if not persistent_enabled:
+            memory_scope = "session"
+        if memory_scope not in {"session", "shared"}:
+            raise ValueError("AGIX_XAT_MEMORY_SCOPE must be 'session' or 'shared'")
+
+        from .v2 import MemoryManager, SQLiteMemoryStore
+        memory_store = (
+            SQLiteMemoryStore(
+                os.getenv("AGIX_XAT_MEMORY_DB_PATH", "./data/agix_xat_memory.sqlite3")
+            ) if persistent_enabled else None
+        )
+        persistent_namespace = os.getenv(
+            "AGIX_XAT_PERSISTENT_MEMORY_NAMESPACE",
+            memory_namespace_prefix if memory_scope == "shared"
+            else f"{memory_namespace_prefix}:workspace",
+        ).strip()
+        memory_manager = (
+            MemoryManager(memory_store, namespace=persistent_namespace)
+            if memory_store is not None else None
+        )
+
         if provider == "ollama" and os.getenv("AGIX_XAT_USE_V2_ROUTER", "false").strip().lower() == "true":
-            from .v2 import ModelRouter, OllamaProvider, ProviderRegistry, RoutingBudget, SQLiteMemoryStore
+            from .v2 import ModelRouter, OllamaProvider, ProviderRegistry, RoutingBudget
             timeout = max(5.0, min(float(os.getenv("AGIX_XAT_MODEL_TIMEOUT", "180")), 600.0))
             ollama = OllamaProvider(
                 base_url=os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434"),
@@ -77,17 +118,14 @@ def configure_adapter_from_environment() -> bool:
                     retry_backoff_seconds=0.0,
                 ),
             )
-            memory_store = SQLiteMemoryStore(
-                os.getenv("AGIX_XAT_MEMORY_DB_PATH", "./data/agix_xat_memory.sqlite3")
-            )
             from .runtime_adapter import AGIXRuntimeAdapter
             configure_adapter(AGIXRuntimeAdapter(
                 router=router,
                 route="xat",
                 memory_store=memory_store,
-                memory_namespace_prefix=os.getenv("AGIX_XAT_MEMORY_NAMESPACE", "agix-xat"),
-                memory_namespace_scope=os.getenv("AGIX_XAT_MEMORY_SCOPE", "session"),
-            ))
+                memory_namespace_prefix=memory_namespace_prefix,
+                memory_namespace_scope=memory_scope,
+            ), memory_manager)
             return True
         elif provider == "ollama":
             from .ollama_adapter import OllamaFoundationModel
@@ -117,10 +155,16 @@ def configure_adapter_from_environment() -> bool:
         else:
             raise ValueError("AGIX_XAT_MODEL_PROVIDER must be ollama, openai, anthropic, or google")
         from .runtime_adapter import AGIXRuntimeAdapter
-        configure_adapter(AGIXRuntimeAdapter(model))
+        configure_adapter(AGIXRuntimeAdapter(
+            model,
+            memory_store=memory_store,
+            memory_namespace_prefix=memory_namespace_prefix,
+            memory_namespace_scope=memory_scope,
+        ), memory_manager)
         return True
     except Exception as exc:
         _adapter = None
+        _memory_manager = None
         _configuration_status = "configuration_error"
         _logger.error(
             "AGI-XAT runtime configuration failed (%s); details are intentionally not logged",
