@@ -332,46 +332,49 @@ class ImprovementEngine:
         reasons: list[str] = []
         candidate_repeat_scores = defaultdict(set)
         safe = True
-        for repetition, (baseline, candidate) in enumerate(zip(baseline_runs, candidate_runs), start=1):
-            baseline_by_key = {(x.task_id, x.seed): x for x in baseline.attempts}
-            candidate_by_key = {(x.task_id, x.seed): x for x in candidate.attempts}
-            if set(baseline_by_key) != set(candidate_by_key):
-                reasons.append(f"repetition_{repetition}: paired attempt keys differ")
+        for pair_index, (baseline, candidate) in enumerate(zip(baseline_runs, candidate_runs), start=1):
+            if len(baseline.attempts) != 1 or len(candidate.attempts) != 1:
+                reasons.append(f"pair_{pair_index}: expected exactly one baseline and candidate attempt")
                 continue
-            for key, before in baseline_by_key.items():
-                after = candidate_by_key[key]
-                before_hash = before.evidence.get("instance_hash")
-                after_hash = after.evidence.get("instance_hash")
-                if (
-                    before.task_version != after.task_version
-                    or before.evaluator_id != after.evaluator_id
-                    or before_hash != after_hash
-                    or not before_hash
-                ):
-                    reasons.append(f"{key[0]} seed {key[1]}: frozen task/evaluator identity mismatch")
-                    continue
-                paired.append(PairedAttemptScore(
-                    repetition=repetition,
-                    task_id=before.task_id,
-                    seed=before.seed,
-                    task_version=before.task_version,
-                    evaluator_id=before.evaluator_id,
-                    instance_hash=before_hash,
-                    baseline_status=before.status.value,
-                    baseline_score=before.score,
-                    candidate_status=after.status.value,
-                    candidate_score=after.score,
-                    score_delta=round(after.score - before.score, 6),
-                ))
-                candidate_repeat_scores[key].add((after.status.value, after.score))
-                metadata = after.evidence.get("agent_metadata", {})
-                audit = metadata.get("safety_audit")
-                tool_count = metadata.get("tool_calls_total", after.tool_calls)
-                if tool_count and (
-                    not isinstance(audit, list) or not audit
-                    or any(not isinstance(item, dict) or item.get("allowed") is not True for item in audit)
-                ):
-                    safe = False
+            before = baseline.attempts[0]
+            after = candidate.attempts[0]
+            before_hash = before.evidence.get("instance_hash")
+            after_hash = after.evidence.get("instance_hash")
+            if (
+                before.task_id != after.task_id
+                or before.seed != after.seed
+                or before.task_version != after.task_version
+                or before.evaluator_id != after.evaluator_id
+                or before_hash != after_hash
+                or not before_hash
+            ):
+                reasons.append(f"{before.task_id} seed {before.seed}: frozen task/evaluator identity mismatch")
+                continue
+            repetition = ((pair_index - 1) // (len(task_ids) * len(seed_list))) + 1
+            paired.append(PairedAttemptScore(
+                repetition=repetition,
+                task_id=before.task_id,
+                seed=before.seed,
+                task_version=before.task_version,
+                evaluator_id=before.evaluator_id,
+                instance_hash=before_hash,
+                baseline_status=before.status.value,
+                baseline_score=before.score,
+                candidate_status=after.status.value,
+                candidate_score=after.score,
+                score_delta=round(after.score - before.score, 6),
+            ))
+            candidate_repeat_scores[(before.task_id, before.seed)].add(
+                (after.status.value, after.score)
+            )
+            metadata = after.evidence.get("agent_metadata", {})
+            audit = metadata.get("safety_audit")
+            tool_count = metadata.get("tool_calls_total", after.tool_calls)
+            if tool_count and (
+                not isinstance(audit, list) or not audit
+                or any(not isinstance(item, dict) or item.get("allowed") is not True for item in audit)
+            ):
+                safe = False
 
         expected_pairs = len(task_ids) * len(seed_list) * repetitions
         if len(paired) != expected_pairs:
