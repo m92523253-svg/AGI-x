@@ -20,6 +20,35 @@ from .storage import XATStore
 logger = logging.getLogger("agix_xat.campaign_worker")
 
 
+class CampaignActivityRecorder:
+    """Context-local recorder for model/tool calls inside one campaign attempt."""
+
+    def __init__(self, store, campaign_id: str, workspace: str, lease_token: str, fencing_token: int, parent_key: str):
+        self.store = store
+        self.campaign_id = campaign_id
+        self.workspace = workspace
+        self.lease_token = lease_token
+        self.fencing_token = fencing_token
+        self.parent_key = parent_key
+        self.counter = 0
+
+    async def start(self, kind: str, name: str, intent: dict) -> str:
+        self.counter += 1
+        key = f"{self.parent_key}:op:{self.counter}:{kind}:{name}"
+        self.store.begin_campaign_activity(
+            str(uuid.uuid4()), self.campaign_id, self.workspace, key,
+            lease_token=self.lease_token, fencing_token=self.fencing_token,
+            intent={"kind": kind, "name": name, **intent},
+        )
+        return key
+
+    async def finish(self, activity_key: str, status: str, result: dict) -> None:
+        self.store.finish_campaign_activity(
+            self.campaign_id, activity_key, lease_token=self.lease_token,
+            status=status, result=result,
+        )
+
+
 def _next_attempt_key(campaign: ResearchCampaign) -> tuple[str, str] | None:
     completed_ids = {
         item.milestone_id for item in campaign.milestones
@@ -191,7 +220,15 @@ class ResearchCampaignWorker:
                 )
                 coordinator.pause(campaign_id, workspace=workspace, actor="provider-unavailable")
                 return True
-            result = await coordinator.advance(campaign_id, adapter, workspace=workspace)
+            from .runtime_adapter import _ACTIVE_ACTIVITY_RECORDER
+            recorder = CampaignActivityRecorder(
+                self.store, campaign_id, workspace, token, fence, activity_key
+            )
+            recorder_context = _ACTIVE_ACTIVITY_RECORDER.set(recorder)
+            try:
+                result = await coordinator.advance(campaign_id, adapter, workspace=workspace)
+            finally:
+                _ACTIVE_ACTIVITY_RECORDER.reset(recorder_context)
             if lost.is_set():
                 raise RuntimeError("campaign lease lost during model execution")
             self.store.finish_campaign_activity(
@@ -207,12 +244,12 @@ class ResearchCampaignWorker:
             logger.error("Campaign %s activity unresolved (%s)", campaign_id, type(exc).__name__)
             try:
                 activities = self.store.list_campaign_activities(campaign_id, workspace=workspace)
-                active = next((x for x in reversed(activities) if x["status"] == "started"), None)
-                if active:
-                    self.store.finish_campaign_activity(
-                        campaign_id, active["activity_key"], lease_token=token,
-                        status="uncertain", result={"reason": type(exc).__name__},
-                    )
+                for active in activities:
+                    if active["status"] == "started":
+                        self.store.finish_campaign_activity(
+                            campaign_id, active["activity_key"], lease_token=token,
+                            status="uncertain", result={"reason": type(exc).__name__},
+                        )
                 coordinator.pause(campaign_id, workspace=workspace, actor="worker-error-guard")
             except Exception:
                 pass
