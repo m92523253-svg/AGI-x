@@ -15,8 +15,10 @@ class CapturingPlanModel:
     def __init__(self, text):
         self.text = text
         self.kwargs = None
+        self.prompt = None
 
     async def generate(self, prompt, **kwargs):
+        self.prompt = prompt
         self.kwargs = kwargs
         return SimpleNamespace(
             text=self.text,
@@ -48,7 +50,7 @@ async def test_planner_schema_and_prompt_require_exact_autonomy_node_count():
     with pytest.raises(ValueError, match="node-count violation"):
         await planner.plan("Calculate the tax total.")
 
-    assert "exactly 2 nodes" in model.kwargs["system"] or "exactly 2 nodes" in model.kwargs.get("prompt", "")
+    assert "exactly 2 nodes" in model.prompt
     schema = model.kwargs["format"]
     assert schema["properties"]["nodes"]["minItems"] == 2
     assert schema["properties"]["nodes"]["maxItems"] == 2
