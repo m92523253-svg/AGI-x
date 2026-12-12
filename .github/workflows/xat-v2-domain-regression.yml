@@ -1,0 +1,132 @@
+name: AGI-XAT 2.x — frozen-task regression retest
+
+on:
+  push:
+    branches: [research/agix-xat-persistent-autonomy]
+    paths:
+      - "agix_xat/runtime_adapter.py"
+      - "scripts/xat_domain_regression.py"
+      - ".github/workflows/xat-v2-domain-regression.yml"
+      - "AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agix-xat-v2-domain-regression
+  cancel-in-progress: false
+
+jobs:
+  affected-domains:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Extract and install pinned AGI-X runtime
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          archive = Path("AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip")
+          target = Path(".xat-runtime")
+          with ZipFile(archive) as z:
+              if z.testzip():
+                  raise SystemExit("Pinned runtime archive CRC failure")
+              root = "AGI-X-Stage8.14.4.7-Independent-Host-Deployment/"
+              for item in z.infolist():
+                  if not item.filename.startswith(root):
+                      continue
+                  relative = item.filename[len(root):]
+                  if not relative:
+                      continue
+                  dest = (target / relative).resolve()
+                  if target.resolve() not in dest.parents and dest != target.resolve():
+                      raise SystemExit("Unsafe archive path")
+                  if item.is_dir():
+                      dest.mkdir(parents=True, exist_ok=True)
+                  else:
+                      dest.parent.mkdir(parents=True, exist_ok=True)
+                      dest.write_bytes(z.read(item))
+          PY
+          python -m pip install -e .xat-runtime
+      - name: Install project test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Run deterministic and runtime integration tests
+        run: python -m unittest discover -s xat_tests -v
+      - name: Install pinned Ollama and model
+        run: |
+          curl -fsSL https://ollama.com/install.sh | env OLLAMA_VERSION=0.40.22 sh
+          ollama --version
+          ollama serve > /tmp/ollama.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:11434/api/tags >/dev/null && break
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
+          ollama pull qwen2.5:3b
+      - name: Rerun affected frozen task IDs with original seeds and budgets
+        env:
+          AGIX_XAT_MODEL_PROVIDER: ollama
+          AGIX_XAT_MODEL: qwen2.5:3b
+          AGIX_XAT_USE_V2_ROUTER: "true"
+          OLLAMA_BASE_URL: http://127.0.0.1:11434
+          AGIX_XAT_MODEL_TIMEOUT: "180"
+          AGIX_XAT_DB_PATH: ./xat-full-data/regression.sqlite3
+          AGIX_XAT_MEMORY_DB_PATH: ./xat-full-data/regression-memory.sqlite3
+          AGIX_XAT_MEMORY_NAMESPACE: xat-v2-regression
+          AGIX_XAT_MEMORY_SCOPE: session
+        run: |
+          set -euo pipefail
+          mkdir -p xat-full-data/regression-runs
+          for repeat in 1 2; do
+            for seed in 11 23 37; do
+              python -m agix_xat.cli --seed "$seed" \
+                --task-id XAT-02-FEEDBACK-001 \
+                --task-id XAT-03-MEMORY-001 \
+                --task-id XAT-04-CIPHER-001 \
+                --task-id XAT-05-CREATIVE-001 \
+                --task-id XAT-06-SCIENCE-001 \
+                --task-id XAT-07-AUTONOMY-001 \
+                --task-id XAT-09-CORRECTION-001 \
+                --wall-time 180 --model-calls 4 --tool-calls 8 --tokens 4096 \
+                > "xat-full-data/regression-runs/repeat-${repeat}-seed-${seed}.json"
+            done
+          done
+      - name: Summarize affected-domain regression outcomes
+        if: always()
+        run: |
+          python scripts/xat_domain_scorecards.py --help || true
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          files = sorted(Path("xat-full-data/regression-runs").glob("repeat-*-seed-*.json"))
+          summary = {"run_files": len(files), "attempts": 0, "domains": {}}
+          for path in files:
+              data = json.loads(path.read_text())
+              for attempt in data["run"].get("attempts", []):
+                  summary["attempts"] += 1
+                  item = summary["domains"].setdefault(attempt["domain"], {"attempts": 0, "successes": 0, "scores": []})
+                  item["attempts"] += 1
+                  item["successes"] += int(attempt["score"] == 1.0)
+                  item["scores"].append(float(attempt["score"]))
+          for item in summary["domains"].values():
+              item["mean_score"] = round(sum(item.pop("scores")) / item["attempts"], 6)
+          Path("xat-full-data/regression-summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+          print(json.dumps(summary, indent=2))
+          PY
+      - name: Upload regression evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agix-xat-v2-domain-regression-${{ github.run_id }}
+          path: |
+            xat-full-data/regression-runs/
+            xat-full-data/regression-summary.json
+            /tmp/ollama.log
+          if-no-files-found: warn
+          retention-days: 90
