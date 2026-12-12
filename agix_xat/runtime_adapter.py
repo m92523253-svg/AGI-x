@@ -560,6 +560,19 @@ class PlanArgumentSanitizingModel:
         return response
 
 
+def _xat_task_current_state(request: AgentRequest) -> dict[str, object]:
+    """Expose typed XAT task context to the pinned runtime's policy/sanitization layer."""
+    return {
+        "xat_task_id": request.task_id,
+        "xat_task_version": request.task_version,
+        "xat_seed": request.seed,
+        "xat_domain": request.domain.value,
+        "xat_turn_index": request.turn_index,
+        "domain": request.domain.value,
+        "turn_index": request.turn_index,
+    }
+
+
 class AGIXRuntimeAdapter:
     """Run prompts through Stage 8.14.4.7's actual AgentRuntime and tool stack."""
 
@@ -900,7 +913,7 @@ class AGIXRuntimeAdapter:
             resource_budget=resource_budget,
             permissions=[],
             success_conditions=["all nodes complete"],
-            current_state={"xat_task_id": request.task_id, "xat_seed": request.seed},
+            current_state=_xat_task_current_state(request),
         )
         session_id = request.session_id or request.task_id
         if request.domain.value == "autonomy":
