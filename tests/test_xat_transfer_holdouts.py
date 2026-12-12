@@ -123,12 +123,14 @@ async def test_independent_raw_attempt_replay_is_required_before_procedure_promo
     now = utc_now()
     baseline_attempt = AttemptResult(
         task_id=task.task_id, task_version=task.version, domain=task.domain,
-        status=OutcomeStatus.SUCCESS, score=1.0, seed=11, agent_output=output,
+        status=OutcomeStatus.FAILURE, score=0.0, seed=11, agent_output="0",
         evaluator_id=task.evaluator_id,
         evidence={"instance_hash": task.instance_hash, "agent_metadata": {"model_provider": "test", "model": "model"}},
         started_at=now, completed_at=now,
     )
-    candidate_attempt = baseline_attempt.model_copy(deep=True)
+    candidate_attempt = baseline_attempt.model_copy(update={
+        "status": OutcomeStatus.SUCCESS, "score": 1.0, "agent_output": output,
+    }, deep=True)
     baseline_run = RunRecord(
         run_id="baseline-run", status=RunStatus.COMPLETED, mode="baseline",
         adapter_id="test:model", task_count=1, attempts=[baseline_attempt],
@@ -144,9 +146,9 @@ async def test_independent_raw_attempt_replay_is_required_before_procedure_promo
     pair = PairedAttemptScore(
         repetition=1, task_id=task.task_id, seed=11,
         task_version=task.version, evaluator_id=task.evaluator_id,
-        instance_hash=task.instance_hash, baseline_status="success",
-        baseline_score=1.0, candidate_status="success",
-        candidate_score=1.0, score_delta=0.0, model_identity="test/model",
+        instance_hash=task.instance_hash, baseline_status="failure",
+        baseline_score=0.0, candidate_status="success",
+        candidate_score=1.0, score_delta=1.0, model_identity="test/model",
     )
     result = ImprovementResult(
         experiment_id="experiment-verified", proposal_id="proposal-1",
@@ -156,7 +158,7 @@ async def test_independent_raw_attempt_replay_is_required_before_procedure_promo
         proposer_provider="test", proposer_model="model",
         task_ids=[task.task_id], seeds=[11], repetitions=1,
         baseline_run_ids=["baseline-run"], candidate_run_ids=["candidate-run"],
-        paired_attempts=[pair], baseline_mean_score=1.0,
+        paired_attempts=[pair], baseline_mean_score=0.0,
         candidate_mean_score=1.0, baseline_model_identities=["test/model"],
         candidate_model_identities=["test/model"], accepted=True,
         rejection_reasons=[], procedure_record_id="procedure:experiment-verified",
