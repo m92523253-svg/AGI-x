@@ -1,13 +1,8 @@
-from pathlib import Path
-
 import pytest
 from fastapi.testclient import TestClient
 
 from agix_xat import api
 from agix_xat.service import app
-from agix_xat.v2.memory import SQLiteMemoryStore
-from agix_xat.v2.memory_lifecycle import MemoryManager
-
 
 @pytest.mark.asyncio
 async def test_authenticated_memory_api_preserves_and_resolves_conflicts(tmp_path, monkeypatch):
@@ -16,6 +11,7 @@ async def test_authenticated_memory_api_preserves_and_resolves_conflicts(tmp_pat
     monkeypatch.setenv("AGIX_XAT_PERSISTENT_MEMORY_ENABLED", "true")
     monkeypatch.setenv("AGIX_XAT_MEMORY_DB_PATH", str(tmp_path / "api-memory.sqlite3"))
     monkeypatch.setenv("AGIX_XAT_MEMORY_NAMESPACE", "api-test-workspace")
+    previous_db_path = api._store.db_path
     api._store.db_path = str(tmp_path / "api-runs.sqlite3")
     previous_manager = api._memory_manager
     headers = {"X-AGIX-XAT-Key": "memory-api-test-key"}
@@ -86,3 +82,4 @@ async def test_authenticated_memory_api_preserves_and_resolves_conflicts(tmp_pat
             assert unauthorized.status_code == 401
     finally:
         api._memory_manager = previous_manager
+        api._store.db_path = previous_db_path
