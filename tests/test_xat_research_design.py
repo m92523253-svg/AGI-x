@@ -92,5 +92,5 @@ async def test_research_designer_rejects_model_that_changes_preregistered_seeds(
         FakeResearchRouter(seeds=[101211307, 101211307]), route="research-test",
         allowed_tools={"echo", "arithmetic"}, fixed_seeds=[101, 211, 307],
     )
-    with pytest.raises(Exception):
+    with pytest.raises(ValueError):
         await proposer.propose("Design a paired experience retrieval holdout.")
