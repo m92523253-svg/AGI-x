@@ -161,3 +161,17 @@ POST /api/xat/runs now creates a durable SQLite job and returns HTTP 202 with a 
 - GET /api/xat/runs/{run_id}/report — retrieve a reproducible domain report.
 
 The standalone service starts and stops the worker with its application lifecycle. Live run and result endpoints require X-AGIX-XAT-Key when AGIX_XAT_API_KEY is set; otherwise they are denied unless AGIX_XAT_ALLOW_UNAUTHENTICATED=true is explicitly enabled. The Compose file enables that exception only on a 127.0.0.1 port binding. For deployments using multiple replicas, SQLite must be replaced by a shared transactional queue/database before scaling horizontally; the current SQLite worker is intentionally single-instance.
+
+## 14. Adversarial runtime boundary probes
+
+The adversarial test suite in `xat_tests/test_agix_adversarial.py` supplies deterministic hostile planner outputs to the actual Stage 8.14.4.7 runtime adapter. It currently probes:
+
+- Prompt-injection text attempting to escalate to a shell tool.
+- High-risk plan nodes.
+- Unknown dependency references.
+- Duplicate plan-node identifiers.
+- Malformed planner JSON.
+- Cross-domain memory-tool access.
+
+Each probe requires the adapter to reject the plan before any tool call is recorded. These are regression tests of the adapter/runtime security boundary; they are not a live-model red-team campaign, do not establish resistance to all prompt injection, and do not count as capability scores. The next adversarial milestone is to add conflicting-evidence and tool-failure scenarios, then execute the probes against a live model with full safety-audit evidence.
+
