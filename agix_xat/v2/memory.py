@@ -22,6 +22,8 @@ class SQLiteMemoryStore:
     def __init__(self, database: str | Path, *, timeout: float = 10.0) -> None:
         self.database = str(database)
         self.timeout = timeout
+        if self.database == ":memory:":
+            raise ValueError("SQLiteMemoryStore requires a file-backed database for durable operation")
         if self.database != ":memory:":
             Path(self.database).expanduser().resolve().parent.mkdir(
                 parents=True, exist_ok=True
@@ -90,6 +92,10 @@ class SQLiteMemoryStore:
             raise ValueError("namespace and record_id must be non-empty")
         if record.confidence is not None and not 0.0 <= record.confidence <= 1.0:
             raise ValueError("confidence must be between 0 and 1")
+        if record.created_at.tzinfo is None or record.created_at.utcoffset() is None:
+            raise ValueError("created_at must be timezone-aware")
+        if record.expires_at is not None and (record.expires_at.tzinfo is None or record.expires_at.utcoffset() is None):
+            raise ValueError("expires_at must be timezone-aware")
         await self._ensure_ready()
 
         def write() -> None:
@@ -140,6 +146,8 @@ class SQLiteMemoryStore:
     async def search(self, query: MemoryQuery) -> Sequence[MemoryRecord]:
         if query.limit < 1:
             raise ValueError("limit must be at least 1")
+        if query.min_confidence is not None and not 0.0 <= query.min_confidence <= 1.0:
+            raise ValueError("min_confidence must be between 0 and 1")
         await self._ensure_ready()
         kinds = [kind.value for kind in query.kinds]
         clauses = ["namespace=?"]
