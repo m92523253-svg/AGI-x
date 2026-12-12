@@ -418,8 +418,11 @@ class PlanArgumentSanitizingModel:
             # Promote recognized fields before filtering tool arguments so that
             # dependencies, deadlines and success conditions are not discarded.
             for key in planner_metadata_fields:
-                if key in original_arguments and key not in node:
-                    node[key] = original_arguments[key]
+                if key in original_arguments:
+                    # Keep the schema-level value authoritative if the model
+                    # duplicated a field; otherwise promote the nested value.
+                    if key not in node:
+                        node[key] = original_arguments[key]
                     preserved_metadata.add(key)
             if self.required_tool and original_tool != self.required_tool:
                 expression = arguments.get("expression", arguments.get("value"))
