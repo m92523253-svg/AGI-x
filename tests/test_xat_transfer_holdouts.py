@@ -65,7 +65,7 @@ async def test_holdout_suite_runs_separate_unseen_tasks_and_emits_raw_provenance
     report = await run_transfer_suite(
         HoldoutAdapter("model-a"), seeds=[101, 211], repetitions=2
     )
-    print("HOLDOUT_DEBUG", report.overall_attempts, [(x.task_id, x.seed, x.repetition, x.error) for x in report.attempts])
+    print("HOLDOUT_DEBUG", report.overall_attempts, report.overall_passes, [(x.task_id, x.seed, x.repetition, x.score, x.evaluator_evidence, x.output) for x in report.attempts])
     assert report.overall_attempts == 12
     assert report.overall_passes == 12
     assert set(report.task_scores) == {
