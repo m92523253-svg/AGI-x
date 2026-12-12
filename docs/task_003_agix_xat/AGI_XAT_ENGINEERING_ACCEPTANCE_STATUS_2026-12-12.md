@@ -134,7 +134,7 @@ A third paired run [49012934259](https://github.com/m92523253-svg/AGI-x/actions/
 
 The second run's old artifact marked `strict_paired_improvement=true`, but its candidate repeat stability was false. Recomputing against the corrected preregistered rule makes that result a non-pass. Commit `9040a9cbcd0c61e64b7577fd3a790b1fd87b8032` fixed the pair runner to require both arms repeat-stable as well as valid pairs, strict mean gain and no paired regression.
 
-Across three runs, treatment means were 0.667, 0.833 and 0.167; control remained 0.000. Only the first run passed the full strict gate. The later two failed repeat stability. Overall conclusion: promising but not robustly replicated; do not claim a stable or general learning benefit.
+Across four runs, control mean remained 0.000 and treatment means were 0.667, 0.833, 0.167 and 0.667. Two of four runs passed the full strict gate (the first and the runtime-context-fix run); two failed treatment repeat stability. The context fix changed the treatment failure mode from symbolic arithmetic misuse to unknown prior-turn dependency, while controls still failed on symbolic expressions. Overall conclusion: promising, with a mechanism-level improvement and two strict-gate replications, but still not robustly replicated across all runs. Do not claim a stable or general learning benefit.
 
 A further paired run [49014925388](https://github.com/m92523253-svg/AGI-x/actions/runs/49014925388) completed after the runtime task-context fix:
 - Artifact: [16634720927](https://github.com/m92523253-svg/AGI-x/actions/runs/49014925388/artifacts/16634720927)
