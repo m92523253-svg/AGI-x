@@ -33,6 +33,32 @@ _ACTIVE_ACTIVITY_RECORDER: contextvars.ContextVar[Any | None] = contextvars.Cont
 )
 
 
+def _evaluate_numeric_expression(node: ast.AST) -> float:
+    """Independently evaluate the already-validated arithmetic AST."""
+    if isinstance(node, ast.Expression):
+        return _evaluate_numeric_expression(node.body)
+    if isinstance(node, ast.Constant):
+        if isinstance(node.value, bool) or not isinstance(node.value, (int, float)):
+            raise ValueError("arithmetic expression contains a non-numeric constant")
+        return float(node.value)
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+        return -_evaluate_numeric_expression(node.operand)
+    if isinstance(node, ast.BinOp):
+        left = _evaluate_numeric_expression(node.left)
+        right = _evaluate_numeric_expression(node.right)
+        if isinstance(node.op, ast.Add):
+            return left + right
+        if isinstance(node.op, ast.Sub):
+            return left - right
+        if isinstance(node.op, ast.Mult):
+            return left * right
+        if isinstance(node.op, ast.Div):
+            return left / right
+        if isinstance(node.op, ast.Pow):
+            return left ** right
+    raise ValueError("arithmetic expression contains a denied syntax node")
+
+
 def _learning_execution_prompt(prompt: str) -> str:
     """Make corrected feedback operational without calculating the answer.
 
@@ -686,9 +712,18 @@ class AGIXRuntimeAdapter:
                     continue
                 else:
                     raise ValueError("arithmetic expression contains a denied syntax node")
-            result = await self._arithmetic(expression)
-            if not math.isfinite(float(result)) or abs(float(result)) > 1e12:
+            expected_result = _evaluate_numeric_expression(tree)
+            if not math.isfinite(expected_result) or abs(expected_result) > 1e12:
                 raise ValueError("arithmetic result is outside the allowed range")
+            result = await self._arithmetic(expression)
+            try:
+                actual_result = float(result)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValueError("arithmetic tool returned a malformed result") from exc
+            if not math.isfinite(actual_result) or abs(actual_result) > 1e12:
+                raise ValueError("arithmetic result is outside the allowed range")
+            if not math.isclose(actual_result, expected_result, rel_tol=1e-12, abs_tol=1e-12):
+                raise ValueError("arithmetic tool result failed independent verification")
             return result
 
         tools = {
