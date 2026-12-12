@@ -219,48 +219,45 @@ class ImprovementEngine:
         self.proposer = proposer or HeuristicStrategyProposer()
         self.store.initialize()
 
-    async def _isolated_pair(self, adapter: AgentAdapter, experiment_id: str):
-        """Give baseline and candidate identical memory snapshots in separate namespaces."""
+    async def _memory_snapshot(self, adapter: AgentAdapter):
+        """Capture one immutable starting memory view for both experiment arms."""
         store = getattr(adapter, "_memory_store", None)
         if store is None:
             if getattr(adapter, "memory_namespace_scope", None) == "shared":
                 raise ValueError("shared-memory adapters must expose an isolatable durable store")
-            return adapter, adapter, "adapter_has_no_persistent_memory_interface"
-
+            return None, [], "adapter_has_no_persistent_memory_interface"
         from .runtime_adapter import AGIXRuntimeAdapter
         if not isinstance(adapter, AGIXRuntimeAdapter):
             raise ValueError("paired strategy experiments require an AGIXRuntimeAdapter clone contract")
-
         source_namespace = None
         if self.memory_manager is not None and self.memory_manager.store is store:
             source_namespace = self.memory_manager.namespace
         elif adapter._memory_namespace_scope == "shared":
             source_namespace = adapter._memory_namespace_prefix
-
         snapshot = []
         if source_namespace:
             from .v2.contracts import MemoryQuery
             snapshot = await store.search(MemoryQuery(
                 namespace=source_namespace, text="", limit=1000
             ))
-
-        async def clone(role: str):
-            namespace = f"{adapter._memory_namespace_prefix}:experiment:{experiment_id}:{role}"
-            for record in snapshot:
-                await store.put(replace(record, namespace=namespace))
-            return AGIXRuntimeAdapter(
-                model=adapter.model.delegate,
-                max_plan_nodes=adapter.max_plan_nodes,
-                memory_store=store,
-                memory_namespace_prefix=namespace,
-                memory_namespace_scope="shared",
-            )
-
-        baseline = await clone("baseline")
-        candidate = await clone("candidate")
         return (
-            baseline, candidate,
-            "same_workspace_snapshot_copied_to_separate_baseline_candidate_namespaces",
+            {"store": store, "adapter": adapter, "snapshot": snapshot},
+            snapshot,
+            "same_starting_memory_snapshot_per_pair_in_separate_namespaces",
+        )
+
+    async def _clone_memory_adapter(self, context, namespace: str):
+        from .runtime_adapter import AGIXRuntimeAdapter
+        store = context["store"]
+        for record in context["snapshot"]:
+            await store.put(replace(record, namespace=namespace))
+        adapter = context["adapter"]
+        return AGIXRuntimeAdapter(
+            model=adapter.model.delegate,
+            max_plan_nodes=adapter.max_plan_nodes,
+            memory_store=store,
+            memory_namespace_prefix=namespace,
+            memory_namespace_scope="shared",
         )
 
     async def improve_from_failure(
