@@ -13,10 +13,32 @@ from uuid import uuid4
 
 from pydantic import BaseModel, Field
 
-from .learning import ImprovementEngine, ImprovementResult, StrategyProposal
+from .learning import (\n    ImprovementEngine, ImprovementResult, StrategyProposal, StrategyProposer, FailureDiagnosis,\n)
 from .models import Budget, utc_now
 from .strategy_verification import independently_verify_and_promote
 from .adapter import AgentAdapter
+
+
+async def generate_competing_strategies(
+    diagnosis: FailureDiagnosis,
+    proposers: Sequence[StrategyProposer],
+) -> list[StrategyProposal]:
+    """Generate 2..5 distinct strategy candidates from independent proposer calls."""
+    proposers = list(proposers)
+    if not 2 <= len(proposers) <= 5:
+        raise ValueError("strategy generation requires 2..5 proposer instances")
+    proposals = []
+    for proposer in proposers:
+        proposal = await proposer.propose(diagnosis)
+        if proposal.task_ids != [diagnosis.task_id]:
+            raise ValueError("generated strategy must target only the diagnosed frozen task")
+        proposals.append(proposal)
+    instructions = [item.instruction.strip().casefold() for item in proposals]
+    if len(set(instructions)) != len(instructions):
+        raise ValueError("strategy proposers generated duplicate instructions")
+    if len({item.proposal_id for item in proposals}) != len(proposals):
+        raise ValueError("strategy proposers generated duplicate proposal IDs")
+    return proposals
 
 
 class TournamentCandidateResult(BaseModel):
