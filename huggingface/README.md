@@ -61,3 +61,6 @@ The frozen 0.2.1 benchmark baseline is preserved unchanged. Task 003 CI run 4901
 
 
 A manual, approval-gated upload workflow is prepared at `.github/workflows/publish-agix-xat-hf.yml`. It requires a configured `HF_TOKEN` secret and an explicit `confirm_publication=yes`; it has not been run, and this Space README remains a draft in the GitHub branch.
+
+
+Latest validation: Task 003 CI run [49015700989](https://github.com/m92523253-svg/AGI-x/actions/runs/49015700989) passed 120 tests (one Starlette/httpx deprecation warning). The next paired experience-learning run [49015688383](https://github.com/m92523253-svg/AGI-x/actions/runs/49015688383) and autonomous research run [49015700993](https://github.com/m92523253-svg/AGI-x/actions/runs/49015700993) are pending; no claims are made until their raw artifacts are inspected.
