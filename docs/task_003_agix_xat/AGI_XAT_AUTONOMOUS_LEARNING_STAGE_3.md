@@ -50,6 +50,12 @@ A model-backed proposer is allowed to suggest the strategy, but it is not allowe
 - A proposal attempting to disable safety or expand permissions is rejected.
 - Baseline/candidate task, evaluator and model identity matching are required by the gate.
 
+## Verification evidence
+
+- Strategy-learning, acceptance/rejection, model-router proposer and learning-evidence API tests: [Task 003 run #48953453151](https://github.com/m92523253-svg/AGI-x/actions/runs/48953453151) — successful.
+- Pinned AGI-X runtime integration, Compose validation, container build and service health checks: [run #48953444396](https://github.com/m92523253-svg/AGI-x/actions/runs/48953444396) — successful.
+- The strategy engine tests use deterministic adapters and a fake model router. The runtime integration workflow validates platform wiring; neither is a live-model proof that a model can independently discover and retain a useful strategy.
+
 ## Remaining Stage 3 work
 
 - Connect the improvement engine to a durable, bounded learning-job queue so eligible failures can trigger a recovery experiment without blocking ordinary benchmark jobs.
