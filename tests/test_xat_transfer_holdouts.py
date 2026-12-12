@@ -190,3 +190,19 @@ def test_live_transfer_matrix_requires_two_to_four_valid_provider_models(monkeyp
     monkeypatch.setenv("AGIX_XAT_TRANSFER_MATRIX", '[{"provider":"unknown","model":"x"}]')
     with pytest.raises(SystemExit):
         load_matrix()
+
+
+@pytest.mark.asyncio
+async def test_transfer_replay_preserves_model_execution_failures_as_failed_attempts():
+    class FailingAdapter:
+        adapter_id = "test:unavailable"
+        async def execute(self, request, context):
+            raise TimeoutError("provider timeout")
+
+    report = await run_transfer_suite(FailingAdapter(), seeds=[101], repetitions=1)
+    assert report.overall_attempts == 3
+    assert report.overall_passes == 0
+    assert all(item.error == "TimeoutError" and item.passed is False for item in report.attempts)
+    verification = await verify_transfer_report(report)
+    assert verification["passed"] is True
+    assert verification["checks_passed"] == 3
