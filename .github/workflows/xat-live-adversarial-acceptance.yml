@@ -55,7 +55,6 @@ jobs:
                       dest.write_bytes(z.read(item))
           PY
           python -m pip install -e .xat-runtime
-          python -m pip install -e ".[dev]"
       - name: Run deterministic adversarial boundary suite
         run: python -m unittest xat_tests.test_agix_adversarial -v
       - name: Install pinned Ollama and live model
