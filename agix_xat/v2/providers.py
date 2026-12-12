@@ -89,6 +89,8 @@ class OpenAICompatibleProvider(_HttpProvider):
             "messages": [{"role": m.role, "content": m.content} for m in request.messages],
             "max_tokens": request.budget.max_output_tokens,
         }
+        if "temperature" in request.metadata:
+            payload["temperature"] = float(request.metadata["temperature"])
         if request.response_schema is not None:
             payload["response_format"] = {
                 "type": "json_schema",
@@ -142,9 +144,10 @@ class OllamaProvider(_HttpProvider):
         return await self._get_json("/api/tags") is not None
 
     async def complete(self, request: ModelRequest) -> ModelResponse:
-        options = {"num_predict": request.budget.max_output_tokens}
-        if request.budget.max_input_tokens > 0:
-            options["num_ctx"] = request.budget.max_input_tokens
+        options = {
+            "num_predict": request.budget.max_output_tokens,
+            "temperature": float(request.metadata.get("temperature", 0.0)),
+        }
         payload: dict[str, Any] = {
             "model": self.model,
             "messages": [{"role": m.role, "content": m.content} for m in request.messages],
