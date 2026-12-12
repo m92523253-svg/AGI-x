@@ -37,6 +37,7 @@ class TransferAttempt(BaseModel):
     model_id: str | None = None
     model_digest: str | None = None
     prompt_sha256: str
+    prompt: str
     output: str | None = None
     score: float = Field(ge=0, le=1)
     passed: bool
@@ -55,6 +56,9 @@ class TransferReport(BaseModel):
     overall_passes: int
     overall_attempts: int
     model_identities: list[str]
+    seeds: list[int]
+    repetitions: int
+    budget: dict
     created_at: str
 
 
@@ -236,7 +240,7 @@ async def run_transfer_suite(
                         model_provider=str(provider) if provider else None,
                         model_id=str(model) if model else None,
                         model_digest=str(digest) if digest else None,
-                        prompt_sha256=prompt_hash, output=response.output,
+                        prompt_sha256=prompt_hash, prompt=case.prompt, output=response.output,
                         score=score, passed=score == 1.0,
                         evaluator_evidence=evidence, started_at=started,
                         completed_at=datetime.now(timezone.utc).isoformat(),
@@ -245,7 +249,7 @@ async def run_transfer_suite(
                     attempts.append(TransferAttempt(
                         task_id=case.task_id, evaluator_id=case.evaluator_id,
                         seed=int(seed), repetition=repetition,
-                        prompt_sha256=prompt_hash, score=0.0, passed=False,
+                        prompt_sha256=prompt_hash, prompt=case.prompt, score=0.0, passed=False,
                         evaluator_evidence={"exception_type": type(exc).__name__},
                         error=type(exc).__name__, started_at=started,
                         completed_at=datetime.now(timezone.utc).isoformat(),
@@ -264,6 +268,8 @@ async def run_transfer_suite(
         attempts=attempts, task_scores=scores,
         overall_passes=sum(item.passed for item in attempts),
         overall_attempts=len(attempts), model_identities=identities,
+        seeds=[int(seed) for seed in seeds], repetitions=repetitions,
+        budget=budget.model_dump(mode="json"),
         created_at=datetime.now(timezone.utc).isoformat(),
     )
 
@@ -282,3 +288,60 @@ async def compare_model_transfer(
             memory_manager=memory_manager, budget=budget,
         ))
     return reports
+
+
+async def verify_transfer_report(report: TransferReport, *, memory_manager=None) -> dict:
+    """Replay holdout evaluators against stored raw prompt/output pairs."""
+    checks = []
+    for attempt in report.attempts:
+        prompt_hash = hashlib.sha256(attempt.prompt.encode("utf-8")).hexdigest()
+        cases = await build_holdout_cases(attempt.seed, memory_manager)
+        case = next((item for item in cases if item.task_id == attempt.task_id), None)
+        if case is None:
+            checks.append({"task_id": attempt.task_id, "seed": attempt.seed, "passed": False, "reason": "holdout_definition_unavailable"})
+            continue
+        score, evidence = case.evaluate(attempt.output or "")
+        checks.append({
+            "task_id": attempt.task_id, "seed": attempt.seed,
+            "repetition": attempt.repetition,
+            "prompt_hash_matches": prompt_hash == attempt.prompt_sha256,
+            "evaluator_id_matches": case.evaluator_id == attempt.evaluator_id,
+            "score_matches": score == attempt.score,
+            "evidence_matches": evidence == attempt.evaluator_evidence,
+            "passed": (
+                prompt_hash == attempt.prompt_sha256
+                and case.evaluator_id == attempt.evaluator_id
+                and score == attempt.score
+                and evidence == attempt.evaluator_evidence
+            ),
+        })
+    return {
+        "verification_id": "AGI-XAT-HOLDOUT-REPLAY-v1",
+        "attempt_count": len(report.attempts),
+        "checks_passed": sum(item["passed"] for item in checks),
+        "passed": bool(checks) and all(item["passed"] for item in checks),
+        "checks": checks,
+    }
+
+
+def verify_model_transfer_pairing(reports: Sequence[TransferReport]) -> dict:
+    """Check that provider/model arms saw identical unseen task instances."""
+    if len(reports) < 2:
+        return {"passed": False, "reason": "at_least_two_model_reports_required"}
+    maps = [{
+        (item.task_id, item.seed, item.repetition): item.prompt_sha256
+        for item in report.attempts
+    } for report in reports]
+    same_keys = all(set(maps[0]) == set(item) for item in maps[1:])
+    same_prompts = same_keys and all(
+        maps[0][key] == item[key] for item in maps[1:] for key in maps[0]
+    )
+    identities = [tuple(report.model_identities) for report in reports]
+    distinct_models = len(set(identities)) == len(identities)
+    return {
+        "passed": same_prompts and distinct_models,
+        "same_task_instances": same_keys,
+        "same_prompt_hashes": same_prompts,
+        "distinct_model_identities": distinct_models,
+        "model_identities": identities,
+    }
