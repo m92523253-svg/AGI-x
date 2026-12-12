@@ -65,6 +65,7 @@ async def test_holdout_suite_runs_separate_unseen_tasks_and_emits_raw_provenance
     report = await run_transfer_suite(
         HoldoutAdapter("model-a"), seeds=[101, 211], repetitions=2
     )
+    print("HOLDOUT_DEBUG", report.overall_attempts, [(x.task_id, x.seed, x.repetition, x.error) for x in report.attempts])
     assert report.overall_attempts == 12
     assert report.overall_passes == 12
     assert set(report.task_scores) == {
@@ -115,6 +116,7 @@ async def test_cross_session_holdout_requires_verified_procedure_and_model_trans
 @pytest.mark.asyncio
 async def test_independent_raw_attempt_replay_is_required_before_procedure_promotion(tmp_path):
     store = XATStore(str(tmp_path / "strategy-verification.sqlite3"))
+    store.initialize()
     task = build_task("XAT-01-ARITH-001", 11)
     match = re.search(r"(\d+) \+ (\d+) \* (\d+)", task.prompt)
     a, b, c = map(int, match.groups())
