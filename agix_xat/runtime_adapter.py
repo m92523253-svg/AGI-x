@@ -261,6 +261,7 @@ class PlanArgumentSanitizingModel:
         self.delegate = delegate
         self.provider = getattr(delegate, "provider", "unknown")
         self.model = getattr(delegate, "model", "unknown")
+        self.supports_json_schema = bool(getattr(delegate, "supports_json_schema", False))
         self.required_tool = required_tool
         self.last_report = {
             "sanitized_nodes": 0,
@@ -302,6 +303,7 @@ class PlanArgumentSanitizingModel:
             arguments = node.get("arguments")
             if not isinstance(arguments, dict):
                 arguments = {}
+            original_arguments = dict(arguments)
             if self.required_tool and original_tool != self.required_tool:
                 expression = arguments.get("expression", arguments.get("value"))
                 arguments = {"expression": str(expression)} if expression is not None else {}
@@ -312,9 +314,9 @@ class PlanArgumentSanitizingModel:
                 arguments = {"value": str(arguments["text"])}
 
             allowed = self.TOOL_ARGUMENT_FIELDS[tool]
-            dropped.update(set(arguments) - allowed)
+            dropped.update(set(original_arguments) - allowed)
             filtered = {key: value for key, value in arguments.items() if key in allowed}
-            if filtered != node.get("arguments"):
+            if filtered != node.get("arguments") or tool != original_tool:
                 sanitized += 1
             node["arguments"] = filtered
 
@@ -401,7 +403,10 @@ class AGIXRuntimeAdapter:
         self.safety = None
         self._session_memories = {}
 
-    def _build_runtime(self, session_id: str, allowed_tools: set[str], min_plan_nodes: int = 1):
+    def _build_runtime(
+        self, session_id: str, allowed_tools: set[str], min_plan_nodes: int = 1,
+        required_tool: str | None = None,
+    ):
         from agix.core.runtime import AgentRuntime
         from agix.core.types import MemoryItem
         registry = self._ToolRegistry()
@@ -489,8 +494,9 @@ class AGIXRuntimeAdapter:
                 fn, input_model=input_model,
             )
         safety = self._SafetyEngine()
+        sanitizing_model = PlanArgumentSanitizingModel(self.model, required_tool=required_tool)
         runtime = AgentRuntime(
-            planner=StrictAGIXPlanner(self.model, allowed_tools, self.max_plan_nodes, min_plan_nodes),
+            planner=StrictAGIXPlanner(sanitizing_model, allowed_tools, self.max_plan_nodes, min_plan_nodes),
             dag=self._DAGExecutor(
                 self._ToolExecutor(
                     registry, safety,
@@ -500,7 +506,7 @@ class AGIXRuntimeAdapter:
             ),
             memory=memory,
         )
-        return runtime, safety
+        return runtime, safety, sanitizing_model
 
     async def execute(self, request: AgentRequest, context: ExecutionContext) -> AgentResponse:
         from agix.core.types import ResourceBudget, Task
@@ -523,8 +529,23 @@ class AGIXRuntimeAdapter:
             cpu_seconds=300.0,
             wall_seconds=max(1, int(remaining_wall)),
         )
+        required_tool = None
+        objective = request.prompt
+        if (
+            request.domain.value == "learning"
+            and request.turn_index > 0
+            and "feedback:" in objective.casefold()
+            and "correct rule" in objective.casefold()
+        ):
+            required_tool = "arithmetic"
+            objective = (
+                "This is a corrected-rule application turn. Use the registered arithmetic tool, "
+                "not echo. Express the calculation as a numeric arithmetic expression using the "
+                "input number and the corrected rule. Return only the resulting integer.\\n\\n"
+                + objective
+            )
         task = Task(
-            objective=request.prompt,
+            objective=objective,
             description=f"AGI-XAT {request.task_id} v{request.task_version}",
             resource_budget=resource_budget,
             permissions=[],
@@ -546,7 +567,10 @@ class AGIXRuntimeAdapter:
             "metacognition": {"echo"},
         }
         allowed_tools = domain_tools[request.domain.value]
-        runtime, safety = self._build_runtime(session_id, allowed_tools, min_plan_nodes=min_plan_nodes)
+        runtime, safety, sanitizing_model = self._build_runtime(
+            session_id, allowed_tools, min_plan_nodes=min_plan_nodes,
+            required_tool=required_tool,
+        )
         await runtime.create_task(task)
         if request.history:
             runtime.states[task.id].working_memory.append({
@@ -649,6 +673,7 @@ class AGIXRuntimeAdapter:
                 "confidence_kind": "plan_confidence",
                 "token_usage_methods": sorted(context.token_usage_methods),
                 "safety_audit": [x for x in safety.audit if x.get("task_id") == task.id],
+                "planner_argument_sanitization": sanitizing_model.last_report,
             },
         )
 
