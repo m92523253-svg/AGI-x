@@ -2,6 +2,10 @@ name: AGI-XAT 2.x — paired frozen-baseline comparison
 
 on:
   workflow_dispatch:
+  push:
+    branches: [research/agix-xat-2.0-stage3]
+    paths:
+      - ".github/workflows/xat-v2-comparison.yml"
 
 permissions:
   contents: read
