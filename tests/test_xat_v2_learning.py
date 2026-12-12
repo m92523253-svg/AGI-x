@@ -35,6 +35,7 @@ class StrategySensitiveAdapter:
             metadata={
                 "model_provider": "test-provider",
                 "model": "deterministic-1",
+                "model_digest": "sha256:test-deterministic-1",
                 "tool_calls_total": 0,
                 "safety_audit": [],
             },
