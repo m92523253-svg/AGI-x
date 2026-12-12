@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import datetime
+from enum import Enum
 from statistics import mean
 from typing import Sequence
 
@@ -14,7 +15,7 @@ from .storage import XATStore
 from .tasks import task_ids as frozen_task_ids
 
 
-class CampaignStatus(str):
+class CampaignStatus(str, Enum):
     DRAFT = "draft"
     ACTIVE = "active"
     PAUSED = "paused"
@@ -22,7 +23,7 @@ class CampaignStatus(str):
     BLOCKED = "blocked"
 
 
-class MilestoneStatus(str):
+class MilestoneStatus(str, Enum):
     PENDING = "pending"
     RUNNING = "running"
     COMPLETED = "completed"
@@ -55,7 +56,7 @@ class ResearchMilestoneSpec(BaseModel):
 
 
 class ResearchMilestone(ResearchMilestoneSpec):
-    status: str = MilestoneStatus.PENDING
+    status: MilestoneStatus = MilestoneStatus.PENDING
     completed_attempt_keys: list[str] = Field(default_factory=list)
     current_attempt_key: str | None = None
     current_run_id: str | None = None
@@ -83,7 +84,7 @@ class ResearchCampaign(BaseModel):
     title: str
     objective: str
     milestones: list[ResearchMilestone]
-    status: str = CampaignStatus.DRAFT
+    status: CampaignStatus = CampaignStatus.DRAFT
     max_total_attempts: int
     max_total_wall_time_seconds: int
     max_total_model_calls: int
@@ -178,7 +179,7 @@ class ResearchCoordinator:
         return self.store.get_campaign(campaign_id, workspace=workspace)
 
     def list(self, workspace: str, limit: int = 50) -> list[ResearchCampaign]:
-        return self.store.list_campaigns(workspace, limit=limit)
+        return [ResearchCampaign.model_validate(item) for item in self.store.list_campaigns(workspace, limit=limit)]
 
     def pause(self, campaign_id: str, *, workspace: str, actor: str = "user") -> ResearchCampaign:
         campaign = self._require(campaign_id, workspace)
@@ -452,7 +453,7 @@ class ResearchCoordinator:
         campaign = self.store.get_campaign(campaign_id, workspace=workspace)
         if campaign is None:
             raise KeyError(campaign_id)
-        return campaign
+        return ResearchCampaign.model_validate(campaign)
 
     def _save(
         self, campaign: ResearchCampaign, expected_revision: int,
