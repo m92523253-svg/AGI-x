@@ -9,7 +9,7 @@ Changes in this milestone:
 - Planner metadata accidentally nested in tool arguments is promoted back to the PlanNode schema before tool-argument filtering. Recognized metadata includes dependencies, risk, expected value, timeout, retry count, idempotency key, and success condition. Unknown tool arguments remain rejected and reported.
 - Failed and timed-out attempts now retain provider, model, digest, and adapter identity when the configured adapter exposes them.
 - Fractional remaining wall-time budgets are rounded up for the runtime's internal deadline; the outer XAT deadline remains authoritative.
-- Scientific-design tasks are constrained to one deterministic echo action containing the complete JSON experiment specification. Workflow labels are not accepted as an answer.
+- Scientific-design tasks use one typed `experiment_design` action. The model must supply a hypothesis, control group, independent/dependent variables, sample size, decision rule, and falsifier; the deterministic tool validates these seven fields and emits the evaluator-facing JSON. Echoing planning instructions is not accepted.
 - Constrained creativity uses exactly three echo actions and explicitly checks all literal required concepts and the combined word limit.
 
 The original frozen task catalog, task hashes, and evaluators are not changed by these runtime strategy fixes.
@@ -63,4 +63,6 @@ Metacognitive output is an assessment, not proof that the system understands its
 
 ## Known evidence boundary
 
-The prior 24-attempt artifact completed with integrity PASS but performance was incomplete: learning 6/6; creativity 0/6 full successes; scientific research 0/6; autonomy 0/6. Three attempts lacked attempt-level model identity, three attempts exceeded the wall-time budget, and planner metadata was reported as dropped. Those results remain the historical comparison point and must not be rewritten.
+The historical baseline 24-attempt artifact completed with integrity PASS but performance was incomplete: learning 6/6; creativity 0/6 full successes; scientific research 0/6; autonomy 0/6. Three attempts lacked attempt-level model identity, three attempts exceeded the wall-time budget, and planner metadata was reported as dropped. Those results remain unchanged.
+
+The first remediation regression (run 12) also completed with integrity PASS: learning 6/6; creativity 6/6; autonomy 6/6; scientific research 0/6. Missing attempt-level model identities fell from 3 to 0, wall-time failures from 3 to 0, and all four task scorecards were repeat-stable. The remaining scientific-design failure triggered the typed experiment_design tool follow-up; its next frozen regression is pending.
