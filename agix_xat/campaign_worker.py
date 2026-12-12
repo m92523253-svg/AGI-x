@@ -31,16 +31,27 @@ class CampaignActivityRecorder:
         self.fencing_token = fencing_token
         self.parent_key = parent_key
         self.counter = 0
+        self._replayed: dict[str, dict] = {}
 
     async def start(self, kind: str, name: str, intent: dict) -> str:
         self.counter += 1
         key = f"{self.parent_key}:op:{self.counter}:{kind}:{name}"
-        self.store.begin_campaign_activity(
+        entry = self.store.begin_campaign_activity(
             str(uuid.uuid4()), self.campaign_id, self.workspace, key,
             lease_token=self.lease_token, fencing_token=self.fencing_token,
             intent={"kind": kind, "name": name, **intent},
         )
+        if entry.get("status") == "completed":
+            raw = entry.get("result_json")
+            if not raw:
+                raise RuntimeError("completed activity has no replayable result")
+            self._replayed[key] = __import__("json").loads(raw)
+        elif entry.get("status") != "started" or entry.get("reused"):
+            raise RuntimeError("activity outcome is not safe to replay")
         return key
+
+    async def replay(self, activity_key: str):
+        return self._replayed.get(activity_key)
 
     async def finish(self, activity_key: str, status: str, result: dict) -> None:
         self.store.finish_campaign_activity(
