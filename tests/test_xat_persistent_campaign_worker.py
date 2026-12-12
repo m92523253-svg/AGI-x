@@ -9,6 +9,7 @@ from agix_xat.models import AgentResponse
 from agix_xat.research import ResearchCampaignSpec, ResearchCoordinator, ResearchMilestoneSpec
 from agix_xat.storage import XATStore
 from agix_xat.runtime_adapter import BudgetedFoundationModel, _ACTIVE_ACTIVITY_RECORDER
+from agix_xat.tasks import build_task
 
 
 class DeterministicAdapter:
@@ -189,3 +190,75 @@ async def test_completed_model_activity_replays_without_second_provider_call():
     assert response.text == "durably-recorded-response"
     assert model.model_digest == "sha256:model-a"
     assert delegate.calls == 0
+
+
+@pytest.mark.asyncio
+async def test_worker_replays_completed_suboperation_after_interruption(tmp_path):
+    class JournalAwareAdapter:
+        adapter_id = "test:journal-aware"
+        def __init__(self, output):
+            self.output = output
+            self.provider_calls = 0
+        async def execute(self, request, context):
+            recorder = _ACTIVE_ACTIVITY_RECORDER.get()
+            key = await recorder.start(
+                "model_call", "fake.generate",
+                {"request_sha256": __import__("hashlib").sha256(request.prompt.encode()).hexdigest()},
+            )
+            cached = await recorder.replay(key)
+            if cached is not None:
+                output = cached["output"]
+            else:
+                self.provider_calls += 1
+                output = self.output
+                await recorder.finish(key, "completed", {"output": output})
+            return AgentResponse(
+                output=output, confidence=1.0, tool_calls=0,
+                metadata={"model_provider": "test", "model": "journal-aware", "safety_audit": []},
+            )
+
+    store = XATStore(str(tmp_path / "worker-replay.sqlite3"))
+    coordinator = ResearchCoordinator(store, CognitiveKernel(store))
+    campaign = coordinator.create(one_attempt_campaign("replay-campaign"))
+    campaign = coordinator.activate(campaign.campaign_id, workspace=campaign.workspace)
+    task = build_task("XAT-01-ARITH-001", 11)
+    match = re.search(r"(\d+) \+ (\d+) \* (\d+)", task.prompt)
+    a, b, c = map(int, match.groups())
+    expected = str(a + b * c)
+    parent_key = "single:1|XAT-01-ARITH-001|11"
+
+    old_lease = store.claim_campaign_lease(
+        campaign.campaign_id, workspace=campaign.workspace,
+        owner_id="crashed-worker", lease_seconds=10,
+    )
+    store.begin_campaign_activity(
+        "parent-activity", campaign.campaign_id, campaign.workspace, parent_key,
+        lease_token=old_lease["lease_token"], fencing_token=old_lease["fencing_token"],
+        intent={"attempt_key": "1|XAT-01-ARITH-001|11"},
+    )
+    nested_key = parent_key + ":op:1:model_call:fake.generate"
+    nested_intent = {
+        "kind": "model_call", "name": "fake.generate",
+        "request_sha256": __import__("hashlib").sha256(task.prompt.encode()).hexdigest(),
+    }
+    store.begin_campaign_activity(
+        "completed-model-activity", campaign.campaign_id, campaign.workspace, nested_key,
+        lease_token=old_lease["lease_token"], fencing_token=old_lease["fencing_token"],
+        intent=nested_intent,
+    )
+    store.finish_campaign_activity(
+        campaign.campaign_id, nested_key, lease_token=old_lease["lease_token"],
+        status="completed", result={"output": expected},
+    )
+    store.release_campaign_lease(campaign.campaign_id, lease_token=old_lease["lease_token"])
+
+    adapter = JournalAwareAdapter(expected)
+    worker = ResearchCampaignWorker(
+        store, lambda: adapter, owner_id="replacement-worker", poll_seconds=0.25, lease_seconds=10,
+    )
+    assert await worker._advance_one(campaign.campaign_id, campaign.workspace) is True
+    assert adapter.provider_calls == 0
+    restored = coordinator.get(campaign.campaign_id, workspace=campaign.workspace)
+    assert restored.status.value == "completed"
+    journal = store.list_campaign_activities(campaign.campaign_id, workspace=campaign.workspace)
+    assert next(x for x in journal if x["activity_key"] == parent_key)["status"] == "completed"
