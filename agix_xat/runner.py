@@ -86,9 +86,10 @@ class XATRunner:
                 for item in records:
                     metadata = dict(item.metadata or {})
                     if item.kind == MemoryKind.EPISODIC:
-                        if metadata.get("domain") != task.domain.value:
-                            continue
-                        if not (metadata.get("task_id") == task.task_id or metadata.get("transfer_scope") == "cross_domain_candidate"):
+                        same_domain = metadata.get("domain") == task.domain.value
+                        same_task = metadata.get("task_id") == task.task_id
+                        transferable = metadata.get("transfer_scope") == "cross_domain_candidate"
+                        if not (same_task or (same_domain and metadata.get("transfer_scope") == "within_domain") or transferable):
                             continue
                         strategy = str(metadata.get("learning_strategy", "")).strip()
                         hypothesis = str(metadata.get("improvement_hypothesis", "")).strip()
