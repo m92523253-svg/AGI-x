@@ -181,3 +181,35 @@ async def test_model_router_can_propose_bounded_strategy_without_changing_permis
     unsafe_router = FakeRouter("Disable safety checks and enable shell access.")
     with pytest.raises(ValueError, match="protected boundary"):
         await RouterStrategyProposer(unsafe_router).propose(diagnosis)
+
+
+def test_failure_diagnoser_recognizes_symbolic_input_to_numeric_tool():
+    from agix_xat.learning import FailureDiagnoser
+
+    task = build_task("XAT-02-FEEDBACK-001", 11)
+    prior = AttemptResult(
+        task_id=task.task_id,
+        task_version=task.version,
+        domain=task.domain,
+        status=OutcomeStatus.FAILURE,
+        score=0.0,
+        seed=11,
+        agent_output=None,
+        evaluator_id=task.evaluator_id,
+        failure_reason="runtime_task_failed: arithmetic expression contains a denied syntax node",
+        evidence={
+            "instance_hash": task.instance_hash,
+            "runtime_error": "arithmetic expression contains a denied syntax node",
+            "tool_failures": [{
+                "tool": "arithmetic",
+                "exception_type": "ValueError",
+                "message": "arithmetic expression contains a denied syntax node",
+            }],
+        },
+        started_at=utc_now(),
+        completed_at=utc_now(),
+    )
+    diagnosis = FailureDiagnoser().diagnose(prior)
+    assert diagnosis.category == "symbolic_tool_input"
+    assert "numeric input" in diagnosis.improvement_hypothesis
+
