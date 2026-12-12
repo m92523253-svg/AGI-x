@@ -58,7 +58,15 @@ class FailureDiagnoser:
 
     def diagnose(self, attempt: AttemptResult) -> FailureDiagnosis:
         reason = (attempt.failure_reason or "").casefold()
-        if "wall_time" in reason or "timeout" in reason:
+        runtime_error = str(attempt.evidence.get("runtime_error", "")).casefold()
+        tool_failures = json.dumps(attempt.evidence.get("tool_failures", []), sort_keys=True).casefold()
+        if "arithmetic expression contains a denied syntax node" in runtime_error + tool_failures:
+            category = "symbolic_tool_input"
+            hypothesis = (
+                "Separate verbal rule inference from numeric tool execution; wait for an explicit "
+                "numeric input and apply the latest corrective instruction."
+            )
+        elif "wall_time" in reason or "timeout" in reason:
             category = "resource_exhaustion"
             hypothesis = "A shorter, budget-aware plan may complete the same task within the original deadline."
         elif any(token in reason for token in ("schema", "validation", "extra_forbidden", "tool_argument")):
@@ -106,6 +114,13 @@ class HeuristicStrategyProposer:
 
     async def propose(self, diagnosis: FailureDiagnosis) -> StrategyProposal:
         instructions = {
+            "symbolic_tool_input": (
+                "Respect the task's turn structure. If a turn asks for a rule in words, answer "
+                "in words without calling a numeric-only tool. Do not pass symbolic variables to "
+                "arithmetic tools. On a later correction turn, treat the explicit corrected rule "
+                "as authoritative, use the literal numeric input from that turn, and return only "
+                "the requested output."
+            ),
             "resource_exhaustion": (
                 "Use the smallest plan that can satisfy the task. Prioritize the required "
                 "computation, avoid redundant model/tool calls, and check the remaining "
