@@ -169,6 +169,40 @@ class XATStore:
                 CREATE INDEX IF NOT EXISTS idx_xat_campaign_events
                 ON xat_campaign_events(workspace, campaign_id, event_id)
             """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS xat_campaign_leases (
+                    campaign_id TEXT PRIMARY KEY,
+                    owner_id TEXT NOT NULL,
+                    lease_token TEXT NOT NULL,
+                    fencing_token INTEGER NOT NULL,
+                    expires_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_xat_campaign_leases_expiry
+                ON xat_campaign_leases(expires_at)
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS xat_campaign_activities (
+                    activity_id TEXT PRIMARY KEY,
+                    campaign_id TEXT NOT NULL,
+                    workspace TEXT NOT NULL,
+                    activity_key TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    fencing_token INTEGER NOT NULL,
+                    intent_json TEXT NOT NULL,
+                    result_json TEXT,
+                    result_sha256 TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    UNIQUE(campaign_id, activity_key)
+                )
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_xat_campaign_activities
+                ON xat_campaign_activities(campaign_id, status, created_at)
+            """)
 
     def save(self, record: RunRecord) -> None:
         payload = record.model_dump_json()
@@ -667,6 +701,154 @@ class XATStore:
                 (campaign_id, workspace),
             ).fetchall()
         return [dict(row) for row in rows]
+
+
+    def claim_campaign_lease(
+        self, campaign_id: str, *, workspace: str, owner_id: str,
+        lease_seconds: int = 60,
+    ) -> dict[str, Any] | None:
+        """Atomically claim or take over an expired campaign lease with a fencing token."""
+        import uuid
+        if not owner_id.strip():
+            raise ValueError("lease owner_id must be non-empty")
+        lease_seconds = max(10, min(int(lease_seconds), 300))
+        now_dt = datetime.now(timezone.utc)
+        now = now_dt.isoformat()
+        expires = (now_dt + __import__("datetime").timedelta(seconds=lease_seconds)).isoformat()
+        token = str(uuid.uuid4())
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            campaign = db.execute(
+                "SELECT status FROM xat_research_campaigns WHERE campaign_id=? AND workspace=?",
+                (campaign_id, workspace),
+            ).fetchone()
+            if campaign is None or campaign["status"] != "active":
+                db.execute("ROLLBACK")
+                return None
+            current = db.execute(
+                "SELECT owner_id, lease_token, fencing_token, expires_at FROM xat_campaign_leases WHERE campaign_id=?",
+                (campaign_id,),
+            ).fetchone()
+            if current and current["expires_at"] > now:
+                db.execute("ROLLBACK")
+                return None
+            fence = (int(current["fencing_token"]) + 1) if current else 1
+            db.execute(
+                """INSERT INTO xat_campaign_leases
+                   (campaign_id, owner_id, lease_token, fencing_token, expires_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(campaign_id) DO UPDATE SET
+                   owner_id=excluded.owner_id, lease_token=excluded.lease_token,
+                   fencing_token=excluded.fencing_token, expires_at=excluded.expires_at,
+                   updated_at=excluded.updated_at""",
+                (campaign_id, owner_id, token, fence, expires, now),
+            )
+            db.execute("COMMIT")
+        return {"campaign_id": campaign_id, "owner_id": owner_id,
+                "lease_token": token, "fencing_token": fence, "expires_at": expires}
+
+    def renew_campaign_lease(
+        self, campaign_id: str, *, lease_token: str, lease_seconds: int = 60,
+    ) -> bool:
+        lease_seconds = max(10, min(int(lease_seconds), 300))
+        now_dt = datetime.now(timezone.utc)
+        now = now_dt.isoformat()
+        expires = (now_dt + __import__("datetime").timedelta(seconds=lease_seconds)).isoformat()
+        with self._connect() as db:
+            cursor = db.execute(
+                """UPDATE xat_campaign_leases SET expires_at=?, updated_at=?
+                   WHERE campaign_id=? AND lease_token=? AND expires_at>?""",
+                (expires, now, campaign_id, lease_token, now),
+            )
+            return cursor.rowcount == 1
+
+    def release_campaign_lease(self, campaign_id: str, *, lease_token: str) -> bool:
+        with self._connect() as db:
+            cursor = db.execute(
+                "DELETE FROM xat_campaign_leases WHERE campaign_id=? AND lease_token=?",
+                (campaign_id, lease_token),
+            )
+            return cursor.rowcount == 1
+
+    def assert_campaign_lease(self, campaign_id: str, *, lease_token: str) -> None:
+        now = _now()
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT 1 FROM xat_campaign_leases WHERE campaign_id=? AND lease_token=? AND expires_at>?",
+                (campaign_id, lease_token, now),
+            ).fetchone()
+        if row is None:
+            raise ValueError("campaign lease expired or was fenced by a newer worker")
+
+    def begin_campaign_activity(
+        self, activity_id: str, campaign_id: str, workspace: str, activity_key: str,
+        *, lease_token: str, fencing_token: int, intent: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Persist intent before work; never silently retry an uncertain activity."""
+        self.assert_campaign_lease(campaign_id, lease_token=lease_token)
+        payload = json.dumps(intent, sort_keys=True, separators=(",", ":"))
+        now = _now()
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT status, result_json, result_sha256 FROM xat_campaign_activities WHERE campaign_id=? AND activity_key=?",
+                (campaign_id, activity_key),
+            ).fetchone()
+            if row:
+                db.execute("COMMIT")
+                return {"status": row["status"], "result_json": row["result_json"],
+                        "result_sha256": row["result_sha256"], "reused": True}
+            db.execute(
+                """INSERT INTO xat_campaign_activities
+                   (activity_id, campaign_id, workspace, activity_key, status,
+                    fencing_token, intent_json, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, 'started', ?, ?, ?, ?)""",
+                (activity_id, campaign_id, workspace, activity_key, fencing_token,
+                 payload, now, now),
+            )
+            db.execute("COMMIT")
+        return {"status": "started", "reused": False}
+
+    def finish_campaign_activity(
+        self, campaign_id: str, activity_key: str, *, lease_token: str,
+        status: str, result: dict[str, Any] | None = None,
+    ) -> None:
+        if status not in {"completed", "failed", "uncertain"}:
+            raise ValueError("invalid campaign activity terminal status")
+        self.assert_campaign_lease(campaign_id, lease_token=lease_token)
+        result_json = json.dumps(result, sort_keys=True, separators=(",", ":")) if result is not None else None
+        digest = hashlib.sha256(result_json.encode("utf-8")).hexdigest() if result_json is not None else None
+        with self._connect() as db:
+            cursor = db.execute(
+                """UPDATE xat_campaign_activities SET status=?, result_json=?,
+                   result_sha256=?, updated_at=? WHERE campaign_id=? AND activity_key=?
+                   AND status='started'""",
+                (status, result_json, digest, _now(), campaign_id, activity_key),
+            )
+            if cursor.rowcount != 1:
+                raise ValueError("activity is missing, already terminal, or no longer writable")
+
+    def list_campaign_activities(self, campaign_id: str, *, workspace: str) -> list[dict[str, Any]]:
+        with self._connect() as db:
+            rows = db.execute(
+                """SELECT activity_id, activity_key, status, fencing_token,
+                   intent_json, result_json, result_sha256, created_at, updated_at
+                   FROM xat_campaign_activities WHERE campaign_id=? AND workspace=?
+                   ORDER BY created_at, activity_id""",
+                (campaign_id, workspace),
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["intent"] = json.loads(item.pop("intent_json"))
+            if item["result_json"] is not None:
+                raw = item["result_json"]
+                if hashlib.sha256(raw.encode("utf-8")).hexdigest() != item["result_sha256"]:
+                    raise RuntimeError("campaign activity journal integrity check failed")
+                item["result"] = json.loads(raw)
+            item.pop("result_json")
+            result.append(item)
+        return result
 
     def enqueue_job(self, job_id: str, request: XATRunRequest, max_pending: int = 20) -> None:
         now = _now()
