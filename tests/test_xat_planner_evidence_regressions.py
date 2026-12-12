@@ -1,9 +1,36 @@
 import json
-from types import SimpleNamespace
+import sys
+from types import ModuleType, SimpleNamespace
 
 import pytest
 
 from agix_xat.runtime_adapter import StrictAGIXPlanner
+
+
+class FakePlan:
+    @classmethod
+    def model_json_schema(cls):
+        return {
+            "type": "object",
+            "properties": {
+                "nodes": {"type": "array", "items": {"type": "object", "properties": {"tool": {"type": "string"}}}},
+            },
+        }
+
+    @classmethod
+    def model_validate_json(cls, raw):
+        data = json.loads(raw)
+        return SimpleNamespace(nodes=data.get("nodes", []), success_criteria=data.get("success_criteria", []))
+
+
+def install_fake_plan_module(monkeypatch):
+    agix = ModuleType("agix")
+    core = ModuleType("agix.core")
+    types = ModuleType("agix.core.types")
+    types.Plan = FakePlan
+    monkeypatch.setitem(sys.modules, "agix", agix)
+    monkeypatch.setitem(sys.modules, "agix.core", core)
+    monkeypatch.setitem(sys.modules, "agix.core.types", types)
 
 
 class CapturingPlanModel:
@@ -30,7 +57,8 @@ class CapturingPlanModel:
 
 
 @pytest.mark.asyncio
-async def test_planner_schema_and_prompt_require_exact_autonomy_node_count():
+async def test_planner_schema_and_prompt_require_exact_autonomy_node_count(monkeypatch):
+    install_fake_plan_module(monkeypatch)
     model = CapturingPlanModel(json.dumps({
         "id": "plan-1",
         "objective": "perform a two-step calculation",
@@ -57,7 +85,8 @@ async def test_planner_schema_and_prompt_require_exact_autonomy_node_count():
 
 
 @pytest.mark.asyncio
-async def test_planner_schema_caps_general_plan_node_count():
+async def test_planner_schema_caps_general_plan_node_count(monkeypatch):
+    install_fake_plan_module(monkeypatch)
     model = CapturingPlanModel(json.dumps({
         "id": "plan-1",
         "objective": "answer",
