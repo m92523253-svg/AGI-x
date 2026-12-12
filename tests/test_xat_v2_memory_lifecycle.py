@@ -44,8 +44,15 @@ async def test_episode_and_procedure_survive_process_and_model_change(tmp_path):
     verified_procedures = await reader.retrieve(
         kinds=[MemoryKind.PROCEDURAL], verification=VerificationStatus.VERIFIED
     )
-    assert len(verified_procedures) == 1
-    assert verified_procedures[0].metadata["verification"]["verifier_id"] == "AGI-XAT-IndependentRawReplayVerifier-v1"
+    assert len(verified_procedures) == 0
+    candidate_procedures = await reader.retrieve(kinds=[MemoryKind.PROCEDURAL])
+    assert len(candidate_procedures) == 1
+    assert candidate_procedures[0].metadata["verification_status"] == "unverified"
+    with pytest.raises(PermissionError, match="independent raw-attempt promotion"):
+        await reader.verify(
+            "procedure-1", verifier_id="AGI-XAT-IndependentRawReplayVerifier-v1",
+            method="caller-asserted", evidence_refs=["baseline://fake", "candidate://fake"],
+        )
 
 
 @pytest.mark.asyncio
