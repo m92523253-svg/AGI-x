@@ -58,3 +58,6 @@ An independent second paired run also showed a higher treatment mean (5/6 versus
 - Artifact ZIP SHA-256: `23fb3cb81570eed3df2332c17a69b17d0edbe85f7907bd5283e30b8f350f6dbc`
 
 The frozen 0.2.1 benchmark baseline is preserved unchanged. Task 003 CI run 49011634270 passed 108 tests (one deprecation warning). The refreshed pre-release bundle is available as GitHub Actions artifact 16633420628: https://github.com/m92523253-svg/AGI-x/actions/runs/49012182735. Its inner ZIP SHA-256 is `02b25b1a782b23d723f1ad1974afc739c763babdb63cc22662be58c1c4115b55`. It is marked PRE_RELEASE_DRAFT_NOT_PUBLISHED. All claims should be read as task-specific experimental measurements, not intelligence certification.
+
+
+A manual, approval-gated upload workflow is prepared at `.github/workflows/publish-agix-xat-hf.yml`. It requires a configured `HF_TOKEN` secret and an explicit `confirm_publication=yes`; it has not been run, and this Space README remains a draft in the GitHub branch.
