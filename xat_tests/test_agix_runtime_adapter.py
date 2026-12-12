@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from agix_xat.adapter import ExecutionContext
 from agix_xat.models import AgentRequest, Budget, Domain, OutcomeStatus
 from agix_xat.runner import XATRunner
-from agix_xat.runtime_adapter import AGIXRuntimeAdapter
+from agix_xat.runtime_adapter import AGIXRuntimeAdapter, _xat_task_current_state
 
 
 class ScriptedFoundationModel:
@@ -481,6 +481,20 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
             )
             response = await adapter.execute(request, ExecutionContext(Budget()))
         self.assertEqual(response.metadata["model_digest"], "sha256:pinned-runtime-digest")
+
+
+    async def test_runtime_task_context_includes_domain_and_turn_index(self):
+        request = AgentRequest(
+            task_id="XAT-02-FEEDBACK-001", task_version="1.0.0",
+            domain=Domain.LEARNING, prompt="Feedback: apply the correct rule to input 5.",
+            seed=31, mode="baseline", turn_index=1,
+        )
+        state = _xat_task_current_state(request)
+        self.assertEqual(state["xat_domain"], "learning")
+        self.assertEqual(state["domain"], "learning")
+        self.assertEqual(state["xat_turn_index"], 1)
+        self.assertEqual(state["turn_index"], 1)
+        self.assertEqual(state["xat_task_id"], "XAT-02-FEEDBACK-001")
 
 
 if __name__ == "__main__":
