@@ -12,7 +12,12 @@ import hashlib
 import json
 import re
 import tempfile
+import sys
 from pathlib import Path
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+if str(REPOSITORY_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPOSITORY_ROOT))
 
 from agix_xat.adapter import ExecutionContext
 from agix_xat.models import AgentRequest, Budget, Domain
