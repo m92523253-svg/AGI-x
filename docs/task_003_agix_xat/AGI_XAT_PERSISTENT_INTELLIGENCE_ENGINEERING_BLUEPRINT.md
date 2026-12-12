@@ -109,6 +109,34 @@ These are design references, not dependencies or proof of AGI-XAT capability:
 - [LangGraph checkpointing](https://langchain-ai.github.io/langgraph/reference/checkpoints/) — checkpoint identity, pending writes and persistence backends.
 - [OpenHands persistent memory](https://github.com/OpenHands/docs/blob/main/sdk/guides/persistent-memory.mdx) — scoped, curated memory indexes and explicit treatment of retrieved memory as untrusted content.
 
-## Current implementation boundary
+## Current implementation boundary — updated 2026-12-12
 
-AGI-XAT already has persistent memory interfaces, paired strategy experiments, provider-neutral routing, a cognitive kernel, a resumable campaign coordinator, SQLite campaign/event records and bounded authenticated campaign APIs. It does not yet have the durable campaign worker/lease protocol, full activity-level replay journal, process-kill injection during live calls, or live multi-provider transfer acceptance. These remain engineering work, not completed capabilities.
+### Implemented on the feature branch
+
+- Explicit campaign activation; draft campaigns do not execute until activated by an operator.
+- A bounded service-lifecycle campaign worker that advances one campaign attempt per claim.
+- SQLite single-host leases with monotonically increasing fencing tokens; campaign state writes made by a worker require its current lease.
+- Append-only campaign activity records with stable operation keys, intent hashes, result hashes and replayable model/tool outputs.
+- Completed sub-operations are replayed only when the new operation intent exactly matches the recorded intent. Interrupted or failed sub-operations with ambiguous outcomes block and pause the campaign for reconciliation.
+- A separate raw-run verifier reconstructs frozen task instances, checks attempt fingerprints, loads baseline/candidate run records and replays the original evaluators before procedural memory can be promoted.
+- A separate unseen-task harness for conflicting evidence, tool failure, research experiment design and cross-session use of verified procedures.
+- A model-transfer comparison harness for 2–4 adapters, plus holdout evaluator replay and same-instance/prompt-hash checks.
+- Model digest, prompt hash, output and evaluator provenance are retained where the provider exposes them.
+
+### Verified engineering tests
+
+- Task 003 workflow #48966245592 passed on commit `58da12b362ee36f58ea6d4bd0b61045400afd2bb`: seven unittest checks and 61 pytest checks.
+- Runtime integration workflow #48966245589 passed on the same commit, including the independent runtime container build.
+- Earlier Task 003 workflow #48965980573 passed after the independent raw-run verifier was introduced.
+- The next CI revision broadens discovery to all `tests/test_xat_*.py` files so the latest campaign-replay and transfer-holdout tests are included. Its result must be checked before treating those newest tests as verified.
+
+### Still not demonstrated
+
+- The worker is single-host and SQLite-backed. It is not a distributed multi-host scheduler or consensus system.
+- No live, multi-hour campaign has yet demonstrated unattended operation through repeated real process kills.
+- Activity replay is implemented for the instrumented runtime model/tool calls, but true crash injection at every external-I/O boundary and provider-specific reconciliation remain to be tested.
+- The new holdout harness has deterministic test-adapter coverage; it has not yet completed a live run across two independently configured model providers.
+- Model equivalence, unseen-task generalization and cross-session transfer remain unproven until live raw artifacts are produced and independently inspected.
+- Campaign execution remains explicitly activated and bounded by the existing per-attempt and campaign limits. Uncertain operations pause for operator review; no automatic permission expansion is permitted.
+
+These are engineering deliverables and test results, not evidence that AGI-XAT is proven AGI or that persistent intelligence is complete.
