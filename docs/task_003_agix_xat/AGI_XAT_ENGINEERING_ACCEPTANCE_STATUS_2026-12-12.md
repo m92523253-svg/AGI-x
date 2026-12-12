@@ -180,7 +180,17 @@ Raw scorecard:
 - Autonomy: 6/6; mean 1.000; repeat-stable.
 - All attempts contain model identity fields and the same digest was recorded, but the report's `model_identity_consistent` boolean is false because configured model identity omits the digest; reconcile this analyzer inconsistency before final acceptance.
 
-This is a follow-up regression, not a paired comparison against the frozen 0.2.1 baseline. The earlier queued rerun [49009584588](https://github.com/m92523253-svg/AGI-x/actions/runs/49009584588) was cancelled by a later branch update. A newer rerun [49011078662](https://github.com/m92523253-svg/AGI-x/actions/runs/49011078662) is running. The analyzer's false identity flag was traced to comparing `provider/model@digest` with configured `provider/model`; commit `bcc81bb469a45530c36b5208c052a96336007910` normalizes names, and commit `356a5d2dc218bf5c42a2ecc36eb8c2196a7b5378` now separately requires a digest on every attempt. Tests were added for matching, mismatching and missing-digest cases; the first CI attempt exposed and fixed a missing-digest counter bug.
+This is a follow-up regression, not a paired comparison against the frozen 0.2.1 baseline. The rerun [49011078662](https://github.com/m92523253-svg/AGI-x/actions/runs/49011078662) completed:
+- Artifact: [16633225969](https://github.com/m92523253-svg/AGI-x/actions/runs/49011078662/artifacts/16633225969)
+- ZIP SHA-256: `95ccd8b96d95c20f2a69c4246bef0dcf5a685673130ad61f01758ddbb00b2522`
+- Learning: 4/6 full successes; mean 0.667; not repeat-stable.
+- Creativity: 3/6 full successes; mean 0.852; not repeat-stable.
+- Scientific research: 6/6; mean 1.000; repeat-stable.
+- Autonomy: 6/6; mean 1.000; repeat-stable.
+- All 24 expected attempts and task hash/version/evaluator checks passed.
+- The corrected analyzer now reports model name consistency=true, digest consistency=true, overall model identity consistency=true, and zero missing attempt-level identities or digests.
+
+A second rerun [49011431460](https://github.com/m92523253-svg/AGI-x/actions/runs/49011431460), with the digest-counter correction and test fixture update, is still in progress.
 
 ## I. Current-head paired benchmark against frozen 0.2.1
 
@@ -218,7 +228,7 @@ The HF Space README draft is present at `huggingface/README.md` in the GitHub br
 
 1. Inspect corrected model-designed autonomous paired research [49011247318](https://github.com/m92523253-svg/AGI-x/actions/runs/49011247318), including its proposal, all 12 raw attempts, paired scorecards, memory record IDs, model digest and independent evaluator evidence.
 2. Inspect latest strategy/cross-model rerun [49009584586](https://github.com/m92523253-svg/AGI-x/actions/runs/49009584586); require strict paired improvement and independent replay before promoting a procedure. Distinguish model transfer from verified-memory transfer.
-3. Inspect affected-domain regression [49011078662](https://github.com/m92523253-svg/AGI-x/actions/runs/49011078662) and queued rerun [49011431460](https://github.com/m92523253-svg/AGI-x/actions/runs/49011431460); verify 24 raw attempts, model digest completeness, corrected identity consistency and repeat stability.
+3. Inspect the final affected-domain rerun [49011431460](https://github.com/m92523253-svg/AGI-x/actions/runs/49011431460); the completed [49011078662](https://github.com/m92523253-svg/AGI-x/actions/runs/49011078662) already reports 24/24 integrity and model identity consistency, but learning and creativity remain repeat-unstable.
 4. Inspect current-head paired comparison [49010291413](https://github.com/m92523253-svg/AGI-x/actions/runs/49010291413), all 60 candidate attempts, all 60 paired keys, manifest, scorecards and repeat stability. The candidate runtime code has not changed since the workflow's checkout commit; later changes are research-design/reporting/tests/docs.
 5. Update the evidence manifest and rebuild the pre-release bundle after pending evidence changes.
 6. Publish the Hugging Face Space only after the final evidence bundle is reviewed and authenticated write access is available; verify the actual Space contents after upload.
