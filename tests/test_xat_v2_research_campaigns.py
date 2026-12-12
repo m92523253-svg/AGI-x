@@ -90,6 +90,7 @@ async def test_campaign_runs_dependency_order_and_updates_hypothesis(tmp_path):
     )
     coordinator = ResearchCoordinator(store, CognitiveKernel(store))
     campaign = coordinator.create(campaign_spec(auto_update=True))
+    campaign = coordinator.activate(campaign.campaign_id, workspace=campaign.workspace)
     adapter = ResearchAdapter("provider-a", "model-a")
 
     for _ in range(4):
