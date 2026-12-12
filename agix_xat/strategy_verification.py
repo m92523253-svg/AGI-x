@@ -8,6 +8,7 @@ from typing import Any
 from .learning import ImprovementResult
 from .storage import XATStore
 from .tasks import build_task
+from .v2.memory_lifecycle import _PROCEDURE_PROMOTION_ISSUER
 
 
 def _signature(attempt) -> tuple:
@@ -169,7 +170,8 @@ async def independently_verify_and_promote(
         *(f"agix-xat://runs/{run_id}" for run_id in result.candidate_run_ids),
     ]
     procedure_id = result.procedure_record_id or f"procedure:{result.experiment_id}"
-    await memory_manager.record_procedure(
+    await memory_manager._record_verified_procedure(
+        _issuer=_PROCEDURE_PROMOTION_ISSUER,
         record_id=procedure_id,
         name=f"verified strategy for {','.join(result.task_ids)}",
         strategy=result.strategy_instruction,
