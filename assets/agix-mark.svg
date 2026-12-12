@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">AGI-X mark</title>
+  <desc id="desc">A compass-like orbital emblem around a connected neural network and central star.</desc>
+  <defs>
+    <linearGradient id="orbit" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#18B7F2"/>
+      <stop offset="1" stop-color="#0751A8"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFD76A"/>
+      <stop offset="1" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="218" fill="none" stroke="#102A56" stroke-width="12" stroke-dasharray="250 22 130 22 250"/>
+  <path d="M72 142 C140 40 246 76 256 256 C266 76 372 40 440 142 C372 472 140 472 72 142Z" fill="none" stroke="url(#orbit)" stroke-width="19" stroke-linecap="round"/>
+  <g fill="none" stroke="#102A56" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M256 142V370M142 256H370M176 176L336 336M336 176L176 336"/>
+    <path d="M176 176L256 214L336 176M142 256L214 256L176 336M370 256L298 256L336 336M176 336L256 298L336 336"/>
+  </g>
+  <g fill="#18B7F2" stroke="#102A56" stroke-width="5">
+    <circle cx="256" cy="142" r="12"/><circle cx="142" cy="256" r="12"/><circle cx="370" cy="256" r="12"/>
+    <circle cx="176" cy="176" r="12"/><circle cx="336" cy="176" r="12"/><circle cx="176" cy="336" r="12"/><circle cx="336" cy="336" r="12"/>
+    <circle cx="256" cy="370" r="12"/>
+  </g>
+  <path d="M256 194L276 236L318 256L276 276L256 318L236 276L194 256L236 236Z" fill="url(#gold)" stroke="#A45B08" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M256 26L271 82L256 106L241 82Z M486 256L430 271L406 256L430 241Z M256 486L241 430L256 406L271 430Z M26 256L82 241L106 256L82 271Z" fill="url(#gold)"/>
+</svg>

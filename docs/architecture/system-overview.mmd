@@ -1,0 +1,15 @@
+flowchart TD
+    A[Objective] --> B[Planner]
+    B --> C[Orchestrator]
+    C --> D[Model adapter]
+    C --> E[Tool gateway]
+    C --> F[Sandbox]
+    D --> G[Verifier and evaluator]
+    E --> G
+    F --> G
+    G --> H[Evidence record]
+    H --> I[Persistent experience]
+    I --> B
+    J[Safety and permissions] -. enforcement .-> C
+    J -. enforcement .-> E
+    J -. enforcement .-> F
