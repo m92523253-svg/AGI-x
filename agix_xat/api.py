@@ -9,6 +9,7 @@ from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from .jobs import XATJobManager
+from .campaign_worker import ResearchCampaignWorker
 from .models import HypothesisStatus, ResearchHypothesis, XATRunRequest
 from .kernel import CognitiveKernel
 from .research import ResearchCampaignSpec, ResearchCoordinator
@@ -26,6 +27,9 @@ _logger = logging.getLogger("agix_xat")
 _job_manager = XATJobManager(
     _store, lambda: _adapter, max_pending=20, max_attempts=2,
     memory_manager_getter=lambda: _memory_manager,
+)
+_campaign_worker = ResearchCampaignWorker(
+    _store, lambda: _adapter, memory_manager_getter=lambda: _memory_manager,
 )
 
 class MemoryFactRequest(BaseModel):
@@ -252,9 +256,11 @@ def get_adapter():
 
 async def start_job_worker() -> None:
     await _job_manager.start()
+    await _campaign_worker.start()
 
 
 async def stop_job_worker() -> None:
+    await _campaign_worker.stop()
     await _job_manager.stop()
 
 
@@ -539,6 +545,40 @@ def list_research_campaigns(
             item.model_dump(mode="json")
             for item in coordinator.list(workspace, limit=limit)
         ],
+    }
+
+
+@router.post("/research/campaigns/{campaign_id}/activate")
+def activate_research_campaign(
+    campaign_id: str,
+    workspace: str,
+    x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
+):
+    _authorize_api_request(x_agix_xat_key)
+    coordinator = ResearchCoordinator(
+        _store, CognitiveKernel(_store, memory_manager=_memory_manager)
+    )
+    try:
+        campaign = coordinator.activate(campaign_id, workspace=workspace, actor="api")
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Research campaign not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return campaign.model_dump(mode="json")
+
+
+@router.get("/research/campaigns/{campaign_id}/activities")
+def get_research_campaign_activities(
+    campaign_id: str,
+    workspace: str,
+    x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
+):
+    _authorize_api_request(x_agix_xat_key)
+    if _store.get_campaign(campaign_id, workspace=workspace) is None:
+        raise HTTPException(status_code=404, detail="Research campaign not found")
+    return {
+        "campaign_id": campaign_id,
+        "activities": _store.list_campaign_activities(campaign_id, workspace=workspace),
     }
 
 
