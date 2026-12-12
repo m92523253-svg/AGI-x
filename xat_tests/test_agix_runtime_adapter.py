@@ -276,8 +276,8 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
                     "nodes": [{
                         "id": "specification",
                         "description": "Return one complete JSON experiment specification",
-                        "tool": "echo",
-                        "arguments": {"value": json.dumps(specification)},
+                        "tool": "experiment_design",
+                        "arguments": dict(specification),
                         "depends_on": [],
                         "risk": "LOW",
                         "expected_value": 1.0,
