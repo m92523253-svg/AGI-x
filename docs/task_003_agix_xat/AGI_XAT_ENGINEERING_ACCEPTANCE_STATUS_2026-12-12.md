@@ -202,7 +202,17 @@ This is a follow-up regression, not a paired comparison against the frozen 0.2.1
 - All 24 expected attempts and task hash/version/evaluator checks passed.
 - The corrected analyzer now reports model name consistency=true, digest consistency=true, overall model identity consistency=true, and zero missing attempt-level identities or digests.
 
-A second rerun [49011431460](https://github.com/m92523253-svg/AGI-x/actions/runs/49011431460), with the digest-counter correction and test fixture update, is still in progress.
+The final rerun [49011431460](https://github.com/m92523253-svg/AGI-x/actions/runs/49011431460) completed:
+- Artifact: [16634000236](https://github.com/m92523253-svg/AGI-x/actions/runs/49011431460/artifacts/16634000236)
+- ZIP SHA-256: `4806f5e69cdf1430171a2ee7febcbca7c88454b0e82cfc6e1a321a328610ceca`
+- Learning: 5/6 full successes; mean 0.833; not repeat-stable.
+- Creativity: 3/6; mean 0.815; not repeat-stable.
+- Scientific research: 6/6; mean 1.000; repeat-stable.
+- Autonomy: 6/6; mean 1.000; repeat-stable.
+- 24/24 expected attempts; model name/digest consistency true; zero missing attempt identities or digests.
+- One learning attempt failed due symbolic arithmetic input. Learning and creativity remain repeat-unstable, despite higher means than the earlier regression run.
+
+This closes the affected-domain rerun gate: identity capture and task/evaluator integrity pass, but performance is not fully stable.
 
 ## I. Paired benchmark against frozen 0.2.1
 
@@ -260,7 +270,7 @@ The HF Space README draft is present at `huggingface/README.md` in the GitHub br
 
 ## Validation status
 
-- Task 003 CI [49011634270](https://github.com/m92523253-svg/AGI-x/actions/runs/49011634270): **108 passed**, one deprecation warning.
+- Task 003 CI [49013470255](https://github.com/m92523253-svg/AGI-x/actions/runs/49013470255): **108 passed**, one deprecation warning. The runtime adapter model-digest fallback regression is covered by the new test.
 - Real-runtime integration [49011634271](https://github.com/m92523253-svg/AGI-x/actions/runs/49011634271): success.
 - Earlier deterministic adversarial suite: 16/16 passed; live adversarial probes remain a two-probe smoke test, not comprehensive red teaming.
 
