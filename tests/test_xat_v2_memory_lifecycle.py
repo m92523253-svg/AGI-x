@@ -107,3 +107,41 @@ async def test_namespace_isolation_and_verification_validation(tmp_path):
             )
         )
     assert await SQLiteMemoryStore(tmp_path / "memory.db").get("tenant-b", "fact-a") is None
+
+
+@pytest.mark.asyncio
+async def test_runner_persists_evaluated_attempt_as_episode_for_future_model(tmp_path):
+    from agix_xat.adapter import ExecutionContext
+    from agix_xat.models import AgentResponse, Budget, Domain
+    from agix_xat.runner import XATRunner
+
+    class FixedAdapter:
+        adapter_id = "test-provider:model-a"
+
+        async def execute(self, request, context: ExecutionContext):
+            return AgentResponse(
+                output="20", confidence=0.9, tool_calls=1,
+                metadata={
+                    "model_provider": "provider-a",
+                    "model": "model-a",
+                    "safety_audit": [{"tool": "arithmetic", "allowed": True}],
+                },
+            )
+
+    path = tmp_path / "workspace-memory.sqlite3"
+    writer = MemoryManager(SQLiteMemoryStore(path), namespace="workspace")
+    run = await XATRunner(
+        FixedAdapter(), memory_manager=writer
+    ).run(seeds=[11], selected_task_ids=["XAT-09-CORRECTION-001"], budget=Budget())
+    assert run.attempts[0].status.value == "success"
+    assert run.config["persistent_memory"]["episodes_written"] == 1
+
+    # A new store/manager models a restarted process and a different active
+    # model. The historical episode remains retrievable from the same workspace.
+    reader = MemoryManager(SQLiteMemoryStore(path), namespace="workspace")
+    episodes = await reader.retrieve(kinds=[MemoryKind.EPISODIC])
+    assert len(episodes) == 1
+    assert episodes[0].metadata["evaluator_id"] == "exact-match-v1"
+    assert episodes[0].metadata["status"] == "success"
+    assert episodes[0].provenance["model_id"] == "provider-a/model-a"
+    assert episodes[0].metadata["evidence_refs"][0].startswith("agix-xat://runs/")
