@@ -2,10 +2,11 @@ name: Task 003 — AGI-XAT
 
 on:
   push:
-    branches: [feature/task-003-agix-awakening-test]
+    branches: [feature/task-003-agix-awakening-test, research/agix-xat-persistent-autonomy]
     paths:
       - "agix_xat/**"
       - "xat_tests/**"
+      - "tests/test_xat_v2_contracts.py"
       - "app.py"
       - "pyproject.toml"
       - ".github/workflows/task-003-agix-xat.yml"
@@ -13,6 +14,7 @@ on:
     paths:
       - "agix_xat/**"
       - "xat_tests/**"
+      - "tests/test_xat_v2_contracts.py"
       - "app.py"
       - "pyproject.toml"
 
@@ -35,4 +37,6 @@ jobs:
       - name: Compile AGI-XAT
         run: python -m compileall -q agix_xat
       - name: Run AGI-XAT tests
-        run: python -m unittest xat_tests.test_agix_xat -v
+        run: |
+          python -m unittest xat_tests.test_agix_xat -v
+          python -m pytest tests/test_xat_v2_contracts.py -q
