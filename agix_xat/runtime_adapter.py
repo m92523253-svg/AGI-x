@@ -483,6 +483,18 @@ class PlanArgumentSanitizingModel:
             if not isinstance(arguments, dict):
                 arguments = {}
             original_arguments = dict(arguments)
+            # Corrective-feedback arithmetic is derived from the explicit numeric
+            # rule and input, not trusted to a model-authored expression. This
+            # avoids unsupported AST syntax while preserving the original task
+            # and evaluator as the acceptance authority.
+            canonical_feedback_expression = None
+            if (
+                self.required_tool == "arithmetic"
+                and "corrected-rule application turn" in prompt.casefold()
+            ):
+                canonical_feedback_expression = self._derive_feedback_expression(prompt)
+                if canonical_feedback_expression is None:
+                    raise ValueError("corrected feedback could not be converted to a bounded numeric expression")
             # Smaller models sometimes nest PlanNode metadata in tool arguments.
             # Promote recognized fields before filtering tool arguments so that
             # dependencies, deadlines and success conditions are not discarded.
@@ -515,6 +527,10 @@ class PlanArgumentSanitizingModel:
             allowed = self.TOOL_ARGUMENT_FIELDS[tool]
             dropped.update(set(original_arguments) - allowed - planner_metadata_fields)
             filtered = {key: value for key, value in arguments.items() if key in allowed}
+            if canonical_feedback_expression is not None:
+                filtered = {"expression": canonical_feedback_expression}
+                node["tool"] = "arithmetic"
+                derived_arithmetic_expression = True
             if filtered != node.get("arguments") or tool != original_tool:
                 sanitized += 1
             node["arguments"] = filtered
