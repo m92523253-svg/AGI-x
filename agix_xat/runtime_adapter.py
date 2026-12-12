@@ -232,6 +232,8 @@ class AGIXRuntimeAdapter:
             raise ValueError("memory namespace prefix must be non-empty")
         if memory_namespace_scope not in {"session", "shared"}:
             raise ValueError("memory_namespace_scope must be 'session' or 'shared'")
+        if memory_namespace_scope == "shared" and memory_store is None:
+            raise ValueError("shared memory scope requires an explicit durable MemoryStore")
         try:
             from agix.core.runtime import AgentRuntime
             from agix.core.types import ResourceBudget, ToolSpec
