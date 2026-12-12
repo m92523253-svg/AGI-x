@@ -103,7 +103,7 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
                         "description": "Calculate the corrected rule",
                         "tool": "echo",
                         "arguments": {
-                            "value": "4 * 5 + 2",
+                            "value": "multiply the input by 4, then add 2",
                             "depends_on": [],
                             "risk": "LOW",
                             "expected_value": 1,
@@ -137,6 +137,9 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             response.metadata["planner_argument_sanitization"]["required_tool"],
             "arithmetic",
+        )
+        self.assertTrue(
+            response.metadata["planner_argument_sanitization"]["derived_arithmetic_expression"]
         )
 
     async def test_autonomy_numeric_plan_forces_arithmetic_and_returns_final_total(self):
