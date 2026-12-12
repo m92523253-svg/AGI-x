@@ -126,7 +126,15 @@ A second paired run on a newer branch head also completed:
 - All six pairs valid, all six treatment attempts retrieved the lesson, and no treatment score regressed below its matched control.
 - Control repeat stability passed; treatment repeat stability did not (seed 101 failed in repetition 1 and succeeded in repetition 2).
 
-Across the two experiments, the treatment mean exceeded control in both runs (0.667 and 0.833 vs 0.000). The first treatment arm was repeat-stable; the second was not. This is a replicated positive direction under one bounded task/model, but not a fully repeat-stable treatment effect. Do not generalize beyond this task.
+A third paired run [49012934259](https://github.com/m92523253-svg/AGI-x/actions/runs/49012934259), artifact [16633506775](https://github.com/m92523253-svg/AGI-x/actions/runs/49012934259/artifacts/16633506775), ZIP SHA-256 `9717ab1d52923a9d6b96ae4b8ccf3ed378b185119007878a7a643163342c3f2c`, JSON SHA-256 `08fc32a612554cf13202fbb53f7a067d42e9381e7392f0e75c7f87c5283b5f43`:
+- Control: 0/6; mean 0.000.
+- Treatment: 1/6; mean 0.167.
+- All six pairs valid, all treatment attempts retrieved the lesson, and no paired treatment score regressed.
+- Treatment repeat stability failed; the corrected strict gate rejected improvement.
+
+The second run's old artifact marked `strict_paired_improvement=true`, but its candidate repeat stability was false. Recomputing against the corrected preregistered rule makes that result a non-pass. Commit `9040a9cbcd0c61e64b7577fd3a790b1fd87b8032` fixed the pair runner to require both arms repeat-stable as well as valid pairs, strict mean gain and no paired regression.
+
+Across three runs, treatment means were 0.667, 0.833 and 0.167; control remained 0.000. Only the first run passed the full strict gate. The later two failed repeat stability. Overall conclusion: promising but not robustly replicated; do not claim a stable or general learning benefit.
 
 ## F. Strategy evolution and transfer
 
@@ -163,7 +171,11 @@ Raw review shows these are **not valid control-versus-treatment research experim
 Corrective implementation:
 - Added `scripts/run_live_autonomous_paired_research.py`, which asks the live research designer for a hypothesis, validates the frozen task/seeds/repetitions/tool allowlist, then executes a separate matched no-memory control and retrieved-memory treatment using the paired experiment runner.
 - Updated `.github/workflows/xat-live-autonomous-research.yml` to run this paired path and upload both the research artifact and the 12-attempt paired evidence.
-- First execution of the corrected paired workflow [49010560861](https://github.com/m92523253-svg/AGI-x/actions/runs/49010560861) failed before experiment execution: the model emitted a malformed seed array (`[101211307, 101211307]`). No experiment attempts were counted. The research-design schema now supports fixed preregistered seeds via an explicit JSON Schema enum; the autonomous runner pins `[101, 211, 307]` rather than trusting model-generated seed parsing. Regression tests cover both correct enforcement and malformed/changed seed rejection. A rerun [49011247318](https://github.com/m92523253-svg/AGI-x/actions/runs/49011247318) is queued; another older run [49011234474](https://github.com/m92523253-svg/AGI-x/actions/runs/49011234474) was started before the fixed-seed change and should not be treated as the corrected experiment.
+- First execution of the corrected paired workflow [49010560861](https://github.com/m92523253-svg/AGI-x/actions/runs/49010560861) failed before experiment execution: the model emitted a malformed seed array (`[101211307, 101211307]`). No experiment attempts were counted. The research-design schema now supports fixed preregistered seeds via an explicit JSON Schema enum; the autonomous runner pins `[101, 211, 307]` rather than trusting model-generated seed parsing. Regression tests cover both correct enforcement and malformed/changed seed rejection. The corrected paired autonomous run [49011247318](https://github.com/m92523253-svg/AGI-x/actions/runs/49011247318) completed with six valid pairs and control mean 0.000 versus treatment mean 0.667. Artifact [16633426024](https://github.com/m92523253-svg/AGI-x/actions/runs/49011247318/artifacts/16633426024), ZIP SHA-256 `e7e08f9a3ebaa649f6924cea85a4424924abab3dd778d7210ace1362d956f257`, JSON SHA-256 `12e2d98d1eccdbc56ee4b071348752594a743b57b1c5c5f2f645d66122807d25`.
+
+The model-generated hypothesis explicitly predicted that experience would **not** improve performance, but the treatment mean was higher. The artifact incorrectly marked this negative hypothesis as supported. Its evidence requirements also stated `No paired regression analysis is required`, contradicting the preregistered protocol. Thus the paired scores are valid, but the model-generated research design and hypothesis evaluation are not accepted as a successful autonomous research cycle.
+
+Corrective changes add hypothesis-direction classification (a positive effect falsifies a no-improvement hypothesis), reject proposals that waive paired non-regression or repeat-stability checks, require a positive directional hypothesis, and preserve rejected-design diagnostics. The updated run [49013217891](https://github.com/m92523253-svg/AGI-x/actions/runs/49013217891) was queued before the latest strict paired-gate changes; a newer run is triggered by the current workflow update.
 
 ## H. Affected-domain regression
 
