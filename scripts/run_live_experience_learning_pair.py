@@ -168,13 +168,14 @@ async def main() -> int:
                 f"{after_meta.get('model_provider')}/{after_meta.get('model')}@{after_meta.get('model_digest')}"
             )
             retrieval = after.evidence.get("experience_retrieval", {})
+            expected_model_identity = f"ollama/{args.model}@{match['digest']}"
             pair_valid = (
                 before.task_id == after.task_id == TASK_ID
                 and before.seed == after.seed == seed
                 and before.task_version == after.task_version == task.version
                 and before.evaluator_id == after.evaluator_id == task.evaluator_id
                 and before.evidence.get("instance_hash") == after.evidence.get("instance_hash") == task.instance_hash
-                and before_identity == after_identity
+                and before_identity == after_identity == expected_model_identity
                 and bool(match.get("digest"))
                 and retrieval.get("records_used") == 1
             )
@@ -187,6 +188,7 @@ async def main() -> int:
                 "instance_hash": task.instance_hash,
                 "model_identity_baseline": before_identity,
                 "model_identity_candidate": after_identity,
+                "expected_model_identity": expected_model_identity,
                 "pair_valid": pair_valid,
                 "baseline_attempt": before.model_dump(mode="json"),
                 "candidate_attempt": after.model_dump(mode="json"),
