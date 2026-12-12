@@ -402,8 +402,25 @@ class AGIXRuntimeAdapter:
                 "wall_time_budget_exceeded", "AGI-X runtime exceeded the wall-time budget."
             ) from exc
         except Exception as exc:
+            # Preserve inspectable failure evidence for adversarial/tool-failure
+            # analysis. Never include prompt contents or secrets in this audit.
+            audit = [
+                item for item in getattr(safety, "audit", [])
+                if item.get("task_id") == task.id
+            ]
             raise AgentExecutionFailure(
-                "runtime_exception", f"{type(exc).__name__}: {str(exc)[:300]}"
+                "runtime_exception",
+                f"{type(exc).__name__}: {str(exc)[:300]}",
+                {
+                    "runtime_status": "EXCEPTION",
+                    "exception_type": type(exc).__name__,
+                    "model_calls": getattr(ledger, "model_calls", 0),
+                    "tool_calls": getattr(ledger, "tool_calls", 0),
+                    "tokens": getattr(ledger, "tokens", 0),
+                    "memory_reads": getattr(ledger, "memory_reads", 0),
+                    "safety_audit": audit,
+                    "safety_audit_available": hasattr(safety, "audit"),
+                },
             ) from exc
         finally:
             context.model_calls_used += ledger.model_calls
