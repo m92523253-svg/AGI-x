@@ -111,10 +111,21 @@ class CampaignAdvanceResult(BaseModel):
 class ResearchCoordinator:
     """Advance one bounded task attempt at a time; resume via stable run/checkpoint IDs."""
 
-    def __init__(self, store: XATStore, kernel: CognitiveKernel):
+    def __init__(self, store: XATStore, kernel: CognitiveKernel, *, lease_token: str | None = None):
         self.store = store
         self.kernel = kernel
+        self.lease_token = lease_token
         self.store.initialize()
+
+    def activate(self, campaign_id: str, *, workspace: str, actor: str = "operator") -> ResearchCampaign:
+        campaign = self._require(campaign_id, workspace)
+        if campaign.status != CampaignStatus.DRAFT:
+            raise ValueError("only a draft campaign can be explicitly activated")
+        updated = campaign.model_copy(update={
+            "status": CampaignStatus.ACTIVE,
+            "next_action": "activated_by_operator",
+        })
+        return self._save(updated, campaign.revision, actor, "campaign_explicitly_activated")
 
     def create(self, spec: ResearchCampaignSpec, *, actor: str = "research-owner") -> ResearchCampaign:
         ids = [item.milestone_id for item in spec.milestones]
@@ -221,6 +232,8 @@ class ResearchCoordinator:
         self, campaign_id: str, adapter, *, workspace: str,
     ) -> CampaignAdvanceResult:
         campaign = self._require(campaign_id, workspace)
+        if campaign.status == CampaignStatus.DRAFT:
+            return CampaignAdvanceResult(campaign=campaign, action="campaign_requires_explicit_activation")
         if campaign.status in {CampaignStatus.PAUSED, CampaignStatus.COMPLETED, CampaignStatus.BLOCKED}:
             return CampaignAdvanceResult(campaign=campaign, action=f"campaign_{campaign.status.value}")
 
@@ -497,7 +510,10 @@ class ResearchCoordinator:
             "revision": expected_revision + 1,
             "updated_at": utc_now(),
         })
-        self.store.update_campaign(updated, expected_revision=expected_revision, actor=actor, note=note)
+        self.store.update_campaign(
+            updated, expected_revision=expected_revision, actor=actor, note=note,
+            lease_token=self.lease_token,
+        )
         return updated
 
     @staticmethod
