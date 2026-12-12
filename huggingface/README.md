@@ -25,7 +25,7 @@ A paired within-domain experiment on frozen task `XAT-02-FEEDBACK-001` compared 
 
 All six pairs passed task-hash, evaluator, model-identity and digest checks. All treatment attempts retrieved the intended memory record. Neither arm regressed between its two repetitions.
 
-This result is limited to one task, one model and one experimental setup. It does not establish general learning, cross-domain transfer, cross-model memory transfer or AGI. One treatment seed failed twice due to a planner dependency error.
+An independent second paired run also showed a higher treatment mean (5/6 versus 0/6; 0.833 versus 0.000), but treatment repeat stability failed on one seed. The result is limited to one task, one model and one experimental setup. It does not establish general learning, cross-domain transfer, cross-model memory transfer or AGI.
 
 ## What is implemented
 
@@ -41,8 +41,8 @@ This result is limited to one task, one model and one experimental setup. It doe
 
 ## Known limitations
 
-- Cross-model holdout previously scored 0/18 for each tested model.
-- Strategy promotion has not yet demonstrated a strict verified improvement.
+- Latest cross-model holdout scored 0/18 for each tested model; pairing and independent replay passed, but transfer was not demonstrated.
+- Strategy promotion has not demonstrated a strict verified improvement: baseline and candidate both scored 1.000 and no procedure was promoted.
 - Earlier autonomous research runs did not correctly isolate control and treatment arms; a corrected paired workflow is under evaluation.
 - A fresh current-head comparison against the unchanged AGI-XAT 0.2.1 baseline is still running.
 - Learning and creativity remain imperfect and not fully repeat-stable in the latest completed affected-domain regression.
