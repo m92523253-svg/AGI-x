@@ -49,6 +49,7 @@ class ScriptedFoundationModel:
 class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
     async def test_actual_stage_8147_runtime_executes_model_plan(self):
         model = ScriptedFoundationModel(value="42")
+        model.model_digest = "sha256:test-model-digest"
         adapter = AGIXRuntimeAdapter(model)
         request = AgentRequest(
             task_id="XAT-INTEGRATION-001", task_version="1.0.0",
@@ -61,6 +62,7 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.metadata["runtime"], "AGI-X Stage 8.14.4.7 AgentRuntime")
         self.assertEqual(response.metadata["runtime_status"], "COMPLETED")
         self.assertEqual(response.metadata["model_calls"], 1)
+        self.assertEqual(response.metadata["model_digest"], "sha256:test-model-digest")
         self.assertEqual(response.metadata["tool_calls"], 1)
         self.assertEqual(context.tool_calls_used, 1)
         self.assertEqual(model.calls, 1)
