@@ -1,4 +1,5 @@
 name: AGI-XAT 2.0 — prepare bounded release bundle
+# Rebuild after the evidence ledger and publication drafts are refreshed.
 
 on:
   workflow_dispatch:
