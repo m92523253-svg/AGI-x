@@ -8,3 +8,5 @@ Inspect the uploaded raw artifact and checksum before making any transfer or cap
 
 
 A second live run is triggered after replacing the adapter bootstrap with direct provider construction and immutable Ollama digest resolution.
+
+The workflow now installs the pinned AGI-X runtime archive before launching live adapters.
