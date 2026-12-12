@@ -40,6 +40,33 @@ class RunStatus(str, Enum):
     CANCELLED = "cancelled"
 
 
+class HypothesisStatus(str, Enum):
+    PROPOSED = "proposed"
+    ACTIVE = "active"
+    TESTING = "testing"
+    SUPPORTED = "supported"
+    REFUTED = "refuted"
+    INCONCLUSIVE = "inconclusive"
+    BLOCKED = "blocked"
+
+
+class ResearchHypothesis(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    hypothesis_id: str = Field(min_length=1, max_length=200)
+    workspace: str = Field(min_length=1, max_length=200)
+    title: str = Field(min_length=1, max_length=500)
+    statement: str = Field(min_length=1, max_length=10000)
+    status: HypothesisStatus = HypothesisStatus.PROPOSED
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    evidence_refs: list[str] = Field(default_factory=list)
+    related_run_ids: list[str] = Field(default_factory=list)
+    related_task_ids: list[str] = Field(default_factory=list)
+    next_action: str = Field(default="", max_length=4000)
+    created_at: datetime = Field(default_factory=utc_now)
+    updated_at: datetime = Field(default_factory=utc_now)
+    revision: int = Field(default=1, ge=1)
+
+
 class OutcomeStatus(str, Enum):
     SUCCESS = "success"
     PARTIAL = "partial"
