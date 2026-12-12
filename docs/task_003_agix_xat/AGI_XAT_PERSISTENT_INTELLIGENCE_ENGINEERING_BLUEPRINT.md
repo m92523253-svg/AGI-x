@@ -125,10 +125,10 @@ These are design references, not dependencies or proof of AGI-XAT capability:
 
 ### Verified engineering tests
 
-- Task 003 workflow #48966245592 passed on commit `58da12b362ee36f58ea6d4bd0b61045400afd2bb`: seven unittest checks and 61 pytest checks.
-- Runtime integration workflow #48966245589 passed on the same commit, including the independent runtime container build.
-- Earlier Task 003 workflow #48965980573 passed after the independent raw-run verifier was introduced.
-- The next CI revision broadens discovery to all `tests/test_xat_*.py` files so the latest campaign-replay and transfer-holdout tests are included. Its result must be checked before treating those newest tests as verified.
+- Task 003 workflow [#48966871813](https://github.com/m92523253-svg/AGI-x/actions/runs/48966871813) passed on commit `9374127a0399cfe280f2c5905f0c873af7d577fb`: seven unittest checks and 69 pytest checks. The expanded test discovery includes campaign lease/fencing, activity journal replay, independent strategy promotion and holdout transfer tests.
+- Runtime integration workflow [#48966826478](https://github.com/m92523253-svg/AGI-x/actions/runs/48966826478) passed, including the independent runtime container build.
+- Live unseen-task/model-transfer workflow [#48966983992](https://github.com/m92523253-svg/AGI-x/actions/runs/48966983992) has been triggered. Its raw artifact has not yet been inspected; no live transfer claim is made.
+- The live workflow compares two Ollama model versions and conditionally adds OpenAI only if the Actions secret is configured. It explicitly permits omission of the cross-session memory task when no verified procedure exists; such a run cannot be described as testing memory transfer.
 
 ### Still not demonstrated
 
