@@ -49,6 +49,16 @@ class _EchoArgs(_ToolArgs):
     value: StrictStr | StrictInt | StrictFloat
 
 
+class _ExperimentDesignArgs(_ToolArgs):
+    hypothesis: StrictStr = Field(min_length=12, max_length=4000)
+    control_group: StrictStr = Field(min_length=8, max_length=2000)
+    independent_variable: StrictStr = Field(min_length=5, max_length=1000)
+    dependent_variable: StrictStr = Field(min_length=5, max_length=1000)
+    sample_size: StrictInt = Field(ge=10, le=10000)
+    decision_rule: StrictStr = Field(min_length=12, max_length=2000)
+    falsifier: StrictStr = Field(min_length=8, max_length=2000)
+
+
 class _SquareArgs(_ToolArgs):
     value: float = Field(ge=-1_000_000, le=1_000_000)
 
@@ -198,7 +208,8 @@ class StrictAGIXPlanner:
             "For echo, value must be the actual final answer, never a restatement of the task prompt. "
             "For arithmetic, expression may contain only numeric literals, parentheses, and + - * / **; "
             "no names, variables, or function calls. "
-            "For structured tasks, put the complete JSON document in echo.value. "
+            "For structured tasks, use the registered structured-output tool when available. "
+            "For experiment design, use experiment_design with all seven typed fields; do not use echo. "
             "The final tool result must contain the answer. Do not claim success without executing a tool.\n"
             f"OBJECTIVE:\n{objective}\nCONTEXT:\n{context}\n"
             "SCHEMA: {id, objective, nodes:[{id,description,tool,arguments,"
@@ -319,6 +330,11 @@ class StrictAGIXPlanner:
             "caesar_decode": "caesar_decode(text: uppercase letters, shift: signed integer -25..25) applies that shift; negative shifts move backward",
             "memory_store": "memory_store(key: string, value: string) stores one session memory",
             "memory_retrieve": "memory_retrieve(key: string) retrieves one session memory",
+            "experiment_design": (
+                "experiment_design(hypothesis, control_group, independent_variable, "
+                "dependent_variable, sample_size, decision_rule, falsifier) validates "
+                "and returns a complete falsifiable experiment JSON object"
+            ),
         }
         return "; ".join(descriptions[name] for name in sorted(self.allowed_tools))
 
@@ -337,6 +353,10 @@ class PlanArgumentSanitizingModel:
 
     TOOL_ARGUMENT_FIELDS = {
         "echo": {"value"},
+        "experiment_design": {
+            "hypothesis", "control_group", "independent_variable",
+            "dependent_variable", "sample_size", "decision_rule", "falsifier",
+        },
         "square": {"value"},
         "arithmetic": {"expression"},
         "caesar_decode": {"text", "shift"},
@@ -577,6 +597,23 @@ class AGIXRuntimeAdapter:
             )
             return items[0].content if items else ""
 
+        async def experiment_design(
+            hypothesis: str, control_group: str, independent_variable: str,
+            dependent_variable: str, sample_size: int, decision_rule: str,
+            falsifier: str,
+        ):
+            # Typed arguments are validated by _ExperimentDesignArgs before this
+            # deterministic formatter is called.
+            return json.dumps({
+                "hypothesis": hypothesis,
+                "control_group": control_group,
+                "independent_variable": independent_variable,
+                "dependent_variable": dependent_variable,
+                "sample_size": sample_size,
+                "decision_rule": decision_rule,
+                "falsifier": falsifier,
+            }, sort_keys=True)
+
         async def caesar_decode(text: str, shift: int):
             shift = shift % 26
             return "".join(chr((ord(char) - 65 + shift) % 26 + 65) for char in text)
@@ -638,6 +675,7 @@ class AGIXRuntimeAdapter:
             "caesar_decode": (caesar_decode, _CaesarArgs),
             "memory_store": (memory_store, _MemoryStoreArgs),
             "memory_retrieve": (memory_retrieve, _MemoryRetrieveArgs),
+            "experiment_design": (experiment_design, _ExperimentDesignArgs),
         }
         for name, (fn, input_model) in tools.items():
             if name not in allowed_tools:
@@ -762,14 +800,14 @@ class AGIXRuntimeAdapter:
                 + objective
             )
         elif request.domain.value == "scientific_research":
-            required_tool = "echo"
+            # The planner must provide seven typed fields; the registered tool
+            # validates them and serializes the exact evaluator-facing JSON.
             objective = (
-                "Scientific-design execution contract: create exactly ONE echo action. "
-                "Put the complete, valid JSON object requested by the task into echo.value. "
-                "Do not split JSON fields across plan nodes, do not emit workflow labels such "
-                "as execute_experiment, analyze_results, or draw_conclusions, and do not "
-                "return a plan instead of the experiment specification. Include every "
-                "required field and make the decision rule falsifiable.\n\n" + objective
+                objective
+                + "\n\nExecute exactly ONE experiment_design action. Populate all seven "
+                "typed arguments from the experiment described above. sample_size must be "
+                "an integer of at least 10. The tool result, not a plan or explanation, is "
+                "the final JSON answer. Do not use echo and do not split fields across nodes."
             )
         elif request.domain.value == "creativity":
             required_tool = "echo"
@@ -806,7 +844,7 @@ class AGIXRuntimeAdapter:
             "memory": {"memory_store", "memory_retrieve", "echo"},
             "adaptability": {"echo", "caesar_decode"},
             "creativity": {"echo"},
-            "scientific_research": {"echo"},
+            "scientific_research": {"experiment_design"},
             "autonomy": {"echo", "arithmetic"},
             "planning": {"echo", "arithmetic"},
             "self_correction": {"echo", "arithmetic"},
