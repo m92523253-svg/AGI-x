@@ -136,6 +136,8 @@ The second run's old artifact marked `strict_paired_improvement=true`, but its c
 
 Across three runs, treatment means were 0.667, 0.833 and 0.167; control remained 0.000. Only the first run passed the full strict gate. The later two failed repeat stability. Overall conclusion: promising but not robustly replicated; do not claim a stable or general learning benefit.
 
+A new paired run [49015090986](https://github.com/m92523253-svg/AGI-x/actions/runs/49015090986) is queued after two additional fixes: the runtime now passes explicit domain/turn metadata to the pinned sanitizer, and the pair validator requires every attempt's provider/model/digest to equal the pinned model identity. This run is the next test of whether the sanitizer fix prevents symbolic arithmetic tool inputs.
+
 ## F. Strategy evolution and transfer
 
 Historical transfer evidence:
@@ -154,6 +156,8 @@ Newer strategy/transfer run [49008774643](https://github.com/m92523253-svg/AGI-x
 - Cross-session memory transfer was not included: zero verified procedures were available; attempts per model were 0/6 for that component.
 
 Thus strategy promotion and cross-model transfer remain unproven. Latest workflow [49009584586](https://github.com/m92523253-svg/AGI-x/actions/runs/49009584586) is still running a newer strategy/transfer attempt.
+
+A further run [49014886503](https://github.com/m92523253-svg/AGI-x/actions/runs/49014886503) is queued on the branch containing the explicit task-domain/turn-context fix.
 
 ## G. Autonomous research cycle
 
@@ -180,7 +184,7 @@ A stricter live run [49013712359](https://github.com/m92523253-svg/AGI-x/actions
 - ZIP SHA-256: `e49ca0426be849548c830715509377d25bdce5d6aa7a2c7a325e514c5439d909`
 - The model proposal again omitted the paired non-regression requirement; the validator rejected it, and no experiment attempts were counted.
 
-The autonomous runner now performs up to three bounded design-repair attempts, feeding validator errors back to the research designer. It also requires a positive directional hypothesis, validates the decision rule and evidence requirements, classifies a no-improvement hypothesis as falsified when the treatment improves, and saves a diagnostic artifact if all repairs fail. Tests cover the positive/negative hypothesis classification and contradictory design rejection. The latest rerun is triggered by the current branch update; it must show a validated proposal and 12 raw attempts before this gate can pass.
+The autonomous runner now performs up to three bounded design-repair attempts, feeding validator errors back to the research designer. It also requires a positive directional hypothesis, validates the decision rule and evidence requirements, classifies a no-improvement hypothesis as falsified when the treatment improves, and saves a diagnostic artifact if all repairs fail. Tests cover the positive/negative hypothesis classification and contradictory design rejection. The next corrected autonomous run [49015131137](https://github.com/m92523253-svg/AGI-x/actions/runs/49015131137) is queued after expanding positive-hypothesis wording recognition, rejecting statistical-significance claims across all proposal fields, and fixing the associated validation-test fixture. It must show a validated proposal and 12 raw attempts before this gate can pass.
 
 ## H. Affected-domain regression
 
@@ -219,6 +223,8 @@ The final rerun [49011431460](https://github.com/m92523253-svg/AGI-x/actions/run
 
 This closes the affected-domain rerun gate: identity capture and task/evaluator integrity pass, but performance is not fully stable.
 
+A fresh affected-domain run [49014886546](https://github.com/m92523253-svg/AGI-x/actions/runs/49014886546) is queued on the branch with the runtime domain/turn-context fix.
+
 ## I. Paired benchmark against frozen 0.2.1
 
 A complete 60-versus-60 comparison finished:
@@ -254,6 +260,8 @@ Raw inspection:
 The candidate had 45 full successes, 3 partial attempts and 12 failures; the baseline had 18 full successes and 42 failures. No aggregate intelligence score is calculated. The candidate has higher mean scores in seven domains, equal means in three, and no domain-level mean regressions. Individual paired regressions and lower candidate repeat stability remain material limitations.
 
 A follow-up current-head benchmark [49013499562](https://github.com/m92523253-svg/AGI-x/actions/runs/49013499562) is running after fixing attempt-level model-digest propagation. The bug was that provider responses containing `model_digest=None` overwrote the pinned digest from `AGIX_XAT_MODEL_DIGEST`; commit `872d85d4b200386fa95669bbd39eb75090bd83ee` now preserves the pinned digest. Regression coverage was added in `xat_tests/test_agix_runtime_adapter.py`. The fresh run must be inspected before treating per-attempt identity as fully accepted.
+
+Another comparison [49014886648](https://github.com/m92523253-svg/AGI-x/actions/runs/49014886648) is queued after the runtime context fix and exact per-attempt identity validation were added.
 
 ## J. Release preparation and publication
 
