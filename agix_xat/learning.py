@@ -421,24 +421,34 @@ class ImprovementEngine:
                 for seed in seed_list:
                     pair_key = f"{experiment_id}:r{repetition + 1}:{task_id}:{seed}"
                     if memory_context is not None:
-                        baseline_adapter = await self._clone_memory_adapter(
-                            memory_context, f"{adapter._memory_namespace_prefix}:experiment:{pair_key}:baseline"
+                        baseline_namespace = f"{adapter._memory_namespace_prefix}:experiment:{pair_key}:baseline"
+                        candidate_namespace = f"{adapter._memory_namespace_prefix}:experiment:{pair_key}:candidate"
+                        baseline_adapter = await self._clone_memory_adapter(memory_context, baseline_namespace)
+                        candidate_base_adapter = await self._clone_memory_adapter(memory_context, candidate_namespace)
+                        # Each arm gets its own episode writer/retriever. Sharing the
+                        # campaign MemoryManager here would let the candidate read
+                        # baseline episodes written moments earlier (or vice versa).
+                        from .v2.memory_lifecycle import MemoryManager
+                        baseline_memory_manager = MemoryManager(
+                            memory_context["store"], namespace=baseline_namespace
                         )
-                        candidate_base_adapter = await self._clone_memory_adapter(
-                            memory_context, f"{adapter._memory_namespace_prefix}:experiment:{pair_key}:candidate"
+                        candidate_memory_manager = MemoryManager(
+                            memory_context["store"], namespace=candidate_namespace
                         )
                     else:
                         baseline_adapter = adapter
                         candidate_base_adapter = adapter
+                        baseline_memory_manager = None
+                        candidate_memory_manager = None
                     sandbox = StrategySandboxAdapter(candidate_base_adapter, proposal)
                     baseline = await XATRunner(
-                        baseline_adapter, store=self.store, memory_manager=self.memory_manager
+                        baseline_adapter, store=self.store, memory_manager=baseline_memory_manager
                     ).run(
                         seeds=[seed], selected_task_ids=[task_id], budget=budget,
                         run_id=f"{experiment_id}:baseline:{repetition + 1}:{task_id}:{seed}",
                     )
                     candidate = await XATRunner(
-                        sandbox, store=self.store, memory_manager=self.memory_manager
+                        sandbox, store=self.store, memory_manager=candidate_memory_manager
                     ).run(
                         seeds=[seed], selected_task_ids=[task_id], budget=budget,
                         run_id=f"{experiment_id}:candidate:{repetition + 1}:{task_id}:{seed}",
