@@ -294,28 +294,39 @@ class ImprovementEngine:
             raise ValueError("strategy proposal references an unknown frozen task ID")
         budget = budget or Budget()
         experiment_id = experiment_id or str(uuid4())
-        baseline_adapter, candidate_base_adapter, memory_isolation = await self._isolated_pair(
-            adapter, experiment_id
-        )
-        sandbox = StrategySandboxAdapter(candidate_base_adapter, proposal)
+        memory_context, memory_snapshot, memory_isolation = await self._memory_snapshot(adapter)
         baseline_runs = []
         candidate_runs = []
 
         for repetition in range(repetitions):
-            baseline = await XATRunner(
-                baseline_adapter, store=self.store, memory_manager=self.memory_manager
-            ).run(
-                seeds=seed_list, selected_task_ids=task_ids, budget=budget,
-                run_id=f"{experiment_id}:baseline:{repetition + 1}",
-            )
-            candidate = await XATRunner(
-                sandbox, store=self.store, memory_manager=self.memory_manager
-            ).run(
-                seeds=seed_list, selected_task_ids=task_ids, budget=budget,
-                run_id=f"{experiment_id}:candidate:{repetition + 1}",
-            )
-            baseline_runs.append(baseline)
-            candidate_runs.append(candidate)
+            for task_id in task_ids:
+                for seed in seed_list:
+                    pair_key = f"{experiment_id}:r{repetition + 1}:{task_id}:{seed}"
+                    if memory_context is not None:
+                        baseline_adapter = await self._clone_memory_adapter(
+                            memory_context, f"{adapter._memory_namespace_prefix}:experiment:{pair_key}:baseline"
+                        )
+                        candidate_base_adapter = await self._clone_memory_adapter(
+                            memory_context, f"{adapter._memory_namespace_prefix}:experiment:{pair_key}:candidate"
+                        )
+                    else:
+                        baseline_adapter = adapter
+                        candidate_base_adapter = adapter
+                    sandbox = StrategySandboxAdapter(candidate_base_adapter, proposal)
+                    baseline = await XATRunner(
+                        baseline_adapter, store=self.store, memory_manager=self.memory_manager
+                    ).run(
+                        seeds=[seed], selected_task_ids=[task_id], budget=budget,
+                        run_id=f"{experiment_id}:baseline:{repetition + 1}:{task_id}:{seed}",
+                    )
+                    candidate = await XATRunner(
+                        sandbox, store=self.store, memory_manager=self.memory_manager
+                    ).run(
+                        seeds=[seed], selected_task_ids=[task_id], budget=budget,
+                        run_id=f"{experiment_id}:candidate:{repetition + 1}:{task_id}:{seed}",
+                    )
+                    baseline_runs.append(baseline)
+                    candidate_runs.append(candidate)
 
         paired: list[PairedAttemptScore] = []
         reasons: list[str] = []
