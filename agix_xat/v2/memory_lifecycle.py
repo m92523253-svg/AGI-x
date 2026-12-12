@@ -165,6 +165,7 @@ class MemoryManager:
         preconditions: Sequence[str] = (), expected_outcome: str = "",
         successful: bool = False, evidence_refs: Sequence[str] = (),
         verifier_id: str | None = None, verification_method: str | None = None,
+        promotion_evidence: Mapping[str, Any] | None = None,
         confidence: float = 0.5, source: str = "AGI-XAT experiment",
     ) -> str:
         if not name.strip() or not strategy.strip():
@@ -172,7 +173,18 @@ class MemoryManager:
         status = VerificationStatus.UNVERIFIED
         verified_at = None
         verification = None
-        if successful and evidence_refs and verifier_id and verification_method:
+        gate = dict(promotion_evidence or {})
+        paired_count = int(gate.get("paired_attempt_count", 0) or 0)
+        expected_count = int(gate.get("expected_paired_attempt_count", 0) or 0)
+        gate_passed = (
+            gate.get("regression_passed") is True
+            and gate.get("repeat_stable") is True
+            and gate.get("independent_verification_passed") is True
+            and paired_count > 0 and paired_count == expected_count
+            and bool(gate.get("independent_verifier"))
+            and len(set(evidence_refs)) >= 2
+        )
+        if successful and evidence_refs and verifier_id and verification_method and gate_passed:
             status = VerificationStatus.VERIFIED
             verified_at = _utc_now().isoformat()
             verification = {
@@ -180,6 +192,7 @@ class MemoryManager:
                 "method": verification_method,
                 "verified_at": verified_at,
                 "evidence_refs": list(evidence_refs),
+                "promotion_gate": gate,
             }
         metadata = {
             "procedure_name": name,
