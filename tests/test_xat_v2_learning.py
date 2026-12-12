@@ -4,6 +4,7 @@ import pytest
 
 from agix_xat.adapter import ExecutionContext
 from agix_xat.learning import ImprovementEngine
+from agix_xat.strategy_verification import independently_verify_and_promote
 from agix_xat.models import AgentResponse, AttemptResult, OutcomeStatus, utc_now
 from agix_xat.storage import XATStore
 from agix_xat.tasks import build_task
@@ -82,12 +83,26 @@ async def test_autonomous_strategy_improvement_is_retained_only_after_paired_ver
     assert result.rejection_reasons == []
     assert result.procedure_record_id == "procedure:improvement-accepted-1"
 
+    # The paired improvement gate is necessary but not sufficient: strategy
+    # memory remains unverified until raw run records are independently replayed.
+    assert await memory.retrieve(
+        kinds=[MemoryKind.PROCEDURAL],
+        verification=VerificationStatus.VERIFIED,
+    ) == []
+    unverified = await memory.retrieve(
+        kinds=[MemoryKind.PROCEDURAL],
+        verification=VerificationStatus.UNVERIFIED,
+    )
+    assert len(unverified) == 1
+    replay = await independently_verify_and_promote(store, memory, result)
+    assert replay["passed"] is True
+    assert replay["procedure_promoted"] is True
     procedures = await memory.retrieve(
         kinds=[MemoryKind.PROCEDURAL],
         verification=VerificationStatus.VERIFIED,
     )
     assert len(procedures) == 1
-    assert procedures[0].metadata["verification"]["verifier_id"] == "AGI-XAT-ImprovementGate"
+    assert procedures[0].metadata["verification"]["verifier_id"] == "AGI-XAT-IndependentRawReplayVerifier-v1"
     stored = store.get_improvement_experiment("improvement-accepted-1")
     assert stored["status"] == "accepted"
     assert stored["result"]["accepted"] is True
