@@ -45,7 +45,7 @@ async def test_episode_and_procedure_survive_process_and_model_change(tmp_path):
         kinds=[MemoryKind.PROCEDURAL], verification=VerificationStatus.VERIFIED
     )
     assert len(verified_procedures) == 1
-    assert verified_procedures[0].metadata["verification"]["verifier_id"] == "independent-evaluator"
+    assert verified_procedures[0].metadata["verification"]["verifier_id"] == "AGI-XAT-IndependentRawReplayVerifier-v1"
 
 
 @pytest.mark.asyncio
