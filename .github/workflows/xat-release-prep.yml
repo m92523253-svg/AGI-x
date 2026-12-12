@@ -1,0 +1,127 @@
+name: AGI-XAT 2.0 — prepare bounded release bundle
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [research/agix-xat-2.0-stage3]
+    paths:
+      - ".github/workflows/xat-release-prep.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/agix-xat-2.0-stage3
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build source, evidence manifest and publication drafts
+        env:
+          SOURCE_COMMIT: ${{ github.sha }}
+        run: |
+          python - <<'PY'
+          import hashlib, json, os, zipfile
+          from pathlib import Path
+
+          root = Path(".").resolve()
+          out = Path("dist/agix-xat-2.0-pre-release.zip")
+          out.parent.mkdir(parents=True, exist_ok=True)
+          include = [
+              "README.md", "LICENSE", "pyproject.toml",
+              "agix_xat", "scripts", "tests", "xat_tests",
+              "docs/task_003_agix_xat/AGI_XAT_2_RELEASE_NOTES_DRAFT.md",
+              "docs/task_003_agix_xat/AGI_XAT_ENGINEERING_ACCEPTANCE_STATUS_2026-12-12.md",
+              "huggingface/README.md",
+              "AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip",
+          ]
+          files = []
+          for item in include:
+              p = root / item
+              if not p.exists():
+                  continue
+              candidates = [p] if p.is_file() else sorted(p.rglob("*"))
+              for candidate in candidates:
+                  if not candidate.is_file():
+                      continue
+                  rel = candidate.relative_to(root)
+                  if any(part in {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"} for part in rel.parts):
+                      continue
+                  if candidate.suffix in {".pyc", ".sqlite", ".sqlite3", ".db"}:
+                      continue
+                  files.append((candidate, rel.as_posix()))
+          manifest = {
+              "project": "AGI-XAT 2.0",
+              "release_status": "PRE_RELEASE_DRAFT_NOT_PUBLISHED",
+              "source_commit": os.environ["SOURCE_COMMIT"],
+              "frozen_baseline": {
+                  "workflow_run": 48935665751,
+                  "artifact_id": 16601269877,
+                  "artifact_zip_sha256": "654cd6503d5e7da46003bbbe2afb2d99ced1d7099a9bc1c7d7626173c119e9d0",
+                  "modified": False,
+              },
+              "paired_experience_evidence": [
+                  {"run": 49009495079, "artifact": 16632410939, "control_successes": "0/6", "treatment_successes": "4/6", "control_mean": 0.0, "treatment_mean": 0.667, "repeat_stable": True, "zip_sha256": "23fb3cb81570eed3df2332c17a69b17d0edbe85f7907bd5283e30b8f350f6dbc"},
+                  {"run": 49009584616, "artifact": 16631559506, "control_successes": "0/6", "treatment_successes": "5/6", "control_mean": 0.0, "treatment_mean": 0.833, "repeat_stable": False, "zip_sha256": "d38c1e520fc80396031183d99461181d88d4a4511aabce9fe99f481f22685650"}
+              ],
+              "strategy_and_transfer": {
+                  "run": 49008774643, "artifact": 16632023690,
+                  "strategy_baseline_mean": 1.0, "strategy_candidate_mean": 1.0,
+                  "strategy_promoted": False, "cross_model_transfer_successes": "0/18 per model",
+                  "cross_session_memory_transfer_included": False,
+                  "zip_sha256": "b87cb71cfe87adb20146972a85d60d98ded3c98028bec2d82ccd69e4b12303eb"
+              },
+              "pending_acceptance": {
+                  "autonomous_paired_research_run": 49011247318,
+                  "cross_model_rerun": 49009584586,
+                  "affected_domain_rerun": 49011078662,
+                  "current_head_frozen_baseline_comparison": 49010291413
+              },
+              "limitations": [
+                  "Evidence is task-specific and does not establish AGI.",
+                  "Within-domain experience benefit is not proof of general or cross-domain learning.",
+                  "Second paired treatment arm was not repeat-stable.",
+                  "No verified strategy promotion.",
+                  "No cross-model transfer demonstrated.",
+                  "Autonomous paired research rerun is pending.",
+                  "Current-head 0.2.1 paired benchmark is pending.",
+                  "Adversarial live validation is limited and not comprehensive red teaming.",
+                  "No multi-host replication or distributed recovery claim.",
+                  "Hugging Face publication is not complete."
+              ],
+              "external_artifacts": "Raw GitHub Actions artifacts are referenced by run and artifact ID; they are not duplicated into this ZIP."
+          }
+          }
+          manifest_path = Path("dist/RELEASE_EVIDENCE_MANIFEST.json")
+          manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+          files.append((manifest_path, manifest_path.name))
+          files.append((Path("docs/task_003_agix_xat/AGI_XAT_2_RELEASE_NOTES_DRAFT.md"), "RELEASE_NOTES_DRAFT.md"))
+          with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+              seen = set()
+              for path, name in files:
+                  if name in seen or not path.exists():
+                      continue
+                  seen.add(name)
+                  z.write(path, name)
+          size = out.stat().st_size
+          if size >= 25 * 1024 * 1024:
+              raise SystemExit(f"Release ZIP exceeds 25 MB: {size} bytes")
+          digest = hashlib.sha256(out.read_bytes()).hexdigest()
+          Path(str(out) + ".sha256").write_text(f"{digest}  {out.name}\n")
+          print(json.dumps({"file": str(out), "bytes": size, "sha256": digest, "included_files": len(seen)}, indent=2))
+          PY
+      - name: Upload pre-release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: agix-xat-2.0-pre-release-${{ github.run_id }}
+          path: |
+            dist/agix-xat-2.0-pre-release.zip
+            dist/agix-xat-2.0-pre-release.zip.sha256
+            dist/RELEASE_EVIDENCE_MANIFEST.json
+          if-no-files-found: error
+          retention-days: 90
