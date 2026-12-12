@@ -286,9 +286,9 @@ class PlanArgumentSanitizingModel:
     @staticmethod
     def _derive_feedback_expression(prompt: str) -> str | None:
         text = prompt.casefold()
-        input_match = re.search(r"\\binput\\s+( -?\\d+(?:\\.\\d+)? )".replace(" ", ""), text)
-        multiplier_match = re.search(r"\\bmultiply(?:\\s+the)?\\s+input\\s+by\\s+(-?\\d+(?:\\.\\d+)?)", text)
-        add_match = re.search(r"\\badd\\s+(-?\\d+(?:\\.\\d+)?)", text)
+        input_match = re.search(r"\binput\s+(-?\d+(?:\.\d+)?)", text)
+        multiplier_match = re.search(r"\bmultiply(?:\s+the)?\s+input\s+by\s+(-?\d+(?:\.\d+)?)", text)
+        add_match = re.search(r"\badd\s+(-?\d+(?:\.\d+)?)", text)
         if not (input_match and multiplier_match and add_match):
             return None
         value, multiplier, addend = input_match.group(1), multiplier_match.group(1), add_match.group(1)
@@ -296,7 +296,8 @@ class PlanArgumentSanitizingModel:
 
     @staticmethod
     def _is_numeric_expression(value: str) -> bool:
-        return bool(re.fullmatch(r"[0-9\\s.+*/()%-]+", value.strip()))
+        return bool(re.fullmatch(r"[0-9\s.+*/()%-]+", value.strip()))
+
 
     def _sanitize_response(self, response, prompt: str = ""):
         raw_text = getattr(response, "text", None)
