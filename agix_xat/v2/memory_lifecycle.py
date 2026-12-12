@@ -22,6 +22,12 @@ class VerificationStatus(str, Enum):
     REJECTED = "rejected"
 
 
+# Capability token used only by the independent raw-attempt promotion module.
+# Public memory APIs must never promote a procedural record from caller-supplied claims.
+_PROCEDURE_PROMOTION_ISSUER = object()
+_PROCEDURE_PROMOTION_VERIFIER = "AGI-XAT-IndependentRawReplayVerifier-v1"
+
+
 class RelationType(str, Enum):
     SUPPORTS = "supports"
     CONTRADICTS = "contradicts"
@@ -168,33 +174,14 @@ class MemoryManager:
         promotion_evidence: Mapping[str, Any] | None = None,
         confidence: float = 0.5, source: str = "AGI-XAT experiment",
     ) -> str:
+        """Store a candidate procedure as unverified.
+
+        The verifier-related parameters remain accepted for compatibility, but
+        are recorded only as untrusted claims. They cannot promote memory.
+        Promotion is reserved for the independent raw-run verifier capability.
+        """
         if not name.strip() or not strategy.strip():
             raise ValueError("procedure name and strategy must be non-empty")
-        status = VerificationStatus.UNVERIFIED
-        verified_at = None
-        verification = None
-        gate = dict(promotion_evidence or {})
-        paired_count = int(gate.get("paired_attempt_count", 0) or 0)
-        expected_count = int(gate.get("expected_paired_attempt_count", 0) or 0)
-        gate_passed = (
-            gate.get("regression_passed") is True
-            and gate.get("repeat_stable") is True
-            and gate.get("independent_verification_passed") is True
-            and paired_count > 0 and paired_count == expected_count
-            and gate.get("independent_verifier") == "AGI-XAT-IndependentRawReplayVerifier-v1"
-            and verifier_id == gate.get("independent_verifier")
-            and len(set(evidence_refs)) >= 2
-        )
-        if successful and evidence_refs and verifier_id and verification_method and gate_passed:
-            status = VerificationStatus.VERIFIED
-            verified_at = _utc_now().isoformat()
-            verification = {
-                "verifier_id": verifier_id,
-                "method": verification_method,
-                "verified_at": verified_at,
-                "evidence_refs": list(evidence_refs),
-                "promotion_gate": gate,
-            }
         metadata = {
             "procedure_name": name,
             "strategy": strategy,
@@ -202,12 +189,64 @@ class MemoryManager:
             "expected_outcome": expected_outcome,
             "successful": bool(successful),
             "evidence_refs": list(evidence_refs),
-            "verification_status": status.value,
-            "verification": verification,
+            "verification_status": VerificationStatus.UNVERIFIED.value,
+            "verification": None,
+            "untrusted_verification_claim": {
+                "verifier_id": verifier_id,
+                "method": verification_method,
+                "promotion_evidence": dict(promotion_evidence or {}),
+            },
         }
         return await self.remember(MemoryRecord(
             record_id=record_id, namespace=self.namespace, kind=MemoryKind.PROCEDURAL,
-            content=f"{name}\n{strategy}", provenance={"source": source},
+            content=f"{name}\\n{strategy}", provenance={"source": source},
+            created_at=_utc_now(), confidence=confidence, metadata=metadata,
+        ))
+
+    async def _record_verified_procedure(
+        self, *, record_id: str, name: str, strategy: str,
+        preconditions: Sequence[str], expected_outcome: str,
+        evidence_refs: Sequence[str], verifier_id: str,
+        verification_method: str, promotion_evidence: Mapping[str, Any],
+        confidence: float = 0.5, source: str = "AGI-XAT independent raw replay",
+        _issuer: object | None = None,
+    ) -> str:
+        if _issuer is not _PROCEDURE_PROMOTION_ISSUER:
+            raise PermissionError("procedural memory promotion requires the independent verifier capability")
+        gate = dict(promotion_evidence)
+        paired_count = int(gate.get("paired_attempt_count", 0) or 0)
+        expected_count = int(gate.get("expected_paired_attempt_count", 0) or 0)
+        gate_passed = (
+            verifier_id == _PROCEDURE_PROMOTION_VERIFIER
+            and gate.get("independent_verifier") == _PROCEDURE_PROMOTION_VERIFIER
+            and gate.get("regression_passed") is True
+            and gate.get("repeat_stable") is True
+            and gate.get("independent_verification_passed") is True
+            and paired_count > 0 and paired_count == expected_count
+            and len(set(evidence_refs)) >= 2
+        )
+        if not gate_passed:
+            raise ValueError("independent procedural promotion evidence is incomplete or invalid")
+        verified_at = _utc_now().isoformat()
+        metadata = {
+            "procedure_name": name,
+            "strategy": strategy,
+            "preconditions": list(preconditions),
+            "expected_outcome": expected_outcome,
+            "successful": True,
+            "evidence_refs": list(evidence_refs),
+            "verification_status": VerificationStatus.VERIFIED.value,
+            "verification": {
+                "verifier_id": verifier_id,
+                "method": verification_method,
+                "verified_at": verified_at,
+                "evidence_refs": list(evidence_refs),
+                "promotion_gate": gate,
+            },
+        }
+        return await self.remember(MemoryRecord(
+            record_id=record_id, namespace=self.namespace, kind=MemoryKind.PROCEDURAL,
+            content=f"{name}\\n{strategy}", provenance={"source": source},
             created_at=_utc_now(), confidence=confidence, metadata=metadata,
         ))
 
@@ -220,6 +259,10 @@ class MemoryManager:
         record = await self.store.get(self.namespace, record_id)
         if record is None:
             raise KeyError(record_id)
+        if record.kind == MemoryKind.PROCEDURAL:
+            raise PermissionError(
+                "procedural memory can only be verified by independent raw-attempt promotion"
+            )
         if record.metadata.get("verification_status") == VerificationStatus.DISPUTED.value:
             raise ValueError("disputed memory must be resolved explicitly before verification")
         metadata = dict(record.metadata)
