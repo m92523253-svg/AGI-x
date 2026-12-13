@@ -20,6 +20,7 @@ import java.net.URLEncoder
 import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 class BrowserActivity : Activity() {
     private data class Entry(val title:String,val url:String,val time:Long)
@@ -35,6 +36,8 @@ class BrowserActivity : Activity() {
     private lateinit var strip:LinearLayout
     private lateinit var progress:ProgressBar
     private var picker:ValueCallback<Array<Uri>>?=null
+    private var downloadButton:Button?=null
+    private val blockedCount=AtomicInteger(0)
 
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
@@ -79,7 +82,10 @@ class BrowserActivity : Activity() {
         w.addJavascriptInterface(Bridge(w),"XAT")
         w.webViewClient=object:WebViewClient(){
             override fun shouldInterceptRequest(view:WebView,req:WebResourceRequest):WebResourceResponse?{
-                if(blocker&&blocked(req.url.host?: ""))return WebResourceResponse("text/plain","utf-8",ByteArrayInputStream(ByteArray(0)))
+                val requestHost=req.url.host?: ""
+                val pageHost=runCatching{Uri.parse(view.url).host.orEmpty()}.getOrDefault("")
+                val allowlisted=prefs.getStringSet("ad_block_allowlist", emptySet())?.contains(pageHost)==true
+                if(blocker&&!allowlisted&&blocked(requestHost)){blockedCount.incrementAndGet();return WebResourceResponse("text/plain","utf-8",ByteArrayInputStream(ByteArray(0)))}
                 return super.shouldInterceptRequest(view,req)
             }
             override fun shouldOverrideUrlLoading(view:WebView,req:WebResourceRequest):Boolean{
@@ -110,7 +116,7 @@ class BrowserActivity : Activity() {
         refreshTabs()
     }
     private fun addDownloadFloat(){
-        if(host.childCount > tabs.size) return
+        if(downloadButton!=null){downloadButton?.bringToFront();return}
         val b=Button(this).apply{text="↓";textSize=22f;isAllCaps=false;setTextColor(Color.WHITE);setBackgroundColor(0xFF6750A4.toInt());elevation=10f;contentDescription="Download current page";setOnClickListener{confirmDownload()}}
         val lp=FrameLayout.LayoutParams(58,58,Gravity.BOTTOM or Gravity.END).apply{setMargins(0,0,18,20)}
         b.setOnTouchListener(object:View.OnTouchListener{
@@ -126,6 +132,8 @@ class BrowserActivity : Activity() {
             }
         })
         host.addView(b,lp)
+        downloadButton=b
+        b.bringToFront()
     }
     private fun refreshTabs(){
         strip.removeAllViews()
@@ -229,7 +237,7 @@ class BrowserActivity : Activity() {
     private fun blocked(input:String):Boolean{val h=input.lowercase(Locale.ROOT).trimEnd('.');return BLOCKED.any{h==it||h.endsWith("."+it)}}
     private fun confirmDownload(){
         val u=current()?.view?.url?:return
-        if(!u.startsWith("http://")&&!u.startsWith("https://")){toast("Open a public web resource first");return}
+        if((!u.startsWith("http://")&&!u.startsWith("https://"))||u.startsWith("https://xat.local/")){toast("Open a public web resource first");return}
         AlertDialog.Builder(this).setTitle("Download current URL?")
             .setMessage("Uses Android Download Manager for ordinary HTTP(S) resources. DRM streams, protected media and access-controlled content are not supported.")
             .setNegativeButton("Cancel",null).setPositiveButton("Download"){_,_->download(u,current()?.view?.settings?.userAgentString?:"","", "application/octet-stream")}.show()
@@ -255,7 +263,9 @@ class BrowserActivity : Activity() {
     private fun save(key:String,items:List<Entry>){val a=JSONArray();items.forEach{a.put(JSONObject().put("title",it.title).put("url",it.url).put("time",it.time))};prefs.edit().putString(key,a.toString()).apply()}
     private fun bookmark(){val t=current()?:return;val a=entries("bookmarks");if(a.removeAll{it.url==t.url})toast("Bookmark removed")else{a.add(0,Entry(t.title,t.url,System.currentTimeMillis()));toast("Bookmarked")};save("bookmarks",a)}
     private fun menu(){
-        val items=arrayOf("History","Bookmarks","Downloads","Clear history","Desktop site: "+if(desktop)"On"else"Off","Ad/tracker blocker: "+if(blocker)"On"else"Off","Clear cache and cookies","Open page externally")
+        val pageHost=runCatching{Uri.parse(current()?.view?.url?:"").host.orEmpty()}.getOrDefault("")
+        val allowlisted=prefs.getStringSet("ad_block_allowlist", emptySet())?.contains(pageHost)==true
+        val items=arrayOf("History","Bookmarks","Downloads","Clear history","Desktop site: "+if(desktop)"On"else"Off","Ad/tracker blocker: "+if(blocker)"On"else"Off","Clear cache and cookies","Open page externally","Block stats: "+blockedCount.get(),"Allowlist this site: "+if(allowlisted)"On"else"Off")
         AlertDialog.Builder(this).setTitle("XAT Browser").setItems(items){_,i->when(i){
             0->showEntries("history");1->showEntries("bookmarks");2->downloads()
             3->AlertDialog.Builder(this).setMessage("Clear browsing history?").setNegativeButton("Cancel",null).setPositiveButton("Clear"){_,_->save("history",emptyList());toast("History cleared")}.show()
@@ -263,6 +273,8 @@ class BrowserActivity : Activity() {
             5->{blocker=!blocker;prefs.edit().putBoolean("ad_block",blocker).apply();toast("Ad/tracker blocking "+if(blocker)"enabled"else"disabled");current()?.view?.reload()}
             6->{tabs.forEach{it.view.clearCache(true)};CookieManager.getInstance().removeAllCookies(null);CookieManager.getInstance().flush();toast("Cache and cookies cleared")}
             7->current()?.view?.url?.let{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(it)))}
+            8->AlertDialog.Builder(this).setTitle("XAT blocker statistics").setMessage("Blocked third-party requests this session: ${blockedCount.get()}\\nThe count resets when you reset it or close XAT.").setNeutralButton("Reset"){_,_->blockedCount.set(0)}.setPositiveButton("Close",null).show()
+            9->{if(pageHost.isBlank()||pageHost=="xat.local"){toast("Open a website first")}else{val sites=prefs.getStringSet("ad_block_allowlist",emptySet())?.toMutableSet()?:mutableSetOf();if(!sites.add(pageHost))sites.remove(pageHost);prefs.edit().putStringSet("ad_block_allowlist",sites).apply();toast(if(sites.contains(pageHost))"Filtering paused for $pageHost"else"Filtering restored for $pageHost");current()?.view?.reload()}}
         }}.show()
     }
     private fun showEntries(key:String){val a=entries(key);if(a.isEmpty()){toast("No entries");return}
