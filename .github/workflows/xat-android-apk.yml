@@ -176,10 +176,7 @@ jobs:
             gradle -p mobile/XAT-Android --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.xat.mobile.XacbPersistenceTest
             adb logcat -d -s AndroidRuntime:E > android-runtime-errors.txt
             cat android-runtime-errors.txt
-            if grep -q "FATAL EXCEPTION" android-runtime-errors.txt; then
-              echo "Android runtime crash detected during acceptance tests."
-              exit 1
-            fi
+            ! grep -q "FATAL EXCEPTION" android-runtime-errors.txt
 
       - name: Upload Android instrumentation reports
         if: always()
