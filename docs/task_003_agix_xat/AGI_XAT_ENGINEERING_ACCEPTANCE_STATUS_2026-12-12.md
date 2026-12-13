@@ -337,3 +337,13 @@ Corrective implementation on the branch:
 The fresh paired live experience-learning run [49067392548](https://github.com/m92523253-svg/AGI-x/actions/runs/49067392548) and model-designed autonomous research run [49067392537](https://github.com/m92523253-svg/AGI-x/actions/runs/49067392537) are queued on the corrected head. Their results are not yet accepted. The fresh 0.2.1 paired comparison and affected-domain regression triggered on the prior intermediate head must be rerun on the final head after the live learning changes settle.
 
 PR #9 remains draft and unmerged. The 0.2.1 baseline remains untouched. Hugging Face publication remains unperformed; the approval-gated workflow still requires an HF token and explicit publication confirmation.
+
+
+## Publication-draft refresh
+
+- Commit `951a1b073ca70e2f7053c1adf71cf803620f0974` replaces the stale Hugging Face README draft with the latest inspected evidence, including the 5/6 unstable treatment result, 0/18 cross-model transfer result, the two domain regressions in the latest inspected 60-versus-60 comparison, and explicit non-publication status.
+- Commit `0a126d0216b509d20fddf693fb6138b1743eb37c` refreshes the release-notes draft with the same evidence boundary and current acceptance gates.
+- These are GitHub branch drafts only. They have not been uploaded to Hugging Face.
+- PR [#9](https://github.com/m92523253-svg/AGI-x/pull/9) remains open, draft and unmerged. Its base is `research/agix-xat-persistent-autonomy`; current head is `0a126d0216b509d20fddf693fb6138b1743eb37c`.
+- Corrected paired live experience run [49067392548](https://github.com/m92523253-svg/AGI-x/actions/runs/49067392548) is in progress. Corrected model-designed autonomous research run [49067392537](https://github.com/m92523253-svg/AGI-x/actions/runs/49067392537) is queued behind the earlier autonomous workflow. The previous-head paired comparison, affected-domain regression and strategy/transfer jobs are also still running; their artifacts must be inspected before updating the release manifest.
+- The pre-release bundle from run 49016215302 is now stale. Do not publish it. Rebuild after the pending raw artifacts are inspected and `.github/workflows/xat-release-prep.yml` is refreshed.
