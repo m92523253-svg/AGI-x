@@ -43,8 +43,9 @@ jobs:
 
       - name: Unpack the reviewed XAT source archive
         run: |
-          test -s mobile/XAT-0.2-Android-Source(1).zip
-          unzip -q mobile/XAT-0.2-Android-Source(1).zip -d mobile
+          SOURCE_ZIP="mobile/XAT-0.2-Android-Source(1).zip"
+          test -s "$SOURCE_ZIP"
+          unzip -q "$SOURCE_ZIP" -d mobile
 
       - name: Validate source layout
         run: |
