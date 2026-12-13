@@ -27,6 +27,8 @@ for command in ('"system.status"', '"memory.search"', '"evidence.search"', '"ben
 assert "xacb_audit" in b and "request_sha256" in b and "request_id" in b
 assert "AlertDialog" in b and "Approve" in b and "Reject" in b
 assert "MAX_INPUT = 16000" in b
+assert "pendingRequestIds" in b and "executeAndRecord" in b
+assert "db.beginTransaction()" in b and "db.setTransactionSuccessful()" in b
 assert "Intent.ACTION_SEND" in b and "Intent.createChooser" in b
 for forbidden in ("Runtime.getRuntime", "ProcessBuilder(", "DexClassLoader", "http://", "https://"):
     assert forbidden not in b, f"unexpected execution/network primitive: {forbidden}"
