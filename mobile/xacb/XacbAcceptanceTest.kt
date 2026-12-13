@@ -84,8 +84,8 @@ class XacbAcceptanceTest {
         submit(write)
         assertTrue("Write approval dialog did not appear", device.wait(Until.hasObject(By.text("Approve")), 5000))
         device.findObject(By.text("Approve")).click()
-        assertTrue("Approved write was not saved", device.wait(Until.hasObject(By.textContains("xacb-user-approved")), 5000) ||
-            device.wait(Until.hasObject(By.desc("xacb_output")), 1000))
+        assertTrue("Approved write result was not rendered",
+            device.wait(Until.hasObject(By.textContains("\"saved\": true")), 5000))
         assertEquals(1, entryCount(title))
         assertEquals("completed", auditStatus(writeId))
 
