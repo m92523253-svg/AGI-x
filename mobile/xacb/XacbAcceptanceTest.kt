@@ -72,7 +72,7 @@ class XacbAcceptanceTest {
         // Instrumentation.startActivitySync can attach to its own activity task and does not
         // reliably exercise manifest intent resolution on all emulator API levels.
         device.executeShellCommand(
-            "am start -W -a android.intent.action.SEND -t text/plain " +
+            "am start -W -p com.xat.mobile -a android.intent.action.SEND -t text/plain " +
                 "--es android.intent.extra.TEXT '" + incoming.replace("'", "'\\''") + "'"
         )
         assertTrue("MainActivity did not route the incoming share into the private bridge",
