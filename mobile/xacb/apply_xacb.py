@@ -26,11 +26,13 @@ def main() -> None:
     shutil.copyfile(BRIDGE, destination)
 
     source = MAIN.read_text(encoding="utf-8")
-    source = replace_once(
-        source,
-        'action("Open ChatGPT", false) { openChatGPT() }',
-        'action("Open XACB control bridge", true) { startActivity(Intent(this@MainActivity, XacbActivity::class.java)) }\n            action("Open ChatGPT", false) { openChatGPT() }',
-        "Home ChatGPT card",
+    anchor = 'action("Open ChatGPT", false) { openChatGPT() }'
+    if source.count(anchor) != 2:
+        raise SystemExit(f"Refusing ambiguous Home patch: expected two ChatGPT actions, found {source.count(anchor)}")
+    source = source.replace(
+        anchor,
+        'action("Open XACB control bridge", true) { startActivity(Intent(this@MainActivity, XacbActivity::class.java)) }\\n            ' + anchor,
+        1,
     )
     source = source.replace("RESEARCH COMPANION  /  0.2", "RESEARCH COMPANION  /  0.3", 1)
     MAIN.write_text(source, encoding="utf-8")
