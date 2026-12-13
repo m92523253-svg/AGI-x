@@ -279,6 +279,87 @@ class PostgresMemoryStore:
                 )
         return int(result.rsplit(" ", 1)[-1])
 
+    async def resolve_semantic_claim(
+        self, *, namespace: str, claim_key: str, winning_record_id: str,
+        verifier_id: str, method: str, evidence_refs: Sequence[str],
+    ) -> list[MemoryRecord]:
+        """Atomically resolve every conflicting claim across independent clients."""
+        if not verifier_id.strip() or not method.strip() or not evidence_refs:
+            raise ValueError("conflict resolution requires verifier_id, method and evidence_refs")
+        await self._ensure_ready()
+        changed = []
+        async with self._pool.acquire() as conn:
+            async with conn.transaction(isolation="read_committed"):
+                await conn.execute(
+                    "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+                    f"{namespace}:{claim_key}",
+                )
+                rows = await conn.fetch("""
+                    SELECT * FROM agix_xat_memory
+                    WHERE namespace=$1 AND kind=$2
+                      AND metadata_json->>'claim_key'=$3
+                    ORDER BY record_id
+                    FOR UPDATE
+                """, namespace, MemoryKind.SEMANTIC.value, claim_key)
+                if not rows or not any(row["record_id"] == winning_record_id for row in rows):
+                    raise KeyError(winning_record_id)
+                verified_at = datetime.now(timezone.utc).isoformat()
+                refs = list(dict.fromkeys(str(ref) for ref in evidence_refs if str(ref).strip()))
+                if not refs:
+                    raise ValueError("conflict resolution evidence_refs must contain non-empty values")
+                backup_namespace = f"__agix_integrity_backup__:{namespace}"
+                for row in rows:
+                    record = self._record(row)
+                    metadata = {
+                        key: value for key, value in dict(record.metadata).items()
+                        if key not in {_DIGEST_KEY, _BACKUP_DIGEST_KEY}
+                    }
+                    is_winner = record.record_id == winning_record_id
+                    metadata["verification_status"] = "verified" if is_winner else "rejected"
+                    metadata["verification"] = {
+                        "verifier_id": verifier_id,
+                        "method": method,
+                        "verified_at": verified_at,
+                        "evidence_refs": refs,
+                        "resolution": "selected" if is_winner else "rejected_conflicting_claim",
+                        "winning_record_id": winning_record_id,
+                    }
+                    metadata["evidence_refs"] = list(dict.fromkeys(
+                        list(metadata.get("evidence_refs", [])) + refs
+                    ))
+                    if not is_winner:
+                        relations = list(metadata.get("relations", []))
+                        edge = {"type": "supersedes", "target_record_id": winning_record_id}
+                        if edge not in relations:
+                            relations.append(edge)
+                        metadata["relations"] = relations
+                    clean = replace(record, metadata=metadata)
+                    primary_metadata = {**metadata, _DIGEST_KEY: _digest(clean)}
+                    await conn.execute("""
+                        UPDATE agix_xat_memory SET metadata_json=$3::jsonb,
+                            version=version+1, updated_at=NOW()
+                        WHERE namespace=$1 AND record_id=$2
+                    """, namespace, record.record_id, json.dumps(primary_metadata))
+                    backup_exists = await conn.fetchval(
+                        "SELECT 1 FROM agix_xat_memory WHERE namespace=$1 AND record_id=$2",
+                        backup_namespace, record.record_id,
+                    )
+                    if backup_exists:
+                        backup_clean = replace(
+                            clean, namespace=backup_namespace,
+                            metadata={**metadata, _BACKUP_DIGEST_KEY: _digest(clean)},
+                        )
+                        backup_metadata = {
+                            **dict(backup_clean.metadata), _DIGEST_KEY: _digest(backup_clean)
+                        }
+                        await conn.execute("""
+                            UPDATE agix_xat_memory SET metadata_json=$3::jsonb,
+                                version=version+1, updated_at=NOW()
+                            WHERE namespace=$1 AND record_id=$2
+                        """, backup_namespace, record.record_id, json.dumps(backup_metadata))
+                    changed.append(clean)
+        return changed
+
     async def close(self):
         if self._pool is not None:
             await self._pool.close()
