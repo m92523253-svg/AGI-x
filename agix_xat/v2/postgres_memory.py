@@ -133,7 +133,7 @@ class PostgresMemoryStore:
                                         conflicts.append((old_record, old_meta))
                             if conflicts:
                                 metadata["verification_status"] = "disputed"
-                                metadata["disputed_at"] = datetime.now(timezone.utc).isoformat()
+                                metadata["disputed_at"] = metadata.get("disputed_at") or datetime.now(timezone.utc).isoformat()
                                 for old_record, old_meta in conflicts:
                                     old_id = old_record.record_id
                                     relations = list(old_meta.get("relations", []))
@@ -142,7 +142,7 @@ class PostgresMemoryStore:
                                         relations.append(edge)
                                     old_meta["relations"] = relations
                                     old_meta["verification_status"] = "disputed"
-                                    old_meta["disputed_at"] = metadata["disputed_at"]
+                                    old_meta["disputed_at"] = old_meta.get("disputed_at") or metadata["disputed_at"]
                                     clean_old = replace(old_record, metadata=old_meta)
                                     primary_old = replace(clean_old, metadata={**old_meta, _DIGEST_KEY: _digest(clean_old)})
                                     await conn.execute("""
