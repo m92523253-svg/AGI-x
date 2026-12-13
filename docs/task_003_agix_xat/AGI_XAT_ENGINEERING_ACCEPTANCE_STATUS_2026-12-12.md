@@ -314,3 +314,26 @@ The HF Space README draft is present at `huggingface/README.md` in the GitHub br
 5. Update the evidence manifest and rebuild the pre-release bundle after pending evidence changes.
 6. Publish the Hugging Face Space only after the final evidence bundle is reviewed and authenticated write access is available; verify the actual Space contents after upload.
 7. Keep PR #9 draft/unmerged until the user explicitly approves merge/release.
+
+
+## Dec 13 follow-up — learning-turn planner constraints
+
+The latest raw artifacts were downloaded and inspected before further changes:
+
+- Paired experience-learning run [49015688383](https://github.com/m92523253-svg/AGI-x/actions/runs/49015688383), artifact [16634453430](https://github.com/m92523253-svg/AGI-x/actions/runs/49015688383/artifacts/16634453430), artifact ZIP SHA-256 `12642941db28a41333f033d049ddf2dfac29a8d1f325ff15fd05efaa45b6dc91`.
+- All six matched pairs passed task/hash/evaluator/model-digest/retrieval integrity. Control scored 0/6; treatment scored 5/6 (mean 0.833). Treatment was not repeat-stable because the first seed failed in repetition one and passed in repetition two. Strict improvement was correctly rejected.
+- Inspection of the failing treatment attempt showed it failed on the first inference turn (turn index 0), before the correction turn, because the model emitted an invalid multi-node/empty-argument plan. The prior correction-turn arithmetic requirement did not govern this first turn.
+- Autonomous research run [49015700993](https://github.com/m92523253-svg/AGI-x/actions/runs/49015700993), artifact [16635046391](https://github.com/m92523253-svg/AGI-x/actions/runs/49015700993/artifacts/16635046391), also completed its six pairs, but baseline attempts selected a non-allowlisted `structured_output` tool and treatment attempts had one success only (candidate mean 0.167, repeat-unstable). The model-generated positive hypothesis was correctly classified INCONCLUSIVE, not supported.
+- Transfer run [49014886503](https://github.com/m92523253-svg/AGI-x/actions/runs/49014886503), artifact [16635351499](https://github.com/m92523253-svg/AGI-x/actions/runs/49014886503/artifacts/16635351499): immutable identities and prompt/task pairing verified; both models scored 0/18. Cross-session memory transfer was not included and zero procedures were verified.
+- Cross-session storage artifact from [49016243600](https://github.com/m92523253-svg/AGI-x/actions/runs/49016243600), artifact [16634144608](https://github.com/m92523253-svg/AGI-x/actions/runs/49016243600/artifacts/16634144608), confirms SQLite and JSON store reopening, explicit shared-namespace retrieval and default session isolation using independent store/adapter instances. It uses a deterministic provider and does not evaluate live-model recall.
+
+Corrective implementation on the branch:
+
+- Commit `9041fc079d7b223141a13b97a46642ae07723f0a`: constrain corrected-feedback arithmetic JSON schema to require a non-empty `expression`, reject dependencies and validate numeric-only expression syntax before execution.
+- Commit `7d5c401cd616e9c88ae711eb6020d14d5d45e071`: force the first learning turn to exactly one dependency-free echo action, with a non-empty string output; constrain the second turn to the arithmetic action and its argument schema. This addresses the observed first-turn structured-output/empty-argument failure without changing the frozen task, evaluator or baseline.
+- Test run [49067394243](https://github.com/m92523253-svg/AGI-x/actions/runs/49067394243): 120 tests passed, one existing Starlette/httpx deprecation warning.
+- Runtime integration [49067394275](https://github.com/m92523253-svg/AGI-x/actions/runs/49067394275): completed successfully; 44 integration tests passed, including the new first-turn planner constraint test; controlled SQLite/JSON cross-session experiment, compose validation, container build and standalone service smoke test all completed successfully. Artifact [16657145116](https://github.com/m92523253-svg/AGI-x/actions/runs/49067394275/artifacts/16657145116).
+
+The fresh paired live experience-learning run [49067392548](https://github.com/m92523253-svg/AGI-x/actions/runs/49067392548) and model-designed autonomous research run [49067392537](https://github.com/m92523253-svg/AGI-x/actions/runs/49067392537) are queued on the corrected head. Their results are not yet accepted. The fresh 0.2.1 paired comparison and affected-domain regression triggered on the prior intermediate head must be rerun on the final head after the live learning changes settle.
+
+PR #9 remains draft and unmerged. The 0.2.1 baseline remains untouched. Hugging Face publication remains unperformed; the approval-gated workflow still requires an HF token and explicit publication confirmation.
