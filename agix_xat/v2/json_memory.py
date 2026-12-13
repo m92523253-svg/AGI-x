@@ -62,3 +62,33 @@ class JsonFileMemoryStore:
             if needle and needle not in r.content.casefold(): continue
             out.append(r)
         out.sort(key=lambda r:r.created_at,reverse=True); return out[:query.limit]
+
+    async def delete(self,namespace:str,record_id:str)->bool:
+        """Explicitly forget one record in exactly one namespace."""
+        async with self._lock:
+            data=await asyncio.to_thread(self._load)
+            key=self._key(namespace,record_id)
+            existed=key in data["records"]
+            data["records"].pop(key,None)
+            if existed:
+                await asyncio.to_thread(self._save,data)
+            return existed
+
+    async def purge_expired(self,namespace:str|None=None)->int:
+        """Purge expired records, optionally within one namespace."""
+        now=datetime.now(timezone.utc)
+        async with self._lock:
+            data=await asyncio.to_thread(self._load)
+            expired=[]
+            for key,raw in data["records"].items():
+                if namespace is not None and raw.get("namespace")!=namespace:
+                    continue
+                expiry=raw.get("expires_at")
+                if expiry and datetime.fromisoformat(expiry)<=now:
+                    expired.append(key)
+            for key in expired:
+                data["records"].pop(key,None)
+            if expired:
+                await asyncio.to_thread(self._save,data)
+            return len(expired)
+
