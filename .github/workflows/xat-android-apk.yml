@@ -118,8 +118,20 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME"
           echo "no" | "$AVDMANAGER" create avd --force -n xat-ci -k "system-images;android-30;default;x86_64" -d "pixel_2"
           "$ADB" start-server
-          echo "KVM device: $(if [ -e /dev/kvm ]; then echo available; else echo unavailable; fi)"
-          "$EMULATOR" -port 5554 -avd xat-ci -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -accel auto -memory 4096 -cores 2 > "$RUNNER_TEMP/xat-emulator.log" 2>&1 &
+          if [ ! -e /dev/kvm ]; then
+            echo "FAIL: hosted runner does not expose /dev/kvm; x86_64 Android emulation requires KVM"
+            exit 1
+          fi
+          sudo chmod 666 /dev/kvm
+          if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then
+            ls -l /dev/kvm || true
+            id
+            echo "FAIL: runner still cannot access /dev/kvm after permission repair"
+            exit 1
+          fi
+          echo "PASS: KVM permissions repaired for ephemeral CI runner"
+          ls -l /dev/kvm
+          "$EMULATOR" -port 5554 -avd xat-ci -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -accel on -memory 4096 -cores 2 > "$RUNNER_TEMP/xat-emulator.log" 2>&1 &
           EMULATOR_PID=$!
           trap '"$ADB" -s emulator-5554 emu kill >/dev/null 2>&1 || true; wait "$EMULATOR_PID" 2>/dev/null || true' EXIT
           sleep 5
