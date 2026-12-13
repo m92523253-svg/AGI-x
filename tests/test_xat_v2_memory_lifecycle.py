@@ -210,3 +210,83 @@ async def test_successful_procedure_without_independent_replay_gate_stays_unveri
     )
     record = await manager.store.get("procedures", "procedure-unverified")
     assert record.metadata["verification_status"] == "unverified"
+
+
+@pytest.mark.asyncio
+async def test_integrity_backup_recovers_tampered_sqlite_record(tmp_path):
+    import sqlite3
+    store_path = tmp_path / "integrity.sqlite3"
+    manager = MemoryManager(SQLiteMemoryStore(store_path), namespace="integrity")
+    await manager.record_episode(
+        record_id="episode-safe", task_id="task", objective="original",
+        outcome="verified result", evidence_refs=["run://original"],
+    )
+    # Simulate on-disk corruption outside the store API.
+    with sqlite3.connect(store_path) as db:
+        db.execute(
+            "UPDATE xat_memory SET content=? WHERE namespace=? AND record_id=?",
+            ("tampered payload", "integrity", "episode-safe"),
+        )
+    recovered = await manager.store.get("integrity", "episode-safe")
+    assert recovered is not None
+    assert "original" in recovered.content
+    report = await manager.integrity_check()
+    assert report["passed"] is True
+    assert report["recovered_records"][0]["record_id"] == "episode-safe"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("backend", ["sqlite", "json"])
+async def test_explicit_forgetting_removes_record_and_backup(tmp_path, backend):
+    manager = MemoryManager(make_memory_store(backend, tmp_path / "forget.db"), namespace="forget")
+    await manager.record_episode(
+        record_id="private-episode", task_id="task", objective="sensitive content",
+        outcome="old result",
+    )
+    assert await manager.forget("private-episode", reason="retention request") is True
+    assert await manager.store.get("forget", "private-episode") is None
+    assert await manager.store.get(
+        "__agix_integrity_backup__:forget", "private-episode"
+    ) is None
+    assert await manager.forget("private-episode") is False
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("backend", ["sqlite", "json"])
+async def test_correct_fact_supersedes_old_claim_with_evidence(tmp_path, backend):
+    manager = MemoryManager(make_memory_store(backend, tmp_path / "correct.db"), namespace="corrections")
+    await manager.record_fact(
+        record_id="fact-old", claim_key="threshold", claim_value="10",
+        content="Threshold is 10.", source="initial", confidence=0.8,
+    )
+    corrected = await manager.correct_fact(
+        record_id="fact-old", new_record_id="fact-corrected", new_value="12",
+        content="Threshold is 12.", source="verified correction",
+        verifier_id="independent-checker", method="replay-and-source-check",
+        evidence_refs=["source://primary", "replay://check"],
+    )
+    old = await manager.store.get("corrections", "fact-old")
+    assert corrected.metadata["verification_status"] == "verified"
+    assert old.metadata["verification_status"] == "rejected"
+    assert old.metadata["verification"]["winning_record_id"] == "fact-corrected"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("backend", ["sqlite", "json"])
+async def test_consolidation_deduplicates_without_confidence_inflation(tmp_path, backend):
+    manager = MemoryManager(make_memory_store(backend, tmp_path / "consolidate.db"), namespace="consolidation")
+    for record_id, confidence, ref in [
+        ("duplicate-a", 0.9, "source://a"),
+        ("duplicate-b", 0.6, "source://b"),
+    ]:
+        await manager.record_fact(
+            record_id=record_id, claim_key="claim", claim_value="same",
+            content="Same claim.", source="experiment", confidence=confidence,
+            evidence_refs=[ref],
+        )
+    result = await manager.consolidate()
+    assert result["groups_consolidated"] == 1
+    merged = await manager.store.get("consolidation", result["record_ids"][0])
+    assert merged.confidence == 0.6
+    assert merged.metadata["consolidation"]["source_count"] == 2
+    assert set(merged.metadata["evidence_refs"]) == {"source://a", "source://b"}
