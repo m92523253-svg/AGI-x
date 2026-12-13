@@ -164,9 +164,28 @@ jobs:
           echo "PASS: Android emulator boot completed"
           APK="mobile/XAT-Android/app/build/outputs/apk/debug/app-debug.apk"
           "$ADB" -s emulator-5554 install -r "$APK"
-          "$ADB" -s emulator-5554 shell am start -n com.xat.mobile/.BrowserActivity
-          sleep 12
+          "$ADB" -s emulator-5554 shell am start -W -n com.xat.mobile/.MainActivity
+          sleep 8
+          "$ADB" -s emulator-5554 shell uiautomator dump /sdcard/xat-window.xml >/dev/null
+          "$ADB" -s emulator-5554 shell cat /sdcard/xat-window.xml > "$RUNNER_TEMP/xat-window.xml"
+          python3 - "$RUNNER_TEMP/xat-window.xml" > "$RUNNER_TEMP/xat-browser-coords.txt" <<'PY'
+          import re, sys, xml.etree.ElementTree as ET
+          root = ET.parse(sys.argv[1]).getroot()
+          matches = [n for n in root.iter("node") if n.attrib.get("text", "").strip() == "Browser" or n.attrib.get("content-desc", "").strip() == "Browser"]
+          if not matches:
+              print("Browser navigation item not found in MainActivity UI hierarchy", file=sys.stderr)
+              print("Visible labels: " + ", ".join(n.attrib.get("text", "") for n in root.iter("node") if n.attrib.get("text")), file=sys.stderr)
+              sys.exit(1)
+          bounds = matches[0].attrib.get("bounds", "")
+          values = [int(x) for x in re.findall(r"-?\\d+", bounds)]
+          if len(values) != 4:
+              raise SystemExit("Could not parse Browser item bounds: " + bounds)
+          print((values[0] + values[2]) // 2, (values[1] + values[3]) // 2)
+          PY
+          read -r BROWSER_X BROWSER_Y < "$RUNNER_TEMP/xat-browser-coords.txt"
+          "$ADB" -s emulator-5554 shell input tap "$BROWSER_X" "$BROWSER_Y"
+          sleep 8
           "$ADB" -s emulator-5554 dumpsys activity activities | tee "$RUNNER_TEMP/xat-activities.txt"
           grep -q "com.xat.mobile/.BrowserActivity" "$RUNNER_TEMP/xat-activities.txt"
           "$ADB" -s emulator-5554 shell pm path com.xat.mobile
-          echo "PASS: emulator booted, APK installed and XAT BrowserActivity launched"
+          echo "PASS: emulator booted, APK installed, MainActivity opened and Browser navigation launched XAT BrowserActivity"
