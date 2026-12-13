@@ -23,7 +23,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: agix-xat-live-verified-learning-transfer
+  group: agix-xat-live-verified-learning-transfer-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
