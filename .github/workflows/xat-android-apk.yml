@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - xat/android-apk-build
+      - xat/offline-audio-0.6
     paths:
       - "mobile/**"
 permissions:
