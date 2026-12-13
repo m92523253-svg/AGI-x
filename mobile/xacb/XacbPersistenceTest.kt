@@ -1,9 +1,8 @@
 package com.xat.mobile
 
-import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.UiDevice
+import android.database.sqlite.SQLiteDatabase
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -14,10 +13,15 @@ class XacbPersistenceTest {
     fun approvedWriteAndAuditSurviveForceStopAndRelaunch() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        UiDevice.getInstance(instrumentation).waitForIdle()
-
-        val database = context.openOrCreateDatabase("xat-research-vault.db", 0, null)
+        // The workflow force-stops and relaunches MainActivity before this
+        // test starts. Do not launch MainActivity again here: it is singleTop,
+        // and startActivitySync would wait for a new Activity instead of the
+        // existing Activity's singleTop delivery path.
+        val database = SQLiteDatabase.openDatabase(
+            context.getDatabasePath("xat-research-vault.db").path,
+            null,
+            SQLiteDatabase.OPEN_READONLY
+        )
         database.rawQuery("SELECT COUNT(*) FROM entries WHERE title=? AND verified=0",
             arrayOf("XACB_CI_PERSISTENCE_SENTINEL")).use {
             assertTrue(it.moveToFirst())
