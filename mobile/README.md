@@ -27,3 +27,6 @@ Open **Actions → XAT Android APK**, select the newest run, and download the `X
 ### Android JVM target configuration
 
 The CI build applies `mobile/configure_android_jvm_target.py` after unpacking the reviewed source archive. It aligns Kotlin bytecode with the Android Java 1.8 target (`JVM_1_8`) before compilation. The original source archive remains unchanged; the compatibility override is reproducible and applied only to the extracted CI build tree.
+
+
+The CI workflow now prints the precise Kotlin source context around the unresolved `singleLine` reference before compilation, allowing the next source correction to be evidence-led.
