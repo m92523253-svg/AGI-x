@@ -40,7 +40,7 @@ jobs:
           test -s "$SOURCE_ZIP"
           unzip -q "$SOURCE_ZIP" -d mobile
           python3 mobile/configure_android_jvm_target.py
-      - name: Apply guarded XAT 0.5.0 browser upgrade
+      - name: Apply guarded XAT 0.6.0 browser and offline media upgrade
         run: python3 mobile/browser/apply_browser_upgrade.py
       - name: Validate source layout
         run: |
@@ -190,4 +190,28 @@ jobs:
           "$ADB" -s emulator-5554 shell dumpsys activity activities | tee "$RUNNER_TEMP/xat-activities.txt"
           grep -q "com.xat.mobile/.BrowserActivity" "$RUNNER_TEMP/xat-activities.txt"
           "$ADB" -s emulator-5554 shell pm path com.xat.mobile
-          echo "PASS: emulator booted, APK installed, MainActivity opened and Browser navigation launched XAT BrowserActivity"
+          python3 - <<'PY'
+          import math, struct, wave
+          path = "/tmp/xat-ci-tone.wav"
+          rate = 22050
+          with wave.open(path, "wb") as audio:
+              audio.setnchannels(1)
+              audio.setsampwidth(2)
+              audio.setframerate(rate)
+              frames = bytearray()
+              for i in range(rate * 10):
+                  sample = int(5000 * math.sin(2 * math.pi * 440 * i / rate))
+                  frames.extend(struct.pack("<h", sample))
+              audio.writeframes(frames)
+          PY
+          "$ADB" -s emulator-5554 push /tmp/xat-ci-tone.wav /data/local/tmp/xat-ci-tone.wav
+          "$ADB" -s emulator-5554 shell run-as com.xat.mobile cp /data/local/tmp/xat-ci-tone.wav files/xat-ci-tone.wav
+          "$ADB" -s emulator-5554 shell am start-foreground-service -n com.xat.mobile/.OfflineMediaService -a com.xat.mobile.media.PLAY --es media_uri file:///data/user/0/com.xat.mobile/files/xat-ci-tone.wav --es media_title "XAT CI test audio"
+          sleep 2
+          "$ADB" -s emulator-5554 shell dumpsys media_session | tee "$RUNNER_TEMP/xat-media-session.txt"
+          grep -q "XATOfflineMedia" "$RUNNER_TEMP/xat-media-session.txt"
+          "$ADB" -s emulator-5554 shell am startservice -n com.xat.mobile/.OfflineMediaService -a com.xat.mobile.media.TOGGLE
+          sleep 1
+          "$ADB" -s emulator-5554 shell dumpsys media_session | grep -q "XATOfflineMedia"
+          "$ADB" -s emulator-5554 shell am startservice -n com.xat.mobile/.OfflineMediaService -a com.xat.mobile.media.STOP
+          echo "PASS: emulator launched XAT BrowserActivity and exercised offline audio foreground service and MediaSession"
