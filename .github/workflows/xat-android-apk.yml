@@ -146,17 +146,15 @@ jobs:
           disable-animations: true
           disable-linux-hw-accel: false
           script: |
-            APK="mobile/XAT-Android/app/build/outputs/apk/debug/app-debug.apk"
-            adb install "$APK"
-            adb logcat -c
+            set -euo pipefail
+            gradle -p mobile/XAT-Android --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.xat.mobile.XacbAcceptanceTest
+            adb shell am force-stop com.xat.mobile
             adb shell am start -n com.xat.mobile/.MainActivity
-            sleep 5
-            adb shell pidof com.xat.mobile
-            adb shell am start -n com.xat.mobile/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "untrusted smoke-test text"
             sleep 3
-            adb shell dumpsys activity activities | grep -q "com.xat.mobile/.XacbActivity"
-            if adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION"; then
-              echo "Android runtime crash detected during launch/share smoke test."
+            gradle -p mobile/XAT-Android --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.xat.mobile.XacbPersistenceTest
+            adb logcat -d -s AndroidRuntime:E | tee android-runtime-errors.txt
+            if grep -q "FATAL EXCEPTION" android-runtime-errors.txt; then
+              echo "Android runtime crash detected during acceptance tests."
               exit 1
             fi
 
