@@ -6,6 +6,7 @@ on:
     branches:
       - xat/android-apk-build
       - xat/research-web-access
+      - feature/xacb-001-stable-bridge-0.3
     paths:
       - "mobile/**"
       - ".github/workflows/xat-android-apk.yml"
@@ -55,6 +56,12 @@ jobs:
           python3 -c "import base64,pathlib; p=pathlib.Path('mobile/research-access/apply_research_upgrade.py.b64'); pathlib.Path('mobile/research-access/apply_research_upgrade.py').write_bytes(base64.b64decode(p.read_text()))"
           python3 mobile/research-access/apply_research_upgrade.py
 
+      - name: Apply XACB-001 local control bridge
+        run: python3 mobile/xacb/apply_xacb.py
+
+      - name: Validate XACB-001 command, approval and audit boundaries
+        run: python3 mobile/xacb/test_xacb.py mobile/XAT-Android
+
       - name: Validate source layout
         run: |
           test -f mobile/XAT-Android/settings.gradle.kts
@@ -62,6 +69,7 @@ jobs:
           test -f mobile/XAT-Android/app/src/main/AndroidManifest.xml
           test -f mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt
           test -f mobile/XAT-Android/app/src/main/java/com/xat/mobile/ResearchSearch.kt
+          test -f mobile/XAT-Android/app/src/main/java/com/xat/mobile/XacbActivity.kt
           test -f mobile/XAT-Android/app/src/main/assets/agi_xat_vault.json
           test -f mobile/XAT-Android/app/src/main/assets/agi-xat-evidence-archives.zip
 
@@ -103,10 +111,10 @@ jobs:
           PY
 
       - name: Upload extracted 0.3.0 source for review
-        if: github.ref == 'refs/heads/xat/research-web-access'
+        if: github.ref == 'refs/heads/xat/research-web-access' || github.ref == 'refs/heads/feature/xacb-001-stable-bridge-0.3'
         uses: actions/upload-artifact@v4
         with:
-          name: XAT-0.3.0-research-enabled-source
+          name: XAT-0.3.0-XACB-001-research-enabled-source
           path: mobile/XAT-Android/
           if-no-files-found: error
           retention-days: 7
@@ -120,6 +128,7 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee apk-badging.txt
           grep -q "package: name='com.xat.mobile'" apk-badging.txt
+          grep -q "versionCode='3'" apk-badging.txt
           grep -q "versionName='0.3.0'" apk-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           sha256sum "$APK" | tee APK-SHA256.txt
@@ -128,7 +137,7 @@ jobs:
       - name: Upload installable APK and build evidence
         uses: actions/upload-artifact@v4
         with:
-          name: XAT-0.3.0-Research-Enabled-Android-debug-APK
+          name: XAT-0.3.0-XACB-001-Research-Enabled-Android-debug-APK
           path: |
             mobile/XAT-Android/app/build/outputs/apk/debug/app-debug.apk
             APK-SHA256.txt
