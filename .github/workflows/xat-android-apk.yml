@@ -6,8 +6,7 @@ on:
     branches:
       - xat/android-apk-build
     paths:
-      - "mobile/XAT-Android/**"
-      - ".github/workflows/xat-android-apk.yml"
+      - "mobile/XAT-0.2-Android-Source.zip"
 
 permissions:
   contents: read
@@ -43,6 +42,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+
+      - name: Unpack the reviewed XAT source archive
+        run: |
+          test -s mobile/XAT-0.2-Android-Source.zip
+          unzip -q mobile/XAT-0.2-Android-Source.zip -d mobile
 
       - name: Validate source layout
         run: |
