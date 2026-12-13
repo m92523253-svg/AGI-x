@@ -31,7 +31,7 @@ def _canonical(record: MemoryRecord) -> bytes:
         "confidence": record.confidence,
         "expires_at": record.expires_at.isoformat() if record.expires_at else None,
         "metadata": {k: v for k, v in dict(record.metadata).items()
-                     if k not in {_DIGEST_KEY, _BACKUP_DIGEST_KEY}},
+                     if k != _DIGEST_KEY},
     }
     return json.dumps(payload, sort_keys=True, ensure_ascii=False,
                       separators=(",", ":"), default=str).encode("utf-8")
