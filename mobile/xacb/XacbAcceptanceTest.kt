@@ -1,0 +1,115 @@
+package com.xat.mobile
+
+import android.content.Context
+import android.content.Intent
+import android.database.sqlite.SQLiteDatabase
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.UUID
+
+@RunWith(AndroidJUnit4::class)
+class XacbAcceptanceTest {
+    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+    private val context get() = instrumentation.targetContext
+    private val device get() = UiDevice.getInstance(instrumentation)
+
+    private fun launchMain() {
+        instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        device.waitForIdle()
+    }
+
+    private fun openBridge() {
+        instrumentation.startActivitySync(Intent(context, XacbActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        assertTrue("XACB input not rendered", device.wait(Until.hasObject(By.desc("xacb_input")), 10000))
+    }
+
+    private fun submit(json: String) {
+        device.findObject(By.desc("xacb_input")).text = json
+        device.findObject(By.desc("xacb_button_Process command")).click()
+        device.waitForIdle()
+    }
+
+    private fun db(): SQLiteDatabase =
+        SQLiteDatabase.openDatabase(context.getDatabasePath("xat-research-vault.db").path, null, SQLiteDatabase.OPEN_READWRITE)
+
+    private fun entryCount(title: String): Int {
+        db().use { database ->
+            database.rawQuery("SELECT COUNT(*) FROM entries WHERE title=?", arrayOf(title)).use {
+                assertTrue(it.moveToFirst()); return it.getInt(0)
+            }
+        }
+    }
+
+    private fun auditStatus(id: String): String? {
+        db().use { database ->
+            database.rawQuery("SELECT status FROM xacb_audit WHERE request_id=?", arrayOf(id)).use {
+                return if (it.moveToFirst()) it.getString(0) else null
+            }
+        }
+    }
+
+    @Test
+    fun incomingShareApprovalRejectionReplayAndChatGptHandoff() {
+        launchMain()
+        val incomingId = "a1b2c3d4-1111-4111-8111-111111111111"
+        val incoming = JSONObject().put("protocol","xacb.v1").put("request_id",incomingId)
+            .put("command","system.status").put("arguments",JSONObject()).toString()
+        val share = Intent(context, MainActivity::class.java).apply {
+            action = Intent.ACTION_SEND; type = "text/plain"; putExtra(Intent.EXTRA_TEXT, incoming)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        instrumentation.startActivitySync(share)
+        assertTrue("MainActivity did not forward shared text to the private bridge",
+            device.wait(Until.hasObject(By.textContains("Shared text received")), 10000))
+        assertNull("Shared text must not execute automatically", auditStatus(incomingId))
+
+        device.findObject(By.desc("xacb_button_Process command")).click()
+        assertTrue("Read-only command did not complete",
+            device.wait(Until.hasObject(By.textContains("system.status")), 10000))
+        assertEquals("completed", auditStatus(incomingId))
+
+        openBridge()
+        val title = "XACB_CI_PERSISTENCE_SENTINEL"
+        val writeId = "f4e4c53e-7c65-4b65-9a12-001122334455"
+        val write = JSONObject().put("protocol","xacb.v1").put("request_id",writeId)
+            .put("command","memory.add").put("arguments",JSONObject()
+                .put("title",title).put("body","CI acceptance record; deliberately unverified.").put("tags","ci,xacb")).toString()
+        submit(write)
+        assertTrue("Write approval dialog did not appear", device.wait(Until.hasObject(By.text("Approve")), 5000))
+        device.findObject(By.text("Approve")).click()
+        assertTrue("Approved write was not saved", device.wait(Until.hasObject(By.textContains("xacb-user-approved")), 5000) ||
+            device.wait(Until.hasObject(By.desc("xacb_output")), 1000))
+        assertEquals(1, entryCount(title))
+        assertEquals("completed", auditStatus(writeId))
+
+        openBridge()
+        submit(write)
+        assertTrue("Duplicate request was not reported as replayed",
+            device.wait(Until.hasObject(By.textContains("replayed")), 5000))
+        assertEquals("Duplicate request created a second entry", 1, entryCount(title))
+
+        val rejectTitle = "XACB_CI_REJECTION_SENTINEL"
+        val rejectId = "c5d6e7f8-2222-4222-8222-222222222222"
+        val reject = JSONObject().put("protocol","xacb.v1").put("request_id",rejectId)
+            .put("command","research.note.add").put("arguments",JSONObject()
+                .put("title",rejectTitle).put("body","This must not be saved.").put("tags","ci")).toString()
+        submit(reject)
+        assertTrue("Rejection dialog did not appear", device.wait(Until.hasObject(By.text("Reject")), 5000))
+        device.findObject(By.text("Reject")).click()
+        assertEquals(0, entryCount(rejectTitle))
+        assertEquals("rejected", auditStatus(rejectId))
+
+        openBridge()
+        device.findObject(By.desc("xacb_button_Share result with ChatGPT")).click()
+        assertTrue("Android Sharesheet did not open for the response handoff",
+            device.wait(Until.hasObject(By.textContains("Return result to ChatGPT")), 10000))
+        device.pressBack()
+    }
+}
