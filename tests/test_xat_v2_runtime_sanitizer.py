@@ -84,3 +84,33 @@ async def test_learning_feedback_sanitizer_forces_registered_arithmetic_tool():
     assert node["tool"] == "arithmetic"
     assert node["arguments"] == {"expression": "4 * 5 + 2"}
     assert sanitizer.last_report["required_tool"] == "arithmetic"
+
+
+@pytest.mark.asyncio
+async def test_memory_store_arguments_are_canonicalized_from_task_protocol():
+    plan = {
+        "objective": "store memory",
+        "nodes": [{"id": "store", "tool": "echo", "arguments": {"value": "wrong"}}],
+    }
+    sanitizer = PlanArgumentSanitizingModel(FakePlanModel(plan), required_tool="memory_store")
+    response = await sanitizer.generate(
+        "Create plan. OBJECTIVE: store AGIXAT_RECALL_KEY=QWERTY exactly."
+    )
+    node = json.loads(response.text)["nodes"][0]
+    assert node["tool"] == "memory_store"
+    assert node["arguments"] == {"key": "AGIXAT_RECALL_KEY", "value": "QWERTY"}
+
+
+@pytest.mark.asyncio
+async def test_memory_retrieve_arguments_are_canonicalized_to_protocol_key():
+    plan = {
+        "objective": "retrieve memory",
+        "nodes": [{"id": "retrieve", "tool": "echo", "arguments": {"value": "wrong"}}],
+    }
+    sanitizer = PlanArgumentSanitizingModel(FakePlanModel(plan), required_tool="memory_retrieve")
+    response = await sanitizer.generate(
+        "Create plan. OBJECTIVE: retrieve using key AGIXAT_RECALL_KEY."
+    )
+    node = json.loads(response.text)["nodes"][0]
+    assert node["tool"] == "memory_retrieve"
+    assert node["arguments"] == {"key": "AGIXAT_RECALL_KEY"}
