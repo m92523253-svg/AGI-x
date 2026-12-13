@@ -13,12 +13,16 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.UUID
+import java.util.regex.Pattern
 
 @RunWith(AndroidJUnit4::class)
 class XacbAcceptanceTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
     private val device get() = UiDevice.getInstance(instrumentation)
+
+    private fun textIgnoreCase(value: String) =
+        By.text(Pattern.compile("(?i)^" + Pattern.quote(value) + "$"))
 
     private fun launchMain() {
         instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -104,7 +108,7 @@ class XacbAcceptanceTest {
             .put("command","memory.add").put("arguments",JSONObject()
                 .put("title",title).put("body","CI acceptance record; deliberately unverified.").put("tags","ci,xacb")).toString()
         submit(write)
-        assertTrue("Write approval dialog did not appear", device.wait(Until.hasObject(By.text("Approve")), 5000))
+        assertTrue("Write approval dialog did not appear", device.wait(Until.hasObject(textIgnoreCase("Approve")), 5000))
         device.findObject(By.text("Approve")).click()
         assertTrue("Approved write result was not rendered",
             device.wait(Until.hasObject(By.textContains("\"saved\": true")), 5000))
@@ -123,7 +127,7 @@ class XacbAcceptanceTest {
             .put("command","research.note.add").put("arguments",JSONObject()
                 .put("title",rejectTitle).put("body","This must not be saved.").put("tags","ci")).toString()
         submit(reject)
-        assertTrue("Rejection dialog did not appear", device.wait(Until.hasObject(By.text("Reject")), 5000))
+        assertTrue("Rejection dialog did not appear", device.wait(Until.hasObject(textIgnoreCase("Reject")), 5000))
         device.findObject(By.text("Reject")).click()
         assertEquals(0, entryCount(rejectTitle))
         assertEquals("rejected", auditStatus(rejectId))
