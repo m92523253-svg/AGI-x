@@ -200,7 +200,7 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(response.metadata["tool_calls"], 2)
         self.assertEqual(response.metadata["plan_node_count"], 2)
-        self.assertEqual(response.metadata["output_aggregation"], "ordered_plan_node_outputs")
+        self.assertEqual(response.metadata["output_aggregation"], "final_plan_node_output")
 
     async def test_creativity_output_uses_one_complete_ordered_node(self):
         class CreativityModel:
@@ -240,7 +240,7 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("1. Use cross-ventilation.", response.output)
         self.assertIn("2. Provide shade.", response.output)
         self.assertIn("3. Add evaporative cooling.", response.output)
-        self.assertEqual(response.metadata["output_aggregation"], "final_plan_node_output")
+        self.assertEqual(response.metadata["output_aggregation"], "ordered_plan_node_outputs")
         self.assertEqual(response.metadata["plan_node_count"], 1)
         self.assertEqual(len(response.metadata["output_node_ids"]), 1)
 
