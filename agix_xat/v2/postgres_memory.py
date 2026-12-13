@@ -340,23 +340,31 @@ class PostgresMemoryStore:
                             version=version+1, updated_at=NOW()
                         WHERE namespace=$1 AND record_id=$2
                     """, namespace, record.record_id, json.dumps(primary_metadata))
-                    backup_exists = await conn.fetchval(
-                        "SELECT 1 FROM agix_xat_memory WHERE namespace=$1 AND record_id=$2",
-                        backup_namespace, record.record_id,
+                    backup_clean = replace(
+                        clean, namespace=backup_namespace,
+                        metadata={**metadata, _BACKUP_DIGEST_KEY: _digest(clean)},
                     )
-                    if backup_exists:
-                        backup_clean = replace(
-                            clean, namespace=backup_namespace,
-                            metadata={**metadata, _BACKUP_DIGEST_KEY: _digest(clean)},
-                        )
-                        backup_metadata = {
-                            **dict(backup_clean.metadata), _DIGEST_KEY: _digest(backup_clean)
-                        }
-                        await conn.execute("""
-                            UPDATE agix_xat_memory SET metadata_json=$3::jsonb,
-                                version=version+1, updated_at=NOW()
-                            WHERE namespace=$1 AND record_id=$2
-                        """, backup_namespace, record.record_id, json.dumps(backup_metadata))
+                    backup_metadata = {
+                        **dict(backup_clean.metadata), _DIGEST_KEY: _digest(backup_clean)
+                    }
+                    await conn.execute("""
+                        INSERT INTO agix_xat_memory (
+                            namespace, record_id, kind, content, provenance_json,
+                            created_at, confidence, expires_at, metadata_json
+                        ) VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9::jsonb)
+                        ON CONFLICT(namespace, record_id) DO UPDATE SET
+                            kind=EXCLUDED.kind, content=EXCLUDED.content,
+                            provenance_json=EXCLUDED.provenance_json,
+                            created_at=EXCLUDED.created_at,
+                            confidence=EXCLUDED.confidence,
+                            expires_at=EXCLUDED.expires_at,
+                            metadata_json=EXCLUDED.metadata_json,
+                            version=agix_xat_memory.version+1,
+                            updated_at=NOW()
+                    """, backup_namespace, record.record_id, backup_clean.kind.value,
+                        backup_clean.content, json.dumps(dict(backup_clean.provenance)),
+                        backup_clean.created_at, backup_clean.confidence,
+                        backup_clean.expires_at, json.dumps(backup_metadata))
                     changed.append(clean)
         return changed
 
