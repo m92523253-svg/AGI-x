@@ -1078,8 +1078,8 @@ class AGIXRuntimeAdapter:
             min_plan_nodes = 2
             max_plan_nodes = 2
         elif request.domain.value == "creativity":
-            min_plan_nodes = 3
-            max_plan_nodes = 3
+            min_plan_nodes = 1
+            max_plan_nodes = 1
         else:
             min_plan_nodes = 1
             max_plan_nodes = 1 if (
