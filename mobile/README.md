@@ -10,7 +10,7 @@ The build expects the reviewed source archive at:
 
 `mobile/XAT-0.2-Android-Source(1).zip`
 
-The workflow unpacks it, runs the three offline validation scripts, builds the Android debug APK with JDK 21 / Android API 35 / Gradle 8.9, checks the package ID and APK signature, and uploads the APK plus SHA-256 and package metadata as a 30-day workflow artifact.
+The workflow uses a quoted shell variable for the archive path (the filename contains parentheses), unpacks it, and runs the three offline validation scripts, builds the Android debug APK with JDK 21 / Android API 35 / Gradle 8.9, checks the package ID and APK signature, and uploads the APK plus SHA-256 and package metadata as a 30-day workflow artifact.
 
 ## Download
 
