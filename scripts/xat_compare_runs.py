@@ -209,7 +209,13 @@ def main() -> int:
         ],
     }
     if args.metadata:
-        report["runtime_manifest"] = json.loads(args.metadata.read_text(encoding="utf-8"))
+        manifest = json.loads(args.metadata.read_text(encoding="utf-8"))
+        expected_digest = manifest.get("model_weight_blob_sha256")
+        if expected_digest and model_info["baseline"]["digests"] != [expected_digest]:
+            raise ValueError(
+                "attempt-level model digest attestation does not match the runtime manifest"
+            )
+        report["runtime_manifest"] = manifest
     args.output_dir.mkdir(parents=True, exist_ok=True)
     (args.output_dir / "comparison.json").write_text(
         json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
