@@ -373,12 +373,27 @@ class XATRunner:
                             "seed": attempt.seed,
                             "error_type": type(exc).__name__,
                         })
+                maintenance = {}
+                # Bounded autonomous memory maintenance runs after every evaluated
+                # campaign: expire stale records, consolidate duplicate supported
+                # semantic claims without confidence inflation, then verify hashes
+                # and recover from the independent backup namespace.
+                try:
+                    maintenance["expired_records_purged"] = await self.memory_manager.purge_expired()
+                    maintenance["consolidation"] = await self.memory_manager.consolidate()
+                    maintenance["integrity"] = await self.memory_manager.integrity_check()
+                except Exception as exc:
+                    maintenance["error"] = {
+                        "type": type(exc).__name__,
+                        "message": str(exc)[:240],
+                    }
                 record.config["persistent_memory"] = {
                     "enabled": True,
                     "namespace": self.memory_manager.namespace,
                     "episodes_written": persisted,
                     "episodes_failed": len(persistence_errors),
                     "errors": persistence_errors,
+                    "maintenance": maintenance,
                 }
             else:
                 record.config["persistent_memory"] = {"enabled": False}
