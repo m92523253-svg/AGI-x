@@ -13,6 +13,7 @@ XACB-001 is a local, user-mediated command bridge between ChatGPT conversations 
 - XAT prepares a structured task prompt and opens the Android Sharesheet so the user can choose ChatGPT.
 - Text shared from another app can be received by XAT. Received content is displayed for review and is never executed on receipt.
 - The user can paste a JSON response and explicitly request processing.
+- XAT can copy or share the structured execution result back to ChatGPT through the Android Sharesheet.
 - A strict `xacb.v1` envelope, UUID request ID, bounded input, command allowlist and argument limits are enforced.
 - Read-only commands expose local status, memories, evidence and benchmark run metadata.
 - Memory and research-note writes require an explicit Android confirmation dialog.
@@ -86,7 +87,7 @@ A green build proves compilation and automated checks only. Physical installatio
 ## Next acceptance work
 
 1. Obtain a successful GitHub Actions APK build.
-2. Add an emulator smoke test for install, launch and bridge screen.
+2. Run the emulator smoke test for install, launch and bridge screen.
 3. Install on a physical Android 8.0+ device.
 4. Verify app launch and existing vault counts are unchanged.
 5. Exercise each read-only command and verify exact result bounds.
