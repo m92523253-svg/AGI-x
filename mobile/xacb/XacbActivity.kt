@@ -26,6 +26,7 @@ class XacbActivity : Activity() {
     private lateinit var db: SQLiteDatabase
     private lateinit var input: EditText
     private lateinit var output: TextView
+    private val pendingRequestIds = mutableSetOf<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -100,14 +101,21 @@ Use a fresh UUID request_id. Never request shell, arbitrary code, credentials, n
             show(JSONObject(previous).put("replayed", true)); return
         }
         prior.close()
+        if (!pendingRequestIds.add(id)) { show(error("request_pending", "This request is already awaiting processing.")); return }
         if (command == "memory.add" || command == "research.note.add") {
             AlertDialog.Builder(this).setTitle("Approve XAT write?")
                 .setMessage("Save this model-proposed content to local XAT storage? Review the JSON before approving.")
-                .setNegativeButton("Reject") { _, _ -> record(id, command, "rejected", digest, error("approval_denied", "User rejected the write.")) }
-                .setPositiveButton("Approve") { _, _ -> record(id, command, "completed", digest, execute(command, args)) }.show()
+                .setNegativeButton("Reject") { _, _ ->
+                    pendingRequestIds.remove(id)
+                    record(id, command, "rejected", digest, error("approval_denied", "User rejected the write."))
+                }
+                .setPositiveButton("Approve") { _, _ ->
+                    executeAndRecord(id, command, digest) { execute(command, args) }
+                    pendingRequestIds.remove(id)
+                }.setOnCancelListener { pendingRequestIds.remove(id) }.show()
         } else {
-            val result = execute(command, args)
-            record(id, command, if (result.optBoolean("ok")) "completed" else "rejected", digest, result)
+            executeAndRecord(id, command, digest) { execute(command, args) }
+            pendingRequestIds.remove(id)
         }
     }
 
@@ -159,12 +167,51 @@ Use a fresh UUID request_id. Never request shell, arbitrary code, credentials, n
         return JSONObject().put("ok",true).put("saved",true).put("id",id).put("kind",kind).put("verified",false)
     }
 
+    private fun executeAndRecord(id: String, command: String, hash: String, action: () -> JSONObject) {
+        db.beginTransaction()
+        try {
+            val prior = db.rawQuery("SELECT result_json FROM xacb_audit WHERE request_id=?", arrayOf(id))
+            if (prior.moveToFirst()) {
+                val previous = prior.getString(0)
+                prior.close()
+                show(JSONObject(previous).put("replayed", true))
+                return
+            }
+            prior.close()
+            val result = action()
+            val status = if (result.optBoolean("ok")) "completed" else "rejected"
+            insertAudit(id, command, status, hash, result)
+            db.setTransactionSuccessful()
+            show(JSONObject(result.toString()).put("request_id",id).put("command",command)
+                .put("status",status).put("recorded_at",now()))
+        } catch (e: Exception) {
+            show(error("transaction_failed", e.message ?: "Command and audit transaction failed; inspect storage before retrying."))
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     private fun record(id: String, command: String, status: String, hash: String, result: JSONObject) {
-        val envelope = JSONObject(result.toString()).put("request_id",id).put("command",command).put("status",status).put("recorded_at",now())
-        val v = ContentValues().apply { put("audit_id",UUID.randomUUID().toString()); put("request_id",id); put("command",command)
-            put("status",status); put("request_sha256",hash); put("result_json",envelope.toString()); put("created_at",now()) }
-        try { db.insertOrThrow("xacb_audit",null,v); show(envelope) }
-        catch (_: Exception) { show(error("audit_write_failed","Audit persistence failed. Do not assume the command was safely recorded.")) }
+        db.beginTransaction()
+        try {
+            insertAudit(id, command, status, hash, result)
+            db.setTransactionSuccessful()
+            show(JSONObject(result.toString()).put("request_id",id).put("command",command)
+                .put("status",status).put("recorded_at",now()))
+        } catch (_: Exception) {
+            show(error("audit_write_failed","Audit persistence failed. Do not assume the command was safely recorded."))
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    private fun insertAudit(id: String, command: String, status: String, hash: String, result: JSONObject) {
+        val envelope = JSONObject(result.toString()).put("request_id",id).put("command",command)
+            .put("status",status).put("recorded_at",now())
+        val v = ContentValues().apply { put("audit_id",UUID.randomUUID().toString()); put("request_id",id)
+            put("command",command); put("status",status); put("request_sha256",hash)
+            put("result_json",envelope.toString()); put("created_at",now()) }
+        db.insertOrThrow("xacb_audit",null,v)
     }
 
     private fun showAudit() {
