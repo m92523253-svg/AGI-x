@@ -58,6 +58,14 @@ class IntegrityMemoryStore:
         # on the next put. New writes always carry a checksum and backup.
         return expected is None or expected == _digest(record)
 
+    @staticmethod
+    def _public_record(record: MemoryRecord) -> MemoryRecord:
+        metadata = {
+            k: v for k, v in dict(record.metadata).items()
+            if k not in {_DIGEST_KEY, _BACKUP_DIGEST_KEY}
+        }
+        return replace(record, metadata=metadata)
+
     async def put(self, record: MemoryRecord) -> str:
         metadata = {k: v for k, v in dict(record.metadata).items()
                     if k not in {_DIGEST_KEY, _BACKUP_DIGEST_KEY}}
@@ -119,8 +127,9 @@ class IntegrityMemoryStore:
             if record.metadata.get(_DIGEST_KEY) is None:
                 await self.put(record)
                 record = await self.backend.get(namespace, record_id)
-            return record
-        return await self._restore(namespace, record_id, record)
+            return None if record is None else self._public_record(record)
+        restored = await self._restore(namespace, record_id, record)
+        return self._public_record(restored)
 
     async def search(self, query: MemoryQuery) -> Sequence[MemoryRecord]:
         records = await self.backend.search(query)
