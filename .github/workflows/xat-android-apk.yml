@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build and verify XAT 0.2 debug APK
+    name: Build and verify XAT 0.4.0 browser APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -48,12 +48,16 @@ jobs:
           unzip -q "$SOURCE_ZIP" -d mobile
           python3 mobile/configure_android_jvm_target.py
 
+      - name: Apply guarded XAT 0.4.0 sidebar and browser upgrade
+        run: python3 mobile/browser/apply_browser_upgrade.py
+
       - name: Validate source layout
         run: |
           test -f mobile/XAT-Android/settings.gradle.kts
           test -f mobile/XAT-Android/app/build.gradle.kts
           test -f mobile/XAT-Android/app/src/main/AndroidManifest.xml
           test -f mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt
+          test -f mobile/XAT-Android/app/src/main/java/com/xat/mobile/BrowserActivity.kt
           test -f mobile/XAT-Android/app/src/main/assets/agi_xat_vault.json
           test -f mobile/XAT-Android/app/src/main/assets/agi-xat-evidence-archives.zip
 
@@ -63,6 +67,19 @@ jobs:
           python3 tools/validate_project.py
           python3 tools/validate_vault.py
           python3 tools/test_vault_database.py
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path('app/src/main/AndroidManifest.xml').read_text()
+          main = Path('app/src/main/java/com/xat/mobile/MainActivity.kt').read_text()
+          browser = Path('app/src/main/java/com/xat/mobile/BrowserActivity.kt').read_text()
+          gradle = Path('app/build.gradle.kts').read_text()
+          assert 'android.permission.INTERNET' in manifest
+          assert '.BrowserActivity' in manifest and '"Browser"' in main
+          for feature in ['DownloadManager', 'saveWebArchive', 'toggleBookmark', 'showEntries', 'Clear history', 'findAllAsync', 'createTab']:
+              assert feature in browser, f'missing browser feature: {feature}'
+          assert 'versionCode = 4' in gradle and 'versionName = "0.4.0"' in gradle
+          print('PASS: XAT 0.4.0 browser feature and manifest checks')
+          PY
 
       - name: Verify Android single-line input compatibility patch
         run: |
@@ -84,6 +101,7 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee apk-badging.txt
           grep -q "package: name='com.xat.mobile'" apk-badging.txt
+          grep -q "versionName='0.4.0'" apk-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           sha256sum "$APK" | tee APK-SHA256.txt
           ls -lh "$APK"
@@ -91,7 +109,7 @@ jobs:
       - name: Upload installable APK and build evidence
         uses: actions/upload-artifact@v4
         with:
-          name: XAT-0.2.0-Android-debug-APK
+          name: XAT-0.4.0-Chromium-Browser-Android-debug-APK
           path: |
             mobile/XAT-Android/app/build/outputs/apk/debug/app-debug.apk
             APK-SHA256.txt
