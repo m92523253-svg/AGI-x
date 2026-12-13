@@ -134,6 +134,31 @@ jobs:
           sha256sum "$APK" | tee APK-SHA256.txt
           ls -lh "$APK"
 
+      - name: Emulator install, launch and share-receiver smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            APK="mobile/XAT-Android/app/build/outputs/apk/debug/app-debug.apk"
+            adb install "$APK"
+            adb logcat -c
+            adb shell am start -n com.xat.mobile/.MainActivity
+            sleep 5
+            adb shell pidof com.xat.mobile
+            adb shell am start -n com.xat.mobile/.XacbActivity
+            sleep 2
+            adb shell am start -n com.xat.mobile/.XacbActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "untrusted smoke-test text"
+            sleep 2
+            adb shell dumpsys activity activities | grep -q "com.xat.mobile/.XacbActivity"
+            if adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION"; then
+              echo "Android runtime crash detected during launch/share smoke test."
+              exit 1
+            fi
+
       - name: Upload installable APK and build evidence
         uses: actions/upload-artifact@v4
         with:
