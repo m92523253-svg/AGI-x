@@ -118,20 +118,35 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME"
           echo "no" | "$AVDMANAGER" create avd --force -n xat-ci -k "system-images;android-30;default;x86_64" -d "pixel_2"
           "$ADB" start-server
-          "$EMULATOR" -port 5554 -avd xat-ci -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -accel off -memory 2048 > "$RUNNER_TEMP/xat-emulator.log" 2>&1 &
+          echo "KVM device: $(if [ -e /dev/kvm ]; then echo available; else echo unavailable; fi)"
+          "$EMULATOR" -port 5554 -avd xat-ci -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -accel auto -memory 4096 -cores 2 > "$RUNNER_TEMP/xat-emulator.log" 2>&1 &
           EMULATOR_PID=$!
           trap '"$ADB" -s emulator-5554 emu kill >/dev/null 2>&1 || true; wait "$EMULATOR_PID" 2>/dev/null || true' EXIT
-          "$ADB" -s emulator-5554 wait-for-device
+          sleep 5
+          if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+            cat "$RUNNER_TEMP/xat-emulator.log"
+            echo "FAIL: Android emulator process exited during startup"
+            exit 1
+          fi
+          if ! timeout 180 "$ADB" -s emulator-5554 wait-for-device; then
+            cat "$RUNNER_TEMP/xat-emulator.log"
+            echo "FAIL: emulator did not connect to ADB within 3 minutes"
+            exit 1
+          fi
           BOOTED=0
-          for attempt in $(seq 1 450); do
+          for attempt in $(seq 1 300); do
             BOOT_STATE=$("$ADB" -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
             if [ "$BOOT_STATE" = "1" ]; then BOOTED=1; break; fi
+            if [ $((attempt % 15)) -eq 0 ]; then
+              echo "Waiting for Android boot: $((attempt * 2)) seconds"
+              tail -n 12 "$RUNNER_TEMP/xat-emulator.log" || true
+            fi
             sleep 2
           done
           if [ "$BOOTED" -ne 1 ]; then
             cat "$RUNNER_TEMP/xat-emulator.log"
             "$ADB" -s emulator-5554 logcat -d -t 200 || true
-            echo "FAIL: Android emulator did not finish booting within 15 minutes"
+            echo "FAIL: Android emulator did not finish booting within 10 minutes"
             exit 1
           fi
           echo "PASS: Android emulator boot completed"
