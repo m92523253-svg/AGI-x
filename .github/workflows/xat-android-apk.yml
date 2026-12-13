@@ -21,7 +21,9 @@ concurrency:
 jobs:
   build:
     name: Build and verify XAT 0.3.0 debug APK
-    runs-on: ubuntu-latest
+    # Android x86_64 emulation requires hardware virtualization; GitHub Ubuntu runners lack KVM.
+    # Use an Intel macOS runner with Hypervisor.framework rather than forcing unsupported TCG emulation.
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - name: Checkout source
@@ -142,6 +144,7 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
+          disable-linux-hw-accel: false
           script: |
             APK="mobile/XAT-Android/app/build/outputs/apk/debug/app-debug.apk"
             adb install "$APK"
