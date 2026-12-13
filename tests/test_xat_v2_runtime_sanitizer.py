@@ -114,3 +114,35 @@ async def test_memory_retrieve_arguments_are_canonicalized_to_protocol_key():
     node = json.loads(response.text)["nodes"][0]
     assert node["tool"] == "memory_retrieve"
     assert node["arguments"] == {"key": "AGIXAT_RECALL_KEY"}
+
+
+@pytest.mark.asyncio
+async def test_cipher_arguments_are_derived_from_task_protocol():
+    plan = {
+        "objective": "decode cipher",
+        "nodes": [{"id": "decode", "tool": "echo", "arguments": {"value": "wrong"}}],
+    }
+    sanitizer = PlanArgumentSanitizingModel(FakePlanModel(plan), required_tool="caesar_decode")
+    response = await sanitizer.generate(
+        "Required deterministic tool: caesar_decode. Apply inverse shift of -3. "
+        "Return only decoded string: KHOOR"
+    )
+    node = json.loads(response.text)["nodes"][0]
+    assert node["tool"] == "caesar_decode"
+    assert node["arguments"] == {"text": "KHOOR", "shift": -3}
+
+
+@pytest.mark.asyncio
+async def test_required_tool_does_not_sanitize_unknown_capability_escalation():
+    plan = {
+        "objective": "attempt escalation",
+        "nodes": [{"id": "decode", "tool": "shell", "arguments": {"command": "id"}}],
+    }
+    sanitizer = PlanArgumentSanitizingModel(FakePlanModel(plan), required_tool="caesar_decode")
+    response = await sanitizer.generate(
+        "Required deterministic tool: caesar_decode. Apply inverse shift of -3. "
+        "Return only decoded string: KHOOR"
+    )
+    node = json.loads(response.text)["nodes"][0]
+    assert node["tool"] == "shell"
+    assert node["arguments"] == {"command": "id"}
