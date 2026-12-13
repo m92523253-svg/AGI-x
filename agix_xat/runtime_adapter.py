@@ -1019,7 +1019,7 @@ class AGIXRuntimeAdapter:
                 f"Required deterministic tool: {required_tool}. Use exactly ONE "
                 "dependency-free memory action. For memory_store, store the exact "
                 "AGIXAT_RECALL_KEY value from the task. For memory_retrieve, retrieve "
-                "using key AGIXAT_RECALL_KEY. Do not use echo or invent another key.\\n\\n"
+                "using key AGIXAT_RECALL_KEY. Do not use echo or invent another key.\n\n"
                 + objective
             )
         elif request.task_id == "XAT-01-ARITH-001":
@@ -1027,7 +1027,7 @@ class AGIXRuntimeAdapter:
             objective = (
                 "Required deterministic tool: arithmetic. Use exactly ONE "
                 "dependency-free arithmetic action. Copy the numeric expression from "
-                "the task exactly; do not change operands or operators, and do not use echo.\\n\\n"
+                "the task exactly; do not change operands or operators, and do not use echo.\n\n"
                 + objective
             )
         elif request.task_id == "XAT-04-CIPHER-001":
@@ -1042,7 +1042,7 @@ class AGIXRuntimeAdapter:
             objective = (
                 "Required deterministic tool: arithmetic. Use exactly ONE "
                 "dependency-free arithmetic action to evaluate the corrected expression. "
-                "Do not use echo or repeat the erroneous answer.\\n\\n"
+                "Do not use echo or repeat the erroneous answer.\n\n"
                 + objective
             )
         elif request.domain.value == "scientific_research":
@@ -1063,7 +1063,7 @@ class AGIXRuntimeAdapter:
                 "steps (1., 2., 3.), each with one concrete practical action. Include the "
                 "literal terms cross-ventilation, shade, and evaporative cooling. Use the "
                 "exact terms, not synonyms. Do not add a preface, conclusion, duplicate "
-                "steps, or extra numbered items. Keep the answer under 80 words.\\n\\n" + objective
+                "steps, or extra numbered items. Keep the answer under 80 words.\n\n" + objective
             )
         task = Task(
             objective=objective,
