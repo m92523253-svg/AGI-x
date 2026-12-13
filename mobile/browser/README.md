@@ -10,8 +10,8 @@ XAT 0.5.0 upgrades the Android WebView browser while preserving the original XAT
 - Mobile WebView user agent is the default. Desktop user agent is an optional persistent setting and is off by default.
 - Responsive, viewport-aware search and results pages designed for touch screens.
 - Up to 12 tabs, tab switching/closing, history, bookmarks, downloads, find-in-page, text zoom, cache/cookie controls, and HTML file chooser.
-- Floating corner download control; it hands ordinary HTTP(S) URLs to Android Download Manager and supports download progress/notifications through Android.
-- Built-in starter ad/tracker domain blocker, on by default, with a per-browser toggle.
+- Persistent, draggable floating download control across tabs; it hands ordinary HTTP(S) URLs to Android Download Manager and supports download progress/notifications through Android.
+- Built-in starter ad/tracker domain blocker, on by default, with a global toggle, per-site allowlisting, and session block-request count.
 
 ## Honest limitations and safety boundaries
 
