@@ -34,7 +34,8 @@ def main() -> None:
         1,
     )
     source = source.replace("RESEARCH COMPANION  /  0.2", "RESEARCH COMPANION  /  0.3", 1)
-    seed_anchor = "        seedResearchVault()\\n        render()"
+    seed_anchor = """        seedResearchVault()
+        render()"""
     if source.count(seed_anchor) != 1:
         raise SystemExit("Refusing ambiguous share-routing patch in MainActivity.")
     source = source.replace(
