@@ -207,7 +207,14 @@ jobs:
               for path in sorted(Path(directory).glob("repeat-*-seed-*.json")):
                   data = json.loads(path.read_text(encoding="utf-8"))
                   for attempt in data["run"]["attempts"]:
-                      metadata = attempt.setdefault("evidence", {}).setdefault("agent_metadata", {})
+                      evidence = attempt.get("evidence")
+                      if not isinstance(evidence, dict):
+                          evidence = {}
+                          attempt["evidence"] = evidence
+                      metadata = evidence.get("agent_metadata")
+                      if not isinstance(metadata, dict):
+                          metadata = {}
+                          evidence["agent_metadata"] = metadata
                       metadata["model_weight_blob_sha256"] = digest
                       metadata["model_weight_attestation"] = {
                           "source": "Ollama Modelfile FROM blob path plus local sha256sum",
