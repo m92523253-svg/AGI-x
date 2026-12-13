@@ -108,8 +108,10 @@ class XacbAcceptanceTest {
             .put("command","memory.add").put("arguments",JSONObject()
                 .put("title",title).put("body","CI acceptance record; deliberately unverified.").put("tags","ci,xacb")).toString()
         submit(write)
-        assertTrue("Write approval dialog did not appear", device.wait(Until.hasObject(textIgnoreCase("Approve")), 5000))
-        device.findObject(By.text("Approve")).click()
+        val approvalDialogVisible = device.wait(Until.hasObject(By.text("Approve XAT write?")), 5000)
+        assertTrue("Write approval dialog did not appear. Bridge output: " +
+            device.findObject(By.desc("xacb_output")).text, approvalDialogVisible)
+        device.findObject(textIgnoreCase("Approve")).click()
         assertTrue("Approved write result was not rendered",
             device.wait(Until.hasObject(By.textContains("\"saved\": true")), 5000))
         assertEquals(1, entryCount(title))
@@ -127,8 +129,9 @@ class XacbAcceptanceTest {
             .put("command","research.note.add").put("arguments",JSONObject()
                 .put("title",rejectTitle).put("body","This must not be saved.").put("tags","ci")).toString()
         submit(reject)
-        assertTrue("Rejection dialog did not appear", device.wait(Until.hasObject(textIgnoreCase("Reject")), 5000))
-        device.findObject(By.text("Reject")).click()
+        assertTrue("Rejection dialog did not appear",
+            device.wait(Until.hasObject(By.text("Approve XAT write?")), 5000))
+        device.findObject(textIgnoreCase("Reject")).click()
         assertEquals(0, entryCount(rejectTitle))
         assertEquals("rejected", auditStatus(rejectId))
 
