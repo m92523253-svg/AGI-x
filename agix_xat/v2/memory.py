@@ -13,6 +13,8 @@ from .contracts import MemoryKind, MemoryQuery, MemoryRecord
 
 
 class SQLiteMemoryStore:
+    consistency_model = "single_host_sqlite_wal_transactions"
+
     """Namespace-isolated SQLite memory with provenance and expiry filtering.
 
     Each operation opens its own connection and runs off the event loop. The
