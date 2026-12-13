@@ -1,0 +1,69 @@
+"""PostgreSQL shared-memory integration tests (enabled in CI service container)."""
+from __future__ import annotations
+
+import asyncio
+import os
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from agix_xat.v2.contracts import MemoryKind, MemoryQuery, MemoryRecord
+from agix_xat.v2.postgres_memory import PostgresMemoryStore
+
+
+@pytest.mark.asyncio
+async def test_independent_postgres_clients_serialize_conflicting_semantic_claims():
+    dsn = os.getenv("AGIX_XAT_TEST_POSTGRES_DSN")
+    if not dsn:
+        pytest.skip("PostgreSQL integration DSN is not configured")
+    left = PostgresMemoryStore(dsn)
+    right = PostgresMemoryStore(dsn)
+    namespace = "postgres-concurrency-test"
+
+    def fact(record_id: str, value: str):
+        return MemoryRecord(
+            record_id=record_id, namespace=namespace, kind=MemoryKind.SEMANTIC,
+            content=f"claim={value}", provenance={"source": record_id},
+            created_at=datetime.now(timezone.utc), confidence=0.7,
+            metadata={
+                "claim_key": "shared-claim",
+                "claim_value": value,
+                "verification_status": "unverified",
+                "relations": [],
+            },
+        )
+
+    try:
+        await asyncio.gather(
+            left.put(fact("left-claim", "alpha")),
+            right.put(fact("right-claim", "beta")),
+        )
+        a, b = await asyncio.gather(
+            left.get(namespace, "left-claim"),
+            right.get(namespace, "right-claim"),
+        )
+        assert a is not None and b is not None
+        assert a.metadata["verification_status"] == "disputed"
+        assert b.metadata["verification_status"] == "disputed"
+        assert {x["target_record_id"] for x in a.metadata["relations"]} == {"right-claim"}
+        assert {x["target_record_id"] for x in b.metadata["relations"]} == {"left-claim"}
+
+        # A third independent pool sees the same committed state and namespace isolation.
+        reader = PostgresMemoryStore(dsn)
+        try:
+            assert await reader.get(namespace, "left-claim") is not None
+            assert await reader.get("different-namespace", "left-claim") is None
+            expired = MemoryRecord(
+                record_id="expired", namespace=namespace, kind=MemoryKind.EPISODIC,
+                content="retention candidate", provenance={"source": "test"},
+                created_at=datetime.now(timezone.utc) - timedelta(days=2),
+                expires_at=datetime.now(timezone.utc) - timedelta(days=1),
+            )
+            await reader.put(expired)
+            assert await reader.get(namespace, "expired") is None
+            assert await reader.purge_expired(namespace) >= 1
+        finally:
+            await reader.close()
+    finally:
+        await left.close()
+        await right.close()
