@@ -46,20 +46,20 @@ class XacbActivity : Activity() {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(18, 22, 18, 18); setBackgroundColor(Color.rgb(9,9,10)) }
         root.addView(TextView(this).apply { text = "XACB  /  CONTROL BRIDGE"; textSize = 22f; setTextColor(Color.WHITE) })
         root.addView(TextView(this).apply { text = "User-mediated ChatGPT handoff · local commands · approval-gated writes"; textSize = 12f; setTextColor(Color.LTGRAY); setPadding(0,4,0,12) })
-        input = EditText(this).apply { hint = "Paste XACB JSON here, or share text to XAT…"; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY); minLines = 7; gravity = Gravity.TOP; setPadding(12,12,12,12); setBackgroundColor(Color.rgb(28,28,30)) }
+        input = EditText(this).apply { contentDescription = "xacb_input"; tag = "xacb_input"; hint = "Paste XACB JSON here, or share text to XAT…"; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY); minLines = 7; gravity = Gravity.TOP; setPadding(12,12,12,12); setBackgroundColor(Color.rgb(28,28,30)) }
         root.addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         button(root, "Process command") { process() }
         button(root, "Prepare ChatGPT handoff") { sharePrompt() }
         button(root, "Copy result") { copyResult() }
         button(root, "Share result with ChatGPT") { shareResult() }
         button(root, "Show recent audit records") { showAudit() }
-        output = TextView(this).apply { text = "Bridge ready. No command has been executed."; textSize = 12f; setTextColor(Color.LTGRAY); setPadding(0,12,0,0) }
+        output = TextView(this).apply { contentDescription = "xacb_output"; tag = "xacb_output"; text = "Bridge ready. No command has been executed."; textSize = 12f; setTextColor(Color.LTGRAY); setPadding(0,12,0,0) }
         root.addView(ScrollView(this).apply { addView(output) }, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
     }
 
     private fun button(root: LinearLayout, title: String, action: () -> Unit) {
-        root.addView(Button(this).apply { text = title; isAllCaps = false; setOnClickListener { action() } })
+        root.addView(Button(this).apply { text = title; contentDescription = "xacb_button_" + title; tag = "xacb_button_" + title; isAllCaps = false; setOnClickListener { action() } })
     }
 
     private fun acceptShare(source: Intent?) {
