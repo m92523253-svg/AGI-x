@@ -1,0 +1,245 @@
+"""PostgreSQL memory backend for multi-process and multi-host AGI-XAT use.
+
+PostgreSQL provides transactional, shared persistence across independent
+processes/hosts. Semantic claim writes are serialized with transaction-scoped
+advisory locks so contradictory claims cannot race past each other. Configure
+with a private DATABASE_URL; never commit credentials.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+from datetime import datetime, timezone
+from typing import Sequence
+
+from .contracts import MemoryKind, MemoryQuery, MemoryRecord
+
+
+class PostgresMemoryStore:
+    """Async PostgreSQL MemoryStore with serializable writes and shared namespaces."""
+
+    def __init__(self, dsn: str, *, min_size: int = 1, max_size: int = 10):
+        if not dsn or not dsn.strip():
+            raise ValueError("PostgreSQL DSN must be non-empty")
+        if min_size < 1 or max_size < min_size:
+            raise ValueError("invalid PostgreSQL pool bounds")
+        self.dsn = dsn
+        self.min_size = min_size
+        self.max_size = max_size
+        self._pool = None
+        self._init_lock = asyncio.Lock()
+
+    async def _ensure_ready(self):
+        if self._pool is not None:
+            return
+        async with self._init_lock:
+            if self._pool is None:
+                try:
+                    import asyncpg
+                except ImportError as exc:
+                    raise RuntimeError(
+                        "PostgresMemoryStore requires the optional 'postgres' extra (asyncpg)"
+                    ) from exc
+                self._pool = await asyncpg.create_pool(
+                    self.dsn, min_size=self.min_size, max_size=self.max_size,
+                    command_timeout=30,
+                )
+                async with self._pool.acquire() as conn:
+                    await conn.execute("""
+                        CREATE TABLE IF NOT EXISTS agix_xat_memory (
+                            namespace TEXT NOT NULL,
+                            record_id TEXT NOT NULL,
+                            kind TEXT NOT NULL,
+                            content TEXT NOT NULL,
+                            provenance_json JSONB NOT NULL,
+                            created_at TIMESTAMPTZ NOT NULL,
+                            confidence DOUBLE PRECISION,
+                            expires_at TIMESTAMPTZ,
+                            metadata_json JSONB NOT NULL,
+                            version BIGINT NOT NULL DEFAULT 1,
+                            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                            PRIMARY KEY (namespace, record_id)
+                        )
+                    """)
+                    await conn.execute("""
+                        CREATE INDEX IF NOT EXISTS idx_agix_xat_memory_ns_kind
+                        ON agix_xat_memory(namespace, kind)
+                    """)
+                    await conn.execute("""
+                        CREATE INDEX IF NOT EXISTS idx_agix_xat_memory_expiry
+                        ON agix_xat_memory(expires_at)
+                    """)
+
+    @staticmethod
+    def _json(value):
+        if isinstance(value, str):
+            return json.loads(value)
+        return dict(value or {})
+
+    @classmethod
+    def _record(cls, row) -> MemoryRecord:
+        return MemoryRecord(
+            record_id=row["record_id"], namespace=row["namespace"],
+            kind=MemoryKind(row["kind"]), content=row["content"],
+            provenance=cls._json(row["provenance_json"]),
+            created_at=row["created_at"], confidence=row["confidence"],
+            expires_at=row["expires_at"],
+            metadata=cls._json(row["metadata_json"]),
+        )
+
+    @staticmethod
+    def _validate(record: MemoryRecord):
+        if not record.namespace.strip() or not record.record_id.strip():
+            raise ValueError("namespace and record_id must be non-empty")
+        if record.confidence is not None and not 0 <= record.confidence <= 1:
+            raise ValueError("confidence must be between 0 and 1")
+        for stamp in (record.created_at, record.expires_at):
+            if stamp is not None and (stamp.tzinfo is None or stamp.utcoffset() is None):
+                raise ValueError("timestamps must be timezone-aware")
+
+    async def put(self, record: MemoryRecord) -> str:
+        self._validate(record)
+        await self._ensure_ready()
+        metadata = dict(record.metadata)
+        claim_key = metadata.get("claim_key") if record.kind == MemoryKind.SEMANTIC else None
+        claim_value = metadata.get("claim_value") if claim_key else None
+        for attempt in range(3):
+            try:
+                async with self._pool.acquire() as conn:
+                    async with conn.transaction(isolation="serializable"):
+                        if claim_key:
+                            lock_key = f"{record.namespace}:{claim_key}"
+                            await conn.execute(
+                                "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+                                lock_key,
+                            )
+                            rows = await conn.fetch("""
+                                SELECT record_id, metadata_json
+                                FROM agix_xat_memory
+                                WHERE namespace=$1 AND kind=$2
+                                  AND metadata_json->>'claim_key'=$3
+                                  AND record_id<>$4
+                                FOR UPDATE
+                            """, record.namespace, MemoryKind.SEMANTIC.value,
+                                str(claim_key), record.record_id)
+                            conflicts = []
+                            for row in rows:
+                                old_meta = self._json(row["metadata_json"])
+                                if str(old_meta.get("claim_value")) != str(claim_value):
+                                    if old_meta.get("verification_status") != "rejected":
+                                        conflicts.append((row["record_id"], old_meta))
+                            if conflicts:
+                                metadata["verification_status"] = "disputed"
+                                metadata["disputed_at"] = datetime.now(timezone.utc).isoformat()
+                                for old_id, old_meta in conflicts:
+                                    relations = list(old_meta.get("relations", []))
+                                    edge = {"type": "contradicts", "target_record_id": record.record_id}
+                                    if edge not in relations:
+                                        relations.append(edge)
+                                    old_meta["relations"] = relations
+                                    old_meta["verification_status"] = "disputed"
+                                    old_meta["disputed_at"] = metadata["disputed_at"]
+                                    await conn.execute("""
+                                        UPDATE agix_xat_memory SET metadata_json=$3::jsonb,
+                                            version=version+1, updated_at=NOW()
+                                        WHERE namespace=$1 AND record_id=$2
+                                    """, record.namespace, old_id, json.dumps(old_meta))
+                                    new_relations = list(metadata.get("relations", []))
+                                    new_edge = {"type": "contradicts", "target_record_id": old_id}
+                                    if new_edge not in new_relations:
+                                        new_relations.append(new_edge)
+                                    metadata["relations"] = new_relations
+                        await conn.execute("""
+                            INSERT INTO agix_xat_memory (
+                                namespace, record_id, kind, content, provenance_json,
+                                created_at, confidence, expires_at, metadata_json
+                            ) VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9::jsonb)
+                            ON CONFLICT(namespace, record_id) DO UPDATE SET
+                                kind=EXCLUDED.kind, content=EXCLUDED.content,
+                                provenance_json=EXCLUDED.provenance_json,
+                                created_at=EXCLUDED.created_at,
+                                confidence=EXCLUDED.confidence,
+                                expires_at=EXCLUDED.expires_at,
+                                metadata_json=EXCLUDED.metadata_json,
+                                version=agix_xat_memory.version+1,
+                                updated_at=NOW()
+                        """, record.namespace, record.record_id, record.kind.value,
+                            record.content, json.dumps(dict(record.provenance)),
+                            record.created_at, record.confidence, record.expires_at,
+                            json.dumps(metadata))
+                return record.record_id
+            except Exception as exc:
+                # Retry only PostgreSQL serialization/deadlock conflicts.
+                name = type(exc).__name__.casefold()
+                if attempt == 2 or not any(x in name for x in ("serialization", "deadlock")):
+                    raise
+                await asyncio.sleep(0.02 * (attempt + 1))
+        raise RuntimeError("PostgreSQL memory write retry budget exhausted")
+
+    async def get(self, namespace: str, record_id: str) -> MemoryRecord | None:
+        await self._ensure_ready()
+        async with self._pool.acquire() as conn:
+            row = await conn.fetchrow("""
+                SELECT * FROM agix_xat_memory
+                WHERE namespace=$1 AND record_id=$2
+                  AND (expires_at IS NULL OR expires_at>NOW())
+            """, namespace, record_id)
+        return None if row is None else self._record(row)
+
+    async def search(self, query: MemoryQuery) -> Sequence[MemoryRecord]:
+        if query.limit < 1:
+            raise ValueError("limit must be at least 1")
+        if query.min_confidence is not None and not 0 <= query.min_confidence <= 1:
+            raise ValueError("min_confidence must be between 0 and 1")
+        await self._ensure_ready()
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch("""
+                SELECT * FROM agix_xat_memory
+                WHERE namespace=$1 AND (expires_at IS NULL OR expires_at>NOW())
+                ORDER BY created_at DESC
+            """, query.namespace)
+        kinds = set(query.kinds)
+        needle = query.text.casefold().strip()
+        result = []
+        for row in rows:
+            record = self._record(row)
+            if kinds and record.kind not in kinds:
+                continue
+            if query.min_confidence is not None and (
+                record.confidence is None or record.confidence < query.min_confidence
+            ):
+                continue
+            if needle and needle not in record.content.casefold():
+                continue
+            result.append(record)
+            if len(result) >= query.limit:
+                break
+        return result
+
+    async def delete(self, namespace: str, record_id: str) -> bool:
+        await self._ensure_ready()
+        async with self._pool.acquire() as conn:
+            result = await conn.execute(
+                "DELETE FROM agix_xat_memory WHERE namespace=$1 AND record_id=$2",
+                namespace, record_id,
+            )
+        return result.endswith(" 1")
+
+    async def purge_expired(self, namespace: str | None = None) -> int:
+        await self._ensure_ready()
+        async with self._pool.acquire() as conn:
+            if namespace is None:
+                result = await conn.execute(
+                    "DELETE FROM agix_xat_memory WHERE expires_at IS NOT NULL AND expires_at<=NOW()"
+                )
+            else:
+                result = await conn.execute(
+                    "DELETE FROM agix_xat_memory WHERE namespace=$1 AND expires_at IS NOT NULL AND expires_at<=NOW()",
+                    namespace,
+                )
+        return int(result.rsplit(" ", 1)[-1])
+
+    async def close(self):
+        if self._pool is not None:
+            await self._pool.close()
+            self._pool = None
