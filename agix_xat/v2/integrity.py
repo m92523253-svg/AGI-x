@@ -198,13 +198,27 @@ class IntegrityMemoryStore:
                 backups_verified += 1
             except Exception as exc:
                 errors.append({"record_id": record.record_id, "error": str(exc)})
+        audit_namespace = f"__agix_integrity_audit__:{namespace}"
+        audit_rows = await self.backend.search(
+            MemoryQuery(audit_namespace, "", kinds=[MemoryKind.WORKING], limit=1000)
+        )
+        recovery_history = []
+        for audit_row in audit_rows:
+            audit_record = await self.get(audit_namespace, audit_row.record_id)
+            if audit_record is not None and audit_record.metadata.get("recovered_record_id"):
+                recovery_history.append({
+                    "namespace": namespace,
+                    "record_id": audit_record.metadata["recovered_record_id"],
+                    "recovered_at": audit_record.created_at.isoformat(),
+                    "audit_record_id": audit_record.record_id,
+                })
         return {
             "namespace": namespace,
             "records_checked": len(records),
             "records_verified_or_recovered": verified,
             "backups_verified": backups_verified,
             "scan_truncated": scan_truncated,
-            "recovered_records": list(self.recoveries[-100:]),
+            "recovered_records": recovery_history[-100:] or list(self.recoveries[-100:]),
             "recovered_during_scan": self.recoveries[before:],
             "errors": errors,
             "passed": not errors and not scan_truncated and verified == len(records)
