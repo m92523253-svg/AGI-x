@@ -346,9 +346,12 @@ class ImprovementEngine:
         if not isinstance(adapter, AGIXRuntimeAdapter):
             raise ValueError("paired strategy experiments require an AGIXRuntimeAdapter clone contract")
         source_namespace = None
-        if self.memory_manager is not None and self.memory_manager.store is store:
-            source_namespace = self.memory_manager.namespace
-        elif adapter._memory_namespace_scope == "shared":
+        if self.memory_manager is not None:
+            managed_store = getattr(self.memory_manager, "store", None)
+            managed_backend = getattr(managed_store, "backend", managed_store)
+            if managed_backend is store:
+                source_namespace = self.memory_manager.namespace
+        if source_namespace is None and adapter._memory_namespace_scope == "shared":
             source_namespace = adapter._memory_namespace_prefix
         snapshot = []
         if source_namespace:
