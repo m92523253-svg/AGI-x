@@ -13,6 +13,7 @@ from enum import Enum
 from typing import Any, Mapping, Sequence
 
 from .contracts import MemoryKind, MemoryQuery, MemoryRecord, MemoryStore
+from .integrity import IntegrityMemoryStore
 
 
 class VerificationStatus(str, Enum):
@@ -37,6 +38,16 @@ class RelationType(str, Enum):
 
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
+
+def _activity_digest(record: MemoryRecord) -> str:
+    import hashlib
+    import json
+    payload = {
+        "record_id": record.record_id, "namespace": record.namespace,
+        "kind": record.kind.value, "content": record.content,
+        "provenance": dict(record.provenance), "metadata": dict(record.metadata),
+    }
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode("utf-8")).hexdigest()
 
 
 def _relations(record: MemoryRecord) -> list[dict[str, str]]:
@@ -70,7 +81,9 @@ class MemoryManager:
             raise ValueError("memory namespace must be non-empty")
         if scan_limit < 1:
             raise ValueError("scan_limit must be positive")
-        self.store = store
+        # All lifecycle-managed writes pass through checksum + verified-backup
+        # storage. Wrapping is idempotent to avoid nested integrity layers.
+        self.store = store if isinstance(store, IntegrityMemoryStore) else IntegrityMemoryStore(store)
         self.namespace = namespace.strip()
         self.scan_limit = min(int(scan_limit), 10000)
         self._write_lock = asyncio.Lock()
@@ -359,3 +372,138 @@ class MemoryManager:
             text, kinds=[MemoryKind.SEMANTIC], limit=limit,
             min_confidence=min_confidence, verification=VerificationStatus.VERIFIED,
         )
+
+    async def correct_fact(
+        self, *, record_id: str, new_record_id: str, new_value: str,
+        content: str, source: str, verifier_id: str, method: str,
+        evidence_refs: Sequence[str], confidence: float = 0.5,
+    ) -> MemoryRecord:
+        """Correct a semantic claim while retaining an auditable supersession trail."""
+        previous = await self.store.get(self.namespace, record_id)
+        if previous is None or previous.kind != MemoryKind.SEMANTIC:
+            raise KeyError(record_id)
+        claim_key = previous.metadata.get("claim_key")
+        if not claim_key:
+            raise ValueError("corrected semantic record has no claim_key")
+        if not verifier_id.strip() or not method.strip() or not evidence_refs:
+            raise ValueError("correction requires independent verifier, method and evidence")
+        await self.record_fact(
+            record_id=new_record_id, claim_key=str(claim_key), claim_value=new_value,
+            content=content, source=source, confidence=confidence,
+            evidence_refs=evidence_refs,
+            metadata={"correction_of": record_id},
+        )
+        await self.resolve_conflict(
+            winning_record_id=new_record_id, verifier_id=verifier_id,
+            method=method, evidence_refs=evidence_refs,
+        )
+        corrected = await self.store.get(self.namespace, new_record_id)
+        if corrected is None:
+            raise RuntimeError("corrected memory disappeared after conflict resolution")
+        return corrected
+
+    async def forget(self, record_id: str, *, reason: str = "explicit user request") -> bool:
+        """Delete a record and its recovery backup; retain only a content-free audit tombstone."""
+        record = await self.store.get(self.namespace, record_id)
+        if record is None:
+            return False
+        digest = _activity_digest(record)
+        deleted = await self.store.delete(self.namespace, record_id)
+        if deleted:
+            audit_namespace = f"__agix_memory_audit__:{self.namespace}"
+            audit = MemoryRecord(
+                record_id=f"forget:{record_id}:{_utc_now().strftime('%Y%m%dT%H%M%S%fZ')}",
+                namespace=audit_namespace, kind=MemoryKind.WORKING,
+                content="A memory record was explicitly forgotten.",
+                provenance={"source": "AGI-XAT memory lifecycle"},
+                created_at=_utc_now(), confidence=1.0,
+                metadata={"forgotten_record_sha256": digest, "reason": reason[:240]},
+            )
+            await self.store.put(audit)
+        return bool(deleted)
+
+    async def consolidate(self) -> dict:
+        """Consolidate duplicate verified semantic claims without confidence inflation."""
+        records = await self.store.search(
+            MemoryQuery(self.namespace, "", kinds=[MemoryKind.SEMANTIC], limit=self.scan_limit)
+        )
+        groups: dict[tuple[str, str], list[MemoryRecord]] = {}
+        all_values: dict[str, set[str]] = {}
+        for item in records:
+            key = item.metadata.get("claim_key")
+            value = item.metadata.get("claim_value")
+            if not key or not value:
+                continue
+            groups.setdefault((str(key), str(value)), []).append(item)
+            all_values.setdefault(str(key), set()).add(str(value))
+        consolidated = []
+        skipped_conflicts = 0
+        for (claim_key, claim_value), items in groups.items():
+            if len(items) < 2:
+                continue
+            if len(all_values.get(claim_key, set())) > 1 or any(
+                item.metadata.get("verification_status") == VerificationStatus.DISPUTED.value
+                for item in items
+            ):
+                skipped_conflicts += 1
+                continue
+            source_ids = sorted({item.record_id for item in items})
+            evidence_refs = sorted({
+                str(ref) for item in items
+                for ref in item.metadata.get("evidence_refs", [])
+            })
+            # Conservative aggregation: consolidation never raises confidence.
+            confidences = [item.confidence for item in items if item.confidence is not None]
+            confidence = min(confidences) if confidences else None
+            import hashlib
+            stable = hashlib.sha256(
+                (self.namespace + "\\0" + claim_key + "\\0" + claim_value).encode("utf-8")
+            ).hexdigest()[:24]
+            metadata = {
+                "claim_key": claim_key,
+                "claim_value": claim_value,
+                "evidence_refs": evidence_refs,
+                "verification_status": VerificationStatus.UNVERIFIED.value,
+                "relations": [
+                    {"type": RelationType.DERIVED_FROM.value, "target_record_id": rid}
+                    for rid in source_ids
+                ],
+                "consolidation": {
+                    "source_record_ids": source_ids,
+                    "source_count": len(source_ids),
+                    "confidence_policy": "minimum_source_confidence_no_inflation",
+                },
+            }
+            record = MemoryRecord(
+                record_id=f"consolidated:{stable}", namespace=self.namespace,
+                kind=MemoryKind.SEMANTIC,
+                content=f"Consolidated claim {claim_key}: {claim_value}",
+                provenance={"source": "AGI-XAT autonomous memory consolidation",
+                            "source_record_ids": source_ids},
+                created_at=_utc_now(), confidence=confidence, metadata=metadata,
+            )
+            await self.remember(record)
+            consolidated.append(record.record_id)
+        return {
+            "namespace": self.namespace,
+            "groups_consolidated": len(consolidated),
+            "record_ids": consolidated,
+            "conflicting_groups_skipped": skipped_conflicts,
+            "confidence_inflation": False,
+        }
+
+    async def purge_expired(self) -> int:
+        purge = getattr(self.store, "purge_expired", None)
+        if purge is None:
+            raise NotImplementedError("memory backend does not support retention purging")
+        return int(await purge(self.namespace))
+
+    async def integrity_check(self) -> dict:
+        check = getattr(self.store, "integrity_check", None)
+        if check is None:
+            return {
+                "namespace": self.namespace, "passed": False,
+                "error": "memory backend does not expose integrity verification",
+            }
+        return await check(self.namespace, limit=self.scan_limit)
+
