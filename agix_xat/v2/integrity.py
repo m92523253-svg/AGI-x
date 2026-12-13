@@ -65,6 +65,21 @@ class IntegrityMemoryStore:
         digest = _digest(clean)
         primary = replace(clean, metadata={**metadata, _DIGEST_KEY: digest})
         await self.backend.put(primary)
+        # Some transactional backends (PostgreSQL) may legitimately mark a new
+        # semantic claim disputed while serializing concurrent writers. Seal the
+        # committed representation, not the pre-normalized caller object.
+        committed = await self.backend.get(record.namespace, record.record_id)
+        if committed is not None:
+            committed_metadata = {
+                k: v for k, v in dict(committed.metadata).items()
+                if k not in {_DIGEST_KEY, _BACKUP_DIGEST_KEY}
+            }
+            clean = replace(committed, metadata=committed_metadata)
+            metadata = committed_metadata
+            digest = _digest(clean)
+            if committed.metadata.get(_DIGEST_KEY) != digest:
+                primary = replace(clean, metadata={**metadata, _DIGEST_KEY: digest})
+                await self.backend.put(primary)
         backup_metadata = {**metadata, _BACKUP_DIGEST_KEY: digest}
         backup = replace(
             clean,
