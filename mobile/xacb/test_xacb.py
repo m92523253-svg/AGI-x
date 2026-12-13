@@ -19,8 +19,12 @@ g = gradle.read_text(encoding="utf-8")
 
 assert 'android:name=".XacbActivity"' in m
 assert 'android:name=".MainActivity" android:exported="true"' in m
+assert 'android:name=".MainActivity" android:exported="true" android:launchMode="singleTop"' in m
 assert 'android:name=".XacbActivity"' in m and 'android:exported="false"' in m
 assert "seedResearchVault()" in a and "startActivity(bridge)" in a
+assert "private fun routeXacbShare(" in a
+assert "override fun onNewIntent(intent: Intent)" in a
+assert "routeXacbShare(intent)" in a
 assert 'android.intent.action.SEND' in m and 'text/plain' in m
 assert "Open XACB control bridge" in a
 assert 'versionName = "0.3.0"' in g and "versionCode = 3" in g
@@ -38,4 +42,4 @@ assert (Path(__file__).resolve().parent / "XacbPersistenceTest.kt").is_file()
 for forbidden in ("Runtime.getRuntime", "ProcessBuilder(", "DexClassLoader", "http://", "https://"):
     assert forbidden not in b, f"unexpected execution/network primitive: {forbidden}"
 assert m.count("android.permission.INTERNET") == 1, "The base public-research feature must retain its single Internet permission."
-print("PASS: XACB overlay structure, allowlist, approval gate, audit and no-network boundary.")
+print("PASS: XACB overlay structure, lifecycle-safe share routing, approval gate, audit and no-network boundary.")
