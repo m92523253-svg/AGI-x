@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://m92523253-svg.github.io/AGI-x/sitemap.xml
