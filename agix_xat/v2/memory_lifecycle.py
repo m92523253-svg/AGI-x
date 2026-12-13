@@ -385,6 +385,8 @@ class MemoryManager:
         claim_key = previous.metadata.get("claim_key")
         if not claim_key:
             raise ValueError("corrected semantic record has no claim_key")
+        if str(previous.metadata.get("claim_value")) == str(new_value):
+            raise ValueError("correction must change the existing claim value")
         if not verifier_id.strip() or not method.strip() or not evidence_refs:
             raise ValueError("correction requires independent verifier, method and evidence")
         await self.record_fact(
@@ -432,7 +434,7 @@ class MemoryManager:
         for item in records:
             key = item.metadata.get("claim_key")
             value = item.metadata.get("claim_value")
-            if not key or not value:
+            if not key or not value or item.record_id.startswith("consolidated:"):
                 continue
             groups.setdefault((str(key), str(value)), []).append(item)
             all_values.setdefault(str(key), set()).add(str(value))
