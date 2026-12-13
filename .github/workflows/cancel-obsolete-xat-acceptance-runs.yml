@@ -24,7 +24,7 @@ jobs:
           set -euo pipefail
           gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs?per_page=100" \
             --jq '.workflow_runs[]
-              | select((.name | contains("paired frozen-baseline") or contains("affected-domain follow-up regression"))
+              | select(((.name | contains("paired frozen-baseline")) or (.name | contains("affected-domain follow-up regression")))
                        and .head_sha != env.TARGET_SHA
                        and (.status == "queued" or .status == "in_progress"))
               | .id' > /tmp/obsolete-run-ids.txt
