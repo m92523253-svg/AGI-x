@@ -12,7 +12,7 @@ XACB-001 is a local, user-mediated command bridge between ChatGPT conversations 
 
 - XAT prepares a structured task prompt and opens the Android Sharesheet so the user can choose ChatGPT.
 - Text shared from another app can be received by XAT. Received content is displayed for review and is never executed on receipt.
-- The user can paste a JSON response and explicitly request processing.
+- The user can paste a JSON response and explicitly request processing. Shared text is routed through MainActivity first so the existing database schema and research vault are initialized before bridge commands run.
 - XAT can copy or share the structured execution result back to ChatGPT through the Android Sharesheet.
 - A strict `xacb.v1` envelope, UUID request ID, bounded input, command allowlist and argument limits are enforced.
 - Read-only commands expose local status, memories, evidence and benchmark run metadata.
@@ -75,7 +75,7 @@ A green build proves compilation and automated checks only. Physical installatio
 ## Security model and limits
 
 - Incoming share text is untrusted data.
-- Intent filters are not authentication. The exported activity accepts text but applies protocol validation and a command allowlist.
+- Intent filters are not authentication. The exported MainActivity is the only share receiver; it initializes/seeds the existing vault and forwards untrusted text to the non-exported XacbActivity. The bridge screen then applies protocol validation and a command allowlist.
 - Writes are approval-gated; reads are limited to fixed SQL statements with bound query parameters.
 - Input is capped at 16,000 characters; search queries at 200; titles at 120; bodies at 4,000; tags at 200.
 - Request IDs are unique in the audit table to prevent a processed request from being applied again.
