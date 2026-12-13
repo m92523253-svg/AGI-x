@@ -78,7 +78,13 @@ class XacbAcceptanceTest {
         )
         assertTrue("Manifest does not resolve text/plain ACTION_SEND to XAT: $resolved",
             resolved.contains("com.xat.mobile") && resolved.contains("MainActivity"))
-        instrumentation.startActivitySync(share)
+        // Use the normal Android app-launch path. startActivitySync waits for the
+        // target Activity to become idle, but singleTop routes this second launch
+        // through onNewIntent on the existing Activity; that path can time out even
+        // when the app correctly receives and handles the share. Launch normally,
+        // then assert the bridge UI appears as a result of the delivered Intent.
+        context.startActivity(share)
+        assertTrue("ACTION_SEND did not open the bridge", device.wait(Until.hasObject(By.desc("xacb_input")), 15000))
         device.waitForIdle()
         assertTrue("MainActivity did not route the incoming share into the private bridge",
             device.wait(Until.hasObject(By.desc("xacb_input")), 15000))
