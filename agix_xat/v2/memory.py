@@ -189,3 +189,35 @@ class SQLiteMemoryStore:
         rows = await asyncio.to_thread(read)
         needle = query.text.casefold().strip()
         return [self._to_record(row) for row in rows]
+
+    async def delete(self, namespace: str, record_id: str) -> bool:
+        """Explicitly forget one record in exactly one namespace."""
+        await self._ensure_ready()
+        def remove():
+            with self._connection() as db:
+                cursor = db.execute(
+                    "DELETE FROM xat_memory WHERE namespace=? AND record_id=?",
+                    (namespace, record_id),
+                )
+                return cursor.rowcount > 0
+        return bool(await asyncio.to_thread(remove))
+
+    async def purge_expired(self, namespace: str | None = None) -> int:
+        """Purge expired records, optionally within one namespace."""
+        await self._ensure_ready()
+        now = datetime.now(timezone.utc).isoformat()
+        def purge():
+            with self._connection() as db:
+                if namespace is None:
+                    cursor = db.execute(
+                        "DELETE FROM xat_memory WHERE expires_at IS NOT NULL AND expires_at <= ?",
+                        (now,),
+                    )
+                else:
+                    cursor = db.execute(
+                        "DELETE FROM xat_memory WHERE namespace=? AND expires_at IS NOT NULL AND expires_at <= ?",
+                        (namespace, now),
+                    )
+                return cursor.rowcount
+        return int(await asyncio.to_thread(purge))
+
