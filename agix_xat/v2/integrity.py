@@ -127,8 +127,8 @@ class IntegrityMemoryStore:
         if purge is None:
             raise NotImplementedError("memory backend does not support expiry purging")
         removed = await purge(namespace)
-        # Purge backup rows for the same namespace using backend search over
-        # the backup namespace; expired primary and backup rows share expiry.
+        if namespace is not None:
+            removed += await purge(self._backup_namespace(namespace))
         return int(removed)
 
     async def integrity_check(self, namespace: str, *, limit: int = 10000) -> dict:
