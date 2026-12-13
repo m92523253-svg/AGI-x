@@ -72,8 +72,8 @@ def validate_pairing(baseline: dict, candidate: dict) -> tuple[dict, dict]:
     baseline_tasks = set()
     candidate_tasks = set()
     observed = {
-        "baseline": {"models": set(), "providers": set(), "digests": set()},
-        "candidate": {"models": set(), "providers": set(), "digests": set()},
+        "baseline": {"models": set(), "providers": set(), "weight_digests": set()},
+        "candidate": {"models": set(), "providers": set(), "weight_digests": set()},
     }
     for key in sorted(baseline):
         left, right = baseline[key], candidate[key]
@@ -92,11 +92,11 @@ def validate_pairing(baseline: dict, candidate: dict) -> tuple[dict, dict]:
                 observed[side]["models"].add(metadata["model"])
             if metadata.get("model_provider"):
                 observed[side]["providers"].add(metadata["model_provider"])
-            digest = metadata.get("model_digest")
-            attestation = metadata.get("model_digest_attestation")
+            digest = metadata.get("model_weight_blob_sha256")
+            attestation = metadata.get("model_weight_attestation")
             if not digest or not isinstance(attestation, dict) or attestation.get("verified") is not True:
-                raise ValueError(f"missing workflow-verified model weight digest for {key} ({side})")
-            observed[side]["digests"].add(digest)
+                raise ValueError(f"missing workflow-verified model weight blob SHA-256 for {key} ({side})")
+            observed[side]["weight_digests"].add(digest)
     if baseline_tasks != candidate_tasks:
         raise ValueError("baseline and candidate task/evaluator catalog fingerprints differ")
     normalized = {
@@ -109,10 +109,10 @@ def validate_pairing(baseline: dict, candidate: dict) -> tuple[dict, dict]:
         raise ValueError(f"expected qwen2.5:3b in both paths, observed {normalized}")
     if normalized["baseline"]["providers"] != ["ollama"]:
         raise ValueError(f"expected Ollama in both paths, observed {normalized}")
-    if normalized["baseline"]["digests"] != normalized["candidate"]["digests"]:
-        raise ValueError(f"baseline and candidate model weight digests differ: {normalized}")
-    if len(normalized["baseline"]["digests"]) != 1:
-        raise ValueError(f"expected exactly one pinned model weight digest in both paths: {normalized}")
+    if normalized["baseline"]["weight_digests"] != normalized["candidate"]["weight_digests"]:
+        raise ValueError(f"baseline and candidate model weight blob hashes differ: {normalized}")
+    if len(normalized["baseline"]["weight_digests"]) != 1:
+        raise ValueError(f"expected exactly one verified model weight blob hash in both paths: {normalized}")
     return (
         normalized,
         {"paired_attempts": len(baseline), "task_catalog_fingerprint_count": len(candidate_tasks)},
@@ -211,9 +211,9 @@ def main() -> int:
     if args.metadata:
         manifest = json.loads(args.metadata.read_text(encoding="utf-8"))
         expected_digest = manifest.get("model_weight_blob_sha256")
-        if expected_digest and model_info["baseline"]["digests"] != [expected_digest]:
+        if expected_digest and model_info["baseline"]["weight_digests"] != [expected_digest]:
             raise ValueError(
-                "attempt-level model digest attestation does not match the runtime manifest"
+                "attempt-level model weight attestation does not match the runtime manifest"
             )
         report["runtime_manifest"] = manifest
     args.output_dir.mkdir(parents=True, exist_ok=True)
