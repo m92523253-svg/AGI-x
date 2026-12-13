@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: agix-xat-v2-domain-regression
+  group: agix-xat-v2-domain-regression-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
