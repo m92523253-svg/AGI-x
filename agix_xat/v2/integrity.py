@@ -147,22 +147,45 @@ class IntegrityMemoryStore:
         return int(removed)
 
     async def integrity_check(self, namespace: str, *, limit: int = 10000) -> dict:
-        records = await self.backend.search(MemoryQuery(namespace, "", limit=limit))
+        records = await self.backend.search(MemoryQuery(namespace, "", limit=limit + 1))
+        scan_truncated = len(records) > limit
+        records = list(records[:limit])
         before = len(self.recoveries)
         verified = 0
+        backups_verified = 0
         errors = []
         for record in records:
             try:
-                if await self.get(namespace, record.record_id) is not None:
-                    verified += 1
+                current = await self.get(namespace, record.record_id)
+                if current is None:
+                    raise RuntimeError("primary record disappeared during integrity scan")
+                verified += 1
+                backup = await self.backend.get(self._backup_namespace(namespace), record.record_id)
+                if backup is None:
+                    raise RuntimeError("verified backup is missing")
+                if not self._verified(backup):
+                    raise RuntimeError("backup checksum mismatch")
+                backup_metadata = {
+                    k: v for k, v in dict(backup.metadata).items()
+                    if k not in {_DIGEST_KEY, _BACKUP_DIGEST_KEY}
+                }
+                backup_original = replace(backup, namespace=namespace, metadata=backup_metadata)
+                if backup.metadata.get(_BACKUP_DIGEST_KEY) != _digest(backup_original):
+                    raise RuntimeError("backup payload does not match its original digest")
+                backups_verified += 1
             except Exception as exc:
                 errors.append({"record_id": record.record_id, "error": str(exc)})
         return {
             "namespace": namespace,
             "records_checked": len(records),
             "records_verified_or_recovered": verified,
+            "backups_verified": backups_verified,
+            "scan_truncated": scan_truncated,
             "recovered_records": self.recoveries[before:],
             "errors": errors,
-            "passed": not errors and verified == len(records),
-            "distributed_consistency": "not_provided_by_local_backend",
+            "passed": not errors and not scan_truncated and verified == len(records)
+                and backups_verified == len(records),
+            "distributed_consistency": getattr(
+                self.backend, "consistency_model", "backend_defined"
+            ),
         }
