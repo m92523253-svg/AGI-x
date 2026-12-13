@@ -95,6 +95,17 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           sha256sum "$APK" | tee APK-SHA256.txt
           ls -lh "$APK"
+      - name: Upload installable APK and build evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: XAT-0.5.0-Deep-Discovery-Android-debug-APK
+          path: |
+            mobile/XAT-Android/app/build/outputs/apk/debug/app-debug.apk
+            APK-SHA256.txt
+            apk-badging.txt
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Boot emulator, install APK and launch XAT browser
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -112,13 +123,3 @@ jobs:
             adb shell dumpsys activity activities | grep -q "com.xat.mobile/.BrowserActivity"
             adb shell pm path com.xat.mobile
             echo "PASS: emulator booted, APK installed, XAT BrowserActivity launched"
-      - name: Upload installable APK and build evidence
-        uses: actions/upload-artifact@v4
-        with:
-          name: XAT-0.5.0-Deep-Discovery-Android-debug-APK
-          path: |
-            mobile/XAT-Android/app/build/outputs/apk/debug/app-debug.apk
-            APK-SHA256.txt
-            apk-badging.txt
-          if-no-files-found: error
-          retention-days: 30
