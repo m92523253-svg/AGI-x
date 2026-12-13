@@ -28,7 +28,7 @@ jobs:
         run: |
           test -n "$ANDROID_HOME"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "platforms;android-30" "build-tools;35.0.0" "system-images;android-30;default;x86_64"
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -107,22 +107,39 @@ jobs:
           retention-days: 30
 
       - name: Boot emulator, install APK and launch XAT browser
-        uses: reactivecircus/android-emulator-runner@v2
         env:
-          ANDROID_I_WANT_MY_TCG: "yes"
-        with:
-          api-level: 35
-          arch: x86_64
-          profile: pixel_2
-          disable-animations: true
-          emulator-boot-timeout: 900
-          script: |
-            APK="mobile/XAT-Android/app/build/outputs/apk/debug/app-debug.apk"
-            adb install -r "$APK"
-            adb shell monkey -p com.xat.mobile 1
-            sleep 5
-            adb shell am start -n com.xat.mobile/.BrowserActivity
-            sleep 8
-            adb shell dumpsys activity activities | grep -q "com.xat.mobile/.BrowserActivity"
-            adb shell pm path com.xat.mobile
-            echo "PASS: emulator booted, APK installed, XAT BrowserActivity launched"
+          ANDROID_AVD_HOME: ${{ runner.temp }}/.android/avd
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          AVDMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
+          ADB="$ANDROID_HOME/platform-tools/adb"
+          EMULATOR="$ANDROID_HOME/emulator/emulator"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "no" | "$AVDMANAGER" create avd --force -n xat-ci -k "system-images;android-30;default;x86_64" -d "pixel_2"
+          "$ADB" start-server
+          "$EMULATOR" -port 5554 -avd xat-ci -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -accel off -memory 2048 > "$RUNNER_TEMP/xat-emulator.log" 2>&1 &
+          EMULATOR_PID=$!
+          trap '"$ADB" -s emulator-5554 emu kill >/dev/null 2>&1 || true; wait "$EMULATOR_PID" 2>/dev/null || true' EXIT
+          "$ADB" -s emulator-5554 wait-for-device
+          BOOTED=0
+          for attempt in $(seq 1 450); do
+            BOOT_STATE=$("$ADB" -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+            if [ "$BOOT_STATE" = "1" ]; then BOOTED=1; break; fi
+            sleep 2
+          done
+          if [ "$BOOTED" -ne 1 ]; then
+            cat "$RUNNER_TEMP/xat-emulator.log"
+            "$ADB" -s emulator-5554 logcat -d -t 200 || true
+            echo "FAIL: Android emulator did not finish booting within 15 minutes"
+            exit 1
+          fi
+          echo "PASS: Android emulator boot completed"
+          APK="mobile/XAT-Android/app/build/outputs/apk/debug/app-debug.apk"
+          "$ADB" -s emulator-5554 install -r "$APK"
+          "$ADB" -s emulator-5554 shell am start -n com.xat.mobile/.BrowserActivity
+          sleep 12
+          "$ADB" -s emulator-5554 dumpsys activity activities | tee "$RUNNER_TEMP/xat-activities.txt"
+          grep -q "com.xat.mobile/.BrowserActivity" "$RUNNER_TEMP/xat-activities.txt"
+          "$ADB" -s emulator-5554 shell pm path com.xat.mobile
+          echo "PASS: emulator booted, APK installed and XAT BrowserActivity launched"
