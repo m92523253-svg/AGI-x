@@ -29,7 +29,23 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: agix_xat
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d agix_xat"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      AGIX_XAT_TEST_POSTGRES_DSN: postgresql://postgres:postgres@localhost:5432/agix_xat
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -37,7 +53,7 @@ jobs:
           python-version: "3.11"
           cache: pip
       - name: Install project and test dependencies
-        run: python -m pip install -e ".[dev]"
+        run: python -m pip install -e ".[dev,postgres]"
       - name: Compile AGI-XAT
         run: python -m compileall -q agix_xat scripts
       - name: Run AGI-XAT tests
