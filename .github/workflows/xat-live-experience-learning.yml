@@ -7,6 +7,9 @@ on:
       - "agix_xat/runtime_adapter.py"
       - "xat_tests/test_agix_runtime_adapter.py"
       - "agix_xat/runner.py"
+      - "agix_xat/learning.py"
+      - "agix_xat/v2/memory_lifecycle.py"
+      - "tests/test_xat_paired_memory_isolation.py"
       - "scripts/run_live_experience_learning_pair.py"
       - "tests/test_xat_experience_retrieval.py"
       - ".github/workflows/xat-live-experience-learning.yml"
@@ -16,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: agix-xat-live-experience-learning
+  group: agix-xat-live-experience-learning-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
