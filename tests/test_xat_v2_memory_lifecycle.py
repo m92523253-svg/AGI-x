@@ -236,6 +236,11 @@ async def test_integrity_backup_recovers_tampered_sqlite_record(tmp_path):
     report = await manager.integrity_check()
     assert report["passed"] is True
     assert report["recovered_records"][0]["record_id"] == "episode-safe"
+    # Recovery evidence survives closing and reopening the memory adapter.
+    reopened = MemoryManager(SQLiteMemoryStore(store_path), namespace="integrity")
+    reopened_report = await reopened.integrity_check()
+    assert reopened_report["passed"] is True
+    assert reopened_report["recovered_records"][0]["record_id"] == "episode-safe"
 
 
 @pytest.mark.asyncio
@@ -310,3 +315,31 @@ async def test_retention_purge_removes_expired_primary_and_backup(tmp_path, back
     removed = await manager.purge_expired()
     assert removed >= 2
     assert await manager.store.get("__agix_integrity_backup__:retention", "expired-record") is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("corruption", ["modified_backup", "missing_backup"])
+async def test_integrity_check_fails_closed_on_bad_or_missing_backup(tmp_path, corruption):
+    import sqlite3
+    store_path = tmp_path / f"backup-{corruption}.sqlite3"
+    manager = MemoryManager(SQLiteMemoryStore(store_path), namespace="backup-check")
+    await manager.record_episode(
+        record_id="protected-record", task_id="task", objective="protected",
+        outcome="verified result",
+    )
+    backup_namespace = "__agix_integrity_backup__:backup-check"
+    with sqlite3.connect(store_path) as db:
+        if corruption == "modified_backup":
+            db.execute(
+                "UPDATE xat_memory SET content=? WHERE namespace=? AND record_id=?",
+                ("tampered backup", backup_namespace, "protected-record"),
+            )
+        else:
+            db.execute(
+                "DELETE FROM xat_memory WHERE namespace=? AND record_id=?",
+                (backup_namespace, "protected-record"),
+            )
+    report = await manager.integrity_check()
+    assert report["passed"] is False
+    assert report["errors"]
+    assert report["errors"][0]["record_id"] == "protected-record"
