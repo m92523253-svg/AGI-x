@@ -65,21 +65,21 @@ class XacbAcceptanceTest {
         val incoming = JSONObject().put("protocol","xacb.v1").put("request_id",incomingId)
             .put("command","system.status").put("arguments",JSONObject()).toString()
         val share = Intent(context, MainActivity::class.java).apply {
-            action = Intent.ACTION_SEND; type = "text/plain"; putExtra(Intent.EXTRA_TEXT, incoming)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            action = Intent.ACTION_SEND
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, incoming)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
-        // Verify Android resolves the exported text-share filter, then explicitly launch
-        // that resolved receiver with the external ACTION_SEND payload. This separates
-        // manifest registration from Activity Manager launch behavior across API levels.
+        // Verify the real exported filter, then deliver the actual typed Intent through
+        // Android's Activity launch path. Avoid shell-quoting JSON through am start,
+        // which can alter or drop EXTRA_TEXT before MainActivity receives it.
         val resolved = device.executeShellCommand(
             "cmd package resolve-activity --brief -a android.intent.action.SEND -t text/plain -p com.xat.mobile"
         )
         assertTrue("Manifest does not resolve text/plain ACTION_SEND to XAT: $resolved",
             resolved.contains("com.xat.mobile") && resolved.contains("MainActivity"))
-        device.executeShellCommand(
-            "am start -W -n com.xat.mobile/.MainActivity -a android.intent.action.SEND -t text/plain " +
-                "--es android.intent.extra.TEXT '" + incoming.replace("'", "'\\''") + "'"
-        )
+        instrumentation.startActivitySync(share)
+        device.waitForIdle()
         assertTrue("MainActivity did not route the incoming share into the private bridge",
             device.wait(Until.hasObject(By.desc("xacb_input")), 15000))
         val sharedInput = device.findObject(By.desc("xacb_input")).text
