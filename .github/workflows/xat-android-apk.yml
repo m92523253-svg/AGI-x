@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build and verify XAT 0.2 debug APK
+    name: Build and verify XAT 0.3.0 debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -50,12 +50,18 @@ jobs:
           unzip -q "$SOURCE_ZIP" -d mobile
           python3 mobile/configure_android_jvm_target.py
 
+      - name: Apply guarded public research upgrade
+        run: |
+          python3 -c "import base64,pathlib; p=pathlib.Path('mobile/research-access/apply_research_upgrade.py.b64'); pathlib.Path('mobile/research-access/apply_research_upgrade.py').write_bytes(base64.b64decode(p.read_text()))"
+          python3 mobile/research-access/apply_research_upgrade.py
+
       - name: Validate source layout
         run: |
           test -f mobile/XAT-Android/settings.gradle.kts
           test -f mobile/XAT-Android/app/build.gradle.kts
           test -f mobile/XAT-Android/app/src/main/AndroidManifest.xml
           test -f mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt
+          test -f mobile/XAT-Android/app/src/main/java/com/xat/mobile/ResearchSearch.kt
           test -f mobile/XAT-Android/app/src/main/assets/agi_xat_vault.json
           test -f mobile/XAT-Android/app/src/main/assets/agi-xat-evidence-archives.zip
 
@@ -72,16 +78,18 @@ jobs:
           from pathlib import Path
           p = Path("mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt")
           source = p.read_text(encoding="utf-8")
-          assert "setSingleLine(true)" in source, "Expected setSingleLine(true) API call"
-          assert "singleLine = true" not in source, "Invalid Kotlin singleLine property remains"
-          print("PASS: Android EditText single-line API call is valid.")
+          assert "setSingleLine(true)" in source
+          assert "ResearchSearch.web(query)" in source
+          assert "ResearchSearch.papers(query)" in source
+          assert "singleLine = true" not in source
+          print("PASS: input compatibility and research navigation checks.")
           PY
 
-      - name: Upload extracted source for controlled feature development
+      - name: Upload extracted 0.3.0 source for review
         if: github.ref == 'refs/heads/xat/research-web-access'
         uses: actions/upload-artifact@v4
         with:
-          name: XAT-0.2.0-extracted-source
+          name: XAT-0.3.0-research-enabled-source
           path: mobile/XAT-Android/
           if-no-files-found: error
           retention-days: 7
@@ -95,6 +103,7 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee apk-badging.txt
           grep -q "package: name='com.xat.mobile'" apk-badging.txt
+          grep -q "versionName='0.3.0'" apk-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           sha256sum "$APK" | tee APK-SHA256.txt
           ls -lh "$APK"
@@ -102,7 +111,7 @@ jobs:
       - name: Upload installable APK and build evidence
         uses: actions/upload-artifact@v4
         with:
-          name: XAT-0.2.0-Android-debug-APK
+          name: XAT-0.3.0-Research-Enabled-Android-debug-APK
           path: |
             mobile/XAT-Android/app/build/outputs/apk/debug/app-debug.apk
             APK-SHA256.txt
