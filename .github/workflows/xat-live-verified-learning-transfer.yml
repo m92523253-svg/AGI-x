@@ -162,3 +162,5 @@ jobs:
             /tmp/ollama-verified-transfer.log
           if-no-files-found: warn
           retention-days: 90
+
+# 2026-12-13 evidence refresh: rerun live research gates; no workflow behavior changed.
