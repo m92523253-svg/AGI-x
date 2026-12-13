@@ -7,6 +7,8 @@ from typing import Sequence
 from .contracts import MemoryKind, MemoryQuery, MemoryRecord
 
 class JsonFileMemoryStore:
+    consistency_model = "single_process_atomic_replace"
+
     """Durable atomic-replace JSON backend; use SQLite for concurrent writers."""
     def __init__(self, path: str | Path):
         self.path=Path(path).expanduser().resolve(); self.path.parent.mkdir(parents=True,exist_ok=True); self._lock=asyncio.Lock()
