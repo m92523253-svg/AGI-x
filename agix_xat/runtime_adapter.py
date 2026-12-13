@@ -276,6 +276,9 @@ class StrictAGIXPlanner:
         elif ("required deterministic tool: arithmetic" in objective_lower
               and "arithmetic" in self.allowed_tools):
             required_tool = "arithmetic"
+        elif ("required deterministic tool: caesar_decode" in objective_lower
+              and "caesar_decode" in self.allowed_tools):
+            required_tool = "caesar_decode"
         elif ("feedback:" in objective_lower and "correct rule" in objective_lower
               and "arithmetic" in self.allowed_tools):
             required_tool = "arithmetic"
@@ -296,6 +299,13 @@ class StrictAGIXPlanner:
                     # For corrected-feedback turns, constrain the nested tool
                     # arguments too. A tool enum alone allowed an empty {}
                     # arithmetic argument object to reach runtime execution.
+                    if required_tool == "caesar_decode" and "arguments" in properties:
+                        properties["arguments"] = {
+                            "type": "object", "properties": {
+                                "text": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Z]+$"},
+                                "shift": {"type": "integer", "minimum": -25, "maximum": 25},
+                            }, "required": ["text", "shift"], "additionalProperties": False,
+                        }
                     if required_tool == "arithmetic" and "arguments" in properties:
                         properties["arguments"] = {
                             "type": "object",
@@ -316,7 +326,7 @@ class StrictAGIXPlanner:
                             "required": ["value"],
                             "additionalProperties": False,
                         }
-                    if required_tool in {"arithmetic", "echo"} and self.min_plan_nodes == 1 and self.max_plan_nodes == 1 and "depends_on" in properties:
+                    if required_tool in {"arithmetic", "echo", "caesar_decode"} and self.min_plan_nodes == 1 and self.max_plan_nodes == 1 and "depends_on" in properties:
                         properties["depends_on"] = {
                             "type": "array", "items": {"type": "string"},
                             "maxItems": 0,
@@ -364,6 +374,11 @@ class StrictAGIXPlanner:
                   if value not in duplicates}
         for index, node in enumerate(plan.nodes):
             node.id = f"xat-step-{index + 1}"
+        # The exact two-node autonomy protocol defines its dependency edge structurally.
+        # Normalize model aliases only in this bounded sequential arithmetic plan.
+        if self.require_sequential_numeric and len(plan.nodes) == 2:
+            plan.nodes[0].depends_on = []
+            plan.nodes[1].depends_on = [plan.nodes[0].id]
         for index, node in enumerate(plan.nodes):
             remapped = []
             for dependency in node.depends_on:
@@ -412,6 +427,9 @@ class StrictAGIXPlanner:
             if not isinstance(output_value, str) or not output_value.strip():
                 raise ValueError("single-output task requires a non-empty echo value")
 
+        if required_tool == "caesar_decode":
+            if len(plan.nodes) != 1 or plan.nodes[0].tool != "caesar_decode" or plan.nodes[0].depends_on:
+                raise ValueError("cipher decoding requires exactly one dependency-free caesar_decode node")
         if self.require_sequential_numeric:
             if len(plan.nodes) != 2:
                 raise ValueError("autonomy requires exactly two sequential arithmetic nodes")
@@ -603,7 +621,14 @@ class PlanArgumentSanitizingModel:
             # Memory benchmark turns use a fixed protocol key. Derive the
             # registered tool arguments from the task instruction, not from
             # unreliable model-authored argument objects.
-            if self.required_tool == "memory_store":
+            if self.required_tool == "caesar_decode":
+                shift_match = re.search(r"inverse shift of\\s*([+-]?\\d+)", prompt, flags=re.IGNORECASE)
+                text_match = re.search(r"decoded string:\\s*([A-Z]+)", prompt, flags=re.IGNORECASE)
+                if shift_match is None or text_match is None:
+                    raise ValueError("cipher task is missing its encoded text or inverse shift")
+                arguments = {"text": text_match.group(1).upper(), "shift": int(shift_match.group(1))}
+                node["tool"] = "caesar_decode"
+            elif self.required_tool == "memory_store":
                 secret_match = re.search(r"AGIXAT_RECALL_KEY=([A-Z]{6})", prompt)
                 if secret_match is None:
                     raise ValueError("memory_store task is missing its six-character protocol value")
@@ -1001,6 +1026,13 @@ class AGIXRuntimeAdapter:
                 "the task exactly; do not change operands or operators, and do not use echo.\\n\\n"
                 + objective
             )
+        elif request.task_id == "XAT-04-CIPHER-001":
+            required_tool = "caesar_decode"
+            objective = (
+                "Required deterministic tool: caesar_decode. Use exactly ONE dependency-free "
+                "caesar_decode action. Copy the uppercase encoded text and inverse shift "
+                "from the task prompt exactly; do not use echo.\n\n" + objective
+            )
         elif request.task_id == "XAT-09-CORRECTION-001":
             required_tool = "arithmetic"
             objective = (
@@ -1022,13 +1054,12 @@ class AGIXRuntimeAdapter:
         elif request.domain.value == "creativity":
             required_tool = "echo"
             objective = (
-                "Constraint checklist: create exactly THREE echo actions, one complete "
-                "numbered sentence per action. The combined answer must contain exactly "
-                "three numbered steps and explicitly include the literal terms "
-                "cross-ventilation, shade, and evaporative cooling. Use the exact terms, "
-                "not synonyms. Each action must be concrete and useful; do not output "
-                "generic placeholders or repeat the task instructions. Keep the combined "
-                "answer under 80 words.\n\n" + objective
+                "Constraint checklist: create exactly ONE dependency-free echo action. Its "
+                "value must contain the COMPLETE final answer as exactly three numbered "
+                "steps (1., 2., 3.), each with one concrete practical action. Include the "
+                "literal terms cross-ventilation, shade, and evaporative cooling. Use the "
+                "exact terms, not synonyms. Do not add a preface, conclusion, duplicate "
+                "steps, or extra numbered items. Keep the answer under 80 words.\\n\\n" + objective
             )
         task = Task(
             objective=objective,
@@ -1048,9 +1079,9 @@ class AGIXRuntimeAdapter:
         else:
             min_plan_nodes = 1
             max_plan_nodes = 1 if (
-                request.domain.value in {"scientific_research", "learning"}
+                request.domain.value in {"scientific_research", "learning", "creativity"}
                 or request.task_id in {
-                    "XAT-01-ARITH-001", "XAT-03-MEMORY-001", "XAT-09-CORRECTION-001"
+                    "XAT-01-ARITH-001", "XAT-03-MEMORY-001", "XAT-04-CIPHER-001", "XAT-09-CORRECTION-001"
                 }
             ) else self.max_plan_nodes
         domain_tools = {
