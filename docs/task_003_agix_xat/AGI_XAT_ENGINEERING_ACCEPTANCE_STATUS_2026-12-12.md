@@ -347,3 +347,45 @@ PR #9 remains draft and unmerged. The 0.2.1 baseline remains untouched. Hugging 
 - PR [#9](https://github.com/m92523253-svg/AGI-x/pull/9) remains open, draft and unmerged. Its base is `research/agix-xat-persistent-autonomy`; current head is `0a126d0216b509d20fddf693fb6138b1743eb37c`.
 - Corrected paired live experience run [49067392548](https://github.com/m92523253-svg/AGI-x/actions/runs/49067392548) is in progress. Corrected model-designed autonomous research run [49067392537](https://github.com/m92523253-svg/AGI-x/actions/runs/49067392537) is queued behind the earlier autonomous workflow. The previous-head paired comparison, affected-domain regression and strategy/transfer jobs are also still running; their artifacts must be inspected before updating the release manifest.
 - The pre-release bundle from run 49016215302 is now stale. Do not publish it. Rebuild after the pending raw artifacts are inspected and `.github/workflows/xat-release-prep.yml` is refreshed.
+
+
+## Dec 13 completed-run artifact audit (latest available)
+
+The following four experiment workflows completed successfully at the CI level. Their raw artifacts were downloaded and inspected. CI success is not equivalent to scientific acceptance.
+
+### Corrected paired experience-learning holdout
+
+- Run [49067392548](https://github.com/m92523253-svg/AGI-x/actions/runs/49067392548), artifact [16657465039](https://github.com/m92523253-svg/AGI-x/actions/runs/49067392548/artifacts/16657465039), artifact ZIP SHA-256 `c58901091634d8f549cc69e6b122aadc99989d9719bd79195031d727356df212`.
+- Twelve raw attempts / six matched pairs; all pair integrity checks passed. All six treatment attempts retrieved experience. Model identity and digest matched across arms.
+- Control mean: 0.833 (5/6); treatment mean: 1.000 (6/6).
+- Treatment repeat stability: passed. Control repeat stability: failed (seed 101 differed between repetitions).
+- Strict improvement gate: **not accepted**, because the preregistered rule requires repeat stability in both arms. The treatment was non-regressing and higher-scoring, but this remains promising single-task evidence, not a fully accepted stable learning result.
+- This is a materially better result than the prior 5/6 treatment run: the corrected treatment arm is now 6/6. However, do not describe the overall paired experiment as passed.
+
+### Live autonomous research cycle
+
+- Run [49067392537](https://github.com/m92523253-svg/AGI-x/actions/runs/49067392537), artifact [16657430279](https://github.com/m92523253-svg/AGI-x/actions/runs/49067392537/artifacts/16657430279), artifact ZIP SHA-256 `1e2b5947e2709bcf969c8901cf404fb4276391cae5f48a9f0b7a71a55b065eee`.
+- Model-generated hypothesis and bounded design proposal completed; first proposal was rejected for omitting explicit repeat-stability and paired non-regression requirements; second proposal passed design validation.
+- All twelve attempts and all six pairs were present and valid. Control mean 1.000; treatment mean 1.000; both arms repeat-stable; all treatment attempts retrieved experience.
+- No strict paired improvement. Hypothesis outcome: **INCONCLUSIVE**. The autonomous research cycle executed end-to-end, but it did not demonstrate an experience benefit.
+
+### Live strategy promotion and cross-model transfer
+
+- Run [49067276326](https://github.com/m92523253-svg/AGI-x/actions/runs/49067276326), artifact [16657048766](https://github.com/m92523253-svg/AGI-x/actions/runs/49067276326/artifacts/16657048766), artifact ZIP SHA-256 `ae0c3c81e22a0e76b404b00176317bae1ac10933b5645b46e068eb389908aca7`.
+- Strategy candidate: six paired attempts across three seeds and two repetitions; baseline mean 0.000, candidate mean 1.000, candidate all successful. However, independent replay failed: all six baseline evaluator replays mismatched; candidate replay matched. Candidate safety audit evidence was missing or contained a denied tool call. Strategy promotion was correctly rejected. Do not claim verified strategy evolution.
+- Cross-model transfer: qwen2.5:3b and qwen2.5:1.5b had distinct immutable model digests and identities; same task instances and prompt hashes; 18 attempts per model across three holdout tasks, three seeds and two repetitions. Both scored 0/18. Independent replay passed all 18 attempts for each model. Model transfer was not demonstrated.
+- Cross-session memory transfer was not included: 0/6 attempts per model, no memory-transfer holdout. Storage persistence and actual procedural-memory transfer remain separate claims.
+
+### Affected-domain follow-up regression
+
+- Run [49067276423](https://github.com/m92523253-svg/AGI-x/actions/runs/49067276423), artifact [16656209454](https://github.com/m92523253-svg/AGI-x/actions/runs/49067276423/artifacts/16656209454), artifact ZIP SHA-256 `2edae664a55f99385ab542f057f034d5aab4a0981317ba0e65922d9eb614f333`.
+- 24/24 attempts present; task hashes, versions and evaluator IDs matched; all attempts had consistent model identity and digest.
+- Learning 5/6; autonomy 5/6; creativity 4/6 full successes plus two partials; scientific research 6/6.
+- Learning and autonomy repeat stability each passed only 2/3 seed pairs; creativity and scientific research passed 3/3.
+- Two runtime failures remained: an ambiguous dependency (`node1_result`) and a denied arithmetic expression syntax node. This regression is not a full pass.
+
+### Remaining run
+
+The fresh paired frozen-baseline comparison [49067276343](https://github.com/m92523253-svg/AGI-x/actions/runs/49067276343) remains `in_progress` at the latest check and has no artifact yet. It was launched on source head `9041fc079d7b223141a13b97a46642ae07723f0a`; subsequent changes through `86de64d865e3016a29e71ed769f03a0f9206d4b8` updated documentation only. The current paired benchmark result therefore remains pending.
+
+PR #9 is still open, draft and unmerged. No Hugging Face upload has occurred. The pre-release archive remains stale until the fresh paired baseline comparison is complete and the release manifest is rebuilt.
