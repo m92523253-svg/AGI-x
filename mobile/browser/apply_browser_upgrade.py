@@ -48,6 +48,11 @@ if "OfflineMediaService" not in manifest:
     manifest = replace_once(manifest, "</application>",
         '        <service android:name=".OfflineMediaService" android:exported="false" android:foregroundServiceType="mediaPlayback" />\n    </application>',
         "offline media service registration")
+if "android.permission.WAKE_LOCK" not in manifest:
+    manifest = replace_once(manifest,
+        '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />',
+        '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />',
+        "media playback wake lock permission")
 MANIFEST.write_text(manifest, encoding="utf-8")
 
 gradle = GRADLE.read_text(encoding="utf-8")
@@ -60,9 +65,9 @@ validator = validator.replace(
     "permissions=[x.tag for x in manifest if x.tag.endswith('uses-permission')]",
     "permissions=[x.attrib.get('{http://schemas.android.com/apk/res/android}name') for x in manifest if x.tag.endswith('uses-permission')]")
 validator = validator.replace("assert not permissions, permissions",
-                              "assert permissions == ['android.permission.INTERNET', 'android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK'], permissions")
+                              "assert permissions == ['android.permission.INTERNET', 'android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK', 'android.permission.WAKE_LOCK'], permissions")
 validator = validator.replace("assert 'INTERNET' not in ''.join(permissions)",
-                              "assert permissions == ['android.permission.INTERNET', 'android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK']")
+                              "assert permissions == ['android.permission.INTERNET', 'android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK', 'android.permission.WAKE_LOCK']")
 validator = validator.replace("versionCode = 2", "versionCode = 6")
 validator = validator.replace('versionName = "0.2.0"', 'versionName = "0.6.0"')
 validator = validator.replace("no app permissions requested",
