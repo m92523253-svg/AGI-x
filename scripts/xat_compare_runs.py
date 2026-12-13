@@ -87,7 +87,8 @@ def validate_pairing(baseline: dict, candidate: dict) -> tuple[dict, dict]:
         baseline_tasks.add((key[2], left["task_version"], left["evaluator_id"], left_hash))
         candidate_tasks.add((key[2], right["task_version"], right["evaluator_id"], right_hash))
         for side, attempt in (("baseline", left), ("candidate", right)):
-            metadata = attempt.get("evidence", {}).get("agent_metadata", {})
+            evidence = attempt.get("evidence") or {}
+            metadata = evidence.get("agent_metadata") or {}
             if metadata.get("model"):
                 observed[side]["models"].add(metadata["model"])
             if metadata.get("model_provider"):
