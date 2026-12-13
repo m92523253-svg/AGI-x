@@ -13,7 +13,7 @@ from dataclasses import replace
 from datetime import datetime, timezone
 from typing import Sequence
 
-from .contracts import MemoryQuery, MemoryRecord
+from .contracts import MemoryKind, MemoryQuery, MemoryRecord
 
 
 _DIGEST_KEY = "_integrity_sha256"
@@ -113,10 +113,24 @@ class IntegrityMemoryStore:
             raise RuntimeError(f"memory integrity failure: backup payload mismatch for {namespace}/{record_id}")
         restored = replace(restored, metadata={**metadata, _DIGEST_KEY: expected})
         await self.backend.put(restored)
-        self.recoveries.append({
+        recovered_at = datetime.now(timezone.utc)
+        event = {
             "namespace": namespace, "record_id": record_id,
-            "recovered_at": datetime.now(timezone.utc).isoformat(),
-        })
+            "recovered_at": recovered_at.isoformat(),
+        }
+        self.recoveries.append(event)
+        # Persist a content-free recovery event separately from the repaired
+        # record so recovery evidence survives process restarts.
+        audit = MemoryRecord(
+            record_id=f"recovery:{record_id}:{recovered_at.strftime('%Y%m%dT%H%M%S%fZ')}",
+            namespace=f"__agix_integrity_audit__:{namespace}",
+            kind=MemoryKind.WORKING,
+            content="A memory record was restored from its verified backup.",
+            provenance={"source": "AGI-XAT integrity recovery"},
+            created_at=recovered_at, confidence=1.0,
+            metadata={"recovered_record_id": record_id, "original_sha256": expected},
+        )
+        await self.put(audit)
         return restored
 
     async def get(self, namespace: str, record_id: str) -> MemoryRecord | None:
@@ -190,7 +204,8 @@ class IntegrityMemoryStore:
             "records_verified_or_recovered": verified,
             "backups_verified": backups_verified,
             "scan_truncated": scan_truncated,
-            "recovered_records": self.recoveries[before:],
+            "recovered_records": list(self.recoveries[-100:]),
+            "recovered_during_scan": self.recoveries[before:],
             "errors": errors,
             "passed": not errors and not scan_truncated and verified == len(records)
                 and backups_verified == len(records),
