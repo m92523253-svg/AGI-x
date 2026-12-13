@@ -68,7 +68,7 @@ shutil.copyfile(BROWSER_SOURCE, destination)
 source = destination.read_text(encoding="utf-8")
 required = ["api.openalex.org/works", "api.crossref.org/works", "archive.org/advancedsearch.php",
             "api.github.com/search/repositories", "wikipedia.org/w/api.php", "shouldInterceptRequest",
-            "DownloadManager", "findAllAsync", "desktop_mode", "ad_block", "XAT Discovery"]
+            "DownloadManager", "findAllAsync", "desktop_mode", "ad_block", "XAT Discovery", "downloadButton", "blockedCount", "ad_block_allowlist"]
 for token in required:
     if token not in source:
         raise SystemExit(f"Browser acceptance check missing: {token}")
