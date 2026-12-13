@@ -185,7 +185,7 @@ jobs:
           read -r BROWSER_X BROWSER_Y < "$RUNNER_TEMP/xat-browser-coords.txt"
           "$ADB" -s emulator-5554 shell input tap "$BROWSER_X" "$BROWSER_Y"
           sleep 8
-          "$ADB" -s emulator-5554 dumpsys activity activities | tee "$RUNNER_TEMP/xat-activities.txt"
+          "$ADB" -s emulator-5554 shell dumpsys activity activities | tee "$RUNNER_TEMP/xat-activities.txt"
           grep -q "com.xat.mobile/.BrowserActivity" "$RUNNER_TEMP/xat-activities.txt"
           "$ADB" -s emulator-5554 shell pm path com.xat.mobile
           echo "PASS: emulator booted, APK installed, MainActivity opened and Browser navigation launched XAT BrowserActivity"
