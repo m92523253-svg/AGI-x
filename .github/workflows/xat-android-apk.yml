@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    name: Build, verify and emulator-test XAT 0.5.0
+    name: Build, verify and emulator-test XAT 0.6.0
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -48,6 +48,7 @@ jobs:
           test -f mobile/XAT-Android/app/src/main/AndroidManifest.xml
           test -f mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt
           test -f mobile/XAT-Android/app/src/main/java/com/xat/mobile/BrowserActivity.kt
+          test -f mobile/XAT-Android/app/src/main/java/com/xat/mobile/OfflineMediaService.kt
           test -f mobile/XAT-Android/app/src/main/assets/agi_xat_vault.json
           test -f mobile/XAT-Android/app/src/main/assets/agi-xat-evidence-archives.zip
       - name: Run source, vault and XAT browser acceptance checks
@@ -68,10 +69,10 @@ jobs:
           for token in ['api.openalex.org/works', 'api.crossref.org/works', 'archive.org/advancedsearch.php',
                         'api.github.com/search/repositories', 'wikipedia.org/w/api.php',
                         'shouldInterceptRequest', 'DownloadManager', 'findAllAsync',
-                        'desktop_mode', 'ad_block', 'XAT Discovery']:
+                        'desktop_mode', 'ad_block', 'XAT Discovery', 'OfflineMediaService', 'showOfflineAudio', 'Offline audio library']:
               assert token in browser, f'missing feature: {token}'
-          assert 'versionCode = 5' in gradle and 'versionName = "0.5.0"' in gradle
-          print('PASS: XAT 0.5.0 mobile, Deep Discovery, provenance, blocker and download source checks')
+          assert 'versionCode = 6' in gradle and 'versionName = "0.6.0"' in gradle
+          print('PASS: XAT 0.6.0 mobile, Deep Discovery, offline media and background playback source checks')
           PY
       - name: Verify Android single-line input compatibility
         run: |
@@ -91,14 +92,14 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee apk-badging.txt
           grep -q "package: name='com.xat.mobile'" apk-badging.txt
-          grep -q "versionName='0.5.0'" apk-badging.txt
+          grep -q "versionName='0.6.0'" apk-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           sha256sum "$APK" | tee APK-SHA256.txt
           ls -lh "$APK"
       - name: Upload installable APK and build evidence
         uses: actions/upload-artifact@v4
         with:
-          name: XAT-0.5.0-Deep-Discovery-Android-debug-APK
+          name: XAT-0.6.0-Offline-Media-Android-debug-APK
           path: |
             mobile/XAT-Android/app/build/outputs/apk/debug/app-debug.apk
             APK-SHA256.txt
