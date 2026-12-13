@@ -131,7 +131,7 @@ class XacbAcceptanceTest {
         openBridge()
         device.findObject(By.desc("xacb_button_Share result with ChatGPT")).click()
         assertTrue("Android Sharesheet did not open for the response handoff",
-            device.wait(Until.hasObject(By.textContains("Return result to ChatGPT")), 10000))
+            device.wait(Until.hasObject(By.textContains("Return XAT result to ChatGPT")), 10000))
         device.pressBack()
     }
 }
