@@ -5,8 +5,10 @@ on:
   push:
     branches:
       - xat/android-apk-build
+      - xat/research-web-access
     paths:
       - "mobile/**"
+      - ".github/workflows/xat-android-apk.yml"
 
 permissions:
   contents: read
@@ -74,6 +76,15 @@ jobs:
           assert "singleLine = true" not in source, "Invalid Kotlin singleLine property remains"
           print("PASS: Android EditText single-line API call is valid.")
           PY
+
+      - name: Upload extracted source for controlled feature development
+        if: github.ref == 'refs/heads/xat/research-web-access'
+        uses: actions/upload-artifact@v4
+        with:
+          name: XAT-0.2.0-extracted-source
+          path: mobile/XAT-Android/
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Assemble debug APK
         run: gradle -p mobile/XAT-Android --no-daemon --stacktrace assembleDebug
