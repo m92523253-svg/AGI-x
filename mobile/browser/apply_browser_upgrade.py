@@ -41,8 +41,8 @@ if "BrowserActivity" not in manifest:
 MANIFEST.write_text(manifest, encoding="utf-8")
 
 gradle = GRADLE.read_text(encoding="utf-8")
-gradle = replace_once(gradle, "versionCode = 2", "versionCode = 4", "version code")
-gradle = replace_once(gradle, 'versionName = "0.2.0"', 'versionName = "0.4.0"', "version name")
+gradle = replace_once(gradle, "versionCode = 2", "versionCode = 5", "version code")
+gradle = replace_once(gradle, 'versionName = "0.2.0"', 'versionName = "0.5.0"', "version name")
 GRADLE.write_text(gradle, encoding="utf-8")
 
 validator = VALIDATOR.read_text(encoding="utf-8")
@@ -53,11 +53,11 @@ validator = validator.replace("assert not permissions, permissions",
                               "assert permissions == ['android.permission.INTERNET'], permissions")
 validator = validator.replace("assert 'INTERNET' not in ''.join(permissions)",
                               "assert permissions == ['android.permission.INTERNET']")
-validator = validator.replace("versionCode = 2", "versionCode = 4")
-validator = validator.replace('versionName = "0.2.0"', 'versionName = "0.4.0"')
+validator = validator.replace("versionCode = 2", "versionCode = 5")
+validator = validator.replace('versionName = "0.2.0"', 'versionName = "0.5.0"')
 validator = validator.replace("no app permissions requested",
                               "only Internet permission is requested for browser and public search")
-if "android.permission.INTERNET" not in validator or "versionCode = 4" not in validator:
+if "android.permission.INTERNET" not in validator or "versionCode = 5" not in validator:
     raise SystemExit("Validator patch did not apply completely")
 VALIDATOR.write_text(validator, encoding="utf-8")
 
@@ -65,7 +65,15 @@ destination = ROOT / "app/src/main/java/com/xat/mobile/BrowserActivity.kt"
 destination.parent.mkdir(parents=True, exist_ok=True)
 shutil.copyfile(BROWSER_SOURCE, destination)
 
+source = destination.read_text(encoding="utf-8")
+required = ["api.openalex.org/works", "api.crossref.org/works", "archive.org/advancedsearch.php",
+            "api.github.com/search/repositories", "wikipedia.org/w/api.php", "shouldInterceptRequest",
+            "DownloadManager", "findAllAsync", "desktop_mode", "ad_block", "XAT Discovery"]
+for token in required:
+    if token not in source:
+        raise SystemExit(f"Browser acceptance check missing: {token}")
+if "duckduckgo" in source.lower():
+    raise SystemExit("DuckDuckGo must not be used by XAT home or search")
 assert "BrowserActivity" in MAIN.read_text(encoding="utf-8")
 assert "android.permission.INTERNET" in MANIFEST.read_text(encoding="utf-8")
-assert destination.is_file()
-print("PASS: guarded XAT 0.4.0 sidebar and Chromium browser patch applied")
+print("PASS: guarded XAT 0.5.0 sidebar, mobile browser, Deep Discovery, blocker and download upgrade applied")
