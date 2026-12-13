@@ -57,6 +57,19 @@ def main() -> None:
     gradle = replace_once(gradle, 'versionName = "0.2.0"', 'versionName = "0.3.0"', "Android versionName")
     GRADLE.write_text(gradle, encoding="utf-8")
 
+    validator = ROOT / "tools/validate_project.py"
+    validation_source = validator.read_text(encoding="utf-8")
+    validation_source = replace_once(
+        validation_source,
+        """assert 'versionCode = 2' in gradle and 'versionName = "0.2.0"' in gradle""",
+        """assert 'versionCode = 3' in gradle and 'versionName = "0.3.0"' in gradle""",
+        "project validator version expectation",
+    )
+    validation_source = validation_source.replace(
+        "PASS: version 0.2.0 configured", "PASS: version 0.3.0 configured", 1
+    )
+    validator.write_text(validation_source, encoding="utf-8")
+
     assert "XacbActivity" in MANIFEST.read_text(encoding="utf-8")
     assert "Open XACB control bridge" in MAIN.read_text(encoding="utf-8")
     assert destination.read_bytes() == BRIDGE.read_bytes()
