@@ -73,7 +73,6 @@ class XacbAcceptanceTest {
         // reliably exercise manifest intent resolution on all emulator API levels.
         device.executeShellCommand(
             "am start -W -a android.intent.action.SEND -t text/plain " +
-                "-n com.xat.mobile/.MainActivity " +
                 "--es android.intent.extra.TEXT '" + incoming.replace("'", "'\\''") + "'"
         )
         assertTrue("MainActivity did not route the incoming share into the private bridge",
