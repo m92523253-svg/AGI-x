@@ -110,6 +110,7 @@ class BrowserActivity : Activity() {
         refreshTabs()
     }
     private fun addDownloadFloat(){
+        if(host.childCount > tabs.size) return
         val b=Button(this).apply{text="↓";textSize=22f;isAllCaps=false;setTextColor(Color.WHITE);setBackgroundColor(0xFF6750A4.toInt());elevation=10f;contentDescription="Download current page";setOnClickListener{confirmDownload()}}
         val lp=FrameLayout.LayoutParams(58,58,Gravity.BOTTOM or Gravity.END).apply{setMargins(0,0,18,20)}
         b.setOnTouchListener(object:View.OnTouchListener{
@@ -163,7 +164,7 @@ class BrowserActivity : Activity() {
                 "GitHub" to {github(enc)},"Wikipedia" to {wiki(enc)}
             )
             val pool=Executors.newFixedThreadPool(jobs.size)
-            val fs=jobs.map{it.first to pool.submit<List<Result>>{it.second()}}
+            val fs=jobs.map{job -> job.first to pool.submit<List<Result>>{job.second.invoke()}}
             val found= mutableListOf<Result>();val failed= mutableListOf<String>()
             fs.forEach{(name,f)->try{found.addAll(f.get(13,TimeUnit.SECONDS))}catch(e:Exception){failed.add(name)}}
             pool.shutdownNow()
