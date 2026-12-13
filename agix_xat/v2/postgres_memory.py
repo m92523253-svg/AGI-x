@@ -106,7 +106,7 @@ class PostgresMemoryStore:
         for attempt in range(3):
             try:
                 async with self._pool.acquire() as conn:
-                    async with conn.transaction(isolation="serializable"):
+                    async with conn.transaction(isolation="read_committed"):
                         if claim_key:
                             lock_key = f"{record.namespace}:{claim_key}"
                             await conn.execute(
