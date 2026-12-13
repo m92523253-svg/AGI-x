@@ -27,8 +27,8 @@ def main() -> None:
 
     source = MAIN.read_text(encoding="utf-8")
     anchor = 'action("Open ChatGPT", false) { openChatGPT() }'
-    if source.count(anchor) != 2:
-        raise SystemExit(f"Refusing ambiguous Home patch: expected two ChatGPT actions, found {source.count(anchor)}")
+    if source.count(anchor) != 1:
+        raise SystemExit(f"Refusing ambiguous Home patch: expected one Home ChatGPT action, found {source.count(anchor)}")
     source = source.replace(
         anchor,
         'action("Open XACB control bridge", true) { startActivity(Intent(this@MainActivity, XacbActivity::class.java)) }; ' + anchor,
