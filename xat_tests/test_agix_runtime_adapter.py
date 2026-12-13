@@ -483,6 +483,33 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.metadata["model_digest"], "sha256:pinned-runtime-digest")
 
 
+    async def test_learning_inference_turn_requires_one_dependency_free_echo_node(self):
+        class LearningFirstTurnModel(ScriptedFoundationModel):
+            def __init__(self):
+                super().__init__(value="multiply the input by 4, then add 2", tool="echo")
+                self.last_prompt = ""
+
+            async def generate(self, prompt, **kwargs):
+                self.last_prompt = prompt
+                return await super().generate(prompt, **kwargs)
+
+        model = LearningFirstTurnModel()
+        adapter = AGIXRuntimeAdapter(model)
+        request = AgentRequest(
+            task_id="XAT-02-FEEDBACK-001", task_version="1.0.0",
+            domain=Domain.LEARNING,
+            prompt="Infer the mapping rule from examples 1->4, 2->7, 3->10. Return the rule in words.",
+            seed=101, mode="baseline", turn_index=0,
+        )
+        response = await adapter.execute(request, ExecutionContext(Budget()))
+        self.assertEqual(response.output, "multiply the input by 4, then add 2")
+        self.assertIn("first inference turn", model.last_prompt.casefold())
+        self.assertIn("do not call arithmetic", model.last_prompt.casefold())
+        self.assertEqual(response.metadata["plan_node_count"], 1)
+        self.assertEqual(
+            response.metadata["planner_argument_sanitization"]["required_tool"], "echo"
+        )
+
     async def test_runtime_task_context_includes_domain_and_turn_index(self):
         request = AgentRequest(
             task_id="XAT-02-FEEDBACK-001", task_version="1.0.0",
