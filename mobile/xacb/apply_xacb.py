@@ -34,19 +34,41 @@ def main() -> None:
         1,
     )
     source = source.replace("RESEARCH COMPANION  /  0.2", "RESEARCH COMPANION  /  0.3", 1)
+    seed_anchor = "        seedResearchVault()\\n        render()"
+    if source.count(seed_anchor) != 1:
+        raise SystemExit("Refusing ambiguous share-routing patch in MainActivity.")
+    source = source.replace(
+        seed_anchor,
+        """        seedResearchVault()
+        render()
+        if (intent.action == Intent.ACTION_SEND && intent.type == "text/plain") {
+            val shared = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty()
+            if (shared.isNotBlank()) {
+                val bridge = Intent(this, XacbActivity::class.java).apply {
+                    action = Intent.ACTION_SEND
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, shared)
+                }
+                startActivity(bridge)
+            }
+        }""",
+        1,
+    )
     MAIN.write_text(source, encoding="utf-8")
 
     manifest = MANIFEST.read_text(encoding="utf-8")
-    activity = """    <activity
-            android:name=".XacbActivity"
-            android:exported="true"
-            android:launchMode="singleTop">
+    main_anchor = '<activity android:name=".MainActivity" android:exported="true">'
+    main_replacement = main_anchor + """ 
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
-            </intent-filter>
-        </activity>
+            </intent-filter>"""
+    manifest = replace_once(manifest, main_anchor, main_replacement, "MainActivity share receiver")
+    activity = """    <activity
+            android:name=".XacbActivity"
+            android:exported="false"
+            android:launchMode="singleTop" />
 """
     manifest = replace_once(manifest, "</application>", activity + "    </application>", "application manifest")
     MANIFEST.write_text(manifest, encoding="utf-8")
