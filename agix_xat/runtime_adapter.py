@@ -284,12 +284,33 @@ class StrictAGIXPlanner:
                 if isinstance(value, dict):
                     properties = value.get("properties", {})
                     if "nodes" in properties and isinstance(properties["nodes"], dict):
-                        properties["nodes"]["minItems"] = self.min_plan_nodes
-                        properties["nodes"]["maxItems"] = self.max_plan_nodes
+                        properties["nodes"]["minItems"] = 1 if required_tool == "arithmetic" else self.min_plan_nodes
+                        properties["nodes"]["maxItems"] = 1 if required_tool == "arithmetic" else self.max_plan_nodes
                     if "tool" in properties:
                         properties["tool"]["enum"] = (
                             [required_tool] if required_tool else sorted(self.allowed_tools)
                         )
+                    # For corrected-feedback turns, constrain the nested tool
+                    # arguments too. A tool enum alone allowed an empty {}
+                    # arithmetic argument object to reach runtime execution.
+                    if required_tool == "arithmetic" and "arguments" in properties:
+                        properties["arguments"] = {
+                            "type": "object",
+                            "properties": {
+                                "expression": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 160,
+                                }
+                            },
+                            "required": ["expression"],
+                            "additionalProperties": False,
+                        }
+                    if required_tool == "arithmetic" and "depends_on" in properties:
+                        properties["depends_on"] = {
+                            "type": "array", "items": {"type": "string"},
+                            "maxItems": 0,
+                        }
                     for child in value.values():
                         constrain_tools(child)
                 elif isinstance(value, list):
@@ -340,6 +361,35 @@ class StrictAGIXPlanner:
                     raise ValueError(f"AGI-X plan node has an unknown or ambiguous dependency: {dependency}")
                 remapped.append(id_map[dependency])
             node.depends_on = remapped
+
+        if required_tool == "arithmetic":
+            if len(plan.nodes) != 1:
+                raise ValueError("corrected-feedback execution requires exactly one arithmetic node")
+            correction_node = plan.nodes[0]
+            if correction_node.tool != "arithmetic":
+                raise ValueError("corrected-feedback execution requires the arithmetic tool")
+            if correction_node.depends_on:
+                raise ValueError("corrected-feedback arithmetic node must have an empty depends_on list")
+            arguments = correction_node.arguments if isinstance(correction_node.arguments, dict) else {}
+            expression = arguments.get("expression")
+            if not isinstance(expression, str) or not expression.strip():
+                raise ValueError("corrected-feedback arithmetic node requires a non-empty expression")
+            try:
+                expression_tree = ast.parse(expression, mode="eval")
+            except SyntaxError as exc:
+                raise ValueError("corrected-feedback arithmetic expression is malformed") from exc
+            allowed_expression_nodes = (
+                ast.Expression, ast.Constant, ast.UnaryOp, ast.USub, ast.BinOp,
+                ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow, ast.Load,
+            )
+            if any(not isinstance(node, allowed_expression_nodes) for node in ast.walk(expression_tree)):
+                raise ValueError("corrected-feedback arithmetic expression must contain numeric literals only")
+            if any(
+                isinstance(node, ast.Constant)
+                and (isinstance(node.value, bool) or not isinstance(node.value, (int, float)))
+                for node in ast.walk(expression_tree)
+            ):
+                raise ValueError("corrected-feedback arithmetic expression must contain numeric literals only")
 
         if self.require_sequential_numeric:
             if len(plan.nodes) != 2:
