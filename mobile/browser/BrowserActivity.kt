@@ -76,7 +76,7 @@ class BrowserActivity : Activity() {
             builtInZoomControls=true;displayZoomControls=false;useWideViewPort=true;loadWithOverviewMode=true
             safeBrowsingEnabled=true;userAgentString=if(desktop)DESKTOP_UA else WebSettings.getDefaultUserAgent(this@BrowserActivity)
         }
-        w.addJavascriptInterface(Bridge(),"XAT")
+        w.addJavascriptInterface(Bridge(w),"XAT")
         w.webViewClient=object:WebViewClient(){
             override fun shouldInterceptRequest(view:WebView,req:WebResourceRequest):WebResourceResponse?{
                 if(blocker&&blocked(req.url.host?: ""))return WebResourceResponse("text/plain","utf-8",ByteArrayInputStream(ByteArray(0)))
@@ -153,7 +153,11 @@ class BrowserActivity : Activity() {
         <div class="note">Independent public indexes searched in parallel.<br>Every result identifies its source and links to the original page.</div></main></body></html>"""
         current()?.view?.loadDataWithBaseURL("https://xat.local/",html,"text/html","UTF-8",null);address.setText("XAT Search")
     }
-    private inner class Bridge{@JavascriptInterface fun search(q:String){runOnUiThread{discover(q)}}}
+    private inner class Bridge(private val owner:WebView){
+        @JavascriptInterface fun search(q:String){
+            if(owner.url?.startsWith("https://xat.local/") == true) runOnUiThread { if(current()?.view===owner) discover(q) }
+        }
+    }
     private fun discover(query:String){
         val q=query.trim();if(q.isEmpty())return
         val w=current()?.view?:return;address.setText(q);progress.visibility=View.VISIBLE;progress.isIndeterminate=true
@@ -178,6 +182,11 @@ class BrowserActivity : Activity() {
         c.setRequestProperty("User-Agent","XATBrowser/0.5 Android public discovery");c.setRequestProperty("Accept","application/json")
         try{return JSONObject(c.inputStream.bufferedReader(Charsets.UTF_8).use{it.readText()})}finally{c.disconnect()}
     }
+    private fun jsonArray(url:String):JSONArray{
+        val c=URL(url).openConnection() as HttpURLConnection;c.connectTimeout=8000;c.readTimeout=9000
+        c.setRequestProperty("User-Agent","XATBrowser/0.5 Android public discovery");c.setRequestProperty("Accept","application/json")
+        try{return JSONArray(c.inputStream.bufferedReader(Charsets.UTF_8).use{it.readText()})}finally{c.disconnect()}
+    }
     private fun openAlex(q:String):List<Result>{
         val a=json("https://api.openalex.org/works?search=$q&per-page=6").optJSONArray("results")?:JSONArray()
         return (0 until a.length()).mapNotNull{i->val o=a.optJSONObject(i)?:return@mapNotNull null;val title=o.optString("title")
@@ -200,7 +209,7 @@ class BrowserActivity : Activity() {
             if(t.isBlank()||!u.startsWith("https://github.com/"))null else Result("GitHub · public repositories",t,u,o.optString("description").take(180))}
     }
     private fun wiki(q:String):List<Result>{
-        val a=json("https://en.wikipedia.org/w/api.php?action=opensearch&search=$q&limit=6&namespace=0&format=json")
+        val a=jsonArray("https://en.wikipedia.org/w/api.php?action=opensearch&search=$q&limit=6&namespace=0&format=json")
         val ts=a.optJSONArray(1)?:JSONArray();val ds=a.optJSONArray(2)?:JSONArray();val us=a.optJSONArray(3)?:JSONArray()
         return (0 until ts.length()).mapNotNull{i->val t=ts.optString(i);val u=us.optString(i);if(t.isBlank()||!u.startsWith("https://"))null else Result("Wikipedia · encyclopedia",t,u,ds.optString(i))}
     }
