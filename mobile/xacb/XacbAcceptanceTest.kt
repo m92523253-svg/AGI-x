@@ -129,9 +129,17 @@ class XacbAcceptanceTest {
         assertEquals("rejected", auditStatus(rejectId))
 
         openBridge()
+        val chooserProbe = Intent.createChooser(
+            Intent(Intent.ACTION_SEND).setType("text/plain"),
+            null
+        )
+        val chooserPackage = chooserProbe.resolveActivity(context.packageManager)?.packageName
+        assertNotNull("No Android ACTION_CHOOSER handler is installed", chooserPackage)
+        assertNotEquals("Share handoff resolved back into XAT instead of the system chooser",
+            context.packageName, chooserPackage)
         device.findObject(By.desc("xacb_button_Share result with ChatGPT")).click()
         assertTrue("Android Sharesheet did not open for the response handoff",
-            device.wait(Until.hasObject(By.textContains("Return XAT result to ChatGPT")), 10000))
+            device.wait(Until.hasObject(By.pkg(chooserPackage!!)), 10000))
         device.pressBack()
     }
 }
