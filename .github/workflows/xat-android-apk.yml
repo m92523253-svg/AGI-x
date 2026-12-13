@@ -169,7 +169,7 @@ jobs:
           "$ADB" -s emulator-5554 shell uiautomator dump /sdcard/xat-window.xml >/dev/null
           "$ADB" -s emulator-5554 shell cat /sdcard/xat-window.xml > "$RUNNER_TEMP/xat-window.xml"
           python3 - "$RUNNER_TEMP/xat-window.xml" > "$RUNNER_TEMP/xat-browser-coords.txt" <<'PY'
-          import re, sys, xml.etree.ElementTree as ET
+          import sys, xml.etree.ElementTree as ET
           root = ET.parse(sys.argv[1]).getroot()
           matches = [n for n in root.iter("node") if n.attrib.get("text", "").strip() == "Browser" or n.attrib.get("content-desc", "").strip() == "Browser"]
           if not matches:
@@ -177,7 +177,7 @@ jobs:
               print("Visible labels: " + ", ".join(n.attrib.get("text", "") for n in root.iter("node") if n.attrib.get("text")), file=sys.stderr)
               sys.exit(1)
           bounds = matches[0].attrib.get("bounds", "")
-          values = [int(x) for x in re.findall(r"-?\\d+", bounds)]
+          values = [int(x) for x in bounds.replace("][", ",").replace("[", "").replace("]", "").split(",")]
           if len(values) != 4:
               raise SystemExit("Could not parse Browser item bounds: " + bounds)
           print((values[0] + values[2]) // 2, (values[1] + values[3]) // 2)
