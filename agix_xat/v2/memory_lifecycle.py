@@ -321,6 +321,18 @@ class MemoryManager:
                 MemoryQuery(self.namespace, "", kinds=[MemoryKind.SEMANTIC], limit=self.scan_limit)
             )
             related = [x for x in candidates if x.metadata.get("claim_key") == claim_key]
+            # PostgreSQL can resolve every claim version under one shared
+            # transaction/advisory lock; local backends use the same safe API
+            # through the existing serialized per-record fallback below.
+            atomic_resolver = getattr(self.store, "resolve_semantic_claim", None)
+            if atomic_resolver is not None:
+                atomic_result = await atomic_resolver(
+                    namespace=self.namespace, claim_key=str(claim_key),
+                    winning_record_id=winning_record_id, verifier_id=verifier_id,
+                    method=method, evidence_refs=evidence_refs,
+                )
+                if atomic_result is not None:
+                    return list(atomic_result)
             now = _utc_now().isoformat()
             changed = []
             for item in related:
