@@ -100,6 +100,16 @@ async def test_postgres_integrity_wrapper_keeps_disputed_records_and_backups_con
         assert first.metadata["verification_status"] == "disputed"
         assert second.metadata["verification_status"] == "disputed"
         assert (await left.integrity_check())["passed"] is True
+        resolved = await left.resolve_conflict(
+            winning_record_id="fact-left", verifier_id="independent-reviewer",
+            method="source-cross-check-and-replay",
+            evidence_refs=["source://primary", "replay://verified"],
+        )
+        winner = next(record for record in resolved if record.record_id == "fact-left")
+        rejected = next(record for record in resolved if record.record_id == "fact-right")
+        assert winner.metadata["verification_status"] == "verified"
+        assert rejected.metadata["verification_status"] == "rejected"
+        assert (await right.integrity_check())["passed"] is True
     finally:
         await left.store.backend.close()
         await right.store.backend.close()
