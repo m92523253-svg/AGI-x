@@ -120,7 +120,6 @@ jobs:
                       destination.write_bytes(z.read(item))
           PY
           python -m pip install -e .xat-runtime
-          python -m pip install -e baseline-source
       - name: Install the baseline Ollama version
         env:
           OLLAMA_VERSION: 0.40.22
@@ -147,6 +146,7 @@ jobs:
           set -euo pipefail
           mkdir -p xat-full-data/frozen-baseline-runs
           pushd baseline-source
+          python -c "from agix.core.runtime import AgentRuntime; from agix_xat.runtime_adapter import AGIXRuntimeAdapter; print(AgentRuntime.__name__, AGIXRuntimeAdapter.adapter_id)"
           for repeat in 1 2; do
             for seed in 11 23 37; do
               echo "Frozen 0.2.1 baseline repetition=$repeat seed=$seed"
