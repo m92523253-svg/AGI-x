@@ -1,6 +1,6 @@
 # XACB-001 — XAT Autonomous Control Bridge
 
-**Status:** implementation candidate; Android build and device acceptance are pending.  
+**Status:** implementation candidate; emulator end-to-end acceptance is being added and must pass before release.  
 **Target:** XAT Android 0.3.0 with the existing public-research upgrade retained.  
 **Base branch:** `xat/research-web-access`.  
 **Development branch:** `feature/xacb-001-stable-bridge-0.3`.  
@@ -47,7 +47,7 @@ Example read-only request:
 Allowed commands:
 
 | Command | Effect | Approval |
-|---|---|---|
+| --- | --- | --- |
 | `system.status` | Counts local records and reports local storage status | No |
 | `memory.search` | Searches up to 10 local memory records | No |
 | `evidence.search` | Searches up to 10 imported evidence records | No |
@@ -62,15 +62,18 @@ All saved model-proposed content is marked `verified=false` and tagged with sour
 GitHub Actions workflow: `.github/workflows/xat-android-apk.yml`.
 
 The branch workflow:
+
 1. Unpacks the reviewed Android source archive without modifying it.
 2. Applies the existing guarded XAT 0.3.0 public-research overlay.
 3. Applies the XACB overlay to the extracted working tree.
 4. Runs XACB structural/security checks and all three existing XAT vault validation scripts.
 5. Compiles the Android debug APK with JDK 21, Gradle 8.9 and Android API 35.
 6. Verifies package ID, version, APK signature and SHA-256.
-7. Uploads the APK, extracted source and build metadata as workflow artifacts.
+7. Runs UIAutomator acceptance tests for incoming share routing, approval, rejection, duplicate replay and Android Sharesheet response handoff.
+8. Force-stops and relaunches XAT, then verifies the approved record and audit outcomes survive process restart.
+9. Uploads the APK, extracted source and build metadata as workflow artifacts only after the runtime gates pass.
 
-A green build proves compilation and automated checks only. Physical installation, Android Sharesheet behavior, persistence after process death, duplicate-request handling and user-approval behavior still require device acceptance.
+The emulator suite is designed to exercise the complete app-level flow, including process restart. The Android Sharesheet test verifies that XAT launches the system chooser with the expected return-handoff title; it cannot prove that the separately installed ChatGPT app accepts the share on every Android build. A physical-device check is still required before claiming device-wide compatibility.
 
 ## Security model and limits
 
@@ -84,17 +87,10 @@ A green build proves compilation and automated checks only. Physical installatio
 - The inherited public-research screen uses the Internet permission only for user-initiated public search.
 - This debug APK is not a production-signed release.
 
-## Next acceptance work
+## Acceptance evidence
 
-1. Obtain a successful GitHub Actions APK build.
-2. Run the emulator smoke test for install, launch and bridge screen.
-3. Install on a physical Android 8.0+ device.
-4. Verify app launch and existing vault counts are unchanged.
-5. Exercise each read-only command and verify exact result bounds.
-6. Verify write approval, rejection and persistence after force-stop/restart.
-7. Verify duplicate request IDs are rejected without duplicate writes.
-8. Verify shared text is displayed but not executed automatically.
-9. Inspect the built APK manifest, package identity and SHA-256.
-10. Publish the tested source, APK hash, workflow logs and device acceptance report.
+The CI suite now tests incoming shared text without automatic execution, a read-only command, approved and rejected writes, duplicate request replay, Android Sharesheet response handoff, and persistence across a force-stop/relaunch boundary. The APK is uploaded only after both emulator test invocations succeed.
+
+Physical-device acceptance remains a separate compatibility check. The emulator cannot prove ChatGPT-specific share-target behavior on every vendor ROM.
 
 No milestone is called complete until its evidence is available.
