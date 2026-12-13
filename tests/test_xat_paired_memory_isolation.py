@@ -56,6 +56,15 @@ async def test_paired_strategy_arms_write_and_retrieve_only_their_own_experience
     monkeypatch.setattr(runtime_module, "AGIXRuntimeAdapter", FakePersistentAdapter, raising=False)
     memory_store = SQLiteMemoryStore(tmp_path / "paired-memory.sqlite3")
     manager = MemoryManager(memory_store, namespace="pair-source")
+    await manager.record_fact(
+        record_id="source-experience",
+        claim_key="prior-task-pattern",
+        claim_value="verified arithmetic workflow",
+        content="A prior verified arithmetic workflow exists.",
+        source="paired-memory-test",
+        confidence=0.8,
+        evidence_refs=["test://prior-run"],
+    )
     adapter = FakePersistentAdapter(FakeFoundationModel(), memory_store=memory_store)
     engine = ImprovementEngine(XATStore(str(tmp_path / "paired-runs.sqlite3")), memory_manager=manager)
     proposal = StrategyProposal(
@@ -91,3 +100,11 @@ async def test_paired_strategy_arms_write_and_retrieve_only_their_own_experience
         assert ":baseline:" in baseline_records[0].metadata["run_id"]
         assert ":candidate:" in candidate_records[0].metadata["run_id"]
         assert baseline_records[0].namespace != candidate_records[0].namespace
+        baseline_semantic = await memory_store.search(MemoryQuery(
+            namespace=baseline_namespace, text="", kinds=[MemoryKind.SEMANTIC], limit=10,
+        ))
+        candidate_semantic = await memory_store.search(MemoryQuery(
+            namespace=candidate_namespace, text="", kinds=[MemoryKind.SEMANTIC], limit=10,
+        ))
+        assert [record.record_id for record in baseline_semantic] == ["source-experience"]
+        assert [record.record_id for record in candidate_semantic] == ["source-experience"]
