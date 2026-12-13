@@ -1,0 +1,93 @@
+name: XACB-001 Android Bridge
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/xacb-001-stable-bridge
+    paths:
+      - "mobile/**"
+      - ".github/workflows/xacb-android.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xacb-android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and validate XAT 0.3.0 with XACB-001
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout isolated bridge branch
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install Android SDK platform and build tools
+        run: |
+          test -n "$ANDROID_HOME"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Unpack immutable XAT Android source
+        run: |
+          SOURCE_ZIP="mobile/XAT-0.2-Android-Source(1).zip"
+          test -s "$SOURCE_ZIP"
+          unzip -q "$SOURCE_ZIP" -d mobile
+          python3 mobile/configure_android_jvm_target.py
+
+      - name: Apply guarded XACB source overlay
+        run: python3 mobile/xacb/apply_xacb.py
+
+      - name: Run XACB structural and security checks
+        run: python3 mobile/xacb/test_xacb.py mobile/XAT-Android
+
+      - name: Run existing XAT evidence and project validation
+        working-directory: mobile/XAT-Android
+        run: |
+          python3 tools/validate_project.py
+          python3 tools/validate_vault.py
+          python3 tools/test_vault_database.py
+
+      - name: Verify Kotlin bridge source is wired
+        run: |
+          test -s mobile/XAT-Android/app/src/main/java/com/xat/mobile/XacbActivity.kt
+          grep -q 'android:name=".XacbActivity"' mobile/XAT-Android/app/src/main/AndroidManifest.xml
+          grep -q 'versionName = "0.3.0"' mobile/XAT-Android/app/build.gradle.kts
+
+      - name: Assemble debug APK
+        run: gradle -p mobile/XAT-Android --no-daemon --stacktrace assembleDebug
+
+      - name: Verify APK package, version and signature
+        run: |
+          APK="mobile/XAT-Android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee apk-badging.txt
+          grep -q "package: name='com.xat.mobile' versionCode='3' versionName='0.3.0'" apk-badging.txt
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          sha256sum "$APK" | tee XAT-0.3.0-XACB-001-SHA256.txt
+          ls -lh "$APK"
+
+      - name: Upload APK and build evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: XAT-0.3.0-XACB-001-debug-APK
+          path: |
+            mobile/XAT-Android/app/build/outputs/apk/debug/app-debug.apk
+            XAT-0.3.0-XACB-001-SHA256.txt
+            apk-badging.txt
+          if-no-files-found: error
+          retention-days: 30
