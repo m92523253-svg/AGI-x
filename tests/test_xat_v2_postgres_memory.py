@@ -18,6 +18,8 @@ async def test_independent_postgres_clients_serialize_conflicting_semantic_claim
         pytest.skip("PostgreSQL integration DSN is not configured")
     left = PostgresMemoryStore(dsn)
     right = PostgresMemoryStore(dsn)
+    await left._ensure_ready()
+    await right._ensure_ready()
     namespace = "postgres-concurrency-test"
 
     def fact(record_id: str, value: str):
@@ -78,6 +80,8 @@ async def test_postgres_integrity_wrapper_keeps_disputed_records_and_backups_con
 
     left = MemoryManager(PostgresMemoryStore(dsn), namespace="postgres-integrity-race")
     right = MemoryManager(PostgresMemoryStore(dsn), namespace="postgres-integrity-race")
+    await left.store.backend._ensure_ready()
+    await right.store.backend._ensure_ready()
     try:
         await asyncio.gather(
             left.record_fact(
