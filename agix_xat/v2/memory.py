@@ -13,14 +13,14 @@ from .contracts import MemoryKind, MemoryQuery, MemoryRecord
 
 
 class SQLiteMemoryStore:
-    consistency_model = "single_host_sqlite_wal_transactions"
-
     """Namespace-isolated SQLite memory with provenance and expiry filtering.
 
     Each operation opens its own connection and runs off the event loop. The
     store is suitable for a single-host durable adapter; it is not a distributed
     multi-writer database.
     """
+
+    consistency_model = "single_host_sqlite_wal_transactions"
 
     def __init__(self, database: str | Path, *, timeout: float = 10.0) -> None:
         self.database = str(database)
