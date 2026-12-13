@@ -31,7 +31,7 @@ def main() -> None:
         raise SystemExit(f"Refusing ambiguous Home patch: expected two ChatGPT actions, found {source.count(anchor)}")
     source = source.replace(
         anchor,
-        'action("Open XACB control bridge", true) { startActivity(Intent(this@MainActivity, XacbActivity::class.java)) }\\n            ' + anchor,
+        'action("Open XACB control bridge", true) { startActivity(Intent(this@MainActivity, XacbActivity::class.java)) }; ' + anchor,
         1,
     )
     source = source.replace("RESEARCH COMPANION  /  0.2", "RESEARCH COMPANION  /  0.3", 1)
