@@ -26,7 +26,10 @@ class XacbAcceptanceTest {
     }
 
     private fun openBridge() {
-        instrumentation.startActivitySync(Intent(context, XacbActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        if (!device.hasObject(By.desc("xacb_input"))) {
+            if (!device.hasObject(By.text("Open XACB control bridge"))) launchMain()
+            device.findObject(By.text("Open XACB control bridge")).click()
+        }
         assertTrue("XACB input not rendered", device.wait(Until.hasObject(By.desc("xacb_input")), 10000))
     }
 
