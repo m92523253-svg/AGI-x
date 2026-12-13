@@ -1,20 +1,20 @@
 # XAT Android APK build
 
-This branch contains the reproducible GitHub Actions build definition for XAT 0.2.
+This branch contains the reproducible GitHub Actions build definition for XAT 0.2 and the reviewed Android source archive.
 
-## Source archive required
+## Build trigger
+
+A push changing anything under `mobile/` on branch `xat/android-apk-build` automatically starts the APK workflow. This deliberately avoids requiring the GitHub Actions **Run workflow** button, which was not exposed in the mobile UI.
 
 The build expects the reviewed source archive at:
 
 `mobile/XAT-0.2-Android-Source.zip`
 
-The archive must contain the `XAT-Android/` project root and the bundled AGI-XAT vault assets. The workflow unpacks it, runs the three offline validation scripts, builds the Android debug APK with JDK 21 / Android API 35 / Gradle 8.9, checks the package ID and APK signature, and uploads the APK plus SHA-256 and package metadata as a 30-day workflow artifact.
+The workflow unpacks it, runs the three offline validation scripts, builds the Android debug APK with JDK 21 / Android API 35 / Gradle 8.9, checks the package ID and APK signature, and uploads the APK plus SHA-256 and package metadata as a 30-day workflow artifact.
 
-## Why the APK is not yet available
+## Download
 
-The source ZIP currently exists in the ChatGPT working session, but the connected GitHub write interface supports UTF-8 source files and does not expose a binary-file upload operation. The archive must be added once to this branch through GitHub's web interface. This is a source-transfer limitation, not an Android build failure.
-
-After adding `mobile/XAT-0.2-Android-Source.zip`, the workflow starts automatically. Open **Actions → XAT Android APK** and inspect the run. Download the `XAT-0.2.0-Android-debug-APK` artifact only after the workflow passes.
+Open **Actions → XAT Android APK**, select the newest run, and download the `XAT-0.2.0-Android-debug-APK` artifact only after the workflow passes.
 
 ## Security and scope
 
