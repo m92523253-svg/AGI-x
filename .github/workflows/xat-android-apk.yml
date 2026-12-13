@@ -6,7 +6,7 @@ on:
     branches:
       - xat/android-apk-build
     paths:
-      - "mobile/XAT-0.2-Android-Source.zip"
+      - "mobile/**"
 
 permissions:
   contents: read
