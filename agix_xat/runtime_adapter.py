@@ -622,8 +622,8 @@ class PlanArgumentSanitizingModel:
             # registered tool arguments from the task instruction, not from
             # unreliable model-authored argument objects.
             if self.required_tool == "caesar_decode":
-                shift_match = re.search(r"inverse shift of\\s*([+-]?\\d+)", prompt, flags=re.IGNORECASE)
-                text_match = re.search(r"decoded string:\\s*([A-Z]+)", prompt, flags=re.IGNORECASE)
+                shift_match = re.search(r"inverse shift of\s*([+-]?\d+)", prompt, flags=re.IGNORECASE)
+                text_match = re.search(r"decoded string:\s*([A-Z]+)", prompt, flags=re.IGNORECASE)
                 if shift_match is None or text_match is None:
                     raise ValueError("cipher task is missing its encoded text or inverse shift")
                 arguments = {"text": text_match.group(1).upper(), "shift": int(shift_match.group(1))}
