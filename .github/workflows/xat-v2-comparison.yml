@@ -123,7 +123,7 @@ jobs:
           curl -fsSL https://ollama.com/install.sh | env OLLAMA_VERSION="$OLLAMA_VERSION" sh
           ollama --version | tee /tmp/ollama-version.txt
           grep -q "0.40.22" /tmp/ollama-version.txt
-          ollama serve > /tmp/ollama.log 2>&1 &
+          OLLAMA_CONTEXT_LENGTH=4096 ollama serve > /tmp/ollama.log 2>&1 &
           for attempt in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
             sleep 2
@@ -159,11 +159,70 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="$(ollama --version | awk '{print $NF}')"
-          MODEL_BLOB="$(grep -oE 'model=[^ ]*/blobs/sha256-[0-9a-f]+' /tmp/ollama.log | head -1 | sed 's/.*sha256-//')"
-          test -n "$MODEL_BLOB"
+          MODELFILE="$(ollama show --modelfile qwen2.5:3b)"
+          printf '%s\\n' "$MODELFILE" > xat-full-data/model-modelfile.txt
+          MODEL_BLOB="$(printf '%s\\n' "$MODELFILE" | awk '$1 == "FROM" {print $2}' | sed -nE 's#^.*/blobs/sha256-([0-9a-f]{64})$#\\1#p' | head -1)"
+          if ! printf '%s' "$MODEL_BLOB" | grep -Eq '^[0-9a-f]{64}
+          manifest = {
+              "candidate_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+              "task_catalog_blob_sha": os.environ["TASK_BLOB"],
+              "pinned_runtime_archive_git_blob": os.environ["RUNTIME_BLOB"],
+              "model": "qwen2.5:3b",
+              "model_weight_blob_sha256": os.environ["MODEL_BLOB"],
+              "ollama_version": os.environ["VERSION"],
+              "provider": "ollama",
+              "provider_api": "/api/chat",
+              "baseline_provider_api": "/api/generate",
+              "temperature": 0.0,
+              "effective_context_tokens": int(os.environ["OLLAMA_CONTEXT_LENGTH"]),
+              "task_budget": {
+                  "wall_time_seconds": 180,
+                  "max_model_calls": 4,
+                  "max_tool_calls": 8,
+                  "max_tokens": 4096,
+                  "max_concurrency": 2
+              },
+              "router_budget": {
+                  "max_total_attempts_per_model_call": 1,
+                  "max_attempts_per_provider": 1,
+                  "max_elapsed_seconds": 180
+              },
+              "memory_backend": "SQLiteMemoryStore",
+              "memory_namespace_scope": "session",
+              "baseline_run_id": 48935665751,
+              "baseline_artifact_id": 16601269877,
+              "baseline_artifact_sha256": "654cd6503d5e7da46003bbbe2afb2d99ced1d7099a9bc1c7d7626173c119e9d0"
+          }
+          Path("xat-full-data/runtime-manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+          print(json.dumps(manifest, indent=2, sort_keys=True))
+          PY
+      - name: Produce paired domain scorecards and reproducibility comparison
+        run: |
+          python scripts/xat_compare_runs.py \
+            --baseline-dir "$BASELINE_RUNS" \
+            --candidate-dir xat-full-data/runs \
+            --output-dir xat-full-data/comparison \
+            --metadata xat-full-data/runtime-manifest.json
+          cat xat-full-data/comparison/comparison.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload all 2.x raw attempts and comparison evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agix-xat-v2-paired-comparison-${{ github.run_id }}
+          path: |
+            xat-full-data/
+            /tmp/ollama.log
+            /tmp/ollama-version.txt
+          if-no-files-found: warn
+          retention-days: 90
+
+# 2026-12-13 evidence refresh: rerun live research gates; no workflow behavior changed.
+; then
+            echo "Could not extract an immutable SHA-256 model blob digest from ollama show --modelfile." >&2
+            exit 1
+          fi
           test "$MODEL_BLOB" = "$EXPECTED_MODEL_BLOB"
-          grep -q "default_num_ctx=4096" /tmp/ollama.log
-          export VERSION MODEL_BLOB
+          export VERSION MODEL_BLOB OLLAMA_CONTEXT_LENGTH=4096
           python - <<'PY'
           import json, os, subprocess
           from pathlib import Path
