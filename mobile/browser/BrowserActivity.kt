@@ -132,7 +132,9 @@ class BrowserActivity : Activity() {
                 }
             }
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
-                address.setText(url); progress.visibility = View.VISIBLE; progress.progress = 0
+                if (current()?.view === view) {
+                    address.setText(url); progress.visibility = View.VISIBLE; progress.progress = 0
+                }
             }
             override fun onPageFinished(view: WebView, url: String) {
                 val tab = currentFor(view) ?: return
@@ -160,6 +162,7 @@ class BrowserActivity : Activity() {
             enqueueDownload(downloadUrl, userAgent, contentDisposition, mimeType)
         })
         val tab = Tab(nextTabId++, "New tab", url, web)
+        current()?.view?.visibility = View.GONE
         tabs.add(tab); activeTab = tabs.lastIndex
         webHost.addView(web, FrameLayout.LayoutParams(-1, -1))
         web.loadUrl(url); refreshTabs()
