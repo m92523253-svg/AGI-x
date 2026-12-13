@@ -8,6 +8,8 @@ MAIN = ROOT / "app/src/main/java/com/xat/mobile/MainActivity.kt"
 MANIFEST = ROOT / "app/src/main/AndroidManifest.xml"
 GRADLE = ROOT / "app/build.gradle.kts"
 BRIDGE = Path(__file__).resolve().parent / "XacbActivity.kt"
+ANDROID_TESTS = Path(__file__).resolve().parent
+TEST_DEST = ROOT / "app/src/androidTest/java/com/xat/mobile"
 
 def replace_once(text: str, old: str, new: str, label: str) -> str:
     count = text.count(old)
@@ -16,7 +18,7 @@ def replace_once(text: str, old: str, new: str, label: str) -> str:
     return text.replace(old, new, 1)
 
 def main() -> None:
-    for path in (MAIN, MANIFEST, GRADLE, BRIDGE):
+    for path in (MAIN, MANIFEST, GRADLE, BRIDGE, ANDROID_TESTS / "XacbAcceptanceTest.kt", ANDROID_TESTS / "XacbPersistenceTest.kt"):
         if not path.is_file():
             raise SystemExit(f"Required XACB input missing: {path}")
     destination = ROOT / "app/src/main/java/com/xat/mobile/XacbActivity.kt"
@@ -77,11 +79,24 @@ def main() -> None:
     gradle = GRADLE.read_text(encoding="utf-8")
     if 'versionCode = 3' not in gradle or 'versionName = "0.3.0"' not in gradle:
         raise SystemExit("The public-research overlay must establish XAT 0.3.0 before XACB is applied.")
+    if "testInstrumentationRunner" not in gradle:
+        gradle = replace_once(
+            gradle,
+            '        versionName = "0.3.0"',
+            '        versionName = "0.3.0"\n        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"',
+            "Android instrumentation runner",
+        )
+    if "androidTestImplementation" not in gradle:
+        gradle += "\n\ndependencies {\n    androidTestImplementation(\"androidx.test:runner:1.6.2\")\n    androidTestImplementation(\"androidx.test.ext:junit:1.2.1\")\n    androidTestImplementation(\"androidx.test.uiautomator:uiautomator:2.3.0\")\n}\n"
+    GRADLE.write_text(gradle, encoding="utf-8")
+    TEST_DEST.mkdir(parents=True, exist_ok=True)
+    for name in ("XacbAcceptanceTest.kt", "XacbPersistenceTest.kt"):
+        shutil.copyfile(ANDROID_TESTS / name, TEST_DEST / name)
 
     assert "XacbActivity" in MANIFEST.read_text(encoding="utf-8")
     assert "Open XACB control bridge" in MAIN.read_text(encoding="utf-8")
     assert destination.read_bytes() == BRIDGE.read_bytes()
-    print("PASS: XACB overlay applied once; source archive itself remains unchanged.")
+    print("PASS: XACB overlay and Android end-to-end test suite applied; source archive itself remains unchanged.")
 
 if __name__ == "__main__":
     main()
