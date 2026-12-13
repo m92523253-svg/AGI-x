@@ -256,8 +256,11 @@ Use a fresh UUID request_id. Never request shell, arbitrary code, credentials, n
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, "XAT XACB execution result (unverified output):\n\n" + output.text)
+            putExtra(Intent.EXTRA_TITLE, "Return result to ChatGPT")
         }
-        startActivity(Intent.createChooser(send, "Return XAT result to ChatGPT"))
+        // Android ignores createChooser's title argument for ACTION_SEND;
+        // EXTRA_TITLE supplies the Sharesheet text-preview title instead.
+        startActivity(Intent.createChooser(send, null))
     }
 
     private fun count(table: String): Int {
