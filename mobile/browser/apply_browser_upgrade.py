@@ -62,7 +62,7 @@ validator = validator.replace(
 validator = validator.replace("assert not permissions, permissions",
                               "assert permissions == ['android.permission.INTERNET', 'android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK'], permissions")
 validator = validator.replace("assert 'INTERNET' not in ''.join(permissions)",
-                              "assert permissions == ['android.permission.INTERNET']")
+                              "assert permissions == ['android.permission.INTERNET', 'android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK']")
 validator = validator.replace("versionCode = 2", "versionCode = 6")
 validator = validator.replace('versionName = "0.2.0"', 'versionName = "0.6.0"')
 validator = validator.replace("no app permissions requested",
