@@ -68,9 +68,18 @@ class XacbAcceptanceTest {
             action = Intent.ACTION_SEND; type = "text/plain"; putExtra(Intent.EXTRA_TEXT, incoming)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        instrumentation.startActivitySync(share)
-        assertTrue("MainActivity did not forward shared text to the private bridge",
-            device.wait(Until.hasObject(By.textContains("Shared text received")), 10000))
+        // Launch through Android's Activity Manager, as an external share target would.
+        // Instrumentation.startActivitySync can attach to its own activity task and does not
+        // reliably exercise manifest intent resolution on all emulator API levels.
+        device.executeShellCommand(
+            "am start -W -a android.intent.action.SEND -t text/plain " +
+                "-n com.xat.mobile/.MainActivity " +
+                "--es android.intent.extra.TEXT '" + incoming.replace("'", "'\\''") + "'"
+        )
+        assertTrue("MainActivity did not route the incoming share into the private bridge",
+            device.wait(Until.hasObject(By.desc("xacb_input")), 15000))
+        val sharedInput = device.findObject(By.desc("xacb_input")).text
+        assertTrue("Shared payload was not placed in the bridge input", sharedInput.contains(incomingId))
         assertNull("Shared text must not execute automatically", auditStatus(incomingId))
 
         device.findObject(By.desc("xacb_button_Process command")).click()
