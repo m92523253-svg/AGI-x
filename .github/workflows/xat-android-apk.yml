@@ -46,6 +46,7 @@ jobs:
           SOURCE_ZIP="mobile/XAT-0.2-Android-Source(1).zip"
           test -s "$SOURCE_ZIP"
           unzip -q "$SOURCE_ZIP" -d mobile
+          python3 mobile/configure_android_jvm_target.py
 
       - name: Validate source layout
         run: |
