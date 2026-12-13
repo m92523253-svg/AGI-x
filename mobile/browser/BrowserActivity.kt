@@ -1,371 +1,281 @@
 package com.xat.mobile
 
-import android.app.Activity
-import android.app.AlertDialog
-import android.app.DownloadManager
-import android.content.Context
-import android.content.Intent
+import android.app.*
+import android.content.*
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
-import android.view.Gravity
-import android.view.View
-import android.view.ViewGroup
+import android.view.*
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
-import android.webkit.CookieManager
-import android.webkit.DownloadListener
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.widget.Button
-import android.widget.EditText
-import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.ProgressBar
-import android.widget.TextView
-import android.widget.Toast
+import android.webkit.*
+import android.widget.*
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
+import java.io.ByteArrayInputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import java.net.URLEncoder
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
-/** XAT's embedded Chromium/WebView browser. Browser data is stored locally on device. */
 class BrowserActivity : Activity() {
-    private data class Entry(val title: String, val url: String, val time: Long)
-    private data class Tab(val id: Int, var title: String, var url: String, val view: WebView)
+    private data class Entry(val title:String,val url:String,val time:Long)
+    private data class Tab(val title:String,var url:String,val view:WebView)
+    private data class Result(val source:String,val title:String,val url:String,val detail:String)
+    private val prefs by lazy { getSharedPreferences("xat_browser",0) }
+    private val tabs= mutableListOf<Tab>()
+    private var active=0
+    private var desktop=false
+    private var blocker=true
+    private lateinit var address:EditText
+    private lateinit var host:FrameLayout
+    private lateinit var strip:LinearLayout
+    private lateinit var progress:ProgressBar
+    private var picker:ValueCallback<Array<Uri>>?=null
 
-    private val prefs by lazy { getSharedPreferences("xat_browser", Context.MODE_PRIVATE) }
-    private val tabs = mutableListOf<Tab>()
-    private var activeTab = 0
-    private var nextTabId = 1
-    private lateinit var root: LinearLayout
-    private lateinit var address: EditText
-    private lateinit var webHost: FrameLayout
-    private lateinit var progress: ProgressBar
-    private lateinit var tabStrip: LinearLayout
-    private var desktopMode = false
-    private var pendingFileCallback: android.webkit.ValueCallback<Array<Uri>>? = null
-
-    override fun onCreate(savedInstanceState: Bundle?) {
+    override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
-        buildChrome()
-        createTab(prefs.getString("last_url", HOME_URL) ?: HOME_URL)
+        desktop=prefs.getBoolean("desktop_mode",false); blocker=prefs.getBoolean("ad_block",true)
+        val root=LinearLayout(this).apply { orientation=1; setBackgroundColor(0xFF101318.toInt()) }
+        val bar=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL; setPadding(5,5,5,4) }
+        bar.addView(btn("‹"){ current()?.view?.let{if(it.canGoBack())it.goBack()} },LinearLayout.LayoutParams(36,44))
+        bar.addView(btn("›"){ current()?.view?.let{if(it.canGoForward())it.goForward()} },LinearLayout.LayoutParams(36,44))
+        address=EditText(this).apply {
+            isSingleLine=true; hint="Search XAT or enter address"; setTextColor(Color.WHITE); setHintTextColor(0xFF9AA4B2.toInt())
+            setBackgroundColor(0xFF252B34.toInt()); setPadding(10,4,10,4); imeOptions=EditorInfo.IME_ACTION_GO
+            setOnEditorActionListener{_,a,_->if(a==EditorInfo.IME_ACTION_GO||a==EditorInfo.IME_ACTION_DONE){navigate(text.toString());true}else false}
+        }
+        bar.addView(address,LinearLayout.LayoutParams(0,44,1f))
+        bar.addView(btn("↻"){current()?.view?.reload()},LinearLayout.LayoutParams(36,44))
+        bar.addView(btn("+"){newTab()},LinearLayout.LayoutParams(36,44))
+        root.addView(bar)
+        progress=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=100}
+        root.addView(progress,LinearLayout.LayoutParams(-1,3))
+        strip=LinearLayout(this).apply{setPadding(3,2,3,2)}
+        root.addView(strip,LinearLayout.LayoutParams(-1,36))
+        host=FrameLayout(this); root.addView(host,LinearLayout.LayoutParams(-1,0,1f))
+        val bottom=LinearLayout(this).apply{gravity=Gravity.CENTER}
+        listOf("Home","Find","★","Tabs","Menu").forEach { label ->
+            bottom.addView(btn(label){when(label){"Home"->home(); "Find"->findPage(); "★"->bookmark(); "Tabs"->showTabs(); else->menu()}},LinearLayout.LayoutParams(0,43,1f))
+        }
+        root.addView(bottom); setContentView(root)
+        newTab()
     }
 
-    private fun buildChrome() {
-        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF101318.toInt()) }
-        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(8, 6, 8, 4) }
-        val back = button("‹") { current()?.view?.let { if (it.canGoBack()) it.goBack() } }
-        val forward = button("›") { current()?.view?.let { if (it.canGoForward()) it.goForward() } }
-        val reload = button("↻") { current()?.view?.reload() }
-        address = EditText(this).apply {
-            isSingleLine = true; hint = "Search or enter address"; textSize = 14f
-            setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF9AA4B2.toInt())
-            setBackgroundColor(0xFF252B34.toInt()); setPadding(12, 8, 12, 8)
-            imeOptions = EditorInfo.IME_ACTION_GO
-            setOnEditorActionListener { _, action, _ ->
-                if (action == EditorInfo.IME_ACTION_GO || action == EditorInfo.IME_ACTION_DONE) { navigate(text.toString()); true } else false
+    private fun btn(s:String,action:()->Unit)=Button(this).apply{text=s;isAllCaps=false;textSize=12f;setPadding(2,0,2,0);setOnClickListener{action()}}
+    private fun current()=tabs.getOrNull(active)
+    private fun newTab(url:String?=null) {
+        if(tabs.size>=12){toast("Maximum 12 tabs");return}
+        val w=WebView(this)
+        w.settings.apply{
+            javaScriptEnabled=true;domStorageEnabled=true;loadsImagesAutomatically=true
+            javaScriptCanOpenWindowsAutomatically=false;setSupportMultipleWindows(false)
+            builtInZoomControls=true;displayZoomControls=false;useWideViewPort=true;loadWithOverviewMode=true
+            safeBrowsingEnabled=true;userAgentString=if(desktop)DESKTOP_UA else WebSettings.getDefaultUserAgent(this@BrowserActivity)
+        }
+        w.addJavascriptInterface(Bridge(),"XAT")
+        w.webViewClient=object:WebViewClient(){
+            override fun shouldInterceptRequest(view:WebView,req:WebResourceRequest):WebResourceResponse?{
+                if(blocker&&blocked(req.url.host?: ""))return WebResourceResponse("text/plain","utf-8",ByteArrayInputStream(ByteArray(0)))
+                return super.shouldInterceptRequest(view,req)
+            }
+            override fun shouldOverrideUrlLoading(view:WebView,req:WebResourceRequest):Boolean{
+                val u=req.url
+                return when(u.scheme?.lowercase(Locale.ROOT)){"http","https"->false;"mailto","tel","sms"->{runCatching{startActivity(Intent(Intent.ACTION_VIEW,u))};true};else->true}
+            }
+            override fun onPageStarted(view:WebView,url:String,favicon:android.graphics.Bitmap?){if(current()?.view===view){address.setText(url);progress.visibility=View.VISIBLE}}
+            override fun onPageFinished(view:WebView,url:String){
+                val t=tabs.firstOrNull{it.view===view}?:return
+                t.url=url;address.setText(if(url.startsWith("data:"))"XAT Search" else url);progress.visibility=View.GONE
+                if(!url.startsWith("data:")&&!url.startsWith("xat:")){prefs.edit().putString("last_url",url).apply();history(view.title?:url,url)}
+                refreshTabs()
             }
         }
-        top.addView(back, LinearLayout.LayoutParams(38, 44))
-        top.addView(forward, LinearLayout.LayoutParams(38, 44))
-        top.addView(address, LinearLayout.LayoutParams(0, 44, 1f))
-        top.addView(reload, LinearLayout.LayoutParams(38, 44))
-        top.addView(button("+") { createTab(HOME_URL) }, LinearLayout.LayoutParams(38, 44))
-        root.addView(top)
-
-        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100; progress = 0 }
-        root.addView(progress, LinearLayout.LayoutParams(-1, 3))
-        tabStrip = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(4, 2, 4, 2) }
-        root.addView(tabStrip, LinearLayout.LayoutParams(-1, 36))
-        webHost = FrameLayout(this)
-        root.addView(webHost, LinearLayout.LayoutParams(-1, 0, 1f))
-
-        val bottom = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(2, 3, 2, 4) }
-        bottom.addView(button("Home") { navigate(HOME_URL) }, weight())
-        bottom.addView(button("Find") { findOnPage() }, weight())
-        bottom.addView(button("Save") { savePage() }, weight())
-        bottom.addView(button("★") { toggleBookmark() }, weight())
-        bottom.addView(button("Tabs") { showTabs() }, weight())
-        bottom.addView(button("Menu") { showBrowserMenu() }, weight())
-        root.addView(bottom)
-        setContentView(root)
+        w.webChromeClient=object:WebChromeClient(){
+            override fun onProgressChanged(view:WebView,p:Int){progress.progress=p}
+            override fun onShowFileChooser(view:WebView,cb:ValueCallback<Array<Uri>>,params:FileChooserParams):Boolean{
+                picker?.onReceiveValue(null);picker=cb
+                return try{startActivityForResult(params.createIntent(),7301);true}catch(e:Exception){picker=null;false}
+            }
+        }
+        w.setDownloadListener{u,ua,cd,mime,_->download(u,ua,cd,mime)}
+        current()?.view?.visibility=View.GONE
+        tabs.add(Tab("XAT",url?:HOME,w));active=tabs.lastIndex
+        host.addView(w,FrameLayout.LayoutParams(-1,-1))
+        addDownloadFloat()
+        if(url==null||url==HOME)home() else w.loadUrl(url)
+        refreshTabs()
     }
-
-    private fun weight() = LinearLayout.LayoutParams(0, 42, 1f)
-    private fun button(text: String, action: () -> Unit) = Button(this).apply {
-        this.text = text; isAllCaps = false; textSize = 12f
-        setPadding(2, 0, 2, 0); setOnClickListener { action() }
-    }
-
-    private fun createTab(url: String) {
-        if (tabs.size >= 12) { toast("Maximum 12 tabs"); return }
-        val web = WebView(this)
-        web.settings.apply {
-            javaScriptEnabled = true
-            domStorageEnabled = true
-            databaseEnabled = true
-            loadsImagesAutomatically = true
-            javaScriptCanOpenWindowsAutomatically = false
-            setSupportMultipleWindows(false)
-            builtInZoomControls = true
-            displayZoomControls = false
-            useWideViewPort = true
-            loadWithOverviewMode = true
-            cacheMode = WebSettings.LOAD_DEFAULT
-            safeBrowsingEnabled = true
-            userAgentString = WebSettings.getDefaultUserAgent(this@BrowserActivity)
-        }
-        web.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                val target = request.url
-                return when (target.scheme?.lowercase(Locale.ROOT)) {
-                    "http", "https" -> false
-                    "mailto", "tel", "sms" -> { runCatching { startActivity(Intent(Intent.ACTION_VIEW, target)) }; true }
-                    else -> true
-                }
+    private fun addDownloadFloat(){
+        val b=Button(this).apply{text="↓";textSize=22f;isAllCaps=false;setTextColor(Color.WHITE);setBackgroundColor(0xFF6750A4.toInt());elevation=10f;contentDescription="Download current page";setOnClickListener{confirmDownload()}}
+        val lp=FrameLayout.LayoutParams(58,58,Gravity.BOTTOM or Gravity.END).apply{setMargins(0,0,18,20)}
+        b.setOnTouchListener(object:View.OnTouchListener{
+            var x=0f;var y=0f;var right=0;var bottom=0;var moved=false
+            override fun onTouch(v:View,e:MotionEvent):Boolean{
+                val p=v.layoutParams as FrameLayout.LayoutParams
+                when(e.action){
+                    MotionEvent.ACTION_DOWN->{x=e.rawX;y=e.rawY;right=p.rightMargin;bottom=p.bottomMargin;moved=false;return false}
+                    MotionEvent.ACTION_MOVE->{val dx=e.rawX-x;val dy=e.rawY-y;if(kotlin.math.abs(dx)+kotlin.math.abs(dy)>12)moved=true
+                        if(moved){p.rightMargin=(right-dx).toInt().coerceAtLeast(0);p.bottomMargin=(bottom-dy).toInt().coerceAtLeast(0);v.layoutParams=p;return true}}
+                    MotionEvent.ACTION_UP->if(moved)return true
+                };return false
             }
-            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
-                if (current()?.view === view) {
-                    address.setText(url); progress.visibility = View.VISIBLE; progress.progress = 0
-                }
-            }
-            override fun onPageFinished(view: WebView, url: String) {
-                val tab = currentFor(view) ?: return
-                tab.url = url; tab.title = view.title?.take(80) ?: url
-                address.setText(url); progress.visibility = View.GONE
-                prefs.edit().putString("last_url", url).apply()
-                addHistory(tab.title, url); refreshTabs()
-            }
-        }
-        web.webChromeClient = object : WebChromeClient() {
-            override fun onProgressChanged(view: WebView, newProgress: Int) { progress.progress = newProgress }
-            override fun onReceivedTitle(view: WebView, title: String?) {
-                currentFor(view)?.let { it.title = title ?: it.url; refreshTabs() }
-            }
-            override fun onShowFileChooser(view: WebView, callback: android.webkit.ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
-                pendingFileCallback?.onReceiveValue(null); pendingFileCallback = callback
-                return try {
-                    @Suppress("DEPRECATION")
-                    startActivityForResult(params.createIntent(), FILE_PICKER_REQUEST)
-                    true
-                } catch (_: Exception) { pendingFileCallback = null; false }
-            }
-        }
-        web.setDownloadListener(DownloadListener { downloadUrl, userAgent, contentDisposition, mimeType, _ ->
-            enqueueDownload(downloadUrl, userAgent, contentDisposition, mimeType)
         })
-        val tab = Tab(nextTabId++, "New tab", url, web)
-        current()?.view?.visibility = View.GONE
-        tabs.add(tab); activeTab = tabs.lastIndex
-        webHost.addView(web, FrameLayout.LayoutParams(-1, -1))
-        web.loadUrl(url); refreshTabs()
+        host.addView(b,lp)
     }
-
-    private fun current() = tabs.getOrNull(activeTab)
-    private fun currentFor(view: WebView) = tabs.firstOrNull { it.view === view }
-
-    private fun switchTab(index: Int) {
-        if (index !in tabs.indices) return
-        current()?.view?.visibility = View.GONE
-        activeTab = index
-        current()?.view?.visibility = View.VISIBLE
-        address.setText(current()?.url ?: "")
-        refreshTabs()
+    private fun refreshTabs(){
+        strip.removeAllViews()
+        tabs.forEachIndexed{i,t->strip.addView(btn((if(i==active)"● " else "")+t.title.take(10)){switch(i)},LinearLayout.LayoutParams(0,32,1f))}
     }
-
-    private fun closeTab(index: Int) {
-        if (index !in tabs.indices) return
-        val removed = tabs.removeAt(index)
-        webHost.removeView(removed.view); removed.view.stopLoading(); removed.view.destroy()
-        if (tabs.isEmpty()) createTab(HOME_URL) else switchTab((index.coerceAtMost(tabs.lastIndex)))
-        refreshTabs()
+    private fun switch(i:Int){if(i !in tabs.indices)return;current()?.view?.visibility=View.GONE;active=i;current()?.view?.visibility=View.VISIBLE;address.setText(current()?.url);refreshTabs()}
+    private fun close(i:Int){if(i !in tabs.indices)return;val t=tabs.removeAt(i);host.removeView(t.view);t.view.destroy();if(tabs.isEmpty())newTab()else switch(i.coerceAtMost(tabs.lastIndex))}
+    private fun navigate(raw:String){
+        val s=raw.trim();if(s.isEmpty())return
+        if(s=="xat://"||s.equals("home",true)){home();return}
+        if(s.matches(Regex("(?i)^https?://.*"))||s.matches(Regex("(?i)^[a-z0-9.-]+\\.[a-z]{2,}(:[0-9]+)?(/.*)?$"))){
+            val u=if(s.startsWith("http",true))s else "https://"+s
+            (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(address.windowToken,0);current()?.view?.loadUrl(u)
+        }else discover(s)
     }
-
-    private fun refreshTabs() {
-        if (!::tabStrip.isInitialized) return
-        tabStrip.removeAllViews()
-        tabs.forEachIndexed { index, tab ->
-            val label = Button(this).apply {
-                text = (if (index == activeTab) "● " else "") + tab.title.take(12)
-                isAllCaps = false; textSize = 10f; setPadding(4, 0, 4, 0)
-                setOnClickListener { switchTab(index) }
-                setOnLongClickListener { closeTab(index); true }
-            }
-            tabStrip.addView(label, LinearLayout.LayoutParams(0, 32, 1f))
-        }
+    private fun home(){
+        val html="""<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>XAT</title><style>
+        *{box-sizing:border-box}body{margin:0;background:#101318;color:#f5f5f7;font:16px system-ui}main{max-width:760px;margin:0 auto;padding:12vh 22px}
+        h1{text-align:center;font-size:54px;letter-spacing:-3px;color:#c7b7ff;margin:0}.tag{text-align:center;color:#aab2c0;margin:6px 0 34px}
+        form{display:flex;gap:8px;background:#222833;border:1px solid #414a59;border-radius:18px;padding:8px}input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:white;font-size:16px;padding:10px}
+        button{border:0;border-radius:12px;background:#8064d8;color:white;font-weight:700;padding:0 18px;min-height:44px}.chips{text-align:center;color:#d4d8e0;margin:25px 0;font-size:13px;line-height:2}
+        .note{text-align:center;color:#8f99a8;font-size:12px;line-height:1.6}</style></head><body><main><h1>XAT</h1><div class="tag">Explore beyond one search engine.</div>
+        <form onsubmit="event.preventDefault();XAT.search(document.getElementById('q').value)"><input id="q" placeholder="Search research, archives, code and knowledge"><button>Discover</button></form>
+        <div class="chips">Academic research　·　Web archives　·　Open source　·　Encyclopedic</div>
+        <div class="note">Independent public indexes searched in parallel.<br>Every result identifies its source and links to the original page.</div></main></body></html>"""
+        current()?.view?.loadDataWithBaseURL("https://xat.local/",html,"text/html","UTF-8",null);address.setText("XAT Search")
     }
-
-    private fun navigate(input: String) {
-        val raw = input.trim()
-        if (raw.isEmpty()) return
-        val url = when {
-            raw.matches(Regex("(?i)^https?://.*")) -> raw
-            raw.contains(" ") || !raw.contains(".") -> "https://html.duckduckgo.com/html/?q=" + URLEncoder.encode(raw, "UTF-8")
-            else -> "https://$raw"
-        }
-        runCatching { Uri.parse(url) }.onFailure { toast("Invalid address"); return }
-        (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(address.windowToken, 0)
-        current()?.view?.loadUrl(url)
+    private inner class Bridge{@JavascriptInterface fun search(q:String){runOnUiThread{discover(q)}}}
+    private fun discover(query:String){
+        val q=query.trim();if(q.isEmpty())return
+        val w=current()?.view?:return;address.setText(q);progress.visibility=View.VISIBLE;progress.isIndeterminate=true
+        Thread{
+            val enc=URLEncoder.encode(q,"UTF-8")
+            val jobs=listOf(
+                "OpenAlex" to {openAlex(enc)},"Crossref" to {crossref(enc)},"Internet Archive" to {archive(enc)},
+                "GitHub" to {github(enc)},"Wikipedia" to {wiki(enc)}
+            )
+            val pool=Executors.newFixedThreadPool(jobs.size)
+            val fs=jobs.map{it.first to pool.submit<List<Result>>{it.second()}}
+            val found= mutableListOf<Result>();val failed= mutableListOf<String>()
+            fs.forEach{(name,f)->try{found.addAll(f.get(13,TimeUnit.SECONDS))}catch(e:Exception){failed.add(name)}}
+            pool.shutdownNow()
+            val unique=found.distinctBy{it.url.trimEnd('/').lowercase(Locale.ROOT)}.take(35)
+            val html=resultsHtml(q,unique,failed)
+            runOnUiThread{if(current()?.view===w){progress.isIndeterminate=false;progress.visibility=View.GONE;w.loadDataWithBaseURL("https://xat.local/",html,"text/html","UTF-8",null);refreshTabs()}}
+        }.start()
     }
-
-    private fun addHistory(title: String, url: String) {
-        val list = readEntries("history")
-        list.removeAll { it.url == url }
-        list.add(0, Entry(title, url, System.currentTimeMillis()))
-        writeEntries("history", list.take(500))
+    private fun json(url:String):JSONObject{
+        val c=URL(url).openConnection() as HttpURLConnection;c.connectTimeout=8000;c.readTimeout=9000
+        c.setRequestProperty("User-Agent","XATBrowser/0.5 Android public discovery");c.setRequestProperty("Accept","application/json")
+        try{return JSONObject(c.inputStream.bufferedReader(Charsets.UTF_8).use{it.readText()})}finally{c.disconnect()}
     }
-
-    private fun readEntries(key: String): MutableList<Entry> {
-        val json = runCatching { JSONArray(prefs.getString(key, "[]")) }.getOrElse { JSONArray() }
-        val out = mutableListOf<Entry>()
-        for (i in 0 until json.length()) runCatching {
-            val item = json.getJSONObject(i)
-            out.add(Entry(item.optString("title"), item.optString("url"), item.optLong("time")))
-        }
+    private fun openAlex(q:String):List<Result>{
+        val a=json("https://api.openalex.org/works?search=$q&per-page=6").optJSONArray("results")?:JSONArray()
+        return (0 until a.length()).mapNotNull{i->val o=a.optJSONObject(i)?:return@mapNotNull null;val title=o.optString("title")
+            val url=o.optString("doi").takeIf{it.startsWith("https://")}?:o.optJSONObject("primary_location")?.optString("landing_page_url")?:o.optString("id")
+            if(title.isBlank()||url.isBlank())null else Result("OpenAlex · scholarly works",title,url,"Academic work")}
+    }
+    private fun crossref(q:String):List<Result>{
+        val a=json("https://api.crossref.org/works?query=$q&rows=6").optJSONObject("message")?.optJSONArray("items")?:JSONArray()
+        return (0 until a.length()).mapNotNull{i->val o=a.optJSONObject(i)?:return@mapNotNull null;val title=o.optJSONArray("title")?.optString(0)?:"";val u=o.optString("URL")
+            if(title.isBlank()||!u.startsWith("http"))null else Result("Crossref · scholarly metadata",title,u,o.optString("publisher","Research publication"))}
+    }
+    private fun archive(q:String):List<Result>{
+        val a=json("https://archive.org/advancedsearch.php?q=$q&fl[]=identifier,title,description&rows=6&page=1&output=json").optJSONObject("response")?.optJSONArray("docs")?:JSONArray()
+        return (0 until a.length()).mapNotNull{i->val o=a.optJSONObject(i)?:return@mapNotNull null;val id=o.optString("identifier");val t=o.optString("title")
+            if(id.isBlank()||t.isBlank())null else Result("Internet Archive · archive catalog",t,"https://archive.org/details/$id",o.optString("description").take(150))}
+    }
+    private fun github(q:String):List<Result>{
+        val a=json("https://api.github.com/search/repositories?q=$q&sort=stars&per_page=6").optJSONArray("items")?:JSONArray()
+        return (0 until a.length()).mapNotNull{i->val o=a.optJSONObject(i)?:return@mapNotNull null;val t=o.optString("full_name");val u=o.optString("html_url")
+            if(t.isBlank()||!u.startsWith("https://github.com/"))null else Result("GitHub · public repositories",t,u,o.optString("description").take(180))}
+    }
+    private fun wiki(q:String):List<Result>{
+        val a=json("https://en.wikipedia.org/w/api.php?action=opensearch&search=$q&limit=6&namespace=0&format=json")
+        val ts=a.optJSONArray(1)?:JSONArray();val ds=a.optJSONArray(2)?:JSONArray();val us=a.optJSONArray(3)?:JSONArray()
+        return (0 until ts.length()).mapNotNull{i->val t=ts.optString(i);val u=us.optString(i);if(t.isBlank()||!u.startsWith("https://"))null else Result("Wikipedia · encyclopedia",t,u,ds.optString(i))}
+    }
+    private fun resultsHtml(q:String,rs:List<Result>,failed:List<String>):String{
+        fun e(s:String)=s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;").replace("'","&#39;")
+        val cards=rs.joinToString(""){r->"<article><small>"+e(r.source)+"</small><a href=\""+e(r.url)+"\">"+e(r.title)+"</a><p>"+e(r.detail)+"</p><div class=\"url\">"+e(r.url)+"</div></article>"}
+            .ifEmpty{"<p>No results returned. Try a broader query or search again.</p>"}
+        val status=if(failed.isEmpty())"All queried providers responded." else "Unavailable: "+failed.joinToString(", ")+"."
+        return """<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>XAT Discovery</title><style>
+        *{box-sizing:border-box}body{margin:0;background:#101318;color:#f2f4f8;font:15px system-ui}header,main{max-width:850px;margin:auto;padding:16px}
+        .brand{color:#c7b7ff;font-size:26px;font-weight:850}.status,.foot{font-size:12px;color:#9da7b5;line-height:1.5}
+        article{padding:16px 2px;border-bottom:1px solid #303743}small{display:block;color:#b9a8ff;font-size:12px;margin-bottom:7px}
+        a{color:#a9c8ff;font-size:17px;font-weight:650;text-decoration:none}p{color:#c2c9d4;line-height:1.45;margin:7px 0}.url{font-size:11px;color:#8793a3;overflow-wrap:anywhere}
+        </style></head><body><header><div class="brand">XAT Discovery</div><div>Results for: """+e(q)+"""</div><div class="status">"""+e(status)+" "+rs.size+""" results · public indexes only</div></header>
+        <main>"""+cards+"""<div class="foot">Sources are identified on each result. Open the original page to verify details. Index coverage and ranking vary; missing results do not prove content does not exist.</div></main></body></html>"""
+    }
+    private fun blocked(input:String):Boolean{val h=input.lowercase(Locale.ROOT).trimEnd('.');return BLOCKED.any{h==it||h.endsWith("."+it)}}
+    private fun confirmDownload(){
+        val u=current()?.view?.url?:return
+        if(!u.startsWith("http://")&&!u.startsWith("https://")){toast("Open a public web resource first");return}
+        AlertDialog.Builder(this).setTitle("Download current URL?")
+            .setMessage("Uses Android Download Manager for ordinary HTTP(S) resources. DRM streams, protected media and access-controlled content are not supported.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Download"){_,_->download(u,current()?.view?.settings?.userAgentString?:"","", "application/octet-stream")}.show()
+    }
+    private fun download(u:String,ua:String,cd:String,mime:String){
+        if(!u.startsWith("http://")&&!u.startsWith("https://")){toast("Only HTTP(S) downloads are supported");return}
+        runCatching{
+            val name=URLUtil.guessFileName(u,cd,mime)
+            val req=DownloadManager.Request(Uri.parse(u)).setTitle(name).setDescription("Downloading with XAT")
+                .setMimeType(mime).addRequestHeader("User-Agent",ua.ifBlank{WebSettings.getDefaultUserAgent(this)})
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,name)
+            CookieManager.getInstance().getCookie(u)?.let{req.addRequestHeader("Cookie",it)}
+            (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(req);toast("Download started: "+name)
+        }.onFailure{toast("Download failed: "+it.message)}
+    }
+    private fun history(title:String,url:String){val a=entries("history");a.removeAll{it.url==url};a.add(0,Entry(title,url,System.currentTimeMillis()));save("history",a.take(500))}
+    private fun entries(key:String):MutableList<Entry>{
+        val a=runCatching{JSONArray(prefs.getString(key,"[]"))}.getOrElse{JSONArray()};val out=mutableListOf<Entry>()
+        for(i in 0 until a.length())runCatching{val o=a.getJSONObject(i);out.add(Entry(o.optString("title"),o.optString("url"),o.optLong("time")))}
         return out
     }
-
-    private fun writeEntries(key: String, entries: List<Entry>) {
-        val json = JSONArray()
-        entries.forEach { json.put(JSONObject().put("title", it.title).put("url", it.url).put("time", it.time)) }
-        prefs.edit().putString(key, json.toString()).apply()
+    private fun save(key:String,items:List<Entry>){val a=JSONArray();items.forEach{a.put(JSONObject().put("title",it.title).put("url",it.url).put("time",it.time))};prefs.edit().putString(key,a.toString()).apply()}
+    private fun bookmark(){val t=current()?:return;val a=entries("bookmarks");if(a.removeAll{it.url==t.url})toast("Bookmark removed")else{a.add(0,Entry(t.title,t.url,System.currentTimeMillis()));toast("Bookmarked")};save("bookmarks",a)}
+    private fun menu(){
+        val items=arrayOf("History","Bookmarks","Downloads","Clear history","Desktop site: "+if(desktop)"On"else"Off","Ad/tracker blocker: "+if(blocker)"On"else"Off","Clear cache and cookies","Open page externally")
+        AlertDialog.Builder(this).setTitle("XAT Browser").setItems(items){_,i->when(i){
+            0->showEntries("history");1->showEntries("bookmarks");2->downloads()
+            3->AlertDialog.Builder(this).setMessage("Clear browsing history?").setNegativeButton("Cancel",null).setPositiveButton("Clear"){_,_->save("history",emptyList());toast("History cleared")}.show()
+            4->{desktop=!desktop;prefs.edit().putBoolean("desktop_mode",desktop).apply();tabs.forEach{it.view.settings.userAgentString=if(desktop)DESKTOP_UA else WebSettings.getDefaultUserAgent(this);it.view.reload()}}
+            5->{blocker=!blocker;prefs.edit().putBoolean("ad_block",blocker).apply();toast("Ad/tracker blocking "+if(blocker)"enabled"else"disabled");current()?.view?.reload()}
+            6->{tabs.forEach{it.view.clearCache(true)};CookieManager.getInstance().removeAllCookies(null);CookieManager.getInstance().flush();toast("Cache and cookies cleared")}
+            7->current()?.view?.url?.let{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(it)))}
+        }}.show()
     }
-
-    private fun toggleBookmark() {
-        val tab = current() ?: return
-        val list = readEntries("bookmarks")
-        val existing = list.indexOfFirst { it.url == tab.url }
-        if (existing >= 0) { list.removeAt(existing); toast("Bookmark removed") }
-        else { list.add(0, Entry(tab.title, tab.url, System.currentTimeMillis())); toast("Page bookmarked") }
-        writeEntries("bookmarks", list)
+    private fun showEntries(key:String){val a=entries(key);if(a.isEmpty()){toast("No entries");return}
+        AlertDialog.Builder(this).setTitle(if(key=="history")"History"else"Bookmarks").setItems(a.map{it.title+"\n"+it.url}.toTypedArray()){_,i->navigate(a[i].url)}
+            .setNeutralButton("Clear"){_,_->save(key,emptyList())}.show()
     }
-
-    private fun savePage() {
-        val tab = current() ?: return
-        val dir = File(filesDir, "saved-pages").apply { mkdirs() }
-        val safeName = "page-" + System.currentTimeMillis()
-        tab.view.saveWebArchive(File(dir, "$safeName.mhtml").absolutePath, false) { path ->
-            runOnUiThread { toast(if (path != null) "Page saved for offline reading" else "Could not save this page") }
-        }
+    private fun downloads(){
+        val c=(getSystemService(DOWNLOAD_SERVICE) as DownloadManager).query(DownloadManager.Query());val labels=mutableListOf<String>()
+        c.use{while(it.moveToNext())labels.add(it.getString(it.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE))+" — "+it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))+" bytes")}
+        AlertDialog.Builder(this).setTitle("Downloads").setItems(labels.toTypedArray(),null).setPositiveButton("Android downloads"){_,_->runCatching{startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS))}}.setNegativeButton("Close",null).show()
     }
-
-    private fun enqueueDownload(url: String, userAgent: String, disposition: String, mime: String) {
-        runCatching {
-            val filename = android.webkit.URLUtil.guessFileName(url, disposition, mime)
-            val request = DownloadManager.Request(Uri.parse(url))
-                .setTitle(filename)
-                .setDescription("Downloading with XAT Browser")
-                .setMimeType(mime)
-                .addRequestHeader("User-Agent", userAgent)
-                .addRequestHeader("Cookie", CookieManager.getInstance().getCookie(url) ?: "")
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename)
-            (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
-            toast("Download started: $filename")
-        }.onFailure { toast("Download failed: ${it.message}") }
-    }
-
-    private fun showBrowserMenu() {
-        val items = arrayOf("History", "Bookmarks", "Downloads", "Clear history", "Desktop site: " + if (desktopMode) "On" else "Off", "Clear cache and cookies", "Browser settings")
-        AlertDialog.Builder(this).setTitle("XAT Browser").setItems(items) { _, which ->
-            when (which) {
-                0 -> showEntries("history", "History")
-                1 -> showEntries("bookmarks", "Bookmarks")
-                2 -> showDownloads()
-                3 -> AlertDialog.Builder(this).setMessage("Clear all browsing history?").setNegativeButton("Cancel", null).setPositiveButton("Clear") { _, _ -> writeEntries("history", emptyList()); current()?.view?.clearHistory(); toast("History cleared") }.show()
-                4 -> { desktopMode = !desktopMode; current()?.view?.settings?.userAgentString = if (desktopMode) DESKTOP_UA else WebSettings.getDefaultUserAgent(this); current()?.view?.reload() }
-                5 -> { tabs.forEach { it.view.clearCache(true); it.view.clearFormData() }; CookieManager.getInstance().removeAllCookies(null); CookieManager.getInstance().flush(); toast("Cache and cookies cleared") }
-                6 -> showSettings()
-            }
-        }.show()
-    }
-
-    private fun showEntries(key: String, title: String) {
-        val entries = readEntries(key)
-        if (entries.isEmpty()) { toast("No $title entries"); return }
-        val labels = entries.map { it.title + "\n" + it.url }.toTypedArray()
-        AlertDialog.Builder(this).setTitle(title).setItems(labels) { _, index ->
-            if (key == "history") navigate(entries[index].url) else navigate(entries[index].url)
-        }.setNeutralButton(if (key == "bookmarks") "Clear bookmarks" else "Close") { _, _ ->
-            if (key == "bookmarks") writeEntries("bookmarks", emptyList())
-        }.show()
-    }
-
-    private fun showDownloads() {
-        val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
-        val cursor = manager.query(DownloadManager.Query())
-        val labels = mutableListOf<String>()
-        cursor.use {
-            while (it.moveToNext()) labels.add(it.getString(it.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE)) + " — " +
-                it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)) + " bytes")
-        }
-        AlertDialog.Builder(this).setTitle("Downloads").setItems(labels.toTypedArray(), null)
-            .setPositiveButton("Open downloads folder") { _, _ ->
-                runCatching { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) }
-            }.setNegativeButton("Close", null).show()
-    }
-
-    private fun showTabs() {
-        if (tabs.isEmpty()) return
-        val labels = tabs.map { it.title }.toTypedArray()
-        AlertDialog.Builder(this).setTitle("Tabs — long-press a tab to close").setItems(labels) { _, which -> switchTab(which) }
-            .setPositiveButton("New tab") { _, _ -> createTab(HOME_URL) }.show()
-    }
-
-    private fun showSettings() {
-        val options = arrayOf("JavaScript: enabled", "Cookies: enabled", "Text size: 100%", "Open current page externally")
-        AlertDialog.Builder(this).setTitle("Browser settings").setItems(options) { _, which ->
-            val settings = current()?.view?.settings ?: return@setItems
-            when (which) {
-                0 -> { settings.javaScriptEnabled = !settings.javaScriptEnabled; toast("JavaScript " + if (settings.javaScriptEnabled) "enabled" else "disabled") }
-                1 -> { CookieManager.getInstance().setAcceptCookie(!CookieManager.getInstance().acceptCookie()); toast("Cookie preference updated") }
-                2 -> { settings.textZoom = if (settings.textZoom >= 150) 100 else settings.textZoom + 25; toast("Text size: ${settings.textZoom}%") }
-                3 -> current()?.url?.let { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
-            }
-        }.show()
-    }
-
-    private fun findOnPage() {
-        val input = EditText(this).apply { hint = "Find text on this page" }
-        AlertDialog.Builder(this).setTitle("Find in page").setView(input).setPositiveButton("Find") { _, _ ->
-            val query = input.text.toString()
-            current()?.view?.findAllAsync(query)
-        }.setNeutralButton("Next") { _, _ -> current()?.view?.findNext(true) }.setNegativeButton("Close") { _, _ -> current()?.view?.clearMatches() }.show()
-    }
-
-    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-
-    @Deprecated("Deprecated in Android API; retained for WebView file chooser compatibility")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == FILE_PICKER_REQUEST) {
-            val result = if (resultCode == Activity.RESULT_OK && data != null) WebChromeClient.FileChooserParams.parseResult(resultCode, data) else null
-            pendingFileCallback?.onReceiveValue(result); pendingFileCallback = null
-        }
-    }
-
-    @Suppress("DEPRECATION")
-    override fun onBackPressed() {
-        val web = current()?.view
-        if (web?.canGoBack() == true) web.goBack() else if (tabs.size > 1) closeTab(activeTab) else super.onBackPressed()
-    }
-
-    override fun onDestroy() {
-        tabs.forEach { it.view.stopLoading(); it.view.destroy() }
-        tabs.clear()
-        super.onDestroy()
-    }
-
-    companion object {
-        private const val HOME_URL = "https://html.duckduckgo.com/"
-        private const val FILE_PICKER_REQUEST = 7301
-        private const val DESKTOP_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    private fun showTabs(){AlertDialog.Builder(this).setTitle("Tabs (long-press a tab to close)").setItems(tabs.map{it.title}.toTypedArray()){_,i->switch(i)}.setPositiveButton("New tab"){_,_->newTab()}.show()}
+    private fun findPage(){val input=EditText(this).apply{hint="Find text on page"};AlertDialog.Builder(this).setTitle("Find in page").setView(input)
+        .setPositiveButton("Find"){_,_->current()?.view?.findAllAsync(input.text.toString())}.setNeutralButton("Next"){_,_->current()?.view?.findNext(true)}
+        .setNegativeButton("Close"){_,_->current()?.view?.clearMatches()}.show()}
+    private fun toast(s:String)=Toast.makeText(this,s,Toast.LENGTH_SHORT).show()
+    @Deprecated("WebView file chooser compatibility")
+    override fun onActivityResult(r:Int,c:Int,d:Intent?){super.onActivityResult(r,c,d);if(r==7301){val a=if(c==RESULT_OK&&d!=null)WebChromeClient.FileChooserParams.parseResult(c,d)else null;picker?.onReceiveValue(a);picker=null}}
+    @Suppress("DEPRECATION") override fun onBackPressed(){val w=current()?.view;if(w?.canGoBack()==true)w.goBack()else if(tabs.size>1)close(active)else super.onBackPressed()}
+    override fun onDestroy(){tabs.forEach{it.view.stopLoading();it.view.destroy()};tabs.clear();super.onDestroy()}
+    companion object{
+        private const val HOME="xat://home"
+        private const val DESKTOP_UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        private val BLOCKED=setOf("doubleclick.net","googlesyndication.com","googleadservices.com","adservice.google.com","adnxs.com","adsrvr.org","adform.net","taboola.com","outbrain.com","scorecardresearch.com","criteo.com","criteo.net","quantserve.com","hotjar.com","mixpanel.com","segment.io","googletagmanager.com","google-analytics.com","facebook.net","connect.facebook.net","pixel.facebook.com","branch.io","appsflyer.com")
     }
 }
