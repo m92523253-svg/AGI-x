@@ -109,8 +109,9 @@ class XacbAcceptanceTest {
                 .put("title",title).put("body","CI acceptance record; deliberately unverified.").put("tags","ci,xacb")).toString()
         submit(write)
         val approvalDialogVisible = device.wait(Until.hasObject(By.text("Approve XAT write?")), 5000)
+        val bridgeOutput = device.findObject(By.desc("xacb_output"))?.text ?: "<output view not visible>"
         assertTrue("Write approval dialog did not appear. Bridge output: " +
-            device.findObject(By.desc("xacb_output")).text, approvalDialogVisible)
+            bridgeOutput, approvalDialogVisible)
         device.findObject(textIgnoreCase("Approve")).click()
         assertTrue("Approved write result was not rendered",
             device.wait(Until.hasObject(By.textContains("\"saved\": true")), 5000))
