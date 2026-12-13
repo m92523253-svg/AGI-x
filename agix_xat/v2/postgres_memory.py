@@ -73,6 +73,15 @@ class PostgresMemoryStore:
                         CREATE INDEX IF NOT EXISTS idx_agix_xat_memory_expiry
                         ON agix_xat_memory(expires_at)
                     """)
+                    await conn.execute("""
+                        CREATE INDEX IF NOT EXISTS idx_agix_xat_memory_claim_key
+                        ON agix_xat_memory(namespace, (metadata_json->>'claim_key'))
+                        WHERE kind='semantic'
+                    """)
+                    await conn.execute("""
+                        CREATE INDEX IF NOT EXISTS idx_agix_xat_memory_created
+                        ON agix_xat_memory(namespace, created_at DESC)
+                    """)
 
     @staticmethod
     def _json(value):
@@ -221,29 +230,26 @@ class PostgresMemoryStore:
         if query.min_confidence is not None and not 0 <= query.min_confidence <= 1:
             raise ValueError("min_confidence must be between 0 and 1")
         await self._ensure_ready()
-        async with self._pool.acquire() as conn:
-            rows = await conn.fetch("""
-                SELECT * FROM agix_xat_memory
-                WHERE namespace=$1 AND (expires_at IS NULL OR expires_at>NOW())
-                ORDER BY created_at DESC
-            """, query.namespace)
-        kinds = set(query.kinds)
+        clauses = ["namespace=$1", "(expires_at IS NULL OR expires_at>NOW())"]
+        params = [query.namespace]
+        if query.kinds:
+            params.append([kind.value for kind in query.kinds])
+            clauses.append(f"kind = ANY(${len(params)}::text[])")
+        if query.min_confidence is not None:
+            params.append(query.min_confidence)
+            clauses.append(f"confidence >= ${len(params)}")
         needle = query.text.casefold().strip()
-        result = []
-        for row in rows:
-            record = self._record(row)
-            if kinds and record.kind not in kinds:
-                continue
-            if query.min_confidence is not None and (
-                record.confidence is None or record.confidence < query.min_confidence
-            ):
-                continue
-            if needle and needle not in record.content.casefold():
-                continue
-            result.append(record)
-            if len(result) >= query.limit:
-                break
-        return result
+        if needle:
+            params.append("%" + needle + "%")
+            clauses.append(f"content ILIKE ${len(params)}")
+        params.append(query.limit)
+        sql = (
+            "SELECT * FROM agix_xat_memory WHERE " + " AND ".join(clauses)
+            + f" ORDER BY created_at DESC LIMIT ${len(params)}"
+        )
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(sql, *params)
+        return [self._record(row) for row in rows]
 
     async def delete(self, namespace: str, record_id: str) -> bool:
         await self._ensure_ready()
