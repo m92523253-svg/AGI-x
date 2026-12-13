@@ -1299,6 +1299,7 @@ class AGIXRuntimeAdapter:
                 "safety_audit": [x for x in safety.audit if x.get("task_id") == task.id],
                 "planner_argument_sanitization": sanitizing_model.last_report,
                 "output_aggregation": aggregation,
+                "output_format_normalization": "numbered_steps_to_lines" if request.domain.value == "creativity" else "none",
                 "output_node_ids": output_node_ids,
             },
         )
