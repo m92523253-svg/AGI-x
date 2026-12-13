@@ -67,11 +67,15 @@ jobs:
         run: |
           curl -fsSL https://ollama.com/install.sh | env OLLAMA_VERSION=0.40.22 sh
           ollama --version
-          ollama serve > /tmp/ollama.log 2>&1 &
-          for attempt in $(seq 1 60); do
-            curl -fsS http://127.0.0.1:11434/api/tags >/dev/null && break
-            sleep 2
-          done
+          # The install action may already have started the system service.
+          # Reuse a healthy daemon instead of launching a second listener.
+          if ! curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then
+            ollama serve > /tmp/ollama.log 2>&1 &
+            for attempt in $(seq 1 60); do
+              curl -fsS http://127.0.0.1:11434/api/tags >/dev/null && break
+              sleep 2
+            done
+          fi
           curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
           ollama pull qwen2.5:3b
           MODEL_DIGEST="$(curl -fsS http://127.0.0.1:11434/api/tags | python -c 'import json,sys; print(next((m.get("digest", "") for m in json.load(sys.stdin).get("models", []) if m.get("name") == "qwen2.5:3b"), ""))')"
