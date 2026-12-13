@@ -205,6 +205,7 @@ jobs:
               audio.writeframes(frames)
           PY
           "$ADB" -s emulator-5554 push /tmp/xat-ci-tone.wav /data/local/tmp/xat-ci-tone.wav
+          "$ADB" -s emulator-5554 shell run-as com.xat.mobile mkdir -p files
           "$ADB" -s emulator-5554 shell run-as com.xat.mobile cp /data/local/tmp/xat-ci-tone.wav files/xat-ci-tone.wav
           "$ADB" -s emulator-5554 shell am start-foreground-service -n com.xat.mobile/.OfflineMediaService -a com.xat.mobile.media.PLAY --es media_uri file:///data/user/0/com.xat.mobile/files/xat-ci-tone.wav --es media_title "XAT CI test audio"
           sleep 2
