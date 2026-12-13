@@ -15,7 +15,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: agix-xat-v2-paired-comparison
+  group: agix-xat-v2-paired-comparison-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
