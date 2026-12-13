@@ -160,6 +160,20 @@ class IntegrityMemoryStore:
         await delete(self._backup_namespace(namespace), record_id)
         return bool(primary)
 
+    async def resolve_semantic_claim(
+        self, *, namespace: str, claim_key: str, winning_record_id: str,
+        verifier_id: str, method: str, evidence_refs,
+    ):
+        resolver = getattr(self.backend, "resolve_semantic_claim", None)
+        if resolver is None:
+            return None
+        records = await resolver(
+            namespace=namespace, claim_key=claim_key,
+            winning_record_id=winning_record_id, verifier_id=verifier_id,
+            method=method, evidence_refs=evidence_refs,
+        )
+        return [self._public_record(record) for record in records]
+
     async def purge_expired(self, namespace: str | None = None) -> int:
         purge = getattr(self.backend, "purge_expired", None)
         if purge is None:
