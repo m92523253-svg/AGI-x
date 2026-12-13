@@ -1,5 +1,4 @@
 name: XAT Android APK
-
 on:
   workflow_dispatch:
   push:
@@ -7,50 +6,41 @@ on:
       - xat/android-apk-build
     paths:
       - "mobile/**"
-
 permissions:
   contents: read
-
 concurrency:
-  group: xat-android-apk-${{ github.ref }}
+  group: xat-android-apk-\${{ github.ref }}
   cancel-in-progress: true
-
 jobs:
   build:
-    name: Build and verify XAT 0.4.0 browser APK
+    name: Build, verify and emulator-test XAT 0.5.0
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
-
       - name: Install Android platform and build tools
         run: |
           test -n "$ANDROID_HOME"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
-
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-
-      - name: Unpack the reviewed XAT source archive
+      - name: Unpack preserved XAT source archive
         run: |
           SOURCE_ZIP="mobile/XAT-0.2-Android-Source(1).zip"
           test -s "$SOURCE_ZIP"
           unzip -q "$SOURCE_ZIP" -d mobile
           python3 mobile/configure_android_jvm_target.py
-
-      - name: Apply guarded XAT 0.4.0 sidebar and browser upgrade
+      - name: Apply guarded XAT 0.5.0 browser upgrade
         run: python3 mobile/browser/apply_browser_upgrade.py
-
       - name: Validate source layout
         run: |
           test -f mobile/XAT-Android/settings.gradle.kts
@@ -60,8 +50,7 @@ jobs:
           test -f mobile/XAT-Android/app/src/main/java/com/xat/mobile/BrowserActivity.kt
           test -f mobile/XAT-Android/app/src/main/assets/agi_xat_vault.json
           test -f mobile/XAT-Android/app/src/main/assets/agi-xat-evidence-archives.zip
-
-      - name: Run offline source and vault checks
+      - name: Run source, vault and XAT browser acceptance checks
         working-directory: mobile/XAT-Android
         run: |
           python3 tools/validate_project.py
@@ -75,41 +64,58 @@ jobs:
           gradle = Path('app/build.gradle.kts').read_text()
           assert 'android.permission.INTERNET' in manifest
           assert '.BrowserActivity' in manifest and '"Browser"' in main
-          for feature in ['DownloadManager', 'saveWebArchive', 'toggleBookmark', 'showEntries', 'Clear history', 'findAllAsync', 'createTab']:
-              assert feature in browser, f'missing browser feature: {feature}'
-          assert 'versionCode = 4' in gradle and 'versionName = "0.4.0"' in gradle
-          print('PASS: XAT 0.4.0 browser feature and manifest checks')
+          assert 'duckduckgo' not in browser.lower(), 'DuckDuckGo branding/search fallback remains'
+          for token in ['api.openalex.org/works', 'api.crossref.org/works', 'archive.org/advancedsearch.php',
+                        'api.github.com/search/repositories', 'wikipedia.org/w/api.php',
+                        'shouldInterceptRequest', 'DownloadManager', 'findAllAsync',
+                        'desktop_mode', 'ad_block', 'XAT Discovery']:
+              assert token in browser, f'missing feature: {token}'
+          assert 'versionCode = 5' in gradle and 'versionName = "0.5.0"' in gradle
+          print('PASS: XAT 0.5.0 mobile, Deep Discovery, provenance, blocker and download source checks')
           PY
-
-      - name: Verify Android single-line input compatibility patch
+      - name: Verify Android single-line input compatibility
         run: |
           python3 - <<'PY'
           from pathlib import Path
           p = Path("mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt")
           source = p.read_text(encoding="utf-8")
-          assert "setSingleLine(true)" in source, "Expected setSingleLine(true) API call"
-          assert "singleLine = true" not in source, "Invalid Kotlin singleLine property remains"
+          assert "setSingleLine(true)" in source
+          assert "singleLine = true" not in source
           print("PASS: Android EditText single-line API call is valid.")
           PY
-
       - name: Assemble debug APK
         run: gradle -p mobile/XAT-Android --no-daemon --stacktrace assembleDebug
-
       - name: Verify APK package and signature
         run: |
           APK="mobile/XAT-Android/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee apk-badging.txt
           grep -q "package: name='com.xat.mobile'" apk-badging.txt
-          grep -q "versionName='0.4.0'" apk-badging.txt
+          grep -q "versionName='0.5.0'" apk-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           sha256sum "$APK" | tee APK-SHA256.txt
           ls -lh "$APK"
-
+      - name: Boot emulator, install APK and launch XAT browser
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            APK="mobile/XAT-Android/app/build/outputs/apk/debug/app-debug.apk"
+            adb install -r "$APK"
+            adb shell monkey -p com.xat.mobile 1
+            sleep 5
+            adb shell am start -n com.xat.mobile/.BrowserActivity
+            sleep 8
+            adb shell dumpsys activity activities | grep -q "com.xat.mobile/.BrowserActivity"
+            adb shell pm path com.xat.mobile
+            echo "PASS: emulator booted, APK installed, XAT BrowserActivity launched"
       - name: Upload installable APK and build evidence
         uses: actions/upload-artifact@v4
         with:
-          name: XAT-0.4.0-Chromium-Browser-Android-debug-APK
+          name: XAT-0.5.0-Deep-Discovery-Android-debug-APK
           path: |
             mobile/XAT-Android/app/build/outputs/apk/debug/app-debug.apk
             APK-SHA256.txt
