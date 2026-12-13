@@ -265,7 +265,7 @@ class BrowserActivity : Activity() {
     private fun menu(){
         val pageHost=runCatching{Uri.parse(current()?.view?.url?:"").host.orEmpty()}.getOrDefault("")
         val allowlisted=prefs.getStringSet("ad_block_allowlist", emptySet())?.contains(pageHost)==true
-        val items=arrayOf("History","Bookmarks","Downloads","Clear history","Desktop site: "+if(desktop)"On"else"Off","Ad/tracker blocker: "+if(blocker)"On"else"Off","Clear cache and cookies","Open page externally","Block stats: "+blockedCount.get(),"Allowlist this site: "+if(allowlisted)"On"else"Off")
+        val items=arrayOf("History","Bookmarks","Downloads","Clear history","Desktop site: "+if(desktop)"On"else"Off","Ad/tracker blocker: "+if(blocker)"On"else"Off","Clear cache and cookies","Open page externally","Block stats: "+blockedCount.get(),"Allowlist this site: "+if(allowlisted)"On"else"Off","Offline audio library")
         AlertDialog.Builder(this).setTitle("XAT Browser").setItems(items){_,i->when(i){
             0->showEntries("history");1->showEntries("bookmarks");2->downloads()
             3->AlertDialog.Builder(this).setMessage("Clear browsing history?").setNegativeButton("Cancel",null).setPositiveButton("Clear"){_,_->save("history",emptyList());toast("History cleared")}.show()
@@ -275,6 +275,7 @@ class BrowserActivity : Activity() {
             7->current()?.view?.url?.let{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(it)))}
             8->AlertDialog.Builder(this).setTitle("XAT blocker statistics").setMessage("Blocked third-party requests this session: ${blockedCount.get()}\\nThe count resets when you reset it or close XAT.").setNeutralButton("Reset"){_,_->blockedCount.set(0)}.setPositiveButton("Close",null).show()
             9->{if(pageHost.isBlank()||pageHost=="xat.local"){toast("Open a website first")}else{val sites=prefs.getStringSet("ad_block_allowlist",emptySet())?.toMutableSet()?:mutableSetOf();if(!sites.add(pageHost))sites.remove(pageHost);prefs.edit().putStringSet("ad_block_allowlist",sites).apply();toast(if(sites.contains(pageHost))"Filtering paused for $pageHost"else"Filtering restored for $pageHost");current()?.view?.reload()}}
+            10->showOfflineAudio()
         }}.show()
     }
     private fun showEntries(key:String){val a=entries(key);if(a.isEmpty()){toast("No entries");return}
@@ -285,6 +286,41 @@ class BrowserActivity : Activity() {
         val c=(getSystemService(DOWNLOAD_SERVICE) as DownloadManager).query(DownloadManager.Query());val labels=mutableListOf<String>()
         c.use{while(it.moveToNext())labels.add(it.getString(it.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE))+" — "+it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))+" bytes")}
         AlertDialog.Builder(this).setTitle("Downloads").setItems(labels.toTypedArray(),null).setPositiveButton("Android downloads"){_,_->runCatching{startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS))}}.setNegativeButton("Close",null).show()
+    }
+    private fun showOfflineAudio(){
+        val manager=getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+        val cursor=manager.query(DownloadManager.Query().setFilterByStatus(DownloadManager.STATUS_SUCCESSFUL))
+        data class MediaFile(val id:Long,val title:String,val mime:String)
+        val files=mutableListOf<MediaFile>()
+        cursor.use{c->
+            val titleCol=c.getColumnIndex(DownloadManager.COLUMN_TITLE)
+            val mimeCol=c.getColumnIndex(DownloadManager.COLUMN_MEDIA_TYPE)
+            val idCol=c.getColumnIndex(DownloadManager.COLUMN_ID)
+            while(c.moveToNext()){
+                val title=c.getString(titleCol)?: "Downloaded media"
+                val mime=if(mimeCol>=0)c.getString(mimeCol).orEmpty() else ""
+                val lower=title.lowercase(Locale.ROOT)
+                val media=mime.startsWith("audio/")||mime.startsWith("video/")||
+                    listOf(".mp3",".m4a",".aac",".flac",".ogg",".opus",".wav",".mp4",".m4v",".webm",".mkv").any{lower.endsWith(it)}
+                if(media)files.add(MediaFile(c.getLong(idCol),title,mime.ifBlank{"Media file"}))
+            }
+        }
+        if(files.isEmpty()){toast("No completed audio or video downloads yet");return}
+        AlertDialog.Builder(this).setTitle("Offline media · original quality")
+            .setItems(files.map{"${it.title} — ${it.mime}"}.toTypedArray()){_,index->
+                val file=files[index]
+                val uri=manager.getUriForDownloadedFile(file.id)
+                if(uri==null){toast("This download is no longer available");return@setItems}
+                val intent=Intent(this,OfflineMediaService::class.java).apply{
+                    action=OfflineMediaService.ACTION_PLAY
+                    putExtra(OfflineMediaService.EXTRA_URI,uri.toString())
+                    putExtra(OfflineMediaService.EXTRA_TITLE,file.title)
+                }
+                try{
+                    if(android.os.Build.VERSION.SDK_INT>=26)startForegroundService(intent)else startService(intent)
+                    toast("Playing ${file.title}")
+                }catch(e:Exception){toast("Could not start offline playback: ${e.message}")}
+            }.setNegativeButton("Close",null).show()
     }
     private fun showTabs(){AlertDialog.Builder(this).setTitle("Tabs").setItems(tabs.map{it.title}.toTypedArray()){_,i->switch(i)}.setPositiveButton("New tab"){_,_->newTab()}.show()}
     private fun findPage(){val input=EditText(this).apply{hint="Find text on page"};AlertDialog.Builder(this).setTitle("Find in page").setView(input)
