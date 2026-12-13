@@ -101,7 +101,7 @@ class PostgresMemoryStore:
         self._validate(record)
         await self._ensure_ready()
         metadata = dict(record.metadata)
-        claim_key = metadata.get("claim_key") if record.kind == MemoryKind.SEMANTIC else None
+        claim_key = (metadata.get("claim_key") if record.kind == MemoryKind.SEMANTIC\n                      and not record.namespace.startswith("__agix_integrity_backup__:")\n                      else None)
         claim_value = metadata.get("claim_value") if claim_key else None
         for attempt in range(3):
             try:
