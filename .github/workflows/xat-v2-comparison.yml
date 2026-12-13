@@ -156,13 +156,24 @@ jobs:
           EXPECTED_MODEL_BLOB: 5ee4f07cdb9beadbbb293e85803c569b01bd37ed059d2715faa7bb405f31caa6
           TASK_BLOB: ${{ env.BASELINE_TASK_BLOB }}
           RUNTIME_BLOB: ${{ env.BASELINE_RUNTIME_BLOB }}
+          OLLAMA_CONTEXT_LENGTH: "4096"
         run: |
           set -euo pipefail
           VERSION="$(ollama --version | awk '{print $NF}')"
           MODELFILE="$(ollama show --modelfile qwen2.5:3b)"
-          printf '%s\\n' "$MODELFILE" > xat-full-data/model-modelfile.txt
-          MODEL_BLOB="$(printf '%s\\n' "$MODELFILE" | awk '$1 == "FROM" {print $2}' | sed -nE 's#^.*/blobs/sha256-([0-9a-f]{64})$#\\1#p' | head -1)"
-          if ! printf '%s' "$MODEL_BLOB" | grep -Eq '^[0-9a-f]{64}
+          printf '%s\n' "$MODELFILE" > xat-full-data/model-modelfile.txt
+          MODEL_PATH="$(printf '%s\n' "$MODELFILE" | awk '$1 == "FROM" {print $2; exit}')"
+          if [[ "$MODEL_PATH" =~ /blobs/sha256-([0-9a-f]{64})$ ]]; then
+            MODEL_BLOB="${BASH_REMATCH[1]}"
+          else
+            echo "Could not extract an immutable SHA-256 model blob digest from Ollama model metadata: $MODEL_PATH" >&2
+            exit 1
+          fi
+          test "$MODEL_BLOB" = "$EXPECTED_MODEL_BLOB"
+          export VERSION MODEL_BLOB OLLAMA_CONTEXT_LENGTH
+          python - <<'PY'
+          import json, os, subprocess
+          from pathlib import Path
           manifest = {
               "candidate_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
               "task_catalog_blob_sha": os.environ["TASK_BLOB"],
