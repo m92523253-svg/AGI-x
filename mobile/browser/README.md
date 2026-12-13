@@ -1,27 +1,28 @@
-# XAT 0.4.0 — Browser and unified sidebar
+# XAT 0.5.0 — Mobile browser and Deep Discovery
 
-This isolated Android build track adds a Browser entry to the existing left navigation and a Chromium-based Android WebView browser.
+XAT 0.5.0 upgrades the Android WebView browser while preserving the original XAT application shell and its research workspace. This release is built only on \`xat/android-apk-build\`; it is not merged into \`main\`.
 
-## Included browser functions
+## Browser and discovery
 
-- Multi-tab browsing (up to 12 tabs), tab switching and closing.
-- Address bar with URL navigation and DuckDuckGo search fallback.
-- Back, forward, reload and home navigation.
-- Bookmarks stored locally on the device.
-- Browsing history with a clear-history action.
-- Offline page snapshots saved as MHTML in the app's private storage.
-- Downloads through Android DownloadManager into the public Downloads folder.
-- Download list and Android downloads screen.
-- Find-in-page, desktop user-agent toggle, text zoom, JavaScript and cookie controls.
-- Clear cache and cookies.
-- HTML file chooser support for sites that request file uploads.
+- Original XAT-branded dark homepage and native XAT search entry; no DuckDuckGo homepage or search fallback.
+- Deep Discovery queries five independent public indexes in parallel: OpenAlex and Crossref (academic metadata), Internet Archive (archive catalog), GitHub (public repositories), and Wikipedia (encyclopedic references).
+- Each result carries a source/provenance label and a link to its original page. Duplicate URLs are removed and provider failures are isolated and reported.
+- Mobile WebView user agent is the default. Desktop user agent is an optional persistent setting and is off by default.
+- Responsive, viewport-aware search and results pages designed for touch screens.
+- Up to 12 tabs, tab switching/closing, history, bookmarks, downloads, find-in-page, text zoom, cache/cookie controls, and HTML file chooser.
+- Floating corner download control; it hands ordinary HTTP(S) URLs to Android Download Manager and supports download progress/notifications through Android.
+- Built-in starter ad/tracker domain blocker, on by default, with a per-browser toggle.
 
-## Privacy and access boundaries
+## Honest limitations and safety boundaries
 
-The browser uses Android System WebView (Chromium-based), not a separately bundled full desktop Chromium distribution. Search and navigation reach publicly accessible websites. It does not bypass authentication, paywalls, access controls, network restrictions, or expose private/unindexed databases. Search-engine indexes are incomplete; no product can guarantee discovery of every public URL.
+The discovery providers are independent public indexes, not a complete index of the internet. Provider availability, rate limits, ranking and coverage vary. A failed provider does not prevent the others from returning results.
 
-The app requests only the Android Internet permission for browser and public research access. Browser history, bookmarks and saved page snapshots remain local to the app; downloads are saved using Android's DownloadManager.
+The blocker filters a maintained-in-source starter set of known third-party ad/tracker hosts at WebView request time. It is not a full EasyList/EasyPrivacy engine and cannot guarantee removal of every ad. First-party/server-side advertising (including some video-platform ads) may remain; aggressive filtering can also affect site functionality.
 
-## Build
+Downloads use Android Download Manager for ordinary HTTP(S) resources. XAT does not capture DRM-protected streams, bypass paywalls, evade authentication, defeat access controls, or unlock paid subscriptions. Download availability remains subject to site permissions and applicable rights.
 
-The APK workflow unpacks the preserved 0.2.0 source archive, applies guarded source changes, runs the existing vault tests and browser feature checks, builds version 0.4.0, verifies package identity and APK signature, and uploads a 30-day workflow artifact. This branch is not merged into main.
+XAT uses Android System WebView (Chromium-based), not a separately bundled full desktop Chromium distribution. Search and navigation reach publicly accessible websites only. History and bookmarks are stored locally in app preferences; page downloads use Android Download Manager.
+
+## Build and acceptance
+
+The GitHub Actions workflow unpacks the preserved source archive, applies guarded changes, runs the existing vault/source checks and XAT 0.5 browser acceptance checks, builds the debug APK, verifies package identity and signature, then boots an Android emulator to install and launch the app and browser activity. The workflow uploads the APK and build evidence as a 30-day artifact.
