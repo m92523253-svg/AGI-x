@@ -240,7 +240,11 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("1. Use cross-ventilation.", response.output)
         self.assertIn("2. Provide shade.", response.output)
         self.assertIn("3. Add evaporative cooling.", response.output)
+        lines = response.output.splitlines()
+        self.assertEqual(len(lines), 3)
+        self.assertTrue(all(line.startswith(f"{index}. ") for index, line in enumerate(lines, 1)))
         self.assertEqual(response.metadata["output_aggregation"], "ordered_plan_node_outputs")
+        self.assertEqual(response.metadata["output_format_normalization"], "numbered_steps_to_lines")
         self.assertEqual(response.metadata["plan_node_count"], 1)
         self.assertEqual(len(response.metadata["output_node_ids"]), 1)
 
