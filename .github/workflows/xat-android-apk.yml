@@ -66,8 +66,13 @@ jobs:
 
       - name: Preserve app and test APKs between instrumentation runs
         run: |
-          PROPERTIES="mobile/XAT-Android/gradle.properties"
-          grep -q '^android.injected.androidTest.leaveApksInstalledAfterRun=true
+          PROPERTIES=mobile/XAT-Android/gradle.properties
+          echo android.injected.androidTest.leaveApksInstalledAfterRun=true >> "$PROPERTIES"
+          grep -Fq android.injected.androidTest.leaveApksInstalledAfterRun=true "$PROPERTIES"
+
+      - name: Validate source layout
+        run: |
+          test -f mobile/XAT-Android/settings.gradle.kts
           test -f mobile/XAT-Android/app/build.gradle.kts
           test -f mobile/XAT-Android/app/src/main/AndroidManifest.xml
           test -f mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt
