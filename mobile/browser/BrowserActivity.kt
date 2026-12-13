@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class BrowserActivity : Activity() {
     private data class Entry(val title:String,val url:String,val time:Long)
-    private data class Tab(val title:String,var url:String,val view:WebView)
+    private data class Tab(var title:String,var url:String,val view:WebView)
     private data class Result(val source:String,val title:String,val url:String,val detail:String)
     private val prefs by lazy { getSharedPreferences("xat_browser",0) }
     private val tabs= mutableListOf<Tab>()
@@ -95,7 +95,7 @@ class BrowserActivity : Activity() {
             override fun onPageStarted(view:WebView,url:String,favicon:android.graphics.Bitmap?){if(current()?.view===view){address.setText(url);progress.visibility=View.VISIBLE}}
             override fun onPageFinished(view:WebView,url:String){
                 val t=tabs.firstOrNull{it.view===view}?:return
-                t.url=url;address.setText(if(url.startsWith("data:"))"XAT Search" else url);progress.visibility=View.GONE
+                t.url=url;t.title=view.title?.takeIf{it.isNotBlank()}?:if(url.startsWith("https://xat.local/"))"XAT Search" else url;address.setText(if(url.startsWith("data:"))"XAT Search" else url);progress.visibility=View.GONE
                 if(!url.startsWith("data:")&&!url.startsWith("xat:")){prefs.edit().putString("last_url",url).apply();history(view.title?:url,url)}
                 refreshTabs()
             }
@@ -137,7 +137,7 @@ class BrowserActivity : Activity() {
     }
     private fun refreshTabs(){
         strip.removeAllViews()
-        tabs.forEachIndexed{i,t->strip.addView(btn((if(i==active)"● " else "")+t.title.take(10)){switch(i)},LinearLayout.LayoutParams(0,32,1f))}
+        tabs.forEachIndexed{i,t->val tabButton=btn((if(i==active)"● " else "")+t.title.take(10)){switch(i)};tabButton.setOnLongClickListener{close(i);true};strip.addView(tabButton,LinearLayout.LayoutParams(0,32,1f))}
     }
     private fun switch(i:Int){if(i !in tabs.indices)return;current()?.view?.visibility=View.GONE;active=i;current()?.view?.visibility=View.VISIBLE;address.setText(current()?.url);refreshTabs()}
     private fun close(i:Int){if(i !in tabs.indices)return;val t=tabs.removeAt(i);host.removeView(t.view);t.view.destroy();if(tabs.isEmpty())newTab()else switch(i.coerceAtMost(tabs.lastIndex))}
@@ -286,7 +286,7 @@ class BrowserActivity : Activity() {
         c.use{while(it.moveToNext())labels.add(it.getString(it.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE))+" — "+it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))+" bytes")}
         AlertDialog.Builder(this).setTitle("Downloads").setItems(labels.toTypedArray(),null).setPositiveButton("Android downloads"){_,_->runCatching{startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS))}}.setNegativeButton("Close",null).show()
     }
-    private fun showTabs(){AlertDialog.Builder(this).setTitle("Tabs (long-press a tab to close)").setItems(tabs.map{it.title}.toTypedArray()){_,i->switch(i)}.setPositiveButton("New tab"){_,_->newTab()}.show()}
+    private fun showTabs(){AlertDialog.Builder(this).setTitle("Tabs").setItems(tabs.map{it.title}.toTypedArray()){_,i->switch(i)}.setPositiveButton("New tab"){_,_->newTab()}.show()}
     private fun findPage(){val input=EditText(this).apply{hint="Find text on page"};AlertDialog.Builder(this).setTitle("Find in page").setView(input)
         .setPositiveButton("Find"){_,_->current()?.view?.findAllAsync(input.text.toString())}.setNeutralButton("Next"){_,_->current()?.view?.findNext(true)}
         .setNegativeButton("Close"){_,_->current()?.view?.clearMatches()}.show()}
