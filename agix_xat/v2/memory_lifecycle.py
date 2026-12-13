@@ -220,7 +220,7 @@ class MemoryManager:
         }
         return await self.remember(MemoryRecord(
             record_id=record_id, namespace=self.namespace, kind=MemoryKind.PROCEDURAL,
-            content=f"{name}\\n{strategy}", provenance={"source": source},
+            content=f"{name}\n{strategy}", provenance={"source": source},
             created_at=_utc_now(), confidence=confidence, metadata=metadata,
         ))
 
@@ -267,7 +267,7 @@ class MemoryManager:
         }
         return await self.store.put(MemoryRecord(
             record_id=record_id, namespace=self.namespace, kind=MemoryKind.PROCEDURAL,
-            content=f"{name}\\n{strategy}", provenance={"source": source},
+            content=f"{name}\n{strategy}", provenance={"source": source},
             created_at=_utc_now(), confidence=confidence, metadata=metadata,
         ))
 
