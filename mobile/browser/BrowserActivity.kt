@@ -65,7 +65,7 @@ class BrowserActivity : Activity() {
         val forward = button("›") { current()?.view?.let { if (it.canGoForward()) it.goForward() } }
         val reload = button("↻") { current()?.view?.reload() }
         address = EditText(this).apply {
-            singleLine = true; hint = "Search or enter address"; textSize = 14f
+            isSingleLine = true; hint = "Search or enter address"; textSize = 14f
             setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF9AA4B2.toInt())
             setBackgroundColor(0xFF252B34.toInt()); setPadding(12, 8, 12, 8)
             imeOptions = EditorInfo.IME_ACTION_GO
