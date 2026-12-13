@@ -39,20 +39,15 @@ def main() -> None:
     )
     source = source.replace("RESEARCH COMPANION  /  0.2", "RESEARCH COMPANION  /  0.3", 1)
 
-    # Route shares from both lifecycle entry points. Android may deliver a new
-    # ACTION_SEND to an already-visible MainActivity instead of constructing
-    # another instance; onCreate-only routing silently drops that handoff.
+    # Route shares from both lifecycle entry points. A share can be delivered to
+    # the already-visible MainActivity; onCreate-only routing silently drops it.
     seed_anchor = """        seedResearchVault()
         render()"""
     if source.count(seed_anchor) != 1:
         raise SystemExit("Refusing ambiguous share-routing patch in MainActivity.")
-    source = source.replace(
-        seed_anchor,
-        """        seedResearchVault()
+    source = source.replace(seed_anchor, """        seedResearchVault()
         render()
-        routeXacbShare(intent)""",
-        1,
-    )
+        routeXacbShare(intent)""", 1)
     if "private fun routeXacbShare(" in source or "override fun onNewIntent(" in source:
         raise SystemExit("MainActivity already contains XACB routing hooks; refusing duplicate lifecycle patch.")
     helper = """
@@ -83,8 +78,7 @@ def main() -> None:
 
     manifest = MANIFEST.read_text(encoding="utf-8")
     main_anchor = '<activity android:name=".MainActivity" android:exported="true">'
-    main_replacement = main_anchor + """ 
-            android:launchMode="singleTop">
+    main_replacement = '<activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">' + """
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -106,21 +100,23 @@ def main() -> None:
         gradle = replace_once(
             gradle,
             '        versionName = "0.3.0"',
-            '        versionName = "0.3.0"\\n        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"',
+            '        versionName = "0.3.0"\n        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"',
             "Android instrumentation runner",
         )
     if "androidTestImplementation" not in gradle:
-        gradle += "\\n\\ndependencies {\\n    androidTestImplementation(\\\"androidx.test:runner:1.6.2\\\")\\n    androidTestImplementation(\\\"androidx.test.ext:junit:1.2.1\\\")\\n    androidTestImplementation(\\\"androidx.test.uiautomator:uiautomator:2.3.0\\\")\\n}\\n"
+        gradle += "\n\ndependencies {\n    androidTestImplementation(\"androidx.test:runner:1.6.2\")\n    androidTestImplementation(\"androidx.test.ext:junit:1.2.1\")\n    androidTestImplementation(\"androidx.test.uiautomator:uiautomator:2.3.0\")\n}\n"
     GRADLE.write_text(gradle, encoding="utf-8")
     TEST_DEST.mkdir(parents=True, exist_ok=True)
     for name in ("XacbAcceptanceTest.kt", "XacbPersistenceTest.kt"):
         shutil.copyfile(ANDROID_TESTS / name, TEST_DEST / name)
 
     assert "XacbActivity" in MANIFEST.read_text(encoding="utf-8")
-    assert "Open XACB control bridge" in MAIN.read_text(encoding="utf-8")
-    assert "routeXacbShare(intent)" in MAIN.read_text(encoding="utf-8")
-    assert "override fun onNewIntent(intent: Intent)" in MAIN.read_text(encoding="utf-8")
-    assert 'android:launchMode="singleTop"' in MANIFEST.read_text(encoding="utf-8")
+    patched_main = MAIN.read_text(encoding="utf-8")
+    patched_manifest = MANIFEST.read_text(encoding="utf-8")
+    assert "Open XACB control bridge" in patched_main
+    assert "routeXacbShare(intent)" in patched_main
+    assert "override fun onNewIntent(intent: Intent)" in patched_main
+    assert 'android:launchMode="singleTop"' in patched_manifest
     assert destination.read_bytes() == BRIDGE.read_bytes()
     print("PASS: XACB overlay, lifecycle-safe share routing and Android end-to-end test suite applied; source archive itself remains unchanged.")
 
