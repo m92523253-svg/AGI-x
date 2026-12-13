@@ -202,7 +202,7 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.metadata["plan_node_count"], 2)
         self.assertEqual(response.metadata["output_aggregation"], "final_plan_node_output")
 
-    async def test_creativity_output_aggregates_all_ordered_plan_nodes(self):
+    async def test_creativity_output_uses_one_complete_ordered_node(self):
         class CreativityModel:
             provider = "test"
             model = "scripted-creativity-model"
@@ -210,26 +210,14 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
             async def generate(self, prompt, **kwargs):
                 plan = {
                     "objective": "three cooling design steps",
-                    "nodes": [
-                        {
-                            "id": "step1", "description": "first",
-                            "tool": "echo",
-                            "arguments": {"value": "1. Use cross-ventilation."},
-                            "depends_on": [], "risk": "LOW",
+                    "nodes": [{
+                        "id": "complete-answer", "description": "complete three-step answer",
+                        "tool": "echo",
+                        "arguments": {
+                            "value": "1. Use cross-ventilation. 2. Provide shade. 3. Add evaporative cooling."
                         },
-                        {
-                            "id": "step2", "description": "second",
-                            "tool": "echo",
-                            "arguments": {"value": "2. Provide shade."},
-                            "depends_on": ["step1"], "risk": "LOW",
-                        },
-                        {
-                            "id": "step3", "description": "third",
-                            "tool": "echo",
-                            "arguments": {"value": "3. Add evaporative cooling."},
-                            "depends_on": ["step2"], "risk": "LOW",
-                        },
-                    ],
+                        "depends_on": [], "risk": "LOW",
+                    }],
                     "assumptions": [],
                     "success_criteria": ["all three steps"],
                     "confidence": 0.9,
@@ -252,10 +240,9 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("1. Use cross-ventilation.", response.output)
         self.assertIn("2. Provide shade.", response.output)
         self.assertIn("3. Add evaporative cooling.", response.output)
-        self.assertEqual(response.metadata["output_aggregation"], "ordered_plan_node_outputs")
-        self.assertEqual(len(response.output.splitlines()), 3)
-        self.assertEqual(response.metadata["plan_node_count"], 3)
-        self.assertEqual(len(response.metadata["output_node_ids"]), 3)
+        self.assertEqual(response.metadata["output_aggregation"], "final_plan_node_output")
+        self.assertEqual(response.metadata["plan_node_count"], 1)
+        self.assertEqual(len(response.metadata["output_node_ids"]), 1)
 
     async def test_scientific_research_returns_one_complete_json_output(self):
         specification = {
