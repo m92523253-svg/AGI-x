@@ -1,8 +1,8 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from agix_xat.v2.contracts import MemoryKind
+from agix_xat.v2.contracts import MemoryKind, MemoryRecord
 from agix_xat.v2.memory import SQLiteMemoryStore
 from agix_xat.v2.json_memory import JsonFileMemoryStore
 
@@ -161,6 +161,9 @@ async def test_runner_persists_evaluated_attempt_as_episode_for_future_model(tmp
     ).run(seeds=[11], selected_task_ids=["XAT-09-CORRECTION-001"], budget=Budget())
     assert run.attempts[0].status.value == "success"
     assert run.config["persistent_memory"]["episodes_written"] == 1
+    maintenance = run.config["persistent_memory"]["maintenance"]
+    assert maintenance["integrity"]["passed"] is True
+    assert maintenance["consolidation"]["confidence_inflation"] is False
 
     # A new store/manager models a restarted process and a different active
     # model. The historical episode remains retrievable from the same workspace.
@@ -290,3 +293,20 @@ async def test_consolidation_deduplicates_without_confidence_inflation(tmp_path,
     assert merged.confidence == 0.6
     assert merged.metadata["consolidation"]["source_count"] == 2
     assert set(merged.metadata["evidence_refs"]) == {"source://a", "source://b"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("backend", ["sqlite", "json"])
+async def test_retention_purge_removes_expired_primary_and_backup(tmp_path, backend):
+    manager = MemoryManager(make_memory_store(backend, tmp_path / "retention.db"), namespace="retention")
+    expired = MemoryRecord(
+        record_id="expired-record", namespace="retention", kind=MemoryKind.EPISODIC,
+        content="old content", provenance={"source": "test"},
+        created_at=datetime.now(timezone.utc) - timedelta(days=2),
+        expires_at=datetime.now(timezone.utc) - timedelta(days=1),
+    )
+    await manager.remember(expired)
+    assert await manager.store.get("retention", "expired-record") is None
+    removed = await manager.purge_expired()
+    assert removed >= 2
+    assert await manager.store.get("__agix_integrity_backup__:retention", "expired-record") is None
