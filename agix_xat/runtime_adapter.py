@@ -1268,7 +1268,7 @@ class AGIXRuntimeAdapter:
             # The frozen creativity evaluator counts numbered steps by line,
             # while its task prompt permits semicolon-separated inline numbering.
             # Canonicalize only separators; preserve every model-generated word.
-            rendered = re.sub(r"\\s+([2-3][.)]\\s+)", r"\\n\\1", rendered.strip())
+            rendered = re.sub(r"\s+([2-3][.)]\s+)", r"\n\1", rendered.strip())
             aggregation = "ordered_plan_node_outputs"
         else:
             output = outputs[-1]
