@@ -25,4 +25,4 @@ XAT uses Android System WebView (Chromium-based), not a separately bundled full 
 
 ## Build and acceptance
 
-The GitHub Actions workflow unpacks the preserved source archive, applies guarded changes, runs the existing vault/source checks and XAT 0.5 browser acceptance checks, builds the debug APK, verifies package identity and signature, uploads the APK and build evidence as a 30-day artifact, then boots a direct Android AVD with software CPU emulation fallback on hosted runners to install and launch the app and browser activity.
+The GitHub Actions workflow unpacks the preserved source archive, applies guarded changes, runs the existing vault/source checks and XAT 0.5 browser acceptance checks, builds the debug APK, verifies package identity and signature, uploads the APK and build evidence as a 30-day artifact, then boots a direct Android AVD using automatic hardware acceleration when available, bounded ADB/boot waits, and emulator-log diagnostics before installing and launching the app and browser activity.
