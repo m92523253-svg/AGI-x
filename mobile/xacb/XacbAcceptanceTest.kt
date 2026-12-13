@@ -133,6 +133,8 @@ class XacbAcceptanceTest {
         assertTrue("Rejection dialog did not appear",
             device.wait(Until.hasObject(By.text("Approve XAT write?")), 5000))
         device.findObject(textIgnoreCase("Reject")).click()
+        assertTrue("Rejected command result was not rendered",
+            device.wait(Until.hasObject(By.textContains("approval_denied")), 5000))
         assertEquals(0, entryCount(rejectTitle))
         assertEquals("rejected", auditStatus(rejectId))
 
