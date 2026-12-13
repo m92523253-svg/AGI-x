@@ -11,7 +11,7 @@ XAT 0.6.0 upgrades the Android WebView browser while preserving the original XAT
 - Responsive, viewport-aware search and results pages designed for touch screens.
 - Up to 12 tabs, tab switching/closing, history, bookmarks, downloads, find-in-page, text zoom, cache/cookie controls, and HTML file chooser.
 - Persistent, draggable floating download control across tabs; it hands ordinary HTTP(S) URLs to Android Download Manager and supports download progress/notifications through Android.
-- Offline media library lists completed audio/video downloads and plays the original downloaded file without transcoding or quality reduction.
+- Offline media library indexes completed Android Download Manager audio/video downloads and plays the original downloaded file without transcoding or quality reduction.
 - Foreground media playback service keeps downloaded media playing after XAT is minimised or the screen is locked, with a persistent notification, play/pause/stop controls and Android MediaSession integration.
 - Built-in starter ad/tracker domain blocker, on by default, with a global toggle, per-site allowlisting, and session block-request count.
 
