@@ -20,6 +20,8 @@ from .integrity import _BACKUP_DIGEST_KEY, _DIGEST_KEY, _digest
 class PostgresMemoryStore:
     """Async PostgreSQL MemoryStore with serializable writes and shared namespaces."""
 
+    consistency_model = "postgresql_shared_transactions_and_advisory_claim_locks"
+
     def __init__(self, dsn: str, *, min_size: int = 1, max_size: int = 10):
         if not dsn or not dsn.strip():
             raise ValueError("PostgreSQL DSN must be non-empty")
