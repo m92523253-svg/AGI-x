@@ -306,7 +306,14 @@ class StrictAGIXPlanner:
                             "required": ["expression"],
                             "additionalProperties": False,
                         }
-                    if required_tool == "arithmetic" and "depends_on" in properties:
+                    if required_tool == "echo" and self.min_plan_nodes == 1 and self.max_plan_nodes == 1 and "arguments" in properties:
+                        properties["arguments"] = {
+                            "type": "object",
+                            "properties": {"value": {"type": "string", "minLength": 1, "maxLength": 12000}},
+                            "required": ["value"],
+                            "additionalProperties": False,
+                        }
+                    if required_tool in {"arithmetic", "echo"} and self.min_plan_nodes == 1 and self.max_plan_nodes == 1 and "depends_on" in properties:
                         properties["depends_on"] = {
                             "type": "array", "items": {"type": "string"},
                             "maxItems": 0,
@@ -390,6 +397,17 @@ class StrictAGIXPlanner:
                 for node in ast.walk(expression_tree)
             ):
                 raise ValueError("corrected-feedback arithmetic expression must contain numeric literals only")
+
+        elif required_tool == "echo" and self.min_plan_nodes == 1 and self.max_plan_nodes == 1:
+            if len(plan.nodes) != 1:
+                raise ValueError("single-output task requires exactly one echo node")
+            output_node = plan.nodes[0]
+            if output_node.tool != "echo" or output_node.depends_on:
+                raise ValueError("single-output task requires one dependency-free echo node")
+            output_arguments = output_node.arguments if isinstance(output_node.arguments, dict) else {}
+            output_value = output_arguments.get("value")
+            if not isinstance(output_value, str) or not output_value.strip():
+                raise ValueError("single-output task requires a non-empty echo value")
 
         if self.require_sequential_numeric:
             if len(plan.nodes) != 2:
@@ -911,7 +929,16 @@ class AGIXRuntimeAdapter:
         )
         required_tool = None
         objective = request.prompt
-        if (
+        if request.domain.value == "learning" and request.turn_index == 0:
+            required_tool = "echo"
+            objective = (
+                "This is the first inference turn. Return the inferred mapping rule in words only. "
+                "Use exactly ONE dependency-free echo action with arguments {value: <the rule>}. "
+                "Do NOT call arithmetic, do NOT submit a symbolic expression, and do NOT add a "
+                "second plan node. The correction turn is a separate runtime task.\n\n"
+                + objective
+            )
+        elif (
             request.domain.value == "learning"
             and request.turn_index > 0
             and "feedback:" in objective.casefold()
@@ -974,7 +1001,7 @@ class AGIXRuntimeAdapter:
             max_plan_nodes = 3
         else:
             min_plan_nodes = 1
-            max_plan_nodes = 1 if request.domain.value == "scientific_research" else self.max_plan_nodes
+            max_plan_nodes = 1 if request.domain.value in {"scientific_research", "learning"} else self.max_plan_nodes
         domain_tools = {
             "reasoning": {"echo", "arithmetic", "square"},
             "learning": {"echo", "arithmetic"},
