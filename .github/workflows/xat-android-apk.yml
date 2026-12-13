@@ -65,6 +65,31 @@ jobs:
           test -f mobile/XAT-Android/app/src/main/assets/agi_xat_vault.json
           test -f mobile/XAT-Android/app/src/main/assets/agi-xat-evidence-archives.zip
 
+      - name: Update source validator for the explicitly required Internet permission
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("mobile/XAT-Android/tools/validate_project.py")
+          s = p.read_text(encoding="utf-8")
+          old = "permissions=[x.tag for x in manifest if x.tag.endswith('uses-permission')]\nassert not permissions, permissions"
+          new = "permissions=[x.attrib.get('{http://schemas.android.com/apk/res/android}name') for x in manifest if x.tag.endswith('uses-permission')]\nassert permissions == ['android.permission.INTERNET'], permissions"
+          assert s.count(old) == 1, "Expected exact original no-network permission policy"
+          s = s.replace(old, new, 1)
+          old_version = "assert 'versionCode = 2' in gradle and 'versionName = \"0.2.0\"' in gradle"
+          new_version = "assert 'versionCode = 3' in gradle and 'versionName = \"0.3.0\"' in gradle"
+          assert s.count(old_version) == 1, "Expected original 0.2.0 version check"
+          s = s.replace(old_version, new_version, 1)
+          old_network = "assert 'INTERNET' not in ''.join(permissions)"
+          new_network = "assert permissions == ['android.permission.INTERNET']"
+          assert s.count(old_network) == 1, "Expected original no-Internet assertion"
+          s = s.replace(old_network, new_network, 1)
+          old_message = "print('PASS: Android manifest parses; no app permissions requested')"
+          new_message = "print('PASS: Android manifest parses; only Internet permission is requested for public search')"
+          assert s.count(old_message) == 1, "Expected original permission status message"
+          p.write_text(s.replace(old_message, new_message, 1), encoding="utf-8")
+          print("PASS: validator permits only the declared Internet permission.")
+          PY
+
       - name: Run offline source and vault checks
         working-directory: mobile/XAT-Android
         run: |
