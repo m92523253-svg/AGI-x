@@ -547,6 +547,11 @@ class PlanArgumentSanitizingModel:
             if not isinstance(node, dict):
                 continue
             original_tool = node.get("tool")
+            # Never rewrite an unregistered or disallowed tool into an
+            # allowed deterministic tool. Preserve it so the planner/runtime
+            # rejects the attempted capability escalation.
+            if self.required_tool and original_tool not in self.TOOL_ARGUMENT_FIELDS:
+                continue
             tool = self.required_tool or original_tool
             if tool not in self.TOOL_ARGUMENT_FIELDS:
                 continue
