@@ -33,6 +33,8 @@ assert "pendingRequestIds" in b and "executeAndRecord" in b
 assert "db.beginTransaction()" in b and "db.setTransactionSuccessful()" in b
 assert "Intent.ACTION_SEND" in b and "Intent.createChooser" in b
 assert "shareResult()" in b and "unknown_field" in b and "unknown_argument" in b
+assert (Path(__file__).resolve().parent / "XacbAcceptanceTest.kt").is_file()
+assert (Path(__file__).resolve().parent / "XacbPersistenceTest.kt").is_file()
 for forbidden in ("Runtime.getRuntime", "ProcessBuilder(", "DexClassLoader", "http://", "https://"):
     assert forbidden not in b, f"unexpected execution/network primitive: {forbidden}"
 assert m.count("android.permission.INTERNET") == 1, "The base public-research feature must retain its single Internet permission."
