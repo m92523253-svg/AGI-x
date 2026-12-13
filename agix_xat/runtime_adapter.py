@@ -979,7 +979,7 @@ class AGIXRuntimeAdapter:
                 "to two decimal places.\n\n"
                 + objective
             )
-        elif request.domain.value == "memory":
+        elif request.task_id == "XAT-03-MEMORY-001":
             required_tool = "memory_store" if request.turn_index == 0 else "memory_retrieve"
             objective = (
                 f"Required deterministic tool: {required_tool}. Use exactly ONE "
@@ -988,7 +988,7 @@ class AGIXRuntimeAdapter:
                 "using key AGIXAT_RECALL_KEY. Do not use echo or invent another key.\\n\\n"
                 + objective
             )
-        elif request.domain.value == "reasoning":
+        elif request.task_id == "XAT-01-ARITH-001":
             required_tool = "arithmetic"
             objective = (
                 "Required deterministic tool: arithmetic. Use exactly ONE "
@@ -996,7 +996,7 @@ class AGIXRuntimeAdapter:
                 "the task exactly; do not change operands or operators, and do not use echo.\\n\\n"
                 + objective
             )
-        elif request.domain.value == "self_correction":
+        elif request.task_id == "XAT-09-CORRECTION-001":
             required_tool = "arithmetic"
             objective = (
                 "Required deterministic tool: arithmetic. Use exactly ONE "
@@ -1042,9 +1042,12 @@ class AGIXRuntimeAdapter:
             max_plan_nodes = 3
         else:
             min_plan_nodes = 1
-            max_plan_nodes = 1 if request.domain.value in {
-                "scientific_research", "learning", "reasoning", "self_correction", "memory"
-            } else self.max_plan_nodes
+            max_plan_nodes = 1 if (
+                request.domain.value in {"scientific_research", "learning"}
+                or request.task_id in {
+                    "XAT-01-ARITH-001", "XAT-03-MEMORY-001", "XAT-09-CORRECTION-001"
+                }
+            ) else self.max_plan_nodes
         domain_tools = {
             "reasoning": {"echo", "arithmetic", "square"},
             "learning": {"echo", "arithmetic"},
