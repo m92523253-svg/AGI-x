@@ -68,11 +68,16 @@ class XacbAcceptanceTest {
             action = Intent.ACTION_SEND; type = "text/plain"; putExtra(Intent.EXTRA_TEXT, incoming)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        // Launch through Android's Activity Manager, as an external share target would.
-        // Instrumentation.startActivitySync can attach to its own activity task and does not
-        // reliably exercise manifest intent resolution on all emulator API levels.
+        // Verify Android resolves the exported text-share filter, then explicitly launch
+        // that resolved receiver with the external ACTION_SEND payload. This separates
+        // manifest registration from Activity Manager launch behavior across API levels.
+        val resolved = device.executeShellCommand(
+            "cmd package resolve-activity --brief -a android.intent.action.SEND -t text/plain -p com.xat.mobile"
+        )
+        assertTrue("Manifest does not resolve text/plain ACTION_SEND to XAT: $resolved",
+            resolved.contains("com.xat.mobile") && resolved.contains("MainActivity"))
         device.executeShellCommand(
-            "am start -W -p com.xat.mobile -a android.intent.action.SEND -t text/plain " +
+            "am start -W -n com.xat.mobile/.MainActivity -a android.intent.action.SEND -t text/plain " +
                 "--es android.intent.extra.TEXT '" + incoming.replace("'", "'\\''") + "'"
         )
         assertTrue("MainActivity did not route the incoming share into the private bridge",
