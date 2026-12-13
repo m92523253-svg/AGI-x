@@ -51,6 +51,7 @@ class XacbActivity : Activity() {
         button(root, "Process command") { process() }
         button(root, "Prepare ChatGPT handoff") { sharePrompt() }
         button(root, "Copy result") { copyResult() }
+        button(root, "Share result with ChatGPT") { shareResult() }
         button(root, "Show recent audit records") { showAudit() }
         output = TextView(this).apply { text = "Bridge ready. No command has been executed."; textSize = 12f; setTextColor(Color.LTGRAY); setPadding(0,12,0,0) }
         root.addView(ScrollView(this).apply { addView(output) }, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -92,8 +93,31 @@ Use a fresh UUID request_id. Never request shell, arbitrary code, credentials, n
         if (req.optString("protocol") != PROTOCOL) { show(error("protocol", "Expected xacb.v1.")); return }
         val id = req.optString("request_id")
         if (!UUID_REGEX.matches(id)) { show(error("request_id", "request_id must be a UUID.")); return }
+        val topKeys = req.keys()
+        while (topKeys.hasNext()) {
+            val key = topKeys.next()
+            if (key !in setOf("protocol", "request_id", "command", "arguments")) {
+                show(error("unknown_field", "Unexpected request field: " + key)); return
+            }
+        }
         val command = req.optString("command")
+        if (req.has("arguments") && req.opt("arguments") !is JSONObject) {
+            show(error("invalid_arguments", "arguments must be a JSON object.")); return
+        }
         val args = req.optJSONObject("arguments") ?: JSONObject()
+        val allowedArgs = when (command) {
+            "memory.search", "evidence.search" -> setOf("query")
+            "memory.add", "research.note.add" -> setOf("title", "body", "tags")
+            "system.status", "benchmark.list" -> emptySet()
+            else -> emptySet()
+        }
+        val argKeys = args.keys()
+        while (argKeys.hasNext()) {
+            val key = argKeys.next()
+            if (key !in allowedArgs) {
+                show(error("unknown_argument", "Unexpected argument for " + command + ": " + key)); return
+            }
+        }
         val digest = sha256(raw)
         val prior = db.rawQuery("SELECT result_json FROM xacb_audit WHERE request_id=?", arrayOf(id))
         if (prior.moveToFirst()) {
@@ -104,7 +128,7 @@ Use a fresh UUID request_id. Never request shell, arbitrary code, credentials, n
         if (!pendingRequestIds.add(id)) { show(error("request_pending", "This request is already awaiting processing.")); return }
         if (command == "memory.add" || command == "research.note.add") {
             AlertDialog.Builder(this).setTitle("Approve XAT write?")
-                .setMessage("Save this model-proposed content to local XAT storage? Review the JSON before approving.")
+                .setMessage("Save this model-proposed content to local XAT storage?\n\nTitle: " + args.optString("title").take(120) + "\n\nContent preview: " + args.optString("body").take(500) + "\n\nSaved records remain unverified.")
                 .setNegativeButton("Reject") { _, _ ->
                     pendingRequestIds.remove(id)
                     record(id, command, "rejected", digest, error("approval_denied", "User rejected the write."))
@@ -226,6 +250,14 @@ Use a fresh UUID request_id. Never request shell, arbitrary code, credentials, n
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText("XACB result", output.text))
         Toast.makeText(this,"Result copied",Toast.LENGTH_SHORT).show()
+    }
+
+    private fun shareResult() {
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, "XAT XACB execution result (unverified output):\n\n" + output.text)
+        }
+        startActivity(Intent.createChooser(send, "Return XAT result to ChatGPT"))
     }
 
     private fun count(table: String): Int {
