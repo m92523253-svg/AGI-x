@@ -377,8 +377,10 @@ class StrictAGIXPlanner:
         # The exact two-node autonomy protocol defines its dependency edge structurally.
         # Normalize model aliases only in this bounded sequential arithmetic plan.
         if self.require_sequential_numeric and len(plan.nodes) == 2:
+            # Discard model-authored dependency aliases before ID remapping;
+            # the exact protocol below restores the one canonical edge.
             plan.nodes[0].depends_on = []
-            plan.nodes[1].depends_on = [plan.nodes[0].id]
+            plan.nodes[1].depends_on = []
         for index, node in enumerate(plan.nodes):
             remapped = []
             for dependency in node.depends_on:
@@ -386,6 +388,8 @@ class StrictAGIXPlanner:
                     raise ValueError(f"AGI-X plan node has an unknown or ambiguous dependency: {dependency}")
                 remapped.append(id_map[dependency])
             node.depends_on = remapped
+        if self.require_sequential_numeric and len(plan.nodes) == 2:
+            plan.nodes[1].depends_on = [plan.nodes[0].id]
 
         if required_tool == "arithmetic":
             if len(plan.nodes) != 1:
