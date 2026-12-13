@@ -67,3 +67,35 @@ async def test_independent_postgres_clients_serialize_conflicting_semantic_claim
     finally:
         await left.close()
         await right.close()
+
+
+@pytest.mark.asyncio
+async def test_postgres_integrity_wrapper_keeps_disputed_records_and_backups_consistent():
+    dsn = os.getenv("AGIX_XAT_TEST_POSTGRES_DSN")
+    if not dsn:
+        pytest.skip("PostgreSQL integration DSN is not configured")
+    from agix_xat.v2.memory_lifecycle import MemoryManager
+
+    left = MemoryManager(PostgresMemoryStore(dsn), namespace="postgres-integrity-race")
+    right = MemoryManager(PostgresMemoryStore(dsn), namespace="postgres-integrity-race")
+    try:
+        await asyncio.gather(
+            left.record_fact(
+                record_id="fact-left", claim_key="temperature", claim_value="20C",
+                content="Temperature is 20 C.", source="left-source", confidence=0.8,
+            ),
+            right.record_fact(
+                record_id="fact-right", claim_key="temperature", claim_value="21C",
+                content="Temperature is 21 C.", source="right-source", confidence=0.7,
+            ),
+        )
+        first, second = await asyncio.gather(
+            left.store.get("postgres-integrity-race", "fact-left"),
+            right.store.get("postgres-integrity-race", "fact-right"),
+        )
+        assert first.metadata["verification_status"] == "disputed"
+        assert second.metadata["verification_status"] == "disputed"
+        assert (await left.integrity_check())["passed"] is True
+    finally:
+        await left.store.backend.close()
+        await right.store.backend.close()
