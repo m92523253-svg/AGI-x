@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import asyncio
 import json
+from dataclasses import replace
 from datetime import datetime, timezone
 from typing import Sequence
 
 from .contracts import MemoryKind, MemoryQuery, MemoryRecord
+from .integrity import _BACKUP_DIGEST_KEY, _DIGEST_KEY, _digest
 
 
 class PostgresMemoryStore:
@@ -114,7 +116,7 @@ class PostgresMemoryStore:
                                 lock_key,
                             )
                             rows = await conn.fetch("""
-                                SELECT record_id, metadata_json
+                                SELECT *
                                 FROM agix_xat_memory
                                 WHERE namespace=$1 AND kind=$2
                                   AND metadata_json->>'claim_key'=$3
@@ -124,14 +126,16 @@ class PostgresMemoryStore:
                                 str(claim_key), record.record_id)
                             conflicts = []
                             for row in rows:
-                                old_meta = self._json(row["metadata_json"])
+                                old_record = self._record(row)
+                                old_meta = dict(old_record.metadata)
                                 if str(old_meta.get("claim_value")) != str(claim_value):
                                     if old_meta.get("verification_status") != "rejected":
-                                        conflicts.append((row["record_id"], old_meta))
+                                        conflicts.append((old_record, old_meta))
                             if conflicts:
                                 metadata["verification_status"] = "disputed"
                                 metadata["disputed_at"] = datetime.now(timezone.utc).isoformat()
-                                for old_id, old_meta in conflicts:
+                                for old_record, old_meta in conflicts:
+                                    old_id = old_record.record_id
                                     relations = list(old_meta.get("relations", []))
                                     edge = {"type": "contradicts", "target_record_id": record.record_id}
                                     if edge not in relations:
@@ -139,11 +143,34 @@ class PostgresMemoryStore:
                                     old_meta["relations"] = relations
                                     old_meta["verification_status"] = "disputed"
                                     old_meta["disputed_at"] = metadata["disputed_at"]
+                                    clean_old = replace(old_record, metadata=old_meta)
+                                    primary_old = replace(clean_old, metadata={**old_meta, _DIGEST_KEY: _digest(clean_old)})
                                     await conn.execute("""
                                         UPDATE agix_xat_memory SET metadata_json=$3::jsonb,
                                             version=version+1, updated_at=NOW()
                                         WHERE namespace=$1 AND record_id=$2
-                                    """, record.namespace, old_id, json.dumps(old_meta))
+                                    """, record.namespace, old_id, json.dumps(dict(primary_old.metadata)))
+                                    # Keep the integrity backup in lockstep with the
+                                    # legitimate conflict-state transition.
+                                    backup_ns = f"__agix_integrity_backup__:{record.namespace}"
+                                    backup_exists = await conn.fetchval(
+                                        "SELECT 1 FROM agix_xat_memory WHERE namespace=$1 AND record_id=$2",
+                                        backup_ns, old_id,
+                                    )
+                                    if backup_exists:
+                                        backup_clean = replace(
+                                            clean_old, namespace=backup_ns,
+                                            metadata={**old_meta, _BACKUP_DIGEST_KEY: _digest(clean_old)},
+                                        )
+                                        backup_sealed = replace(
+                                            backup_clean,
+                                            metadata={**dict(backup_clean.metadata), _DIGEST_KEY: _digest(backup_clean)},
+                                        )
+                                        await conn.execute("""
+                                            UPDATE agix_xat_memory SET metadata_json=$3::jsonb,
+                                                version=version+1, updated_at=NOW()
+                                            WHERE namespace=$1 AND record_id=$2
+                                        """, backup_ns, old_id, json.dumps(dict(backup_sealed.metadata)))
                                     new_relations = list(metadata.get("relations", []))
                                     new_edge = {"type": "contradicts", "target_record_id": old_id}
                                     if new_edge not in new_relations:
