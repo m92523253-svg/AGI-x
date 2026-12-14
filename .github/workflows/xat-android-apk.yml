@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build and verify XAT 0.5.0 browser debug APK
+    name: Build and verify XAT 0.5.1 browser recovery debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -130,8 +130,8 @@ jobs:
           test -s mobile/browser/BrowserActivity.kt
           grep -q 'BrowserActivity' mobile/XAT-Android/app/src/main/AndroidManifest.xml
           grep -q 'BrowserActivity' mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt
-          grep -q 'versionCode = 5' mobile/XAT-Android/app/build.gradle.kts
-          grep -q 'versionName = "0.5.0"' mobile/XAT-Android/app/build.gradle.kts
+          grep -q 'versionCode = 6' mobile/XAT-Android/app/build.gradle.kts
+          grep -q 'versionName = "0.5.1"' mobile/XAT-Android/app/build.gradle.kts
           echo 'PASS: XAT browser integration applied and source invariants verified.'
 
       - name: Assemble debug APK
@@ -143,7 +143,7 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee apk-badging.txt
           grep -q "package: name='com.xat.mobile'" apk-badging.txt
-          grep -q "versionName='0.5.0'" apk-badging.txt
+          grep -q "versionName='0.5.1'" apk-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           sha256sum "$APK" | tee APK-SHA256.txt
           ls -lh "$APK"
@@ -151,7 +151,7 @@ jobs:
       - name: Upload installable APK and build evidence
         uses: actions/upload-artifact@v4
         with:
-          name: XAT-0.5.0-Browser-Conversational-Android-debug-APK
+          name: XAT-0.5.1-Browser-Recovery-Android-debug-APK
           path: |
             mobile/XAT-Android/app/build/outputs/apk/debug/app-debug.apk
             APK-SHA256.txt
