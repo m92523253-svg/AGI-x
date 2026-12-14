@@ -76,6 +76,8 @@ def _valid_artifact():
     for repetition in (1, 2):
         for seed in (101, 211, 307):
             task = build_experimental_task("XAT-02-FEEDBACK-GENERALIZE-001", seed)
+            assert "feedback:" not in task.steps[1].casefold()
+            assert "correct rule" not in task.steps[1].casefold()
             match = re.search(r"input (\d+)", task.steps[1])
             assert match
             correct = str(int(match.group(1)) ** 2 - 5)
