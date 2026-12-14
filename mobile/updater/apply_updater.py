@@ -26,6 +26,39 @@ assert gradle_text.count('versionName = "0.3.0"') == 1
 gradle_text = gradle_text.replace("versionCode = 3", "versionCode = 4", 1)
 gradle_text = gradle_text.replace('versionName = "0.3.0"', 'versionName = "0.3.1"', 1)
 gradle_file.write_text(gradle_text, encoding="utf-8")
+gradle_text = gradle_file.read_text(encoding="utf-8")
+signing_block = """
+val xatSigningStorePath = System.getenv("XAT_KEYSTORE_PATH")
+val xatSigningStorePassword = System.getenv("XAT_KEYSTORE_PASSWORD")
+val xatSigningKeyAlias = System.getenv("XAT_KEY_ALIAS")
+val xatSigningKeyPassword = System.getenv("XAT_KEY_PASSWORD")
+"""
+if "val xatSigningStorePath" not in gradle_text:
+    gradle_text = gradle_text.replace("android {", signing_block + "\\nandroid {", 1)
+    marker = "\\n}\\n\\n// XAT CI compatibility override"
+    release_config = """
+    signingConfigs {
+        if (!xatSigningStorePath.isNullOrBlank()) {
+            create("xatRelease") {
+                storeFile = file(xatSigningStorePath)
+                storePassword = xatSigningStorePassword
+                keyAlias = xatSigningKeyAlias
+                keyPassword = xatSigningKeyPassword
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = false
+            if (!xatSigningStorePath.isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("xatRelease")
+            }
+        }
+    }
+"""
+    assert marker in gradle_text
+    gradle_text = gradle_text.replace(marker, "\\n" + release_config + marker, 1)
+    gradle_file.write_text(gradle_text, encoding="utf-8")
 
 xml = ET.parse(manifest)
 root_xml = xml.getroot()
