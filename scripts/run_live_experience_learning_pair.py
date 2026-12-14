@@ -37,12 +37,12 @@ SOURCE_RUN = "48976294771"
 TASK_ID = "XAT-02-FEEDBACK-GENERALIZE-001"
 LESSON = (
     "This is a reusable two-turn corrective-feedback protocol. On the first turn, "
-    "use exactly one dependency-free echo action to state the inferred rule in words; "
+    "use exactly one dependency-free echo action to state the inferred rule in words only; "
     "never call arithmetic or submit a symbolic expression. On the correction turn, "
     "treat explicit corrective feedback as authoritative, extract its exact operation "
     "and constants, substitute the literal numeric input, and execute exactly one "
-    "dependency-free arithmetic action. Never reference a prior-turn plan ID or use "
-    "symbolic variables. Return only the requested result."
+    "arithmetic action with an empty depends_on list. Never reference a prior-turn plan "
+    "ID such as infer-rule or use symbolic variables. Return only the requested result."
 )
 
 
@@ -127,7 +127,7 @@ async def main() -> int:
                 ),
                 actions=[
                     "first turn: exactly one dependency-free echo action with the inferred rule in words; no arithmetic",
-                    "correction turn: exactly one dependency-free arithmetic node with the corrected rule and literal numeric input",
+                    "correction turn: exactly one arithmetic node with an empty depends_on list, the corrected rule and literal numeric input",
                 ],
                 source="AGI-XAT historical evaluator-grounded failure",
                 model_id="ollama/qwen2.5:3b (historical attempt; digest not recorded)",
