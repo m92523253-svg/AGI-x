@@ -24,7 +24,9 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Keep an active verification run alive when a newer commit arrives.
+  # GitHub may retain one pending run per group; the newest pending run is authoritative.
+  cancel-in-progress: false
 
 jobs:
   test:
