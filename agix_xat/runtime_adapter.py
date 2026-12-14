@@ -1059,6 +1059,19 @@ class AGIXRuntimeAdapter:
                 "caesar_decode action. Copy the uppercase encoded text and inverse shift "
                 "from the task prompt exactly; do not use echo.\n\n" + objective
             )
+        elif request.task_id == "XAT-HOLDOUT-MEMORY-TRANSFER-001":
+            required_tool = "echo"
+            objective = (
+                "Required deterministic tool: echo. Use exactly ONE dependency-free echo action. "
+                "Its value must be one valid JSON object with exactly these keys: "
+                "procedure_name, applied_steps, answer. Copy procedure_name exactly from the "
+                "VERIFIED PROCEDURE NAME field. applied_steps must be a non-empty JSON array "
+                "describing how the verified two-turn procedure is applied: verbal rule inference "
+                "on turn one, then a dependency-free numeric calculation using the literal "
+                "corrected input on turn two, with no symbolic variable or prior-turn node id. "
+                "answer must be the independently checked integer. Do not add Markdown fences.\\n\\n"
+                + objective
+            )
         elif request.task_id == "XAT-HOLDOUT-CONFLICT-001":
             required_tool = "echo"
             objective = (
