@@ -12,7 +12,7 @@ def test_all_region_partitions_satisfy_paper_rounding_bound_through_100():
 
 def test_d_equals_six_disproves_floor_plus_one_strengthening():
     report = inspect_regions(6)
-    witness = report["counterexample_to_floor_d_over_6_plus_one"][0]
+    witness = report["counterexample_to_floor_plus_one"]
     assert witness["mu"] == 1
     assert witness["claimed_floor_plus_one"] == 2
     assert witness["size_s"] == 3

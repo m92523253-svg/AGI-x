@@ -1,0 +1,26 @@
+{
+  "schema": "pvnp-research-artifact-manifest-v1",
+  "record_id": "PVNP-003-MATH-002",
+  "date": "2026-12-14",
+  "source": "ECCC TR26-313, Lemma 8.5, pp. 43-44",
+  "environment": {
+    "python": "3.13.5",
+    "pytest": "9.0.2"
+  },
+  "commands": [
+    "python verify_lemma_8_5_rounding.py --max-d 100 --output ../data/PVNP-003-MATH-002-lemma-8-5-audit-results.json",
+    "pytest -q"
+  ],
+  "sha256": {
+    "docs/p-vs-np/code/verify_lemma_8_5_rounding.py": "322e7e6ce04b9ac7095166c44430726f5cae57368f1064d04864188d1a356783",
+    "docs/p-vs-np/code/test_lemma_8_5_rounding.py": "f64dcf1893854cea886dda81f79063ab8e4ca9bebd5f697ec7db0e12638ddceb",
+    "docs/p-vs-np/data/PVNP-003-MATH-002-lemma-8-5-audit-results.json": "29b617227b8da7f3e30c84bf1814da24bde5f1e54096f6d178bc5dd7975130d7"
+  },
+  "result": {
+    "dimensions_checked": 99,
+    "valid_region_partitions_checked": 1139391,
+    "bound_violations": 0,
+    "unit_tests_passed": 3
+  },
+  "note": "The finite check corroborates, but does not replace, the written combinatorial proof."
+}

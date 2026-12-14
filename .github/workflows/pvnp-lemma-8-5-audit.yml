@@ -1,0 +1,44 @@
+name: P vs NP — Lemma 8.5 finite audit
+
+on:
+  push:
+    branches:
+      - website/agixat-research-observatory
+    paths:
+      - docs/p-vs-np/code/**
+      - docs/p-vs-np/data/**
+      - docs/p-vs-np/reports/**
+      - .github/workflows/pvnp-lemma-8-5-audit.yml
+  pull_request:
+    branches:
+      - website/agixat-research-observatory
+    paths:
+      - docs/p-vs-np/code/**
+      - docs/p-vs-np/data/**
+      - docs/p-vs-np/reports/**
+      - .github/workflows/pvnp-lemma-8-5-audit.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lemma-8-5:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Recompute the complete finite region-count summary
+        run: |
+          python docs/p-vs-np/code/verify_lemma_8_5_rounding.py \
+            --max-d 100 \
+            --output /tmp/PVNP-003-MATH-002-lemma-8-5-audit-results.json
+          cmp /tmp/PVNP-003-MATH-002-lemma-8-5-audit-results.json \
+            docs/p-vs-np/data/PVNP-003-MATH-002-lemma-8-5-audit-results.json
+      - name: Run regression tests
+        run: |
+          python -m pip install --disable-pip-version-check pytest
+          python -m pytest -q docs/p-vs-np/code

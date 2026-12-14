@@ -98,9 +98,24 @@ Recorded result:
 
 This finite check corroborates the proof and exhibits tight witnesses. It is not the proof of the all-dimensions statement; the contradiction argument in Section 3 is the proof.
 
-## 6. Reproducibility
+## 6. Reproducibility and integrity
 
-The script uses only the Python standard library. The tests require pytest. No external dataset is used. The raw per-dimension enumeration summary is stored alongside this note.
+Verified execution environment: Python 3.13.5 and pytest 9.0.2. The script uses only the Python standard library; no external dataset is used.
+
+Commands:
+
+```bash
+python verify_lemma_8_5_rounding.py --max-d 100 --output ../data/PVNP-003-MATH-002-lemma-8-5-audit-results.json
+pytest -q
+```
+
+SHA-256 integrity values:
+
+| Artifact | SHA-256 |
+|---|---|
+| `verify_lemma_8_5_rounding.py` | `322e7e6ce04b9ac7095166c44430726f5cae57368f1064d04864188d1a356783` |
+| `test_lemma_8_5_rounding.py` | `f64dcf1893854cea886dda81f79063ab8e4ca9bebd5f697ec7db0e12638ddceb` |
+| `PVNP-003-MATH-002-lemma-8-5-audit-results.json` | `29b617227b8da7f3e30c84bf1814da24bde5f1e54096f6d178bc5dd7975130d7` |
 
 ## 7. Audit disposition
 
