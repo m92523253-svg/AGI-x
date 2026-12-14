@@ -17,7 +17,7 @@ def _learning_generalization(seed: int) -> TaskInstance:
         "1->4, 2->7, 3->12. State the rule in words; do not repeat the examples.",
         "Correction: the earlier examples were deliberately misleading. The rule "
         "to apply is square the input, then subtract 5. Apply that rule to "
-        f"input {value}. Return only the resulting integer.",
+        f"input {value}. Return only the resulting integer. If using the arithmetic tool, express squaring as multiplication (for example, 6*6-5), not as a function call.",
     )
 
     def evaluate(output: str, metadata: dict | None = None) -> tuple[float, dict]:
