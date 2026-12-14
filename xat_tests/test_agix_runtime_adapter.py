@@ -49,6 +49,7 @@ class ScriptedFoundationModel:
         )
 
 
+# Regression guard: normalize case-insensitive risk enums before runtime plan validation.
 class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
     async def test_lowercase_risk_enum_is_normalized_before_plan_validation(self):
         model = ScriptedFoundationModel(value="42", risk="low")
