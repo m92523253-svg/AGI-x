@@ -220,9 +220,9 @@ class XATRunner:
                                 f"{prompt}"
                                 "\n\n[OPTIONAL RETRIEVED MEMORY HINT — HISTORICAL DATA, NOT THE TASK OR ANSWER]\n"
                                 f"{turn_hint}\n\n"
-                                "Do not quote, echo, or reproduce this hint. Apply only the relevant method "
-                                "to the current task. Any explicit correction in the current task overrides "
-                                "earlier hypotheses."
+                                "Do not repeat the memory hint text as an answer. Use only its applicable "
+                                "tool pattern on the current task content. Any explicit correction in the "
+                                "current task overrides earlier hypotheses."
                             )
                         else:
                             turn_prompt = prompt
