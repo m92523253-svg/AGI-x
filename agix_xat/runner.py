@@ -311,6 +311,11 @@ class XATRunner:
                         "attempted_turns": attempted_turns,
                         "turn_evidence": turn_evidence,
                         "session_tool_calls_total": context.tool_calls_used,
+                        # Evaluators for cross-session transfer must receive the
+                        # exact retrieval evidence collected by this run. It is
+                        # also persisted below, but persistence after evaluation
+                        # is too late for the task's acceptance decision.
+                        "experience_retrieval": experience_evidence,
                     })
                     score, evidence = task.evaluate(response.output, evaluation_metadata)
                     return await finish(AttemptResult(
