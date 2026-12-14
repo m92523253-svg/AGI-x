@@ -116,6 +116,7 @@ async def main() -> int:
 
             namespace = f"agix-xat-experience-pair:{pair_key}"
             memory = MemoryManager(memory_store, namespace=namespace)
+            # Keep source provenance unverified; promotion must independently replay the target turns.
             await memory.record_episode(
                 record_id=f"episode:historical-failure:{pair_key}",
                 task_id=source_task.task_id,
