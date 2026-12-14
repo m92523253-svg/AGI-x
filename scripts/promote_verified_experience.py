@@ -1,0 +1,280 @@
+#!/usr/bin/env python3
+"""Independently replay a paired experience holdout before procedural promotion.
+
+The experiment's own acceptance summary is treated as an untrusted claim.
+Every raw attempt is rebuilt against the frozen task and evaluator before the
+verified procedure is written to persistent memory.
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import hashlib
+import json
+import os
+from collections import defaultdict
+from pathlib import Path
+
+from agix_xat.tasks import build_task
+from agix_xat.v2 import MemoryManager, SQLiteMemoryStore
+from agix_xat.v2.memory_lifecycle import (
+    _PROCEDURE_PROMOTION_ISSUER,
+    _PROCEDURE_PROMOTION_VERIFIER,
+)
+
+SOURCE_ARTIFACT_SHA256 = "c2a61c6122f6a7a39cd63a24314041ea91846c68b9bd630abb3cc8d23748b117"
+ADDITIONAL_FAILURE_SHA256 = "b8017385daace240f92bf6468b62735a00cc6d6cb45eccff460373f123522270"
+TASK_ID = "XAT-02-FEEDBACK-001"
+
+
+def verify_experience_artifact(artifact: dict, artifact_sha256: str) -> dict:
+    """Rebuild each task and independently replay both arms' raw outputs."""
+    errors: list[str] = []
+    if artifact.get("schema") != "agix-xat-experience-learning-paired-v1":
+        errors.append("unexpected experience artifact schema")
+    source = artifact.get("source_failure") or {}
+    if source.get("artifact_zip_sha256") != SOURCE_ARTIFACT_SHA256:
+        errors.append("historical source failure artifact hash mismatch")
+    additional = source.get("additional_observed_failure") or {}
+    if additional.get("artifact_zip_sha256") != ADDITIONAL_FAILURE_SHA256:
+        errors.append("additional historical failure artifact hash mismatch")
+    if source.get("memory_verification_status") != "UNVERIFIED_HYPOTHESIS":
+        errors.append("source failure lesson was not explicitly marked as an unverified hypothesis")
+
+    expected_seeds = [101, 211, 307]
+    expected_repetitions = [1, 2]
+    if artifact.get("task_id") != TASK_ID:
+        errors.append("unexpected task id")
+    if artifact.get("seeds") != expected_seeds or artifact.get("repetitions") != 2:
+        errors.append("unexpected paired seed/repetition design")
+    model_identity = artifact.get("model_identity")
+    if not isinstance(model_identity, str) or not model_identity.startswith("ollama/") or "@" not in model_identity:
+        errors.append("missing immutable Ollama model identity")
+
+    pairs = artifact.get("pairs")
+    if not isinstance(pairs, list) or len(pairs) != 6:
+        errors.append("expected exactly six paired raw attempts")
+        pairs = []
+
+    seen: set[tuple[int, int]] = set()
+    baseline_scores: list[float] = []
+    candidate_scores: list[float] = []
+    repeat_baseline: dict[int, set[float]] = defaultdict(set)
+    repeat_candidate: dict[int, set[float]] = defaultdict(set)
+    checks = []
+    all_candidates_retrieved = True
+    no_regressions = True
+    for pair in pairs:
+        seed = pair.get("seed")
+        repetition = pair.get("repetition")
+        key = (seed, repetition)
+        if key in seen:
+            errors.append(f"duplicate paired key {key}")
+        seen.add(key)
+        if seed not in expected_seeds or repetition not in expected_repetitions:
+            errors.append(f"unexpected paired key {key}")
+        task = build_task(TASK_ID, int(seed))
+        pair_errors = []
+        if pair.get("task_version") != task.version:
+            pair_errors.append("task version mismatch")
+        if pair.get("evaluator_id") != task.evaluator_id:
+            pair_errors.append("evaluator id mismatch")
+        if pair.get("instance_hash") != task.instance_hash:
+            pair_errors.append("frozen task instance hash mismatch")
+        if pair.get("model_identity_baseline") != model_identity or pair.get("model_identity_candidate") != model_identity:
+            pair_errors.append("paired model identity mismatch")
+        if pair.get("expected_model_identity") != model_identity:
+            pair_errors.append("expected model identity mismatch")
+        if pair.get("pair_valid") is not True:
+            pair_errors.append("pair validity flag is false")
+
+        replayed = {}
+        for arm in ("baseline", "candidate"):
+            attempt = pair.get(f"{arm}_attempt") or {}
+            if (
+                attempt.get("task_id") != TASK_ID
+                or attempt.get("seed") != seed
+                or attempt.get("task_version") != task.version
+                or attempt.get("evaluator_id") != task.evaluator_id
+            ):
+                pair_errors.append(f"{arm} raw attempt identity mismatch")
+            evidence = attempt.get("evidence") or {}
+            metadata = evidence.get("agent_metadata") or {}
+            if evidence.get("instance_hash") != task.instance_hash:
+                pair_errors.append(f"{arm} raw instance hash mismatch")
+            provider = metadata.get("model_provider")
+            model = metadata.get("model")
+            digest = metadata.get("model_digest")
+            actual_identity = f"{provider}/{model}@{digest}" if provider and model and digest else None
+            if actual_identity != model_identity:
+                pair_errors.append(f"{arm} attempt-level model digest mismatch")
+            output = attempt.get("agent_output")
+            if not isinstance(output, str):
+                pair_errors.append(f"{arm} raw output missing")
+                replay_score = 0.0
+            else:
+                replay_score = float(task.evaluate(output, metadata)[0])
+            stored_score = float(attempt.get("score", -1))
+            if replay_score != stored_score:
+                pair_errors.append(f"{arm} evaluator replay score mismatch")
+            replayed[arm] = replay_score
+
+        baseline_attempt = pair.get("baseline_attempt") or {}
+        candidate_attempt = pair.get("candidate_attempt") or {}
+        retrieval = pair.get("experience_retrieval") or {}
+        candidate_retrieval = candidate_attempt.get("evidence", {}).get("experience_retrieval", {})
+        used = int(candidate_retrieval.get("records_used", retrieval.get("records_used", 0)) or 0)
+        record_ids = candidate_retrieval.get("record_ids", retrieval.get("record_ids", []))
+        if used != 1 or not record_ids:
+            all_candidates_retrieved = False
+            pair_errors.append("candidate did not retrieve exactly one experience record")
+        if candidate_attempt.get("status") != "success" or replayed.get("candidate") != 1.0:
+            pair_errors.append("candidate did not fully pass the frozen evaluator")
+        if replayed.get("candidate", 0.0) < replayed.get("baseline", 0.0):
+            no_regressions = False
+            pair_errors.append("paired candidate regressed against baseline")
+
+        baseline_scores.append(replayed.get("baseline", 0.0))
+        candidate_scores.append(replayed.get("candidate", 0.0))
+        repeat_baseline[int(seed)].add(replayed.get("baseline", 0.0))
+        repeat_candidate[int(seed)].add(replayed.get("candidate", 0.0))
+        checks.append({
+            "pair_key": pair.get("pair_key"),
+            "seed": seed,
+            "repetition": repetition,
+            "baseline_replay_score": replayed.get("baseline"),
+            "candidate_replay_score": replayed.get("candidate"),
+            "candidate_retrieved_experience": used == 1 and bool(record_ids),
+            "passed": not pair_errors,
+            "errors": pair_errors,
+        })
+        errors.extend(f"{key}: {item}" for item in pair_errors)
+
+    expected_keys = {(seed, rep) for seed in expected_seeds for rep in expected_repetitions}
+    pairing_complete = seen == expected_keys
+    if not pairing_complete:
+        errors.append("paired seed/repetition matrix incomplete")
+    baseline_stable = bool(repeat_baseline) and all(len(scores) == 1 for scores in repeat_baseline.values())
+    candidate_stable = bool(repeat_candidate) and all(len(scores) == 1 for scores in repeat_candidate.values())
+    baseline_mean = sum(baseline_scores) / len(baseline_scores) if baseline_scores else 0.0
+    candidate_mean = sum(candidate_scores) / len(candidate_scores) if candidate_scores else 0.0
+    strict_improvement = candidate_mean > baseline_mean
+    all_replayed = len(checks) == 6 and all(item["passed"] for item in checks)
+    passed = (
+        not errors and pairing_complete and all_replayed
+        and all_candidates_retrieved and no_regressions
+        and baseline_stable and candidate_stable and strict_improvement
+    )
+    return {
+        "verifier_id": _PROCEDURE_PROMOTION_VERIFIER,
+        "passed": passed,
+        "artifact_sha256": artifact_sha256,
+        "paired_attempt_count": len(checks),
+        "expected_paired_attempt_count": 6,
+        "baseline_mean_replayed": baseline_mean,
+        "candidate_mean_replayed": candidate_mean,
+        "strict_improvement": strict_improvement,
+        "no_paired_regressions": no_regressions,
+        "baseline_repeat_stable": baseline_stable,
+        "candidate_repeat_stable": candidate_stable,
+        "all_candidates_retrieved_experience": all_candidates_retrieved,
+        "all_raw_attempts_independently_replayed": all_replayed,
+        "checks": checks,
+        "errors": errors,
+    }
+
+
+async def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--artifact", default="artifacts/experience-learning-pair.json")
+    parser.add_argument("--memory-db", default="artifacts/transfer-memory.sqlite3")
+    parser.add_argument("--namespace", default="agix-xat-live-transfer")
+    parser.add_argument("--output", default="artifacts/verified-experience-procedure.json")
+    args = parser.parse_args()
+
+    artifact_path = Path(args.artifact)
+    raw = artifact_path.read_bytes()
+    artifact_sha256 = hashlib.sha256(raw).hexdigest()
+    sidecar = Path(str(artifact_path) + ".sha256")
+    if sidecar.exists():
+        expected = sidecar.read_text(encoding="utf-8").split()[0]
+        if expected != artifact_sha256:
+            raise SystemExit("experience artifact SHA-256 sidecar mismatch")
+    artifact = json.loads(raw)
+    verification = verify_experience_artifact(artifact, artifact_sha256)
+    promoted = False
+    manager = MemoryManager(SQLiteMemoryStore(args.memory_db), namespace=args.namespace)
+    if verification["passed"]:
+        source_refs = [
+            f"experience-pair-artifact:sha256:{artifact_sha256}",
+            f"historical-failure-artifact:16617613187:sha256:{SOURCE_ARTIFACT_SHA256}",
+            f"historical-failure-artifact:16634720927:sha256:{ADDITIONAL_FAILURE_SHA256}",
+        ]
+        await manager._record_verified_procedure(
+            _issuer=_PROCEDURE_PROMOTION_ISSUER,
+            record_id=f"procedure:verified-experience:{artifact_sha256[:20]}",
+            name="two-turn corrective-feedback execution protocol",
+            strategy=(
+                "Respect the task's turn structure. On a rule-inference turn, answer in words "
+                "without calling a numeric tool. On a later correction turn, treat explicit "
+                "corrective feedback as authoritative, use the literal numeric input, and "
+                "execute exactly one dependency-free arithmetic action. Never pass symbolic "
+                "variables or prior-turn plan identifiers to the arithmetic tool."
+            ),
+            preconditions=[
+                f"task_id: {TASK_ID}",
+                "task_version: 1.0.0",
+                "evaluator_id: exact-match-v1",
+                "transfer_scope: within-domain corrective-feedback tasks",
+            ],
+            expected_outcome="Pass the original evaluator without paired regression.",
+            evidence_refs=source_refs,
+            verifier_id=verification["verifier_id"],
+            verification_method="independent reconstruction and replay of six paired frozen-task attempts",
+            promotion_evidence={
+                "paired_attempt_count": verification["paired_attempt_count"],
+                "expected_paired_attempt_count": verification["expected_paired_attempt_count"],
+                "regression_passed": verification["no_paired_regressions"],
+                "repeat_stable": verification["baseline_repeat_stable"] and verification["candidate_repeat_stable"],
+                "independent_verification_passed": verification["all_raw_attempts_independently_replayed"],
+                "independent_verifier": verification["verifier_id"],
+                "artifact_sha256": artifact_sha256,
+            },
+            confidence=verification["candidate_mean_replayed"],
+            source="AGI-XAT independently replayed experience-learning holdout",
+        )
+        promoted = True
+    verified = await manager.retrieve(
+        kinds=[], limit=100,
+    )
+    verified_procedures = [
+        item for item in verified
+        if item.kind.value == "procedural"
+        and item.metadata.get("verification_status") == "verified"
+    ]
+    result = {
+        "schema": "agix-xat-verified-experience-procedure-v1",
+        "verification": verification,
+        "procedure_promoted": promoted,
+        "verified_procedure_count": len(verified_procedures),
+        "verified_procedures": [item.model_dump(mode="json") for item in verified_procedures],
+    }
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    digest = hashlib.sha256(output.read_bytes()).hexdigest()
+    Path(str(output) + ".sha256").write_text(digest + "  " + output.name + "\n", encoding="utf-8")
+    print(json.dumps({
+        "artifact": str(output), "sha256": digest,
+        "verification_passed": verification["passed"],
+        "procedure_promoted": promoted,
+        "verified_procedure_count": len(verified_procedures),
+        "baseline_mean": verification["baseline_mean_replayed"],
+        "candidate_mean": verification["candidate_mean_replayed"],
+    }, indent=2))
+    await manager.store.backend.close() if hasattr(manager.store, "backend") and hasattr(manager.store.backend, "close") else asyncio.sleep(0)
+    return 0 if verification["passed"] and promoted and verified_procedures else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(asyncio.run(main()))
