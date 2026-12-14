@@ -28,13 +28,24 @@ from agix_xat.transfer import compare_model_transfer, verify_model_transfer_pair
 
 
 def memory_transfer_acceptance(reports, verified_procedure_count: int, seeds, repetitions: int) -> dict:
-    rows = [
+    candidate_rows = [
         [attempt for attempt in report.attempts if attempt.task_id == "XAT-HOLDOUT-MEMORY-TRANSFER-001"]
+        for report in reports
+    ]
+    control_rows = [
+        [attempt for attempt in report.attempts if attempt.task_id == "XAT-HOLDOUT-MEMORY-TRANSFER-CONTROL-001"]
         for report in reports
     ]
     expected = len(seeds) * repetitions
     retrieval_verified_per_model = []
-    for item in rows:
+    control_isolated_per_model = []
+    candidate_means = []
+    control_means = []
+    paired_improvement_counts = []
+    paired_nonregressions = []
+    strict_improvements = []
+
+    for candidates, controls in zip(candidate_rows, control_rows):
         retrieval_verified_per_model.append(all(
             any(
                 match.get("match_reason") == "verified_procedure"
@@ -44,19 +55,60 @@ def memory_transfer_acceptance(reports, verified_procedure_count: int, seeds, re
                 )
                 for match in attempt.evaluator_evidence.get("experience_retrieval", {}).get("matches", [])
             )
-            for attempt in item
+            for attempt in candidates
         ))
+        control_isolated_per_model.append(all(
+            not any(
+                match.get("match_reason") == "verified_procedure"
+                and match.get("verification_status") == "verified"
+                for match in attempt.evaluator_evidence.get("experience_retrieval", {}).get("matches", [])
+            )
+            for attempt in controls
+        ))
+        candidate_means.append(
+            sum(float(item.score) for item in candidates) / len(candidates) if candidates else 0.0
+        )
+        control_means.append(
+            sum(float(item.score) for item in controls) / len(controls) if controls else 0.0
+        )
+        candidate_by_pair = {(item.seed, item.repetition): item for item in candidates}
+        control_by_pair = {(item.seed, item.repetition): item for item in controls}
+        common_pairs = sorted(set(candidate_by_pair) & set(control_by_pair))
+        deltas = [
+            float(candidate_by_pair[key].score) - float(control_by_pair[key].score)
+            for key in common_pairs
+        ]
+        paired_improvement_counts.append(sum(delta > 0 for delta in deltas))
+        paired_nonregressions.append(
+            len(common_pairs) == expected and all(delta >= 0 for delta in deltas)
+        )
+        strict_improvements.append(
+            len(common_pairs) == expected
+            and candidate_means[-1] > control_means[-1]
+            and paired_nonregressions[-1]
+            and paired_improvement_counts[-1] > 0
+        )
+
     included = (
-        bool(verified_procedure_count) and bool(rows)
-        and all(len(item) == expected for item in rows)
+        bool(verified_procedure_count) and bool(reports)
+        and all(len(item) == expected for item in candidate_rows)
+        and all(len(item) == expected for item in control_rows)
         and all(retrieval_verified_per_model)
+        and all(control_isolated_per_model)
     )
-    passed = included and all(all(attempt.passed for attempt in item) for item in rows)
+    passed = included and all(strict_improvements)
     return {
         "included": included,
-        "attempts_per_model": [len(item) for item in rows],
+        "candidate_attempts_per_model": [len(item) for item in candidate_rows],
+        "control_attempts_per_model": [len(item) for item in control_rows],
         "expected_attempts_per_model": expected,
         "verified_procedure_retrieval_per_model": retrieval_verified_per_model,
+        "control_memory_isolated_per_model": control_isolated_per_model,
+        "candidate_mean_score_per_model": candidate_means,
+        "control_mean_score_per_model": control_means,
+        "paired_improvement_count_per_model": paired_improvement_counts,
+        "paired_nonregressions_per_model": paired_nonregressions,
+        "strict_paired_improvement_per_model": strict_improvements,
         "passed_all_models": passed,
     }
 
