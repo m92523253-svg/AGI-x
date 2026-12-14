@@ -506,16 +506,18 @@ class PlanArgumentSanitizingModel:
         "memory_retrieve": {"key"},
     }
 
-    def __init__(self, delegate, *, required_tool: str | None = None):
+    def __init__(self, delegate, *, required_tool: str | None = None, allowed_tools: set[str] | None = None):
         self.delegate = delegate
         self.provider = getattr(delegate, "provider", "unknown")
         self.model = getattr(delegate, "model", "unknown")
         self.supports_json_schema = bool(getattr(delegate, "supports_json_schema", False))
         self.required_tool = required_tool
+        self.allowed_tools = sorted(allowed_tools or [])
         self.last_report = {
             "sanitized_nodes": 0,
             "dropped_argument_keys": [],
             "required_tool": required_tool,
+            "allowed_tools": self.allowed_tools,
             "derived_arithmetic_expression": False,
             "normalized_risk_values": 0,
         }
@@ -705,6 +707,7 @@ class PlanArgumentSanitizingModel:
             "dropped_argument_keys": sorted(dropped),
             "preserved_planner_metadata": sorted(preserved_metadata),
             "required_tool": self.required_tool,
+            "allowed_tools": self.allowed_tools,
             "derived_arithmetic_expression": derived_arithmetic_expression,
             "normalized_risk_values": normalized_risk_values,
         }
@@ -961,7 +964,7 @@ class AGIXRuntimeAdapter:
                 journaled_tool, input_model=input_model,
             )
         safety = self._SafetyEngine()
-        sanitizing_model = PlanArgumentSanitizingModel(self.model, required_tool=required_tool)
+        sanitizing_model = PlanArgumentSanitizingModel(self.model, required_tool=required_tool, allowed_tools=allowed_tools)
         runtime = AgentRuntime(
             planner=StrictAGIXPlanner(
                 sanitizing_model, allowed_tools, max_plan_nodes or self.max_plan_nodes,
