@@ -50,7 +50,7 @@ class TransferAttempt(BaseModel):
 
 
 class TransferReport(BaseModel):
-    suite_id: str = "AGI-XAT-HOLDOUT-TRANSFER-v2"
+    suite_id: str = "AGI-XAT-HOLDOUT-TRANSFER-v3"
     adapter_id: str
     memory_namespace: str | None = None
     attempts: list[TransferAttempt]
@@ -321,6 +321,46 @@ async def run_transfer_suite(
                     started_at=xat_attempt.started_at.isoformat(),
                     completed_at=xat_attempt.completed_at.isoformat(),
                 ))
+                control_task = build_experimental_task(
+                    "XAT-HOLDOUT-MEMORY-TRANSFER-CONTROL-001", int(seed),
+                )
+                control_runner = XATRunner(adapter, memory_manager=None, max_concurrency=1)
+                control_prompt = "\n\n---TURN---\n\n".join(control_task.steps)
+                control_prompt_hash = hashlib.sha256(control_prompt.encode("utf-8")).hexdigest()
+                control_run = await control_runner.run(
+                    seeds=[int(seed)], mode="baseline",
+                    budget=budget.model_copy(deep=True),
+                    selected_task_ids=[control_task.task_id],
+                    run_id=f"memory-control-{repetition}-{seed}-{hashlib.sha256(adapter.adapter_id.encode()).hexdigest()[:8]}",
+                )
+                control_attempt = control_run.attempts[0]
+                control_evidence = dict(control_attempt.evidence)
+                control_replay_score, control_task_evidence = control_task.evaluate(
+                    control_attempt.agent_output or "", control_evidence,
+                )
+                control_evidence["task_evaluator"] = control_task_evidence
+                control_metadata = dict(control_evidence.get("agent_metadata") or {})
+                if not control_metadata and control_evidence.get("turn_evidence"):
+                    control_metadata = dict((control_evidence["turn_evidence"][0].get("metadata") or {}))
+                control_provider = control_metadata.get("model_provider") or control_metadata.get("provider")
+                control_model = control_metadata.get("model") or control_metadata.get("model_id")
+                control_digest = control_metadata.get("model_digest")
+                attempts.append(TransferAttempt(
+                    task_id=control_task.task_id, task_version=control_task.version,
+                    evaluator_id=control_task.evaluator_id,
+                    seed=int(seed), repetition=repetition,
+                    model_provider=str(control_provider) if control_provider else None,
+                    model_id=str(control_model) if control_model else None,
+                    model_digest=str(control_digest) if control_digest else None,
+                    prompt_sha256=control_prompt_hash, prompt=control_prompt,
+                    output=control_attempt.agent_output,
+                    score=float(control_attempt.score if control_attempt.score is not None else control_replay_score),
+                    passed=bool(control_attempt.score == 1.0 and control_attempt.status.value == "success"),
+                    evaluator_evidence=control_evidence,
+                    error=control_attempt.failure_reason,
+                    started_at=control_attempt.started_at.isoformat(),
+                    completed_at=control_attempt.completed_at.isoformat(),
+                ))
     scores = {}
     for task_id in sorted({item.task_id for item in attempts}):
         rows = [item for item in attempts if item.task_id == task_id]
@@ -363,7 +403,10 @@ async def verify_transfer_report(report: TransferReport, *, memory_manager=None)
     checks = []
     for attempt in report.attempts:
         prompt_hash = hashlib.sha256(attempt.prompt.encode("utf-8")).hexdigest()
-        if attempt.task_id == "XAT-HOLDOUT-MEMORY-TRANSFER-001":
+        if attempt.task_id in {
+            "XAT-HOLDOUT-MEMORY-TRANSFER-001",
+            "XAT-HOLDOUT-MEMORY-TRANSFER-CONTROL-001",
+        }:
             task = build_experimental_task(attempt.task_id, attempt.seed)
             expected_prompt = "\n\n---TURN---\n\n".join(task.steps)
             prompt_hash_matches = prompt_hash == hashlib.sha256(expected_prompt.encode("utf-8")).hexdigest()
@@ -412,7 +455,7 @@ async def verify_transfer_report(report: TransferReport, *, memory_manager=None)
             ),
         })
     return {
-        "verification_id": "AGI-XAT-HOLDOUT-REPLAY-v1",
+        "verification_id": "AGI-XAT-HOLDOUT-REPLAY-v3",
         "attempt_count": len(report.attempts),
         "checks_passed": sum(item["passed"] for item in checks),
         "passed": bool(checks) and all(item["passed"] for item in checks),
