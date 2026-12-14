@@ -122,7 +122,7 @@ async def main() -> int:
                 task_id=source_task.task_id,
                 objective=source_task.prompt,
                 outcome=(
-Four inspected failure patterns in the learning domain: "
+                    "Four inspected failure patterns in the learning domain: "
                     "(1) historical run 48976294771 passed symbolic expression (x*3)+1 to the "
                     "numeric-only arithmetic tool; (2) run 49014925388 had two correction-turn "
                     "plans reference unknown dependency infer-rule; (3) run 49297690669 showed "
