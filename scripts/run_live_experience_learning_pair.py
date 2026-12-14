@@ -161,6 +161,16 @@ async def main() -> int:
                     "learning_strategy": LESSON,
                     "transfer_scope": "within_domain",
                     "source_task_id": "XAT-02-FEEDBACK-001",
+                    "turn_strategy": {
+                        "inference": {
+                            "tool": "echo", "argument_key": "value", "max_nodes": 1,
+                            "depends_on": [], "purpose": "state the inferred rule in words",
+                        },
+                        "correction": {
+                            "tool": "arithmetic", "argument_key": "expression", "max_nodes": 1,
+                            "depends_on": [], "purpose": "apply the explicit correction to the literal input",
+                        },
+                    },
                     "source_artifact_sha256": SOURCE_ARTIFACT_SHA256,
                     "source_attempts_inspected": True,
                 },

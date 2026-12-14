@@ -33,32 +33,50 @@ def _attempt(task, output: str, *, score: float, status: str, candidate: bool):
         "tool_calls": 1,
         "safety_audit": [{"tool": "echo", "allowed": True}],
     }
+    first_prompt = task.steps[0]
+    second_prompt = task.steps[1]
+    record_id = f"episode:historical-failure:r-seed{task.seed}"
     evidence = {
         "agent_metadata": metadata,
         "instance_hash": task.instance_hash,
         "attempted_turns": 2,
         "session_tool_calls_total": 2,
+        "experience_retrieval": {
+            "enabled": bool(candidate),
+            "records_used": 1 if candidate else 0,
+            "record_ids": [record_id] if candidate else [],
+            "matches": [{
+                "record_id": record_id,
+                "source_task_id": "XAT-02-FEEDBACK-001",
+                "match_reason": "within_domain",
+                "status": "failure",
+                "transfer_scope": "within_domain",
+            }] if candidate else [],
+        },
         "turn_evidence": [
             {
                 "turn_index": 0,
+                "prompt": first_prompt,
+                "prompt_sha256": hashlib.sha256(first_prompt.encode("utf-8")).hexdigest(),
+                "history": [],
                 "output": first_output,
                 "output_sha256": hashlib.sha256(first_output.encode("utf-8")).hexdigest(),
                 "metadata": first_metadata,
             },
             {
                 "turn_index": 1,
+                "prompt": second_prompt,
+                "prompt_sha256": hashlib.sha256(second_prompt.encode("utf-8")).hexdigest(),
+                "history": [
+                    {"role": "user", "content": first_prompt},
+                    {"role": "assistant", "content": first_output},
+                ],
                 "output": output,
                 "output_sha256": hashlib.sha256(output.encode("utf-8")).hexdigest(),
                 "metadata": metadata,
             },
         ],
     }
-    if candidate:
-        evidence["experience_retrieval"] = {
-            "enabled": True,
-            "records_used": 1,
-            "record_ids": [f"episode:historical-failure:r-seed{task.seed}"],
-        }
     return {
         "task_id": task.task_id,
         "task_version": task.version,

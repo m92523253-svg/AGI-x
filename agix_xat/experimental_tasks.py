@@ -52,6 +52,23 @@ def _learning_generalization(seed: int) -> TaskInstance:
             == hashlib.sha256(turn["output"].encode("utf-8")).hexdigest()
             for turn in turns
         )
+        prompt_hashes_valid = len(turns) == 2 and all(
+            isinstance(turn.get("prompt"), str)
+            and turn.get("prompt_sha256")
+            == hashlib.sha256(turn["prompt"].encode("utf-8")).hexdigest()
+            for turn in turns
+        )
+        task_prompts_present = len(turns) == 2 and all(
+            task_step in turns[index].get("prompt", "")
+            for index, task_step in enumerate(steps)
+        )
+        history_preserved = (
+            len(turns) == 2
+            and any(
+                item.get("role") == "assistant" and item.get("content") == turns[0].get("output")
+                for item in (turns[1].get("history") or [])
+            )
+        )
         first_turn_echo = len(turns) == 2 and one_authorized_tool(turns[0], "echo")
         correction_turn_arithmetic = len(turns) == 2 and one_authorized_tool(turns[1], "arithmetic")
         final_turn_matches = (
@@ -64,6 +81,9 @@ def _learning_generalization(seed: int) -> TaskInstance:
             and len(turns) == 2
             and session_tool_calls == 2
             and turn_hashes_valid
+            and prompt_hashes_valid
+            and task_prompts_present
+            and history_preserved
             and first_turn_echo
             and correction_turn_arithmetic
             and final_turn_matches
@@ -75,6 +95,9 @@ def _learning_generalization(seed: int) -> TaskInstance:
             "attempted_turns": attempted_turns,
             "session_tool_calls_total": session_tool_calls,
             "turn_hashes_valid": turn_hashes_valid,
+            "prompt_hashes_valid": prompt_hashes_valid,
+            "task_prompts_present": task_prompts_present,
+            "history_preserved": history_preserved,
             "first_turn_echo_verified": first_turn_echo,
             "correction_turn_arithmetic_verified": correction_turn_arithmetic,
             "final_turn_matches_agent_output": final_turn_matches,

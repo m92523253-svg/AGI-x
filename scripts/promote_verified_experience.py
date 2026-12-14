@@ -29,15 +29,18 @@ TASK_ID = "XAT-02-FEEDBACK-GENERALIZE-001"
 
 
 def _is_explicit_runtime_failure(attempt: dict) -> bool:
-    """Accept missing baseline output only with a complete failure record."""
+    """Accept missing baseline output only with a complete, classified failure record."""
     evidence = attempt.get("evidence") or {}
     metadata = evidence.get("agent_metadata") or {}
+    tool_calls = int(attempt.get("tool_calls", 0))
+    planner_rejection = tool_calls == 0 and isinstance(metadata.get("planner_argument_sanitization"), dict)
+    executed_tool_failure = tool_calls == 1
     return (
         attempt.get("status") == "failure"
         and str(attempt.get("failure_reason", "")).startswith("runtime_task_failed:")
         and attempt.get("agent_output") is None
         and float(attempt.get("score", -1)) == 0.0
-        and int(attempt.get("tool_calls", 0)) == 1
+        and (planner_rejection or executed_tool_failure)
         and int(evidence.get("attempted_turns", 0)) in {0, 1, 2}
         and evidence.get("runtime_status") == "FAILED"
         and metadata.get("failure_stage") == "runtime_execution"
@@ -147,6 +150,12 @@ def verify_experience_artifact(artifact: dict, artifact_sha256: str) -> dict:
                         turn_hash = turn.get("output_sha256")
                         if not isinstance(turn_output, str) or turn_hash != hashlib.sha256(turn_output.encode("utf-8")).hexdigest():
                             pair_errors.append(f"{arm} turn {turn_index} output hash mismatch")
+                        turn_prompt = turn.get("prompt")
+                        prompt_hash = turn.get("prompt_sha256")
+                        if not isinstance(turn_prompt, str) or prompt_hash != hashlib.sha256(turn_prompt.encode("utf-8")).hexdigest():
+                            pair_errors.append(f"{arm} turn {turn_index} prompt hash mismatch")
+                        elif task.steps[turn_index] not in turn_prompt:
+                            pair_errors.append(f"{arm} turn {turn_index} task prompt missing from recorded prompt")
                         turn_metadata = turn.get("metadata") or {}
                         turn_identity = (
                             f"{turn_metadata.get('model_provider')}/{turn_metadata.get('model')}@{turn_metadata.get('model_digest')}"
@@ -155,6 +164,11 @@ def verify_experience_artifact(artifact: dict, artifact_sha256: str) -> dict:
                         )
                         if turn_identity != model_identity:
                             pair_errors.append(f"{arm} turn {turn_index} model identity mismatch")
+                retrieval = evidence.get("experience_retrieval") or {}
+                if arm == "candidate":
+                    matches = retrieval.get("matches") or []
+                    if len(matches) != 1 or matches[0].get("match_reason") != "within_domain" or matches[0].get("source_task_id") != SOURCE_TASK_ID:
+                        pair_errors.append(f"{arm} experience was not proven as source-task within-domain transfer")
                 replay_metadata = {
                     **metadata,
                     "attempted_turns": evidence.get("attempted_turns", 0),
