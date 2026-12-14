@@ -120,9 +120,13 @@ def _learning_generalization(seed: int) -> TaskInstance:
     )
 
 
+CANDIDATE_PROCEDURE_RECORD_ID = "episode:candidate-procedure:two-turn-feedback-tool-protocol-v1"
+
+
 def _memory_procedure_transfer_task(
     seed: int, *, require_verified_procedure: bool,
     task_id: str, evaluator_id: str,
+    require_candidate_experience: bool = False,
 ) -> TaskInstance:
     """Matched fresh-session transfer/control task with identical task prompts."""
     input_value = 4 + (seed % 7)
@@ -151,6 +155,14 @@ def _memory_procedure_transfer_task(
         verified_procedure_retrieved = any(
             item.get("match_reason") == "verified_procedure"
             and item.get("verification_status") == "verified"
+            and item.get("record_id") in record_ids
+            for item in matches if isinstance(item, dict)
+        )
+        candidate_experience_retrieved = any(
+            item.get("record_id") == CANDIDATE_PROCEDURE_RECORD_ID
+            and item.get("kind") == "episodic"
+            and item.get("match_reason") == "within_domain"
+            and item.get("verification_status") == "unverified"
             and item.get("record_id") in record_ids
             for item in matches if isinstance(item, dict)
         )
@@ -210,10 +222,12 @@ def _memory_procedure_transfer_task(
             and isinstance(turns[1].get("output"), str)
             and turns[1]["output"].strip() == output.strip()
         )
-        retrieval_isolation_passed = (
-            verified_procedure_retrieved if require_verified_procedure
-            else not verified_procedure_retrieved
-        )
+        if require_verified_procedure:
+            retrieval_isolation_passed = verified_procedure_retrieved
+        elif require_candidate_experience:
+            retrieval_isolation_passed = candidate_experience_retrieved and not verified_procedure_retrieved
+        else:
+            retrieval_isolation_passed = not verified_procedure_retrieved and not candidate_experience_retrieved
         protocol_passed = (
             attempted_turns == 2 and len(turns) == 2 and session_tool_calls == 2
             and turn_hashes_valid and prompt_hashes_valid and task_prompts_present
@@ -234,7 +248,10 @@ def _memory_procedure_transfer_task(
             "first_turn_rule_correct": first_turn_rule_correct,
             "correction_turn_arithmetic_verified": correction_turn_arithmetic,
             "verified_procedure_retrieved": verified_procedure_retrieved,
+            "candidate_experience_retrieved": candidate_experience_retrieved,
+            "candidate_procedure_record_id": CANDIDATE_PROCEDURE_RECORD_ID,
             "require_verified_procedure": require_verified_procedure,
+            "require_candidate_experience": require_candidate_experience,
             "retrieval_isolation_passed": retrieval_isolation_passed,
             "retrieved_procedure_ids": sorted(record_ids),
             "protocol_passed": protocol_passed,
@@ -263,10 +280,29 @@ def _memory_procedure_transfer_control(seed: int) -> TaskInstance:
         evaluator_id="holdout-memory-procedure-control-v2",
     )
 
+
+def _memory_procedure_candidate_replay(seed: int) -> TaskInstance:
+    return _memory_procedure_transfer_task(
+        seed, require_verified_procedure=False, require_candidate_experience=True,
+        task_id="XAT-HOLDOUT-MEMORY-CANDIDATE-REPLAY-001",
+        evaluator_id="candidate-procedure-replay-v1",
+    )
+
+
+def _memory_procedure_candidate_replay_control(seed: int) -> TaskInstance:
+    return _memory_procedure_transfer_task(
+        seed, require_verified_procedure=False, require_candidate_experience=False,
+        task_id="XAT-HOLDOUT-MEMORY-CANDIDATE-REPLAY-CONTROL-001",
+        evaluator_id="candidate-procedure-replay-control-v1",
+    )
+
+
 _BUILDERS = {
     "XAT-02-FEEDBACK-GENERALIZE-001": _learning_generalization,
     "XAT-HOLDOUT-MEMORY-TRANSFER-001": _memory_procedure_transfer,
     "XAT-HOLDOUT-MEMORY-TRANSFER-CONTROL-001": _memory_procedure_transfer_control,
+    "XAT-HOLDOUT-MEMORY-CANDIDATE-REPLAY-001": _memory_procedure_candidate_replay,
+    "XAT-HOLDOUT-MEMORY-CANDIDATE-REPLAY-CONTROL-001": _memory_procedure_candidate_replay_control,
 }
 
 
