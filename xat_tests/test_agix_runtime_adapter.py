@@ -30,7 +30,7 @@ class ScriptedFoundationModel:
                 "id": "answer",
                 "description": "Return the evaluated answer",
                 "tool": self.tool,
-                "arguments": {"value": self.value} if self.tool == "echo" else {"expression": "6*7"},
+                "arguments": {"value": self.value} if self.tool == "echo" else {"expression": self.value},
                 "depends_on": [],
                 "risk": self.risk,
                 "expected_value": 1.0,
