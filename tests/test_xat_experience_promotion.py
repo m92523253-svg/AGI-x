@@ -24,7 +24,7 @@ def _attempt(task, output: str, *, score: float, status: str, candidate: bool):
         "tool_calls": 1,
         "safety_audit": [{"tool": "arithmetic", "allowed": True}],
     }
-    first_output = "state the inferred rule in words"
+    first_output = "square the input and add three"
     first_metadata = {
         "model_provider": "ollama",
         "model": "qwen2.5:3b",
