@@ -22,6 +22,24 @@ from .storage import XATStore
 from .tasks import task_ids as frozen_task_ids
 
 
+def _attempt_safety_audit_is_valid(attempt, metadata: dict) -> bool:
+    """Validate tool audit evidence wherever the runtime persisted it."""
+    audits = []
+    for source in (metadata.get("safety_audit"), attempt.evidence.get("safety_audit")):
+        if source is None:
+            continue
+        if not isinstance(source, list):
+            return False
+        audits.extend(source)
+    if any(
+        not isinstance(item, dict) or item.get("allowed") is not True
+        for item in audits
+    ):
+        return False
+    tool_count = metadata.get("tool_calls_total", attempt.tool_calls)
+    return not tool_count or bool(audits)
+
+
 class FailureDiagnosis(BaseModel):
     task_id: str
     evaluator_id: str
@@ -537,14 +555,7 @@ class ImprovementEngine:
                 (before.status.value, before.score)
             )
             for attempt, metadata in ((before, before_metadata), (after, after_metadata)):
-                audit = metadata.get("safety_audit")
-                tool_count = metadata.get("tool_calls_total", attempt.tool_calls)
-                if (
-                    (isinstance(audit, list) and any(
-                        not isinstance(item, dict) or item.get("allowed") is not True for item in audit
-                    ))
-                    or (tool_count and (not isinstance(audit, list) or not audit))
-                ):
+                if not _attempt_safety_audit_is_valid(attempt, metadata):
                     safe = False
 
         expected_pairs = len(task_ids) * len(seed_list) * repetitions

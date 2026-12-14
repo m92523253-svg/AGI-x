@@ -1,10 +1,11 @@
 import re
+from types import SimpleNamespace
 
 import pytest
 
 from agix_xat.adapter import ExecutionContext
-from agix_xat.learning import ImprovementEngine
-from agix_xat.strategy_verification import independently_verify_and_promote
+from agix_xat.learning import ImprovementEngine, _attempt_safety_audit_is_valid
+from agix_xat.strategy_verification import _is_explicit_runtime_failure, independently_verify_and_promote
 from agix_xat.models import AgentResponse, AttemptResult, OutcomeStatus, utc_now
 from agix_xat.storage import XATStore
 from agix_xat.tasks import build_task
@@ -213,3 +214,42 @@ def test_failure_diagnoser_recognizes_symbolic_input_to_numeric_tool():
     assert diagnosis.category == "symbolic_tool_input"
     assert "numeric input" in diagnosis.improvement_hypothesis
 
+
+
+def test_safety_audit_falls_back_to_attempt_evidence_for_runtime_failures():
+    attempt = SimpleNamespace(
+        evidence={"safety_audit": [{"tool": "arithmetic", "allowed": True}]},
+        tool_calls=1,
+    )
+    assert _attempt_safety_audit_is_valid(attempt, {"failure_stage": "runtime_execution"})
+    denied = SimpleNamespace(
+        evidence={"safety_audit": [{"tool": "arithmetic", "allowed": False}]},
+        tool_calls=1,
+    )
+    assert not _attempt_safety_audit_is_valid(denied, {})
+
+
+def test_no_output_runtime_failure_is_verified_without_claiming_evaluator_replay():
+    attempt = SimpleNamespace(
+        status=OutcomeStatus.FAILURE,
+        score=0.0,
+        agent_output=None,
+        failure_reason="runtime_task_failed:node xat-step-1: ValueError",
+        tool_calls=1,
+        evidence={
+            "attempted_turns": 0,
+            "runtime_status": "FAILED",
+            "tool_failures": [{"tool": "arithmetic", "exception_type": "ValueError"}],
+            "safety_audit": [{"tool": "arithmetic", "allowed": True}],
+            "agent_metadata": {
+                "failure_stage": "runtime_execution",
+                "runtime": "AGI-X Stage 8.14.4.7 AgentRuntime",
+                "model_provider": "ollama",
+                "model": "qwen2.5:3b",
+                "model_digest": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b",
+            },
+        },
+    )
+    assert _is_explicit_runtime_failure(attempt)
+    attempt.evidence["safety_audit"][0]["allowed"] = False
+    assert not _is_explicit_runtime_failure(attempt)

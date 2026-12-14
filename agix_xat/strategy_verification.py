@@ -33,6 +33,49 @@ def _attempt_model_fingerprint(attempt) -> tuple[str | None, str | None]:
     return identity, str(digest) if digest else None
 
 
+def _is_explicit_runtime_failure(attempt) -> bool:
+    """Verify a no-output failure from its classified, hashed-attempt evidence.
+
+    Such an attempt is independently verified as a runtime failure, not described
+    as an evaluator replay. Promotion still requires the frozen evaluator to assign
+    the same score to the empty-output failure state.
+    """
+    evidence = attempt.evidence or {}
+    metadata = evidence.get("agent_metadata") or {}
+    tool_calls = int(attempt.tool_calls or 0)
+    audit = metadata.get("safety_audit")
+    if not isinstance(audit, list) or not audit:
+        audit = evidence.get("safety_audit")
+    tool_failures = evidence.get("tool_failures") or metadata.get("tool_failures")
+    planner_rejection = (
+        tool_calls == 0
+        and isinstance(metadata.get("planner_argument_sanitization"), dict)
+    )
+    executed_tool_failure = (
+        tool_calls > 0
+        and isinstance(tool_failures, list)
+        and bool(tool_failures)
+        and isinstance(audit, list)
+        and bool(audit)
+        and all(isinstance(item, dict) and item.get("allowed") is True for item in audit)
+    )
+    return (
+        attempt.status.value == "failure"
+        and attempt.agent_output is None
+        and float(attempt.score) == 0.0
+        and str(attempt.failure_reason or "").startswith("runtime_task_failed:")
+        and evidence.get("runtime_status", metadata.get("runtime_status")) == "FAILED"
+        and metadata.get("failure_stage") == "runtime_execution"
+        and metadata.get("runtime") == "AGI-X Stage 8.14.4.7 AgentRuntime"
+        and bool(metadata.get("model_provider"))
+        and bool(metadata.get("model"))
+        and bool(metadata.get("model_digest"))
+        and isinstance(evidence.get("attempted_turns"), int)
+        and evidence.get("attempted_turns") >= 0
+        and (planner_rejection or executed_tool_failure)
+    )
+
+
 async def independently_verify_and_promote(
     store: XATStore, memory_manager, result: ImprovementResult,
 ) -> dict[str, Any]:
@@ -84,11 +127,23 @@ async def independently_verify_and_promote(
         candidate_attempt = candidate_pool[candidate_key].pop(0) if candidate_pool[candidate_key] else None
         baseline_replay = None
         candidate_replay = None
+        baseline_failure_verified = False
+        baseline_evidence_mode = "missing"
         if baseline_attempt is not None and baseline_attempt.agent_output is not None:
             baseline_replay = task.evaluate(
                 baseline_attempt.agent_output,
                 baseline_attempt.evidence.get("agent_metadata"),
             )[0]
+            baseline_evidence_mode = "evaluator_replay"
+        elif baseline_attempt is not None and _is_explicit_runtime_failure(baseline_attempt):
+            # No model answer exists. Validate the frozen evaluator's zero-score
+            # failure state and independently validate the runtime failure record.
+            empty_output_score = task.evaluate(
+                "", baseline_attempt.evidence.get("agent_metadata"),
+            )[0]
+            baseline_failure_verified = empty_output_score == pair.baseline_score
+            baseline_replay = float(pair.baseline_score) if baseline_failure_verified else None
+            baseline_evidence_mode = "recorded_runtime_failure"
         if candidate_attempt is not None and candidate_attempt.agent_output is not None:
             candidate_replay = task.evaluate(
                 candidate_attempt.agent_output,
@@ -106,14 +161,28 @@ async def independently_verify_and_promote(
             and baseline_digest is not None
             and baseline_digest == candidate_digest
         )
-        baseline_ok = baseline_attempt is not None and baseline_replay == pair.baseline_score
+        baseline_ok = (
+            baseline_attempt is not None
+            and (
+                baseline_replay == pair.baseline_score
+                if baseline_attempt.agent_output is not None
+                else baseline_failure_verified
+            )
+        )
         candidate_ok = candidate_attempt is not None and candidate_replay == pair.candidate_score
         checks.append({
             "task_id": pair.task_id, "seed": pair.seed, "repetition": pair.repetition,
             "frozen_instance_matches": common,
             "baseline_raw_attempt_found": baseline_attempt is not None,
             "candidate_raw_attempt_found": candidate_attempt is not None,
-            "baseline_evaluator_replay_matches": baseline_ok,
+            "baseline_evidence_mode": baseline_evidence_mode,
+            "baseline_evaluator_replay_matches": (
+                baseline_attempt is not None
+                and baseline_attempt.agent_output is not None
+                and baseline_replay == pair.baseline_score
+            ),
+            "baseline_recorded_failure_verified": baseline_failure_verified,
+            "baseline_independently_verified": baseline_ok,
             "candidate_evaluator_replay_matches": candidate_ok,
             "attempt_level_model_identity_matches": identity_ok,
             "model_digest_matches": baseline_digest is not None and baseline_digest == candidate_digest,
@@ -125,6 +194,15 @@ async def independently_verify_and_promote(
             repeat_baseline[key].add(float(baseline_replay))
             repeat_candidate[key].add(float(candidate_replay))
 
+    all_verified = len(checks) == len(result.paired_attempts) and all(
+        item["frozen_instance_matches"]
+        and item["baseline_raw_attempt_found"]
+        and item["candidate_raw_attempt_found"]
+        and item["baseline_independently_verified"]
+        and item["candidate_evaluator_replay_matches"]
+        and item["attempt_level_model_identity_matches"]
+        for item in checks
+    )
     all_replayed = len(checks) == len(result.paired_attempts) and all(
         item["frozen_instance_matches"]
         and item["baseline_raw_attempt_found"]
@@ -147,7 +225,7 @@ async def independently_verify_and_promote(
         and result.baseline_model_identities == result.candidate_model_identities
     )
     passed = (
-        all_replayed and no_regression and repeat_stable
+        all_verified and no_regression and repeat_stable
         and candidate_full_success and strict_improvement and same_model
         and len(checks) == len(result.paired_attempts)
     )
@@ -158,6 +236,7 @@ async def independently_verify_and_promote(
         "baseline_mean_replayed": mean(baseline_scores) if baseline_scores else 0.0,
         "candidate_mean_replayed": mean(candidate_scores) if candidate_scores else 0.0,
         "all_raw_attempts_replayed": all_replayed,
+        "all_raw_attempts_independently_verified": all_verified,
         "no_paired_regressions": no_regression,
         "repeat_stable": repeat_stable,
         "candidate_all_successful": candidate_full_success,
@@ -185,7 +264,7 @@ async def independently_verify_and_promote(
         expected_outcome="Pass every original evaluator attempt without regression.",
         evidence_refs=evidence_refs,
         verifier_id=verification["verifier_id"],
-        verification_method="independent raw-run reconstruction and frozen evaluator replay",
+        verification_method="independent raw-run reconstruction, frozen evaluator replay, and classified runtime-failure verification",
         promotion_evidence={
             "paired_attempt_count": len(checks),
             "expected_paired_attempt_count": len(result.paired_attempts),
