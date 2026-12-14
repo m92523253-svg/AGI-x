@@ -186,7 +186,7 @@ async def test_cross_session_holdout_requires_independently_promoted_procedure_a
     for report in reports:
         assert report.overall_attempts == 5
         memory_attempt = next(x for x in report.attempts if x.task_id == "XAT-HOLDOUT-MEMORY-TRANSFER-001")
-        assert memory_attempt.passed is True, memory_attempt.evaluator_evidence
+        assert memory_attempt.passed is True, json.dumps(memory_attempt.evaluator_evidence.get("task_evaluator", {}), sort_keys=True)
         retrieval = memory_attempt.evaluator_evidence["experience_retrieval"]
         assert "procedure:experiment-verified" in retrieval["record_ids"]
         assert any(
