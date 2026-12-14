@@ -271,8 +271,12 @@ async def run_transfer_suite(
                         model_id=str(model_name) if model_name else None,
                         model_digest=str(model_digest) if model_digest else None,
                         prompt_sha256=prompt_hash, prompt=case.prompt, score=0.0, passed=False,
-                        evaluator_evidence={"exception_type": type(exc).__name__},
-                        error=type(exc).__name__, started_at=started,
+                        evaluator_evidence={
+                            "exception_type": type(exc).__name__,
+                            "exception_message": str(exc)[:1000],
+                        },
+                        error=f"{type(exc).__name__}: {str(exc)[:1000]}",
+                        started_at=started,
                         completed_at=datetime.now(timezone.utc).isoformat(),
                     ))
     scores = {}
@@ -326,7 +330,10 @@ async def verify_transfer_report(report: TransferReport, *, memory_manager=None)
             # A captured execution failure is valid raw evidence, but it is not
             # a capability pass and must remain visibly failed in the report.
             score = 0.0
-            evidence = {"exception_type": attempt.error}
+            evidence = {
+                "exception_type": attempt.error.split(":", 1)[0],
+                "exception_message": attempt.error.split(": ", 1)[1] if ": " in attempt.error else "",
+            }
             replay_matches = (
                 attempt.score == 0.0 and attempt.passed is False
                 and evidence == attempt.evaluator_evidence
