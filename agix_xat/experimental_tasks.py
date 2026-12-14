@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import random
+import re
 
 from .tasks import Domain, TaskInstance, Visibility, _hash
 
