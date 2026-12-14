@@ -2,6 +2,8 @@
 """Build an inspectable scorecard from frozen-task domain regression artifacts."""
 from __future__ import annotations
 
+# Preserve explicit zero-attempt preflight failures; never present them as domain scores.
+
 import argparse
 import json
 import re
