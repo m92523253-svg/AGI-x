@@ -81,6 +81,10 @@ class HoldoutAdapter:
             output = "Unsupported test holdout."
             tool_calls = 0
             metadata = {"model_provider": "test-provider", "model": self.model, "model_digest": f"digest-{self.model}"}
+        # Test adapters must update the shared execution budget exactly as
+        # a real adapter does when it successfully invokes a tool.
+        for _ in range(tool_calls):
+            context.record_tool_call()
         return AgentResponse(
             output=output, confidence=0.9, tool_calls=tool_calls,
             metadata=metadata,
