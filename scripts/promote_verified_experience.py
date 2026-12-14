@@ -338,8 +338,8 @@ async def main() -> int:
             preconditions=[
                 f"source_task_id: {SOURCE_TASK_ID}",
                 f"validated_task_id: {TASK_ID}",
-                "validated_task_version: 1.0.0",
-                "evaluator_id: feedback-generalization-protocol-v1",
+                "validated_task_version: 1.1.0",
+                "evaluator_id: feedback-generalization-protocol-v2",
                 "task_family: two-turn corrective-feedback tasks with explicit corrections and literal numeric inputs; empirically validated here only on the square(input)-5 holdout",
                 "required_protocol: one dependency-free echo action with a value argument on the inference turn and one dependency-free arithmetic action with an expression argument and empty depends_on on the correction turn",
                 "transfer_scope: within-domain corrective-feedback tasks; cross-operation, broader task-family and cross-model transfer remain unproven until separately tested",
@@ -364,12 +364,12 @@ async def main() -> int:
             confidence=verification["candidate_mean_replayed"],
             source="AGI-XAT independently replayed experience-learning holdout",
             extra_metadata={
-                "domain": "memory",
+                "domain": "learning",
                 "transfer_scope": "within_domain",
                 "source_task_id": SOURCE_TASK_ID,
                 "task_id": TASK_ID,
-                "task_version": "1.0.0",
-                "evaluator_id": "feedback-generalization-protocol-v1",
+                "task_version": "1.1.0",
+                "evaluator_id": "feedback-generalization-protocol-v2",
                 "turn_strategy": {
                     "step_count": 2,
                     "inference": {
