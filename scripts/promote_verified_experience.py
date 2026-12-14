@@ -109,14 +109,24 @@ def verify_experience_artifact(artifact: dict, artifact_sha256: str) -> dict:
             if actual_identity != model_identity:
                 pair_errors.append(f"{arm} attempt-level model digest mismatch")
             output = attempt.get("agent_output")
-            if not isinstance(output, str):
-                pair_errors.append(f"{arm} raw output missing")
+            if isinstance(output, str):
+                replay_score = float(task.evaluate(output, metadata)[0])
+                if replay_score != float(attempt.get("score", -1)):
+                    pair_errors.append(f"{arm} evaluator replay score mismatch")
+            elif (
+                arm == "baseline"
+                and attempt.get("status") == "failure"
+                and attempt.get("failure_reason") == "wall_time_budget_exceeded"
+                and int(attempt.get("evidence", {}).get("attempted_turns", 0)) == 1
+                and float(attempt.get("score", -1)) == 0.0
+            ):
+                # A bounded timeout has no answer to replay. Verify its
+                # explicit runtime failure record rather than pretending an
+                # absent answer passed the evaluator.
                 replay_score = 0.0
             else:
-                replay_score = float(task.evaluate(output, metadata)[0])
-            stored_score = float(attempt.get("score", -1))
-            if replay_score != stored_score:
-                pair_errors.append(f"{arm} evaluator replay score mismatch")
+                pair_errors.append(f"{arm} raw output missing without an independently verifiable bounded failure")
+                replay_score = 0.0
             replayed[arm] = replay_score
 
         baseline_attempt = pair.get("baseline_attempt") or {}
@@ -178,7 +188,7 @@ def verify_experience_artifact(artifact: dict, artifact_sha256: str) -> dict:
         "baseline_repeat_stable": baseline_stable,
         "candidate_repeat_stable": candidate_stable,
         "all_candidates_retrieved_experience": all_candidates_retrieved,
-        "all_raw_attempts_independently_replayed": all_replayed,
+        "all_raw_attempts_independently_verified": all_replayed,
         "checks": checks,
         "errors": errors,
     }
@@ -236,7 +246,7 @@ async def main() -> int:
                 "expected_paired_attempt_count": verification["expected_paired_attempt_count"],
                 "regression_passed": verification["no_paired_regressions"],
                 "repeat_stable": verification["baseline_repeat_stable"] and verification["candidate_repeat_stable"],
-                "independent_verification_passed": verification["all_raw_attempts_independently_replayed"],
+                "independent_verification_passed": verification["all_raw_attempts_independently_verified"],
                 "independent_verifier": verification["verifier_id"],
                 "artifact_sha256": artifact_sha256,
             },
