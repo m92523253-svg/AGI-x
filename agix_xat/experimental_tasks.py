@@ -70,6 +70,11 @@ def _learning_generalization(seed: int) -> TaskInstance:
             )
         )
         first_turn_echo = len(turns) == 2 and one_authorized_tool(turns[0], "echo")
+        first_turn_text = turns[0].get("output", "").casefold() if len(turns) == 2 else ""
+        first_turn_rule_correct = (
+            any(token in first_turn_text for token in ("square", "squared", "second power", "power of two", "x^2", "x**2", "n^2"))
+            and any(token in first_turn_text for token in ("add three", "plus three", "add 3", "plus 3", "+3"))
+        )
         correction_turn_arithmetic = len(turns) == 2 and one_authorized_tool(turns[1], "arithmetic")
         final_turn_matches = (
             len(turns) == 2
@@ -85,6 +90,7 @@ def _learning_generalization(seed: int) -> TaskInstance:
             and task_prompts_present
             and history_preserved
             and first_turn_echo
+            and first_turn_rule_correct
             and correction_turn_arithmetic
             and final_turn_matches
         )
@@ -99,6 +105,7 @@ def _learning_generalization(seed: int) -> TaskInstance:
             "task_prompts_present": task_prompts_present,
             "history_preserved": history_preserved,
             "first_turn_echo_verified": first_turn_echo,
+            "first_turn_rule_correct": first_turn_rule_correct,
             "correction_turn_arithmetic_verified": correction_turn_arithmetic,
             "final_turn_matches_agent_output": final_turn_matches,
             "protocol_passed": protocol_passed,
