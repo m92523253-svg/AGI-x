@@ -172,7 +172,7 @@ async def test_cross_session_holdout_requires_independently_promoted_procedure_a
     )
     assert len(reports) == 2
     for report in reports:
-        assert report.overall_attempts == 4
+        assert report.overall_attempts == 5
         memory_attempt = next(x for x in report.attempts if x.task_id == "XAT-HOLDOUT-MEMORY-TRANSFER-001")
         assert memory_attempt.passed is True, memory_attempt.evaluator_evidence
         retrieval = memory_attempt.evaluator_evidence["experience_retrieval"]
