@@ -1,10 +1,15 @@
 from pathlib import Path
-import re
+import re, shutil
 root=Path("mobile/XAT-Android")
 main=root/"app/src/main/java/com/xat/mobile/MainActivity.kt"
 manifest=root/"app/src/main/AndroidManifest.xml"
 gradle=root/"app/build.gradle.kts"
 assert main.exists() and manifest.exists() and gradle.exists()
+source = Path("mobile/browser/BrowserActivity.kt")
+destination = root/"app/src/main/java/com/xat/mobile/BrowserActivity.kt"
+assert source.exists(), "BrowserActivity source missing"
+destination.parent.mkdir(parents=True, exist_ok=True)
+shutil.copyfile(source, destination)
 s=main.read_text()
 nav='listOf("Home", "Research", "Evidence", "Memory", "Workspace", "Settings").forEach { name ->'
 if '"Browser"' not in s:
@@ -25,4 +30,4 @@ g=gradle.read_text()
 g=re.sub(r'versionCode\s*=\s*\d+','versionCode = 5',g)
 g=re.sub(r'versionName\s*=\s*"[^"]+"','versionName = "0.5.0"',g)
 gradle.write_text(g)
-print("PASS: browser activity registered, main navigation extended, network permissions and version set.")
+print("PASS: BrowserActivity copied into app source, registered, navigation extended, network permissions and version set.")
