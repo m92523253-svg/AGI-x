@@ -112,9 +112,9 @@ def _learning_generalization(seed: int) -> TaskInstance:
         }
 
     return TaskInstance(
-        "XAT-02-FEEDBACK-GENERALIZE-001", "1.0.0", Domain.LEARNING,
+        "XAT-02-FEEDBACK-GENERALIZE-001", "1.1.0", Domain.LEARNING,
         Visibility.DEVELOPMENT, "Held-out two-turn corrective-feedback generalization",
-        steps[0], seed, "feedback-generalization-protocol-v1",
+        steps[0], seed, "feedback-generalization-protocol-v2",
         evaluate, _hash(steps[0], seed, steps), steps=steps, history_policy="retain",
     )
 
