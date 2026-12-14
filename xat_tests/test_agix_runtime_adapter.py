@@ -477,35 +477,29 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
             response.metadata["planner_argument_sanitization"]["derived_arithmetic_expression"]
         )
 
-    async def test_memory_transfer_holdout_applies_verified_procedure_as_json(self):
-        procedure_name = "two-turn corrective-feedback execution protocol"
-        value = json.dumps({
-            "procedure_name": procedure_name,
-            "applied_steps": [
-                "Infer the mapping rule in words on turn one.",
-                "Apply the corrected rule to literal input 6 on turn two.",
-                "Check 6 times 3 plus 2 equals 20.",
-            ],
-            "answer": 20,
-        })
-        model = ScriptedFoundationModel(value=value, tool="echo")
-        adapter = AGIXRuntimeAdapter(model)
-        request = AgentRequest(
-            task_id="XAT-HOLDOUT-MEMORY-TRANSFER-001", task_version="holdout-v1",
-            domain=Domain.MEMORY,
-            prompt=(
-                "VERIFIED PROCEDURE NAME: two-turn corrective-feedback execution protocol\\n"
-                "VERIFIED PROCEDURE: infer in words on turn one; use literal numeric input on turn two.\\n"
-                "TURN 2 now supplies the literal input 6. Apply multiply by 3 then add 2."
-            ),
-            seed=101, mode="holdout_transfer",
-        )
-        response = await adapter.execute(request, ExecutionContext(Budget()))
-        parsed = json.loads(response.output)
-        self.assertEqual(parsed["procedure_name"], procedure_name)
-        self.assertEqual(parsed["answer"], 20)
-        self.assertEqual(response.metadata["plan_node_count"], 1)
-        self.assertEqual(response.metadata["planner_argument_sanitization"]["required_tool"], "echo")
+    async def test_memory_transfer_candidate_and_control_share_tools_without_forced_selection(self):
+        for task_id in (
+            "XAT-HOLDOUT-MEMORY-TRANSFER-001",
+            "XAT-HOLDOUT-MEMORY-TRANSFER-CONTROL-001",
+        ):
+            for turn_index, tool, value in (
+                (0, "echo", "Multiply the input by three, then add two."),
+                (1, "arithmetic", "6*3+2"),
+            ):
+                model = ScriptedFoundationModel(value=value, tool=tool)
+                adapter = AGIXRuntimeAdapter(model)
+                request = AgentRequest(
+                    task_id=task_id, task_version="2.0.0",
+                    domain=Domain.LEARNING,
+                    prompt="Complete the current transfer holdout step.",
+                    seed=101, mode="holdout_transfer", turn_index=turn_index,
+                )
+                response = await adapter.execute(request, ExecutionContext(Budget()))
+                policy = response.metadata["planner_argument_sanitization"]
+                self.assertIsNone(policy["required_tool"])
+                self.assertEqual(set(policy["allowed_tools"]), {"echo", "arithmetic"})
+                self.assertEqual(response.metadata["plan_node_count"], 1)
+                self.assertEqual(response.tool_calls, 1)
 
     async def test_conflict_holdout_requires_explicit_conflict_preservation(self):
         model = ScriptedFoundationModel(
