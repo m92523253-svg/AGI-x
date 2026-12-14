@@ -5,7 +5,8 @@ import xml.etree.ElementTree as ET
 root = Path("mobile/XAT-Android")
 activity = root / "app/src/main/java/com/xat/mobile/MainActivity.kt"
 manifest = root / "app/src/main/AndroidManifest.xml"
-updater = root / "app/src/main/java/com/xat/mobile/XatUpdater.kt"
+updater = Path("mobile/updater/XatUpdater.kt")
+target_updater = root / "app/src/main/java/com/xat/mobile/XatUpdater.kt"
 
 source = activity.read_text(encoding="utf-8")
 marker = "XatUpdater.checkOnLaunch(this)"
