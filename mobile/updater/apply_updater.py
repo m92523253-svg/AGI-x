@@ -19,6 +19,14 @@ if marker not in source:
     source = source[:insertion] + "\n" + match.group(1) + marker + source[insertion:]
     activity.write_text(source, encoding="utf-8")
 
+gradle_file = root / "app/build.gradle.kts"
+gradle_text = gradle_file.read_text(encoding="utf-8")
+assert gradle_text.count("versionCode = 3") == 1
+assert gradle_text.count('versionName = "0.3.0"') == 1
+gradle_text = gradle_text.replace("versionCode = 3", "versionCode = 4", 1)
+gradle_text = gradle_text.replace('versionName = "0.3.0"', 'versionName = "0.3.1"', 1)
+gradle_file.write_text(gradle_text, encoding="utf-8")
+
 xml = ET.parse(manifest)
 root_xml = xml.getroot()
 android = "{http://schemas.android.com/apk/res/android}"
