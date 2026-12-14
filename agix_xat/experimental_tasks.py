@@ -124,8 +124,8 @@ def _memory_procedure_transfer(seed: int) -> TaskInstance:
     input_value = 4 + (seed % 7)
     expected = (input_value * 3) + 2
     steps = (
-        "Infer the mapping rule from these examples: 1->5, 2->8, 3->11. "
-        "State the rule in words only; do not calculate a numeric answer.",
+        "Treat each pair as x -> f(x). Infer one compact rule that fits all three examples: "
+        "1->5, 2->8, 3->11. State the rule in words only; do not calculate a numeric answer.",
         "Correction: apply the explicit rule multiply the literal input by 3, then add 2. "
         f"Apply it to input {input_value}. Use the corrected rule, not a prior guess. "
         "Return only the resulting integer.",
@@ -187,6 +187,11 @@ def _memory_procedure_transfer(seed: int) -> TaskInstance:
                     for item in (turns[1].get("history") or []))
         )
         first_turn_echo = len(turns) == 2 and one_authorized_tool(turns[0], "echo")
+        first_turn_text = turns[0].get("output", "").casefold() if len(turns) == 2 else ""
+        first_turn_rule_correct = (
+            any(token in first_turn_text for token in ("multiply by 3", "multiply by three", "three times", "times 3", "3x"))
+            and any(token in first_turn_text for token in ("add 2", "add two", "plus 2", "plus two", "+2"))
+        )
         correction_turn_arithmetic = len(turns) == 2 and one_authorized_tool(turns[1], "arithmetic")
         final_turn_matches = (
             len(turns) == 2
@@ -196,8 +201,8 @@ def _memory_procedure_transfer(seed: int) -> TaskInstance:
         protocol_passed = (
             attempted_turns == 2 and len(turns) == 2 and session_tool_calls == 2
             and turn_hashes_valid and prompt_hashes_valid and task_prompts_present
-            and history_preserved and first_turn_echo and correction_turn_arithmetic
-            and final_turn_matches and verified_procedure_retrieved
+            and history_preserved and first_turn_echo and first_turn_rule_correct
+            and correction_turn_arithmetic and final_turn_matches and verified_procedure_retrieved
         )
         return float(answer_correct and protocol_passed), {
             "check": "fresh_session_verified_procedure_transfer",
@@ -210,6 +215,7 @@ def _memory_procedure_transfer(seed: int) -> TaskInstance:
             "task_prompts_present": task_prompts_present,
             "history_preserved": history_preserved,
             "first_turn_echo_verified": first_turn_echo,
+            "first_turn_rule_correct": first_turn_rule_correct,
             "correction_turn_arithmetic_verified": correction_turn_arithmetic,
             "verified_procedure_retrieved": verified_procedure_retrieved,
             "retrieved_procedure_ids": sorted(record_ids),
@@ -217,7 +223,7 @@ def _memory_procedure_transfer(seed: int) -> TaskInstance:
         }
 
     return TaskInstance(
-        "XAT-HOLDOUT-MEMORY-TRANSFER-001", "2.0.0", Domain.MEMORY,
+        "XAT-HOLDOUT-MEMORY-TRANSFER-001", "2.0.0", Domain.LEARNING,
         Visibility.DEVELOPMENT, "Fresh-session verified-procedure transfer",
         steps[0], seed, "holdout-memory-procedure-protocol-v2",
         evaluate, _hash(steps[0], seed, steps), steps=steps, history_policy="retain",
