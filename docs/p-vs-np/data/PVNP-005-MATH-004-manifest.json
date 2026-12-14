@@ -1,0 +1,16 @@
+{
+  "schema": "pvnp-research-artifact-manifest-v1",
+  "record_id": "PVNP-005-MATH-004",
+  "date": "2026-12-14",
+  "source": "ECCC TR26-313, Theorem 1, pp. 4-5; Theorem 7.1, pp. 36-39",
+  "evidence_level": "mathematical derivation; not Lean-formalized",
+  "sha256": {
+    "docs/p-vs-np/reports/PVNP-005-MATH-004-Theorem1-padding-implication.md": "1386d241c5f7b8b1aba390049cfed773d257bc8be31d8a9479ffe6e4931a967f"
+  },
+  "result": "Reconstructed padding implication: first Theorem 1 alternative implies NP lacks polynomial-size circuits and therefore P != NP. The theorem's disjunction does not select the first alternative.",
+  "limitations": [
+    "Does not prove either alternative individually",
+    "Does not establish that VP^0_Z != VNP^0_Z implies P != NP",
+    "Not Lean-formalized"
+  ]
+}
