@@ -347,7 +347,11 @@ async def main() -> int:
             expected_outcome="Pass the held-out answer and tool-protocol evaluator without paired regression.",
             evidence_refs=source_refs,
             verifier_id=verification["verifier_id"],
-            verification_method="independent reconstruction and replay of six paired seeded attempts on the square(input)-5 generalization holdout",
+            verification_method=(
+                "independent replay of candidate outputs plus independent verification "
+                "of recorded baseline runtime-failure evidence across six paired seeded attempts "
+                "on the square(input)-5 generalization holdout"
+            ),
             promotion_evidence={
                 "paired_attempt_count": verification["paired_attempt_count"],
                 "expected_paired_attempt_count": verification["expected_paired_attempt_count"],
@@ -359,6 +363,28 @@ async def main() -> int:
             },
             confidence=verification["candidate_mean_replayed"],
             source="AGI-XAT independently replayed experience-learning holdout",
+            extra_metadata={
+                "domain": "memory",
+                "transfer_scope": "within_domain",
+                "source_task_id": SOURCE_TASK_ID,
+                "task_id": TASK_ID,
+                "task_version": "1.0.0",
+                "evaluator_id": "feedback-generalization-protocol-v1",
+                "turn_strategy": {
+                    "step_count": 2,
+                    "inference": {
+                        "tool": "echo", "argument_key": "value",
+                        "max_nodes": 1, "depends_on": [],
+                        "purpose": "state the inferred rule in words",
+                    },
+                    "correction": {
+                        "tool": "arithmetic", "argument_key": "expression",
+                        "max_nodes": 1, "depends_on": [],
+                        "purpose": "apply the explicit correction to the literal numeric input",
+                    },
+                    "transfer_scope": "within_domain",
+                },
+            },
         )
         promoted = True
     verified = await manager.retrieve(

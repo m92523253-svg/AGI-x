@@ -230,6 +230,7 @@ class MemoryManager:
         evidence_refs: Sequence[str], verifier_id: str,
         verification_method: str, promotion_evidence: Mapping[str, Any],
         confidence: float = 0.5, source: str = "AGI-XAT independent raw replay",
+        extra_metadata: Mapping[str, Any] | None = None,
         _issuer: object | None = None,
     ) -> str:
         if _issuer is not _PROCEDURE_PROMOTION_ISSUER:
@@ -265,6 +266,13 @@ class MemoryManager:
                 "promotion_gate": gate,
             },
         }
+        allowed_extra_keys = {
+            "domain", "transfer_scope", "source_task_id", "task_id",
+            "task_version", "evaluator_id", "turn_strategy",
+        }
+        for key, value in dict(extra_metadata or {}).items():
+            if key in allowed_extra_keys:
+                metadata[key] = value
         return await self.store.put(MemoryRecord(
             record_id=record_id, namespace=self.namespace, kind=MemoryKind.PROCEDURAL,
             content=f"{name}\n{strategy}", provenance={"source": source},
