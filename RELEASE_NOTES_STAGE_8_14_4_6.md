@@ -13,13 +13,11 @@ Package version: **2.5.5**
 - Fault injection for missing client certificate, modified envelope signature and replay.
 - Two-key signed evidence manifest, Dockerfile, Compose template and two-host operator guidance.
 
-
 ## Validation
 
 - Focused: 15 passed.
 - Full suite: 252 passed, 20 warnings (18 existing multiprocessing fork warnings; 2 Uvicorn/websockets deprecations).
 - Local mTLS network pilot: PASS_LOCAL_ONLY.
-
 
 ## Explicit non-claims
 
