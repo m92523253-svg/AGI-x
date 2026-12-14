@@ -1001,7 +1001,10 @@ class AGIXRuntimeAdapter:
         )
         required_tool = None
         objective = request.prompt
-        if request.domain.value == "learning" and request.turn_index == 0:
+        # Keep the deterministic assist scoped to the original benchmark task. The
+        # experimental generalization holdout deliberately receives no task-specific
+        # correction shim, so treatment gains must come from retrieved experience.
+        if request.task_id == "XAT-02-FEEDBACK-001" and request.turn_index == 0:
             required_tool = "echo"
             objective = (
                 "This is the first inference turn. Return the inferred mapping rule in words only. "
@@ -1011,7 +1014,7 @@ class AGIXRuntimeAdapter:
                 + objective
             )
         elif (
-            request.domain.value == "learning"
+            request.task_id == "XAT-02-FEEDBACK-001"
             and request.turn_index > 0
             and "feedback:" in objective.casefold()
             and "correct rule" in objective.casefold()

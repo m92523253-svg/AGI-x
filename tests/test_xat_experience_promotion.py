@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 
-from agix_xat.tasks import build_task
+from agix_xat.tasks import build_task, task_ids
 from scripts.promote_verified_experience import (
     ADDITIONAL_FAILURE_SHA256,
     SOURCE_ARTIFACT_SHA256,
@@ -19,6 +19,9 @@ def _attempt(task, output: str, *, score: float, status: str, candidate: bool):
         "model_provider": "ollama",
         "model": "qwen2.5:3b",
         "model_digest": MODEL_DIGEST,
+        "plan_node_count": 1,
+        "tool_calls": 1,
+        "safety_audit": [{"tool": "arithmetic", "allowed": True}],
     }
     evidence = {
         "agent_metadata": metadata,
@@ -46,10 +49,10 @@ def _valid_artifact():
     pairs = []
     for repetition in (1, 2):
         for seed in (101, 211, 307):
-            task = build_task("XAT-02-FEEDBACK-001", seed)
+            task = build_task("XAT-02-FEEDBACK-GENERALIZE-001", seed)
             match = re.search(r"input (\d+)", task.steps[1])
             assert match
-            correct = str(4 * int(match.group(1)) + 2)
+            correct = str(int(match.group(1)) ** 2 - 5)
             baseline_score = 1.0 if seed == 307 else 0.0
             baseline_output = correct if baseline_score else "incorrect"
             baseline = _attempt(
@@ -78,12 +81,14 @@ def _valid_artifact():
         "schema": "agix-xat-experience-learning-paired-v1",
         "source_failure": {
             "artifact_zip_sha256": SOURCE_ARTIFACT_SHA256,
+            "task_id": "XAT-02-FEEDBACK-001",
+            "validation_task_id": "XAT-02-FEEDBACK-GENERALIZE-001",
             "memory_verification_status": "UNVERIFIED_HYPOTHESIS",
             "additional_observed_failure": {
                 "artifact_zip_sha256": ADDITIONAL_FAILURE_SHA256,
             },
         },
-        "task_id": "XAT-02-FEEDBACK-001",
+        "task_id": "XAT-02-FEEDBACK-GENERALIZE-001",
         "model_identity": MODEL_IDENTITY,
         "seeds": [101, 211, 307],
         "repetitions": 2,

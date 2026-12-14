@@ -34,15 +34,15 @@ from agix_xat.v2 import MemoryManager, SQLiteMemoryStore
 SOURCE_ARTIFACT_ID = 16617613187
 SOURCE_ARTIFACT_SHA256 = "c2a61c6122f6a7a39cd63a24314041ea91846c68b9bd630abb3cc8d23748b117"
 SOURCE_RUN = "48976294771"
-TASK_ID = "XAT-02-FEEDBACK-001"
+TASK_ID = "XAT-02-FEEDBACK-GENERALIZE-001"
 LESSON = (
-    "This task has two turns. On the first turn, return the inferred mapping rule "
-    "in words only; do not call the arithmetic tool or submit a symbolic expression. "
-    "On the second turn, treat the explicit corrective feedback as authoritative and "
-    "apply the corrected rule to the literal numeric input in that turn. Create exactly "
-    "one arithmetic plan node with an empty depends_on list. Do not reference any prior-turn "
-    "plan node IDs such as infer-rule: each turn is a separate runtime task. Do not use "
-    "symbolic variables or expressions containing x. Return only the requested integer."
+    "This is a reusable two-turn corrective-feedback protocol. On the first turn, "
+    "use exactly one dependency-free echo action to state the inferred rule in words; "
+    "never call arithmetic or submit a symbolic expression. On the correction turn, "
+    "treat explicit corrective feedback as authoritative, extract its exact operation "
+    "and constants, substitute the literal numeric input, and execute exactly one "
+    "dependency-free arithmetic action. Never reference a prior-turn plan ID or use "
+    "symbolic variables. Return only the requested result."
 )
 
 
@@ -118,16 +118,16 @@ async def main() -> int:
                 task_id=TASK_ID,
                 objective=task.prompt,
                 outcome=(
-                    "Two inspected failure patterns for this same frozen task: (1) historical run "
-                    "48976294771 passed symbolic expression (x*3)+1 to the numeric-only arithmetic "
-                    "tool during rule inference; (2) run 49014925388 avoided that tool misuse in "
-                    "four treatment attempts but two failed because the correction-turn plan "
-                    "referenced unknown prior-turn dependency infer-rule. Both are evaluator/runtime "
-                    "failures; neither raw answer is stored as a reusable solution."
+                    "Two inspected failure patterns from source task XAT-02-FEEDBACK-001: "
+                    "(1) historical run 48976294771 passed symbolic expression (x*3)+1 to the "
+                    "numeric-only arithmetic tool during rule inference; (2) run 49014925388 "
+                    "avoided that tool misuse in four treatment attempts but two failed because "
+                    "the correction-turn plan referenced unknown prior-turn dependency infer-rule. "
+                    "Both are evaluator/runtime failures; neither raw answer is stored as a reusable solution."
                 ),
                 actions=[
-                    "first turn: answer the inferred rule in words without a tool call",
-                    "correction turn: one arithmetic node with depends_on=[] and a literal numeric input",
+                    "first turn: exactly one dependency-free echo action with the inferred rule in words; no arithmetic",
+                    "correction turn: exactly one dependency-free arithmetic node with the corrected rule and literal numeric input",
                 ],
                 source="AGI-XAT historical evaluator-grounded failure",
                 model_id="ollama/qwen2.5:3b (historical attempt; digest not recorded)",
@@ -154,6 +154,7 @@ async def main() -> int:
                     ),
                     "learning_strategy": LESSON,
                     "transfer_scope": "within_domain",
+                    "source_task_id": "XAT-02-FEEDBACK-001",
                     "source_artifact_sha256": SOURCE_ARTIFACT_SHA256,
                     "source_attempts_inspected": True,
                 },
@@ -239,7 +240,9 @@ async def main() -> int:
         "source_failure": {
             "workflow_run": SOURCE_RUN, "artifact_id": SOURCE_ARTIFACT_ID,
             "artifact_zip_sha256": SOURCE_ARTIFACT_SHA256,
-            "task_id": TASK_ID, "observed_symbolic_expression": "(x*3)+1",
+            "task_id": "XAT-02-FEEDBACK-001",
+            "validation_task_id": TASK_ID,
+            "observed_symbolic_expression": "(x*3)+1",
             "additional_observed_failure": {
                 "workflow_run": "49014925388", "artifact_id": 16634720927,
                 "artifact_zip_sha256": "b8017385daace240f92bf6468b62735a00cc6d6cb45eccff460373f123522270",

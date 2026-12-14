@@ -39,7 +39,7 @@ class XATRunner:
             raise ValueError("selected_task_ids must contain at least one task")
         if len(set(ids)) != len(ids):
             raise ValueError("selected_task_ids must be unique")
-        unknown = sorted(set(ids) - set(task_ids()))
+        unknown = sorted(set(ids) - set(task_ids(include_experimental=True)))
         if unknown:
             raise ValueError(f"Unknown task IDs: {', '.join(unknown)}")
         seed_list = list(seeds)

@@ -24,7 +24,8 @@ from agix_xat.v2.memory_lifecycle import (
 
 SOURCE_ARTIFACT_SHA256 = "c2a61c6122f6a7a39cd63a24314041ea91846c68b9bd630abb3cc8d23748b117"
 ADDITIONAL_FAILURE_SHA256 = "b8017385daace240f92bf6468b62735a00cc6d6cb45eccff460373f123522270"
-TASK_ID = "XAT-02-FEEDBACK-001"
+SOURCE_TASK_ID = "XAT-02-FEEDBACK-001"
+TASK_ID = "XAT-02-FEEDBACK-GENERALIZE-001"
 
 
 def _is_explicit_runtime_failure(attempt: dict) -> bool:
@@ -37,7 +38,7 @@ def _is_explicit_runtime_failure(attempt: dict) -> bool:
         and attempt.get("agent_output") is None
         and float(attempt.get("score", -1)) == 0.0
         and int(attempt.get("tool_calls", 0)) == 1
-        and int(evidence.get("attempted_turns", 0)) == 1
+        and int(evidence.get("attempted_turns", 0)) in {1, 2}
         and evidence.get("runtime_status") == "FAILED"
         and metadata.get("failure_stage") == "runtime_execution"
         and metadata.get("runtime") == "AGI-X Stage 8.14.4.7 AgentRuntime"
@@ -57,6 +58,10 @@ def verify_experience_artifact(artifact: dict, artifact_sha256: str) -> dict:
     additional = source.get("additional_observed_failure") or {}
     if additional.get("artifact_zip_sha256") != ADDITIONAL_FAILURE_SHA256:
         errors.append("additional historical failure artifact hash mismatch")
+    if source.get("task_id") != SOURCE_TASK_ID:
+        errors.append("source failure task provenance mismatch")
+    if source.get("validation_task_id") != TASK_ID:
+        errors.append("experience validation task provenance mismatch")
     if source.get("memory_verification_status") != "UNVERIFIED_HYPOTHESIS":
         errors.append("source failure lesson was not explicitly marked as an unverified hypothesis")
 
@@ -261,12 +266,15 @@ async def main() -> int:
                 "from an earlier task, or pass symbolic variables or prior-turn plan IDs."
             ),
             preconditions=[
-                f"task_id: {TASK_ID}",
-                "task_version: 1.0.0",
-                "evaluator_id: exact-match-v1",
-                "transfer_scope: within-domain corrective-feedback tasks",
+                f"source_task_id: {SOURCE_TASK_ID}",
+                f"validated_task_id: {TASK_ID}",
+                "validated_task_version: 1.0.0",
+                "evaluator_id: feedback-generalization-protocol-v1",
+                "task_family: two-turn corrective-feedback tasks with explicit corrections and literal numeric inputs",
+                "required_protocol: one dependency-free echo action on the inference turn and one dependency-free arithmetic action on the correction turn",
+                "transfer_scope: within-domain corrective-feedback tasks; cross-model transfer remains unproven until separately tested",
             ],
-            expected_outcome="Pass the original evaluator without paired regression.",
+            expected_outcome="Pass the held-out answer and tool-protocol evaluator without paired regression.",
             evidence_refs=source_refs,
             verifier_id=verification["verifier_id"],
             verification_method="independent reconstruction and replay of six paired frozen-task attempts",
