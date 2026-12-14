@@ -1085,7 +1085,7 @@ class AGIXRuntimeAdapter:
             )
         elif request.task_id == "XAT-HOLDOUT-RESEARCH-001":
             required_tool = "echo"
-            sample_match = re.search(r"Use at least\\s+(\\d+)\\s+participants per group", objective, flags=re.IGNORECASE)
+            sample_match = re.search(r"Use at least\s+(\d+)\s+participants per group", objective, flags=re.IGNORECASE)
             if sample_match is None:
                 raise ValueError("research holdout is missing its minimum per-group sample size")
             minimum_sample = int(sample_match.group(1))
