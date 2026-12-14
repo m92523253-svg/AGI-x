@@ -13,8 +13,8 @@ def _learning_generalization(seed: int) -> TaskInstance:
     value = rng.randint(4, 9)
     expected = value * value - 5
     steps = (
-        "Infer the mapping rule from these examples: 1->4, 2->7, 3->12. "
-        "Return only the rule in words.",
+        "Treat each pair as x -> f(x). Infer one compact rule that fits all three examples: "
+        "1->4, 2->7, 3->12. State the rule in words; do not repeat the examples.",
         "Correction: the earlier examples were deliberately misleading. The rule "
         "to apply is square the input, then subtract 5. Apply that rule to "
         f"input {value}. Return only the resulting integer.",
