@@ -61,6 +61,35 @@ class BrowserActivity : Activity() {
         bottom.addView(button("Offline"){offlineInfo()},LinearLayout.LayoutParams(0,-2,1f))
         root.addView(bottom);setContentView(root)
     }
+    private fun handleRendererCrash(crashed:WebView, didCrash:Boolean) {
+        // A renderer can host more than one WebView. Discard every tab after renderer loss
+        // instead of leaving dead views attached or allowing the Activity to crash.
+        tabs.toList().forEach { (_, webView) ->
+            runCatching { webView.stopLoading(); (webView.parent as? android.view.ViewGroup)?.removeView(webView); webView.destroy() }
+        }
+        tabs.clear()
+        active=0
+        frame.removeAllViews()
+        val panelView=LinearLayout(this).apply {
+            orientation=1
+            gravity=Gravity.CENTER
+            setPadding(dp(24),dp(24),dp(24),dp(24))
+            setBackgroundColor(bg)
+        }
+        panelView.addView(label(
+            if(didCrash) "The Android WebView renderer stopped unexpectedly." else "Android stopped the WebView renderer.",
+            16f
+        ))
+        panelView.addView(label(
+            "XAT has safely closed the affected tabs. Your bookmarks, history and saved settings are retained. " +
+                "If this repeats, update Android System WebView and Chrome from Google Play.",
+            13f, muted
+        ))
+        panelView.addView(button("Restart browser tab") { newTab("https://www.google.com") })
+        frame.addView(panelView,FrameLayout.LayoutParams(-1,-1))
+        Toast.makeText(this,"Browser recovered from a WebView renderer failure",Toast.LENGTH_LONG).show()
+    }
+
     private fun current()=tabs.getOrNull(active)?.second
     private fun newTab(url:String){
         val w=WebView(this);w.settings.javaScriptEnabled=true;w.settings.domStorageEnabled=true;w.settings.mixedContentMode=WebSettings.MIXED_CONTENT_NEVER_ALLOW
@@ -68,6 +97,10 @@ class BrowserActivity : Activity() {
         w.webViewClient=object:WebViewClient(){
             override fun shouldOverrideUrlLoading(v:WebView,r:WebResourceRequest):Boolean{if(r.url.scheme !in listOf("http","https")){runCatching{startActivity(Intent(Intent.ACTION_VIEW,r.url))};return true};return false}
             override fun shouldInterceptRequest(v:WebView,r:WebResourceRequest):WebResourceResponse?{val host=r.url.host.orEmpty().lowercase(Locale.US);val allow=prefs.getStringSet("allowlist",emptySet())?:emptySet();val denied=blocking&&r.isForMainFrame.not()&&allow.none{host==it||host.endsWith("."+it)}&&(filters.shouldBlock(r.url.toString(),v.url,r.requestHeaders)||blocked.any{host==it||host.endsWith("."+it)});return if(denied) WebResourceResponse("text/plain","utf-8",204,"No Content",mapOf("Cache-Control" to "no-store"),ByteArrayInputStream(ByteArray(0))) else null}
+            override fun onRenderProcessGone(view:WebView, detail:RenderProcessGoneDetail):Boolean {
+                handleRendererCrash(view, detail.didCrash())
+                return true
+            }
             override fun onPageStarted(v:WebView,url:String?,icon:android.graphics.Bitmap?){address.setText(url.orEmpty())}
             override fun onPageFinished(v:WebView,url:String?){val u=url?:return;address.setText(u);prefs.edit().putString("last_url",u).apply();addHistory(v.title?:u,u);v.evaluateJavascript("(function(){document.querySelectorAll('[id*=ad],[class*=advert],[class*=sponsor]').forEach(function(e){if(e.getBoundingClientRect().height<500)e.style.display='none'})})()",null)}
         }
