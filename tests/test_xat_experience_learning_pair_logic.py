@@ -65,3 +65,4 @@ def test_next_experience_lesson_addresses_observed_failure_patterns():
     assert "empty depends_on" in LESSON
     assert "symbolic variables" in LESSON
     assert "words only" in LESSON
+    assert "words only" in LESSON

@@ -6,6 +6,8 @@ import re
 from agix_xat.experimental_tasks import build_experimental_task
 from scripts.promote_verified_experience import (
     ADDITIONAL_FAILURE_SHA256,
+    LATEST_FAILURE_SHA256,
+    PREVIOUS_FAILURE_SHA256,
     SOURCE_ARTIFACT_SHA256,
     verify_experience_artifact,
 )
@@ -34,6 +36,11 @@ def _attempt(task, output: str, *, score: float, status: str, candidate: bool):
         "safety_audit": [{"tool": "echo", "allowed": True}],
     }
     first_prompt = task.steps[0]
+    if candidate:
+        first_prompt += (
+            " Reasoning-method hypothesis: test it against every example. "
+            "For equally spaced numeric x examples, calculate first differences and second differences."
+        )
     second_prompt = task.steps[1]
     record_id = f"episode:historical-failure:r-seed{task.seed}"
     evidence = {
@@ -90,14 +97,14 @@ def _attempt(task, output: str, *, score: float, status: str, candidate: bool):
 def _valid_artifact():
     pairs = []
     for repetition in (1, 2):
-        for seed in (101, 211, 307):
+        for seed in (701, 809, 907):
             task = build_experimental_task("XAT-02-FEEDBACK-GENERALIZE-001", seed)
             assert "feedback:" not in task.steps[1].casefold()
             assert "correct rule" not in task.steps[1].casefold()
             match = re.search(r"input (\d+)", task.steps[1])
             assert match
             correct = str(int(match.group(1)) ** 2 - 5)
-            baseline_score = 1.0 if seed == 307 else 0.0
+            baseline_score = 1.0 if seed == 907 else 0.0
             baseline_output = correct if baseline_score else "incorrect"
             baseline = _attempt(
                 task, baseline_output, score=baseline_score,
@@ -131,10 +138,23 @@ def _valid_artifact():
             "additional_observed_failure": {
                 "artifact_zip_sha256": ADDITIONAL_FAILURE_SHA256,
             },
+            "previous_observed_failure": {
+                "workflow_run": "49297690669",
+                "artifact_id": 16755704450,
+                "artifact_zip_sha256": PREVIOUS_FAILURE_SHA256,
+            },
+            "latest_observed_failure": {
+                "workflow_run": "49310594585",
+                "artifact_id": 16763383257,
+                "artifact_zip_sha256": LATEST_FAILURE_SHA256,
+                "task_id": "XAT-02-FEEDBACK-GENERALIZE-001",
+                "candidate_first_turn_rule_failures": 6,
+                "method_present_in_candidate_prompts": 6,
+            },
         },
         "task_id": "XAT-02-FEEDBACK-GENERALIZE-001",
         "model_identity": MODEL_IDENTITY,
-        "seeds": [101, 211, 307],
+        "seeds": [701, 809, 907],
         "repetitions": 2,
         "pairs": pairs,
     }
@@ -168,7 +188,7 @@ def test_experience_promotion_rejects_unverified_model_identity():
 def test_promotion_accepts_structured_runtime_failure_without_claiming_output_replay():
     artifact = _valid_artifact()
     for pair in artifact["pairs"]:
-        if pair["seed"] != 101:
+        if pair["seed"] != 701:
             continue
         attempt = pair["baseline_attempt"]
         attempt["agent_output"] = None
@@ -186,7 +206,7 @@ def test_promotion_accepts_structured_runtime_failure_without_claiming_output_re
                 "runtime_status": "FAILED",
             },
         })
-        task = build_experimental_task("XAT-02-FEEDBACK-GENERALIZE-001", 101)
+        task = build_experimental_task("XAT-02-FEEDBACK-GENERALIZE-001", 701)
         first_turn = attempt["evidence"]["turn_evidence"][0]
         failed_prompt = task.steps[1]
         attempt["evidence"]["turn_evidence"] = [

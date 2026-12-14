@@ -24,7 +24,8 @@ from agix_xat.v2.memory_lifecycle import (
 
 SOURCE_ARTIFACT_SHA256 = "c2a61c6122f6a7a39cd63a24314041ea91846c68b9bd630abb3cc8d23748b117"
 ADDITIONAL_FAILURE_SHA256 = "b8017385daace240f92bf6468b62735a00cc6d6cb45eccff460373f123522270"
-LATEST_FAILURE_SHA256 = "215375e8b2136fb9cee9ba1d750eda654a65d27e39c730c7defca9034a774bf8"
+PREVIOUS_FAILURE_SHA256 = "215375e8b2136fb9cee9ba1d750eda654a65d27e39c730c7defca9034a774bf8"
+LATEST_FAILURE_SHA256 = "88255b81d47bec8b3f8810c24c58ccdbf9948c422eccff5adf76778349b998a5"
 SOURCE_TASK_ID = "XAT-02-FEEDBACK-001"
 TASK_ID = "XAT-02-FEEDBACK-GENERALIZE-001"
 
@@ -62,12 +63,21 @@ def verify_experience_artifact(artifact: dict, artifact_sha256: str) -> dict:
     additional = source.get("additional_observed_failure") or {}
     if additional.get("artifact_zip_sha256") != ADDITIONAL_FAILURE_SHA256:
         errors.append("additional historical failure artifact hash mismatch")
+    previous = source.get("previous_observed_failure") or {}
+    if previous.get("artifact_zip_sha256") != PREVIOUS_FAILURE_SHA256:
+        errors.append("previous rule-induction failure artifact hash mismatch")
+    if previous.get("workflow_run") != "49297690669" or previous.get("artifact_id") != 16755704450:
+        errors.append("previous rule-induction failure provenance mismatch")
     latest = source.get("latest_observed_failure") or {}
     if latest.get("artifact_zip_sha256") != LATEST_FAILURE_SHA256:
         errors.append("latest rule-induction failure artifact hash mismatch")
-    if latest.get("workflow_run") != "49297690669" or latest.get("artifact_id") != 16755704450:
+    if latest.get("workflow_run") != "49310594585" or latest.get("artifact_id") != 16763383257:
         errors.append("latest rule-induction failure provenance mismatch")
-    if latest.get("task_id") != TASK_ID or latest.get("candidate_first_turn_rule_failures") != 6:
+    if (
+        latest.get("task_id") != TASK_ID
+        or latest.get("candidate_first_turn_rule_failures") != 6
+        or latest.get("method_present_in_candidate_prompts") != 6
+    ):
         errors.append("latest rule-induction failure observation mismatch")
     if source.get("task_id") != SOURCE_TASK_ID:
         errors.append("source failure task provenance mismatch")
@@ -76,7 +86,7 @@ def verify_experience_artifact(artifact: dict, artifact_sha256: str) -> dict:
     if source.get("memory_verification_status") != "UNVERIFIED_HYPOTHESIS":
         errors.append("source failure lesson was not explicitly marked as an unverified hypothesis")
 
-    expected_seeds = [401, 503, 601]
+    expected_seeds = [701, 809, 907]
     expected_repetitions = [1, 2]
     if artifact.get("task_id") != TASK_ID:
         errors.append("unexpected task id")
@@ -333,17 +343,20 @@ async def main() -> int:
             f"experience-pair-artifact:sha256:{artifact_sha256}",
             f"historical-failure-artifact:16617613187:sha256:{SOURCE_ARTIFACT_SHA256}",
             f"historical-failure-artifact:16634720927:sha256:{ADDITIONAL_FAILURE_SHA256}",
-            f"rule-induction-failure-artifact:16755704450:sha256:{LATEST_FAILURE_SHA256}",
+            f"previous-rule-induction-failure-artifact:16755704450:sha256:{PREVIOUS_FAILURE_SHA256}",
+            f"latest-rule-induction-failure-artifact:16763383257:sha256:{LATEST_FAILURE_SHA256}",
         ]
         await manager._record_verified_procedure(
             _issuer=_PROCEDURE_PROMOTION_ISSUER,
             record_id=f"procedure:verified-experience:{artifact_sha256[:20]}",
             name="two-turn corrective-feedback execution protocol",
             strategy=(
-                "Respect the task's turn structure. Before stating an inferred rule, validate it "
-                "against every supplied example; for equally spaced inputs inspect first and "
-                "second differences, then verify every original pair. On the inference turn, use "
-                "exactly one dependency-free echo action with arguments {value: <inferred rule>}; "
+                "Respect the task's turn structure. For equally spaced numeric inputs, compute "
+                "first differences and then second differences. If second differences are constant, "
+                "fit a quadratic f(x)=a*x*x+b*x+c with a equal to half that constant; solve b and c "
+                "from the first two pairs. Substitute every original pair and reject any candidate "
+                "that fails one. On the inference turn, use exactly one dependency-free echo action "
+                "with arguments {value: <inferred rule>}; "
                 "do not call arithmetic. On the correction turn, "
                 "treat the explicit correction as authoritative, extract its exact operation "
                 "and constants, substitute the literal numeric input, and use exactly one "
@@ -358,6 +371,7 @@ async def main() -> int:
                 "validated_task_version: 1.1.0",
                 "evaluator_id: feedback-generalization-protocol-v2",
                 "required_reasoning_method_id: validate_all_examples_and_differences",
+                "required_method_scope: equally_spaced_numeric_examples_with_constant_second_differences",
                 "task_family: two-turn corrective-feedback tasks with explicit corrections and literal numeric inputs; empirically validated here only on the square(input)-5 holdout",
                 "required_protocol: one dependency-free echo action with a value argument on the inference turn and one dependency-free arithmetic action with an expression argument and empty depends_on on the correction turn",
                 "transfer_scope: within-domain corrective-feedback tasks; cross-operation, broader task-family and cross-model transfer remain unproven until separately tested",

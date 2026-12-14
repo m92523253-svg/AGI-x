@@ -37,13 +37,14 @@ SOURCE_ARTIFACT_SHA256 = "c2a61c6122f6a7a39cd63a24314041ea91846c68b9bd630abb3cc8
 SOURCE_RUN = "48976294771"
 TASK_ID = "XAT-02-FEEDBACK-GENERALIZE-001"
 LESSON = (
-    "Before stating an inferred rule, test it against every supplied example and reject "
-    "any candidate that fails one pair. For equally spaced inputs, inspect first differences; "
-    "if they vary, inspect second differences, then verify the candidate against every original "
-    "pair. On the first turn, use exactly one dependency-free echo action to state the inferred "
-    "rule in words. On the correction turn, obey the explicit correction, substitute the literal "
-    "numeric input, and use exactly one arithmetic action with an empty depends_on list. "
-    "Never use symbolic variables or prior-turn plan IDs."
+    "For equally spaced numeric inputs, calculate first differences and then second differences. "
+    "If the second differences are constant, fit a quadratic f(x)=a*x*x+b*x+c with a equal to "
+    "half the constant second difference; solve b and c from the first two examples. Substitute "
+    "every original input and reject any candidate that fails one pair. If second differences "
+    "are not constant, do not force a quadratic. On the first turn, use exactly one dependency-free "
+    "echo action to state the inferred rule in words only. On the correction turn, obey the explicit "
+    "correction, substitute the literal numeric input, and use exactly one arithmetic action with "
+    "an empty depends_on list. Never use symbolic variables or prior-turn plan IDs."
 )
 
 
@@ -67,7 +68,7 @@ def evaluate_strict_improvement(*, valid_pairs, baseline_mean, candidate_mean,
 async def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default="qwen2.5:3b")
-    parser.add_argument("--seeds", default="401,503,601")
+    parser.add_argument("--seeds", default="701,809,907")
     parser.add_argument("--repetitions", type=int, default=2)
     parser.add_argument("--memory-db", default="artifacts/experience-pair-memory.sqlite3")
     parser.add_argument("--runs-db", default="artifacts/experience-pair-runs.sqlite3")
@@ -121,18 +122,19 @@ async def main() -> int:
                 task_id=source_task.task_id,
                 objective=source_task.prompt,
                 outcome=(
-                    "Three inspected failure patterns in the learning domain: "
+Four inspected failure patterns in the learning domain: "
                     "(1) historical run 48976294771 passed symbolic expression (x*3)+1 to the "
                     "numeric-only arithmetic tool; (2) run 49014925388 had two correction-turn "
                     "plans reference unknown dependency infer-rule; (3) run 49297690669 showed "
-                    "all six treatment attempts stating y=2x+1 even though that rule fails the "
-                    "provided examples. Five attempts then produced numeric correction outputs, "
-                    "but the frozen evaluator correctly rejected all six because the first-turn "
-                    "inference was wrong. The next hypothesis is to validate every example before "
-                    "stating a rule; this remains unverified until the fresh holdout passes."
+                    "all six treatment attempts stating y=2x+1 despite the examples; (4) run "
+                    "49310594585 injected the all-example/finite-difference method in all six candidate "
+                    "prompts, but all six candidates still stated y=2x^2+1. All six correction turns "
+                    "returned numeric outputs, but the frozen evaluator correctly rejected all six "
+                    "because the first-turn rule was wrong. The next hypothesis is an explicit "
+                    "quadratic-coefficient derivation procedure; it remains unverified."
                 ),
                 actions=[
-                    "first turn: validate the candidate rule against every example; for equally spaced inputs inspect first and second differences; then use exactly one dependency-free echo action",
+                    "first turn: compute first and second differences; if second differences are constant, fit a quadratic from the first two pairs; verify all examples; then use exactly one dependency-free echo action",
                     "correction turn: obey the explicit correction and use exactly one arithmetic node with a literal numeric expression and empty depends_on",
                 ],
                 source="AGI-XAT historical evaluator-grounded failure",
@@ -147,6 +149,9 @@ async def main() -> int:
                     "github-actions-run:49297690669",
                     "github-actions-artifact:16755704450",
                     "artifact-zip-sha256:215375e8b2136fb9cee9ba1d750eda654a65d27e39c730c7defca9034a774bf8",
+                    "github-actions-run:49310594585",
+                    "github-actions-artifact:16763383257",
+                    "artifact-zip-sha256:88255b81d47bec8b3f8810c24c58ccdbf9948c422eccff5adf76778349b998a5",
                 ],
                 confidence=0.5,
                 metadata={
@@ -160,10 +165,10 @@ async def main() -> int:
                     "status": "failure",
                     "failure_category": "tool_protocol_and_plan_dependency",
                     "improvement_hypothesis": (
-                        "A retrieved rule-validation method that checks every example, inspects "
-                        "finite differences for equally spaced inputs, and then preserves the "
-                        "two-turn echo/arithmetic protocol may prevent unsupported rule guesses "
-                        "without copying a prior task's answer."
+                        "A retrieved finite-difference procedure that derives quadratic coefficients "
+                        "from equally spaced examples, checks every pair, and preserves the two-turn "
+                        "echo/arithmetic protocol may prevent unsupported rule guesses without "
+                        "copying a prior task's answer."
                     ),
                     "learning_strategy": LESSON,
                     "transfer_scope": "within_domain",
@@ -274,14 +279,22 @@ async def main() -> int:
                 "failure": "unknown or ambiguous dependency: infer-rule",
                 "treatment_failures": 2,
             },
-            "latest_observed_failure": {
+            "previous_observed_failure": {
                 "workflow_run": "49297690669",
                 "artifact_id": 16755704450,
                 "artifact_zip_sha256": "215375e8b2136fb9cee9ba1d750eda654a65d27e39c730c7defca9034a774bf8",
                 "task_id": TASK_ID,
-                "observation": "all six treatment first-turn hypotheses were y=2x+1 and failed the provided examples; five correction turns returned numeric outputs but the full frozen evaluator rejected all six",
                 "candidate_first_turn_rule_failures": 6,
-                "candidate_numeric_correction_outputs": 5,
+            },
+            "latest_observed_failure": {
+                "workflow_run": "49310594585",
+                "artifact_id": 16763383257,
+                "artifact_zip_sha256": "88255b81d47bec8b3f8810c24c58ccdbf9948c422eccff5adf76778349b998a5",
+                "task_id": TASK_ID,
+                "observation": "the all-example and finite-difference method was present in all six candidate inference prompts, but all six candidates still stated y=2x^2+1; all six correction turns returned numeric outputs and the frozen evaluator rejected all six",
+                "candidate_first_turn_rule_failures": 6,
+                "method_present_in_candidate_prompts": 6,
+                "candidate_numeric_correction_outputs": 6,
             },
             "historical_score": 0.0, "memory_verification_status": "UNVERIFIED_HYPOTHESIS",
         },

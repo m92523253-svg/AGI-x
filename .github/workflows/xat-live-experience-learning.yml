@@ -84,7 +84,7 @@ jobs:
           mkdir -p artifacts
           python scripts/run_live_experience_learning_pair.py \
             --model qwen2.5:3b \
-            --seeds 401,503,601 \
+            --seeds 701,809,907 \
             --repetitions 2 \
             --memory-db artifacts/experience-pair-memory.sqlite3 \
             --runs-db artifacts/experience-pair-runs.sqlite3 \
