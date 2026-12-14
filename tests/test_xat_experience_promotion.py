@@ -50,6 +50,7 @@ def _attempt(task, output: str, *, score: float, status: str, candidate: bool):
                 "source_task_id": "XAT-02-FEEDBACK-001",
                 "match_reason": "within_domain",
                 "status": "failure",
+                "verification_status": "unverified",
                 "transfer_scope": "within_domain",
             }] if candidate else [],
         },

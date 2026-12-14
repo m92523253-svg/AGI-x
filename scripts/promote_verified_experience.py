@@ -165,10 +165,21 @@ def verify_experience_artifact(artifact: dict, artifact_sha256: str) -> dict:
                         if turn_identity != model_identity:
                             pair_errors.append(f"{arm} turn {turn_index} model identity mismatch")
                 retrieval = evidence.get("experience_retrieval") or {}
+                if arm == "baseline":
+                    if retrieval.get("record_ids") or int(retrieval.get("records_used", 0)) != 0:
+                        pair_errors.append("baseline arm was contaminated by retrieved experience")
                 if arm == "candidate":
                     matches = retrieval.get("matches") or []
-                    if len(matches) != 1 or matches[0].get("match_reason") != "within_domain" or matches[0].get("source_task_id") != SOURCE_TASK_ID:
-                        pair_errors.append(f"{arm} experience was not proven as source-task within-domain transfer")
+                    record_ids = retrieval.get("record_ids") or []
+                    if (
+                        len(matches) != 1
+                        or len(record_ids) != 1
+                        or matches[0].get("record_id") != record_ids[0]
+                        or matches[0].get("match_reason") != "within_domain"
+                        or matches[0].get("source_task_id") != SOURCE_TASK_ID
+                        or matches[0].get("verification_status") != "unverified"
+                    ):
+                        pair_errors.append(f"{arm} experience was not proven as unverified source-task within-domain transfer")
                 replay_metadata = {
                     **metadata,
                     "attempted_turns": evidence.get("attempted_turns", 0),

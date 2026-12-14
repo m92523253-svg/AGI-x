@@ -139,7 +139,8 @@ class XATRunner:
                         "record_id": item.record_id,
                         "source_task_id": source_task_id,
                         "match_reason": match_reason,
-                        "status": metadata.get("status", metadata.get("verification_status", "unknown")),
+                        "status": metadata.get("status", "unknown"),
+                        "verification_status": metadata.get("verification_status", "unverified"),
                         "transfer_scope": metadata.get("transfer_scope"),
                     })
                     if isinstance(turn_strategy, dict):
