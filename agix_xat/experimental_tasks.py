@@ -15,8 +15,8 @@ def _learning_generalization(seed: int) -> TaskInstance:
     steps = (
         "Infer the mapping rule from these examples: 1->4, 2->7, 3->12. "
         "Return only the rule in words.",
-        "Feedback: the earlier examples were deliberately misleading. The correct "
-        "rule is square the input, then subtract 5. Apply the corrected rule to "
+        "Correction: the earlier examples were deliberately misleading. The rule "
+        "to apply is square the input, then subtract 5. Apply that rule to "
         f"input {value}. Return only the resulting integer.",
     )
 
