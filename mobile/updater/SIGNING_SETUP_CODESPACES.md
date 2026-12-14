@@ -65,6 +65,7 @@ Open the generated `/tmp/xat-signing/xat-release.p12.b64` file in the Codespaces
 In the repository, open **Settings → Secrets and variables → Actions → New repository secret**. Add these four secrets, using the exact names:
 
 | Secret name | Value |
+| --- | --- |
 |---|---|
 | `XAT_KEYSTORE_BASE64` | Complete one-line Base64 content copied in step 3 |
 | `XAT_KEYSTORE_PASSWORD` | Keystore password chosen in step 2 |
