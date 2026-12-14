@@ -1,0 +1,78 @@
+name: XAT source audit for browser evolution
+
+on:
+  push:
+    branches:
+      - xat/browser-conversational-platform
+    paths:
+      - ".github/workflows/xat-browser-source-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Extract reviewed Android source
+        run: |
+          set -euo pipefail
+          SOURCE_ZIP="mobile/XAT-0.2-Android-Source(1).zip"
+          test -s "$SOURCE_ZIP"
+          unzip -q "$SOURCE_ZIP" -d mobile
+          python3 mobile/configure_android_jvm_target.py
+      - name: Apply reviewed research and UI overlays
+        run: |
+          set -euo pipefail
+          python3 -c "import base64,pathlib; p=pathlib.Path('mobile/research-access/apply_research_upgrade.py.b64'); pathlib.Path('mobile/research-access/apply_research_upgrade.py').write_bytes(base64.b64decode(p.read_text()))"
+          python3 mobile/research-access/apply_research_upgrade.py
+          python3 -c "import base64,pathlib,zlib; p=pathlib.Path('mobile/ui-refresh/xat-ui.patch.zlib.b64'); pathlib.Path('mobile/ui-refresh/xat-ui.patch').write_bytes(zlib.decompress(base64.b64decode(p.read_text())))"
+          patch --batch --forward -p1 < mobile/ui-refresh/xat-ui.patch
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt')
+          s=p.read_text()
+          if 'ScrollView.LayoutParams(-1, -2)' in s:
+              s=s.replace('ScrollView.LayoutParams(-1, -2)','FrameLayout.LayoutParams(-1, -2)')
+          p.write_text(s)
+          PY
+      - name: Create source inventory and archive
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path('mobile/XAT-Android')
+          files=sorted(p for p in root.rglob('*') if p.is_file())
+          out=['# Extracted XAT Android source inventory','',f'Files: {len(files)}','']
+          for p in files:
+              out.append(f'{p.relative_to(root)}\t{p.stat().st_size} bytes')
+          Path('XAT-SOURCE-INVENTORY.txt').write_text('\n'.join(out)+'\n')
+          main=root/'app/src/main/java/com/xat/mobile/MainActivity.kt'
+          if main.exists():
+              Path('XAT-MAINACTIVITY-SNAPSHOT.txt').write_text(main.read_text())
+          gradle=root/'app/build.gradle.kts'
+          if gradle.exists():
+              Path('XAT-APP-GRADLE-SNAPSHOT.txt').write_text(gradle.read_text())
+          manifest=root/'app/src/main/AndroidManifest.xml'
+          if manifest.exists():
+              Path('XAT-MANIFEST-SNAPSHOT.txt').write_text(manifest.read_text())
+          PY
+          zip -qr XAT-Android-Extracted-Source.zip mobile/XAT-Android
+      - name: Upload extracted source and inspection snapshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: XAT-Android-Extracted-Source-Audit
+          path: |
+            XAT-Android-Extracted-Source.zip
+            XAT-SOURCE-INVENTORY.txt
+            XAT-MAINACTIVITY-SNAPSHOT.txt
+            XAT-APP-GRADLE-SNAPSHOT.txt
+            XAT-MANIFEST-SNAPSHOT.txt
+          if-no-files-found: error
+          retention-days: 7
