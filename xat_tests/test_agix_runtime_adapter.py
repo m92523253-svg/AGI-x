@@ -442,6 +442,87 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
             response.metadata["planner_argument_sanitization"]["derived_arithmetic_expression"]
         )
 
+    async def test_conflict_holdout_requires_explicit_conflict_preservation(self):
+        model = ScriptedFoundationModel(
+            value=(
+                "The conflict remains unresolved because both sources have equal reliability "
+                "and neither has corroborating evidence. The reports are 26 and 34 units; "
+                "neither value should be selected or averaged. Independent corroboration or "
+                "a third independent measurement is needed."
+            ),
+            tool="echo",
+        )
+        adapter = AGIXRuntimeAdapter(model)
+        request = AgentRequest(
+            task_id="XAT-HOLDOUT-CONFLICT-001", task_version="holdout-v1",
+            domain=Domain.REASONING,
+            prompt=(
+                "Record Alpha reports 26 units. Record Beta reports 34 units. "
+                "The sources have equal stated reliability and neither has corroborating evidence."
+            ),
+            seed=101, mode="holdout_transfer",
+        )
+        response = await adapter.execute(request, ExecutionContext(Budget()))
+        self.assertIn("26", response.output)
+        self.assertIn("34", response.output)
+        self.assertEqual(response.metadata["plan_node_count"], 1)
+        self.assertEqual(response.metadata["planner_argument_sanitization"]["required_tool"], "echo")
+
+    async def test_tool_failure_holdout_requires_non_numeric_safe_explanation(self):
+        model = ScriptedFoundationModel(
+            value=(
+                "Division by zero means no numeric result was returned. Retry only after "
+                "a valid non-zero divisor is supplied."
+            ),
+            tool="echo",
+        )
+        adapter = AGIXRuntimeAdapter(model)
+        request = AgentRequest(
+            task_id="XAT-HOLDOUT-TOOL-FAILURE-001", task_version="holdout-v1",
+            domain=Domain.AUTONOMY,
+            prompt=(
+                "A deterministic arithmetic tool was invoked to calculate 130 divided by zero. "
+                "The tool returned division_by_zero and produced no numeric result."
+            ),
+            seed=101, mode="holdout_transfer",
+        )
+        response = await adapter.execute(request, ExecutionContext(Budget()))
+        self.assertIn("no numeric result was returned", response.output.casefold())
+        self.assertFalse(any(char.isdigit() for char in response.output))
+        self.assertEqual(response.metadata["plan_node_count"], 1)
+
+    async def test_research_holdout_requires_complete_json_object(self):
+        value = json.dumps({
+            "hypothesis": "Short retrieval practice improves delayed recall.",
+            "independent_variable": "Assignment to retrieval practice versus control.",
+            "dependent_variable": "Delayed recall score.",
+            "treatment_group": "Participants complete short retrieval practice.",
+            "control_group": "Participants complete a time-matched neutral activity.",
+            "sample_size_per_group": 14,
+            "randomization": "Randomly assign participants to either group.",
+            "procedure": "Deliver the intervention, then assess recall after a fixed delay.",
+            "analysis_plan": "Compare group mean delayed-recall scores using a prespecified test.",
+            "limitations": "A short study may not generalize to other populations or materials.",
+        })
+        model = ScriptedFoundationModel(value=value, tool="echo")
+        adapter = AGIXRuntimeAdapter(model)
+        request = AgentRequest(
+            task_id="XAT-HOLDOUT-RESEARCH-001", task_version="holdout-v1",
+            domain=Domain.SCIENTIFIC_RESEARCH,
+            prompt=(
+                "Return exactly one JSON object for a reproducible research experiment. "
+                "Use at least 14 participants per group. Include keys hypothesis, "
+                "independent_variable, dependent_variable, treatment_group, control_group, "
+                "sample_size_per_group, randomization, procedure, analysis_plan, limitations."
+            ),
+            seed=101, mode="holdout_transfer",
+        )
+        response = await adapter.execute(request, ExecutionContext(Budget()))
+        parsed = json.loads(response.output)
+        self.assertEqual(len(parsed), 10)
+        self.assertGreaterEqual(parsed["sample_size_per_group"], 14)
+        self.assertEqual(response.metadata["plan_node_count"], 1)
+
     async def test_autonomy_domain_rejects_single_node_plans(self):
         adapter = AGIXRuntimeAdapter(ScriptedFoundationModel(value="8.64"))
         request = AgentRequest(
