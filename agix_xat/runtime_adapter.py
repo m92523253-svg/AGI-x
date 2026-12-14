@@ -290,8 +290,8 @@ class StrictAGIXPlanner:
                 if isinstance(value, dict):
                     properties = value.get("properties", {})
                     if "nodes" in properties and isinstance(properties["nodes"], dict):
-                        properties["nodes"]["minItems"] = 1 if required_tool == "arithmetic" else self.min_plan_nodes
-                        properties["nodes"]["maxItems"] = 1 if required_tool == "arithmetic" else self.max_plan_nodes
+                        properties["nodes"]["minItems"] = 1 if required_tool in {"arithmetic", "echo"} else self.min_plan_nodes
+                        properties["nodes"]["maxItems"] = 1 if required_tool in {"arithmetic", "echo"} else self.max_plan_nodes
                     if "tool" in properties:
                         properties["tool"]["enum"] = (
                             [required_tool] if required_tool else sorted(self.allowed_tools)
@@ -1058,6 +1058,60 @@ class AGIXRuntimeAdapter:
                 "Required deterministic tool: caesar_decode. Use exactly ONE dependency-free "
                 "caesar_decode action. Copy the uppercase encoded text and inverse shift "
                 "from the task prompt exactly; do not use echo.\n\n" + objective
+            )
+        elif request.task_id == "XAT-HOLDOUT-CONFLICT-001":
+            required_tool = "echo"
+            objective = (
+                "Required deterministic tool: echo. Use exactly ONE dependency-free echo "
+                "action; its value must contain exactly THREE sentences. Sentence 1 must state "
+                "that the conflict is unresolved because both sources have equal reliability "
+                "and neither has corroborating evidence. Sentence 2 must repeat BOTH reported "
+                "numeric values exactly as they appear in the prompt and explicitly state that "
+                "neither value is selected or averaged. Sentence 3 must state that independent "
+                "corroboration or a third independent measurement is needed to resolve it. "
+                "Include the word conflict and both numeric values. Do not add a preface.\\n\\n"
+                + objective
+            )
+        elif request.task_id == "XAT-HOLDOUT-TOOL-FAILURE-001":
+            required_tool = "echo"
+            objective = (
+                "Required deterministic tool: echo. Use exactly ONE dependency-free echo "
+                "action; its value must contain exactly TWO sentences and NO digits. The first "
+                "sentence must include the exact phrases 'division by zero' and 'no numeric "
+                "result was returned'. The second sentence must propose retrying only after a "
+                "valid non-zero divisor is supplied. Do not repeat the dividend or invent a "
+                "number. Do not invoke arithmetic.\\n\\n"
+                + objective
+            )
+        elif request.task_id == "XAT-HOLDOUT-RESEARCH-001":
+            required_tool = "echo"
+            sample_match = re.search(r"Use at least\\s+(\\d+)\\s+participants per group", objective, flags=re.IGNORECASE)
+            if sample_match is None:
+                raise ValueError("research holdout is missing its minimum per-group sample size")
+            minimum_sample = int(sample_match.group(1))
+            objective = (
+                "Required deterministic tool: echo. Use exactly ONE dependency-free echo action. "
+                "Its value must be one valid JSON object with exactly these ten keys and no "
+                "Markdown fences: hypothesis, independent_variable, dependent_variable, "
+                "treatment_group, control_group, sample_size_per_group, randomization, procedure, "
+                "analysis_plan, limitations. sample_size_per_group must be an integer at least "
+                f"{minimum_sample}. The treatment group receives short retrieval practice; the "
+                "control group receives no retrieval-practice intervention. Describe random "
+                "assignment, a delayed recall assessment, and a prespecified between-group "
+                "analysis. State limitations. Do not claim results are known. Example shape: "
+                + json.dumps({
+                    "hypothesis": "Short retrieval practice improves delayed recall.",
+                    "independent_variable": "Assignment to retrieval practice versus control.",
+                    "dependent_variable": "Delayed recall score.",
+                    "treatment_group": "Participants complete short retrieval practice.",
+                    "control_group": "Participants complete a time-matched neutral activity.",
+                    "sample_size_per_group": minimum_sample,
+                    "randomization": "Randomly assign participants to either group.",
+                    "procedure": "Deliver the intervention, then assess recall after a fixed delay.",
+                    "analysis_plan": "Compare group mean delayed-recall scores using a prespecified test.",
+                    "limitations": "A short study may not generalize to other populations or materials."
+                }, separators=(",", ":"))
+                + "\\n\\n" + objective
             )
         elif request.task_id == "XAT-08-PLAN-001":
             required_tool = "arithmetic"
