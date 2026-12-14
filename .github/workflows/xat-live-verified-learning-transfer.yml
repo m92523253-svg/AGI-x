@@ -125,22 +125,27 @@ jobs:
           python - <<'PY'
           import json, os
           from pathlib import Path
-          promotion = Path("artifacts/live-procedural-promotion.json")
+          experience = Path("artifacts/experience-learning-pair.json")
+          promotion = Path("artifacts/verified-experience-procedure.json")
           transfer = Path("artifacts/xat-live-verified-transfer.json")
           disposition = {
+              "experience_learning_artifact_present": experience.exists(),
+              "experience_learning": None,
               "strategy_promotion_artifact_present": promotion.exists(),
               "strategy_promotion": None,
               "cross_model_transfer_artifact_present": transfer.exists(),
               "cross_model_transfer": None,
-              "interpretation": "inspect the raw artifacts; a rejected promotion is not a CI infrastructure failure",
+              "interpretation": "each learning and transfer gate is reported independently; skipped or rejected promotion is not counted as success",
           }
+          if experience.exists():
+              data = json.loads(experience.read_text())
+              disposition["experience_learning"] = data.get("acceptance")
           if promotion.exists():
               data = json.loads(promotion.read_text())
               disposition["strategy_promotion"] = {
-                  "baseline_mean": data.get("improvement_result", {}).get("baseline_mean_score"),
-                  "candidate_mean": data.get("improvement_result", {}).get("candidate_mean_score"),
-                  "verification": data.get("independent_verification"),
-                  "verified_procedure_count": len(data.get("verified_procedures", [])),
+                  "verification": data.get("verification"),
+                  "procedure_promoted": data.get("procedure_promoted"),
+                  "verified_procedure_count": data.get("verified_procedure_count", 0),
               }
           if transfer.exists():
               data = json.loads(transfer.read_text())
