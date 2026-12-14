@@ -78,6 +78,7 @@ object XatUpdater {
                 }
                 val resolvedApkUrl = apkUrl ?: return@execute
                 val resolvedChecksumUrl = checksumUrl ?: return@execute
+                if (!resolvedApkUrl.startsWith("https://") || !resolvedChecksumUrl.startsWith("https://")) return@execute
                 val releaseName = json.optString("name").ifBlank { "XAT $tag" }
                 Handler(Looper.getMainLooper()).post {
                     if (activity.isFinishing || activity.isDestroyed) return@post
@@ -205,10 +206,23 @@ object XatUpdater {
         connection.setRequestProperty("User-Agent", "AGI-XAT-Android-Updater")
         try {
             require(connection.responseCode in 200..299) { "APK download HTTP ${connection.responseCode}" }
+            val maxBytes = 25L * 1024L * 1024L
+            val declared = connection.contentLengthLong
+            require(declared in 1024L..maxBytes) { "APK size is missing or exceeds 25 MB" }
             connection.inputStream.use { input ->
-                destination.outputStream().use { output -> input.copyTo(output) }
+                destination.outputStream().use { output ->
+                    val buffer = ByteArray(8192)
+                    var total = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= maxBytes) { "APK exceeds 25 MB download limit" }
+                        output.write(buffer, 0, count)
+                    }
+                }
             }
-            require(destination.length() > 1024L) { "Downloaded APK is unexpectedly small" }
+            require(destination.length() == declared) { "Downloaded APK size does not match server metadata" }
         } finally {
             connection.disconnect()
         }
