@@ -58,7 +58,6 @@ object XatUpdater {
 
                 val assets = json.optJSONArray("assets") ?: return@execute
                 var apkUrl: String? = null
-                var apkName: String? = null
                 var checksumUrl: String? = null
                 for (i in 0 until assets.length()) {
                     val asset = assets.getJSONObject(i)
@@ -71,14 +70,14 @@ object XatUpdater {
                                 .firstOrNull { it.optString("name") == "$name.sha256" }
                         }
                         if (checksum != null) {
-                            apkName = name
                             apkUrl = url
                             checksumUrl = checksum.optString("browser_download_url")
                             break
                         }
                     }
                 }
-                if (apkUrl == null || checksumUrl == null || apkName == null) return@execute
+                val resolvedApkUrl = apkUrl ?: return@execute
+                val resolvedChecksumUrl = checksumUrl ?: return@execute
                 val releaseName = json.optString("name").ifBlank { "XAT $tag" }
                 Handler(Looper.getMainLooper()).post {
                     if (activity.isFinishing || activity.isDestroyed) return@post
@@ -87,7 +86,7 @@ object XatUpdater {
                         .setMessage("$releaseName is available. XAT will download the APK and verify its SHA-256 before asking Android to install it.")
                         .setNegativeButton("Not now", null)
                         .setPositiveButton("Update") { _, _ ->
-                            downloadVerifyAndInstall(activity, tag, apkName, apkUrl, checksumUrl)
+                            downloadVerifyAndInstall(activity, tag, resolvedApkUrl, resolvedChecksumUrl)
                         }
                         .show()
                 }
@@ -100,7 +99,6 @@ object XatUpdater {
     private fun downloadVerifyAndInstall(
         activity: Activity,
         version: String,
-        apkName: String,
         apkUrl: String,
         checksumUrl: String
     ) {
@@ -233,7 +231,13 @@ object XatUpdater {
 class XatInstallResultReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
-        if (status == PackageInstaller.STATUS_SUCCESS) {
+        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            val confirmation = intent.getParcelableExtra(Intent.EXTRA_INTENT) as? Intent
+            if (confirmation != null) {
+                confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(confirmation)
+            }
+        } else if (status == PackageInstaller.STATUS_SUCCESS) {
             Toast.makeText(context, "XAT update installed. Reopen XAT to verify the installed version.", Toast.LENGTH_LONG).show()
         } else if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) {
             val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Installation was not completed"
