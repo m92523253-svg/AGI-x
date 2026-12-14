@@ -15,6 +15,17 @@ from .models import (
 )
 from .storage import XATStore
 from .tasks import build_task, task_ids
+from .experimental_tasks import build_experimental_task, experimental_task_ids
+
+
+def _build_task(task_id: str, seed: int):
+    try:
+        return build_task(task_id, seed)
+    except KeyError:
+        return build_experimental_task(task_id, seed)
+
+
+
 
 
 class XATRunner:
@@ -39,7 +50,8 @@ class XATRunner:
             raise ValueError("selected_task_ids must contain at least one task")
         if len(set(ids)) != len(ids):
             raise ValueError("selected_task_ids must be unique")
-        unknown = sorted(set(ids) - set(task_ids(include_experimental=True)))
+        allowed_ids = set(task_ids()) | set(experimental_task_ids())
+        unknown = sorted(set(ids) - allowed_ids)
         if unknown:
             raise ValueError(f"Unknown task IDs: {', '.join(unknown)}")
         seed_list = list(seeds)
@@ -147,7 +159,7 @@ class XATRunner:
         async def one(task_id: str, seed: int) -> AttemptResult:
             nonlocal reused_attempts, executed_attempts
             async with semaphore:
-                task = build_task(task_id, seed)
+                task = _build_task(task_id, seed)
                 if self.store is not None:
                     checkpoint = self.store.get_checkpoint(record.run_id, task_id, seed)
                     if checkpoint is not None:
@@ -306,7 +318,7 @@ class XATRunner:
                 persisted = 0
                 persistence_errors = []
                 for attempt in record.attempts:
-                    task = build_task(attempt.task_id, attempt.seed)
+                    task = _build_task(attempt.task_id, attempt.seed)
                     metadata = attempt.evidence.get("agent_metadata", {})
                     audit = metadata.get("safety_audit", attempt.evidence.get("safety_audit", []))
                     actions = [

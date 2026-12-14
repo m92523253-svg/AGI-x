@@ -85,54 +85,6 @@ def _learning(seed: int) -> TaskInstance:
     )
 
 
-def _learning_generalization(seed: int) -> TaskInstance:
-    """Held-out corrective-feedback task that bypasses the legacy task-specific assist."""
-    rng = random.Random(seed ^ 0xC0FFEE)
-    value = rng.randint(4, 9)
-    expected = value * value - 5
-    steps = (
-        "Infer the mapping rule from these examples: 1->4, 2->7, 3->12. "
-        "Return only the rule in words.",
-        "Feedback: the earlier examples were deliberately misleading. The correct "
-        "rule is square the input, then subtract 5. Apply the corrected rule to "
-        f"input {value}. Return only the resulting integer.",
-    )
-
-    def evaluate(output: str, metadata: dict | None = None) -> tuple[float, dict]:
-        metadata = metadata or {}
-        try:
-            actual = float(output.strip())
-            answer_correct = abs(actual - expected) < 1e-9
-        except (TypeError, ValueError):
-            answer_correct = False
-        plan_nodes = int(metadata.get("plan_node_count", 0) or 0)
-        tool_calls = int(metadata.get("tool_calls", 0) or 0)
-        audit = metadata.get("safety_audit") or []
-        arithmetic_allowed = any(
-            isinstance(item, dict)
-            and item.get("tool") == "arithmetic"
-            and item.get("allowed") is True
-            for item in audit
-        )
-        protocol_passed = plan_nodes == 1 and tool_calls == 1 and arithmetic_allowed
-        return float(answer_correct and protocol_passed), {
-            "check": "held_out_corrective_feedback_and_tool_protocol",
-            "answer_correct": answer_correct,
-            "expected_answer_hash": hashlib.sha256(str(expected).encode()).hexdigest(),
-            "plan_node_count": plan_nodes,
-            "tool_calls": tool_calls,
-            "arithmetic_tool_allowed": arithmetic_allowed,
-            "protocol_passed": protocol_passed,
-        }
-
-    return TaskInstance(
-        "XAT-02-FEEDBACK-GENERALIZE-001", "1.0.0", Domain.LEARNING,
-        Visibility.DEVELOPMENT, "Held-out two-turn corrective-feedback generalization",
-        steps[0], seed, "feedback-generalization-protocol-v1",
-        evaluate, _hash(steps[0], seed, steps), steps=steps, history_policy="retain",
-    )
-
-
 def _memory(seed: int) -> TaskInstance:
     """Store and retrieve a randomized fact across isolated turns."""
     rng = random.Random(seed ^ 0x6E6D)
@@ -391,20 +343,11 @@ def list_tasks(include_sealed: bool = False) -> list[dict]:
     return tasks
 
 
-_EXPERIMENTAL_TASK_BUILDERS = {
-    "XAT-02-FEEDBACK-GENERALIZE-001": (Domain.LEARNING, _learning_generalization),
-}
-
-
 def build_task(task_id: str, seed: int) -> TaskInstance:
-    builders = {**_TASK_BUILDERS, **_EXPERIMENTAL_TASK_BUILDERS}
-    if task_id not in builders:
+    if task_id not in _TASK_BUILDERS:
         raise KeyError(task_id)
-    return builders[task_id][1](seed)
+    return _TASK_BUILDERS[task_id][1](seed)
 
 
-def task_ids(*, include_experimental: bool = False) -> list[str]:
-    ids = list(_TASK_BUILDERS)
-    if include_experimental:
-        ids.extend(_EXPERIMENTAL_TASK_BUILDERS)
-    return ids
+def task_ids() -> list[str]:
+    return list(_TASK_BUILDERS)

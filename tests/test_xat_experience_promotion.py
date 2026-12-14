@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 
-from agix_xat.tasks import build_task, task_ids
+from agix_xat.experimental_tasks import build_experimental_task
 from scripts.promote_verified_experience import (
     ADDITIONAL_FAILURE_SHA256,
     SOURCE_ARTIFACT_SHA256,
@@ -49,7 +49,7 @@ def _valid_artifact():
     pairs = []
     for repetition in (1, 2):
         for seed in (101, 211, 307):
-            task = build_task("XAT-02-FEEDBACK-GENERALIZE-001", seed)
+            task = build_experimental_task("XAT-02-FEEDBACK-GENERALIZE-001", seed)
             match = re.search(r"input (\d+)", task.steps[1])
             assert match
             correct = str(int(match.group(1)) ** 2 - 5)

@@ -27,7 +27,7 @@ from agix_xat.ollama_adapter import OllamaFoundationModel
 from agix_xat.runner import XATRunner
 from agix_xat.storage import XATStore
 from agix_xat.runtime_adapter import AGIXRuntimeAdapter
-from agix_xat.tasks import build_task
+from agix_xat.experimental_tasks import build_experimental_task
 from agix_xat.v2 import MemoryManager, SQLiteMemoryStore
 
 
@@ -101,7 +101,7 @@ async def main() -> int:
 
     for repetition in range(1, args.repetitions + 1):
         for seed in seeds:
-            task = build_task(TASK_ID, seed)
+            task = build_experimental_task(TASK_ID, seed)
             pair_key = f"r{repetition}-seed{seed}"
             baseline_adapter = AGIXRuntimeAdapter(model)
             baseline_run = await XATRunner(

@@ -15,7 +15,7 @@ import os
 from collections import defaultdict
 from pathlib import Path
 
-from agix_xat.tasks import build_task
+from agix_xat.experimental_tasks import build_experimental_task
 from agix_xat.v2 import MemoryManager, SQLiteMemoryStore
 from agix_xat.v2.memory_lifecycle import (
     _PROCEDURE_PROMOTION_ISSUER,
@@ -98,7 +98,7 @@ def verify_experience_artifact(artifact: dict, artifact_sha256: str) -> dict:
         seen.add(key)
         if seed not in expected_seeds or repetition not in expected_repetitions:
             errors.append(f"unexpected paired key {key}")
-        task = build_task(TASK_ID, int(seed))
+        task = build_experimental_task(TASK_ID, int(seed))
         pair_errors = []
         if pair.get("task_version") != task.version:
             pair_errors.append("task version mismatch")
