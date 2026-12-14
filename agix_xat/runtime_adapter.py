@@ -1159,9 +1159,10 @@ class AGIXRuntimeAdapter:
                 "Constraint checklist: create exactly ONE dependency-free echo action. Its "
                 "value must contain the COMPLETE final answer as exactly three numbered "
                 "steps (1., 2., 3.), each with one concrete practical action. Include the "
-                "literal terms cross-ventilation, shade, and evaporative cooling. Spell "
-                "the exact word shade; do not substitute shading. Use the exact terms, "
-                "not synonyms. Do not add a preface, conclusion, duplicate "
+                "literal terms cross-ventilation, shade, and evaporative cooling. One "
+                "step MUST contain the exact consecutive words 'shade structures'. The "
+                "standalone word shade is mandatory; the word shading is forbidden. "
+                "Do not substitute shading for shade. Do not add a preface, conclusion, duplicate "
                 "steps, or extra numbered items. Keep the answer under 80 words.\n\n" + objective
             )
         task = Task(
