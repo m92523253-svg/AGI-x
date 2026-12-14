@@ -1,7 +1,13 @@
 from __future__ import annotations
 
+import hashlib
 import unittest
 from datetime import datetime, timezone
+
+from agix_xat.experimental_tasks import (
+    CANDIDATE_PROCEDURE_RECORD_ID,
+    build_experimental_task,
+)
 
 from agix_xat.adapter import ExecutionContext
 from agix_xat.models import AgentResponse, Budget, Domain
@@ -169,6 +175,75 @@ class ExperienceRetrievalTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Solve b and c", adapter.requests[0].prompt)
         self.assertIn("verification=unverified", adapter.requests[0].prompt)
         self.assertNotIn("second differences", adapter.requests[1].prompt)
+
+    async def test_candidate_procedure_replay_requires_unverified_record_and_control_isolated(self):
+        seed = 1301
+        candidate = build_experimental_task("XAT-HOLDOUT-MEMORY-CANDIDATE-REPLAY-001", seed)
+        control = build_experimental_task("XAT-HOLDOUT-MEMORY-CANDIDATE-REPLAY-CONTROL-001", seed)
+        self.assertEqual(candidate.steps, control.steps)
+        input_value = 4 + (seed % 7)
+        expected = 3 * input_value + 2
+        first_output = "multiply the input by three and add two"
+
+        def evidence(task, include_candidate):
+            first_prompt, second_prompt = task.steps
+            turns = [
+                {
+                    "turn_index": 0,
+                    "output": first_output,
+                    "output_sha256": hashlib.sha256(first_output.encode()).hexdigest(),
+                    "prompt": first_prompt,
+                    "prompt_sha256": hashlib.sha256(first_prompt.encode()).hexdigest(),
+                    "metadata": {
+                        "plan_node_count": 1,
+                        "tool_calls": 1,
+                        "safety_audit": [{"tool": "echo", "allowed": True}],
+                    },
+                },
+                {
+                    "turn_index": 1,
+                    "output": str(expected),
+                    "output_sha256": hashlib.sha256(str(expected).encode()).hexdigest(),
+                    "prompt": second_prompt,
+                    "prompt_sha256": hashlib.sha256(second_prompt.encode()).hexdigest(),
+                    "history": [{"output": first_output}],
+                    "metadata": {
+                        "plan_node_count": 1,
+                        "tool_calls": 1,
+                        "safety_audit": [{"tool": "arithmetic", "allowed": True}],
+                    },
+                },
+            ]
+            retrieval = {
+                "record_ids": [CANDIDATE_PROCEDURE_RECORD_ID] if include_candidate else [],
+                "matches": [{
+                    "record_id": CANDIDATE_PROCEDURE_RECORD_ID,
+                    "kind": "episodic",
+                    "match_reason": "within_domain",
+                    "verification_status": "unverified",
+                }] if include_candidate else [],
+            }
+            return {
+                "turn_evidence": turns,
+                "attempted_turns": 2,
+                "session_tool_calls_total": 2,
+                "experience_retrieval": retrieval,
+            }
+
+        candidate_score, candidate_evidence = candidate.evaluate(
+            str(expected), evidence(candidate, include_candidate=True)
+        )
+        control_score, control_evidence = control.evaluate(
+            str(expected), evidence(control, include_candidate=False)
+        )
+        rejected_score, _ = candidate.evaluate(
+            str(expected), evidence(candidate, include_candidate=False)
+        )
+        self.assertEqual(candidate_score, 1.0)
+        self.assertTrue(candidate_evidence["candidate_experience_retrieved"])
+        self.assertEqual(control_score, 1.0)
+        self.assertFalse(control_evidence["candidate_experience_retrieved"])
+        self.assertEqual(rejected_score, 0.0)
 
     async def test_zero_memory_read_budget_fails_closed_without_search(self):
         store = FakeMemoryStore([])
