@@ -296,7 +296,20 @@ async def main() -> int:
         "verification": verification,
         "procedure_promoted": promoted,
         "verified_procedure_count": len(verified_procedures),
-        "verified_procedures": [item.model_dump(mode="json") for item in verified_procedures],
+        "verified_procedures": [
+            {
+                "record_id": item.record_id,
+                "namespace": item.namespace,
+                "kind": item.kind.value,
+                "content": item.content,
+                "provenance": dict(item.provenance),
+                "created_at": item.created_at.isoformat(),
+                "confidence": item.confidence,
+                "expires_at": item.expires_at.isoformat() if item.expires_at else None,
+                "metadata": dict(item.metadata),
+            }
+            for item in verified_procedures
+        ],
     }
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
