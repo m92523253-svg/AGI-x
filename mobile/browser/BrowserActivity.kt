@@ -123,6 +123,7 @@ class BrowserActivity : Activity() {
 
     private fun current()=tabs.getOrNull(active)?.second
     private fun newTab(url:String){
+        rendererRecoveryInProgress=false
         val w=WebView(this);w.settings.javaScriptEnabled=true;w.settings.domStorageEnabled=true;w.settings.mixedContentMode=WebSettings.MIXED_CONTENT_NEVER_ALLOW
         w.settings.allowFileAccess=false;w.settings.allowContentAccess=false;w.settings.javaScriptCanOpenWindowsAutomatically=false;w.settings.setSupportMultipleWindows(false);w.settings.safeBrowsingEnabled=true
         w.webViewClient=object:WebViewClient(){
