@@ -128,6 +128,46 @@ class ExperienceRetrievalTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(retrieval["records_used"], 1)
         self.assertEqual(retrieval["record_ids"], ["procedure:verified-tool-schema"])
 
+    async def test_allowlisted_rule_validation_method_is_injected_only_on_inference_turn(self):
+        record = MemoryRecord(
+            record_id="episode:rule-validation-method", namespace="xat-test",
+            kind=MemoryKind.EPISODIC, content="Historical failure analysis.",
+            provenance={"source": "inspected AGI-XAT failed holdout"},
+            created_at=datetime.now(timezone.utc), confidence=0.5,
+            metadata={
+                "domain": Domain.LEARNING.value,
+                "task_id": "XAT-02-FEEDBACK-001",
+                "task_version": "1.0.0",
+                "evaluator_id": "exact-match-v1",
+                "source_task_id": "XAT-02-FEEDBACK-001",
+                "status": "failure",
+                "score": 0.0,
+                "verification_status": "unverified",
+                "transfer_scope": "within_domain",
+                "turn_strategy": {
+                    "inference": {
+                        "tool": "echo",
+                        "argument_key": "value",
+                        "method_id": "validate_all_examples_and_differences",
+                    }
+                },
+            },
+        )
+        store = FakeMemoryStore([record])
+        manager = FakeMemoryManager(store)
+        adapter = CapturingAdapter()
+        await XATRunner(adapter, memory_manager=manager).run(
+            seeds=[401],
+            selected_task_ids=["XAT-02-FEEDBACK-GENERALIZE-001"],
+            budget=Budget(max_memory_reads=1),
+            run_id="experience-rule-validation-method",
+        )
+        self.assertEqual(len(adapter.requests), 2)
+        self.assertIn("test it against every example", adapter.requests[0].prompt)
+        self.assertIn("second differences", adapter.requests[0].prompt)
+        self.assertIn("verification=unverified", adapter.requests[0].prompt)
+        self.assertNotIn("second differences", adapter.requests[1].prompt)
+
     async def test_zero_memory_read_budget_fails_closed_without_search(self):
         store = FakeMemoryStore([])
         manager = FakeMemoryManager(store)

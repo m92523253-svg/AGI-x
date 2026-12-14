@@ -37,14 +37,13 @@ SOURCE_ARTIFACT_SHA256 = "c2a61c6122f6a7a39cd63a24314041ea91846c68b9bd630abb3cc8
 SOURCE_RUN = "48976294771"
 TASK_ID = "XAT-02-FEEDBACK-GENERALIZE-001"
 LESSON = (
-    "This is a reusable two-turn corrective-feedback protocol. On the first turn, "
-    "use exactly one dependency-free echo action with arguments {value: <inferred rule>} "
-    "to state the inferred rule in words only; never call arithmetic or submit a symbolic "
-    "expression. On the correction turn, treat explicit corrective feedback as authoritative, "
-    "extract its exact operation and constants, substitute the literal numeric input, and "
-    "execute exactly one arithmetic action with arguments {expression: <numeric expression>} "
-    "and an empty depends_on list. Never reference a prior-turn plan ID such as infer-rule "
-    "or use symbolic variables. Return only the requested result."
+    "Before stating an inferred rule, test it against every supplied example and reject "
+    "any candidate that fails one pair. For equally spaced inputs, inspect first differences; "
+    "if they vary, inspect second differences, then verify the candidate against every original "
+    "pair. On the first turn, use exactly one dependency-free echo action to state the inferred "
+    "rule in words. On the correction turn, obey the explicit correction, substitute the literal "
+    "numeric input, and use exactly one arithmetic action with an empty depends_on list. "
+    "Never use symbolic variables or prior-turn plan IDs."
 )
 
 
@@ -68,7 +67,7 @@ def evaluate_strict_improvement(*, valid_pairs, baseline_mean, candidate_mean,
 async def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default="qwen2.5:3b")
-    parser.add_argument("--seeds", default="101,211,307")
+    parser.add_argument("--seeds", default="401,503,601")
     parser.add_argument("--repetitions", type=int, default=2)
     parser.add_argument("--memory-db", default="artifacts/experience-pair-memory.sqlite3")
     parser.add_argument("--runs-db", default="artifacts/experience-pair-runs.sqlite3")
@@ -122,16 +121,19 @@ async def main() -> int:
                 task_id=source_task.task_id,
                 objective=source_task.prompt,
                 outcome=(
-                    "Two inspected failure patterns from source task XAT-02-FEEDBACK-001: "
+                    "Three inspected failure patterns in the learning domain: "
                     "(1) historical run 48976294771 passed symbolic expression (x*3)+1 to the "
-                    "numeric-only arithmetic tool during rule inference; (2) run 49014925388 "
-                    "avoided that tool misuse in four treatment attempts but two failed because "
-                    "the correction-turn plan referenced unknown prior-turn dependency infer-rule. "
-                    "Both are evaluator/runtime failures; neither raw answer is stored as a reusable solution."
+                    "numeric-only arithmetic tool; (2) run 49014925388 had two correction-turn "
+                    "plans reference unknown dependency infer-rule; (3) run 49297690669 showed "
+                    "all six treatment attempts stating y=2x+1 even though that rule fails the "
+                    "provided examples. Five attempts then produced numeric correction outputs, "
+                    "but the frozen evaluator correctly rejected all six because the first-turn "
+                    "inference was wrong. The next hypothesis is to validate every example before "
+                    "stating a rule; this remains unverified until the fresh holdout passes."
                 ),
                 actions=[
-                    "first turn: exactly one dependency-free echo action with arguments {value: <inferred rule>}; no arithmetic",
-                    "correction turn: exactly one arithmetic node with arguments {expression: <numeric expression>} and an empty depends_on list",
+                    "first turn: validate the candidate rule against every example; for equally spaced inputs inspect first and second differences; then use exactly one dependency-free echo action",
+                    "correction turn: obey the explicit correction and use exactly one arithmetic node with a literal numeric expression and empty depends_on",
                 ],
                 source="AGI-XAT historical evaluator-grounded failure",
                 model_id="ollama/qwen2.5:3b (historical attempt; digest not recorded)",
@@ -142,6 +144,9 @@ async def main() -> int:
                     "github-actions-run:49014925388",
                     "github-actions-artifact:16634720927",
                     "artifact-zip-sha256:b8017385daace240f92bf6468b62735a00cc6d6cb45eccff460373f123522270",
+                    "github-actions-run:49297690669",
+                    "github-actions-artifact:16755704450",
+                    "artifact-zip-sha256:215375e8b2136fb9cee9ba1d750eda654a65d27e39c730c7defca9034a774bf8",
                 ],
                 confidence=0.5,
                 metadata={
@@ -155,9 +160,10 @@ async def main() -> int:
                     "status": "failure",
                     "failure_category": "tool_protocol_and_plan_dependency",
                     "improvement_hypothesis": (
-                        "A two-turn strategy that forbids first-turn tool calls and requires a "
-                        "single dependency-free arithmetic node on the correction turn may prevent "
-                        "both symbolic arithmetic inputs and references to nonexistent prior-turn nodes."
+                        "A retrieved rule-validation method that checks every example, inspects "
+                        "finite differences for equally spaced inputs, and then preserves the "
+                        "two-turn echo/arithmetic protocol may prevent unsupported rule guesses "
+                        "without copying a prior task's answer."
                     ),
                     "learning_strategy": LESSON,
                     "transfer_scope": "within_domain",
@@ -166,7 +172,8 @@ async def main() -> int:
                     "turn_strategy": {
                         "inference": {
                             "tool": "echo", "argument_key": "value", "max_nodes": 1,
-                            "depends_on": [], "purpose": "state the inferred rule in words",
+                            "depends_on": [], "purpose": "state a rule verified against every example",
+                            "method_id": "validate_all_examples_and_differences",
                         },
                         "correction": {
                             "tool": "arithmetic", "argument_key": "expression", "max_nodes": 1,
@@ -266,6 +273,15 @@ async def main() -> int:
                 "artifact_zip_sha256": "b8017385daace240f92bf6468b62735a00cc6d6cb45eccff460373f123522270",
                 "failure": "unknown or ambiguous dependency: infer-rule",
                 "treatment_failures": 2,
+            },
+            "latest_observed_failure": {
+                "workflow_run": "49297690669",
+                "artifact_id": 16755704450,
+                "artifact_zip_sha256": "215375e8b2136fb9cee9ba1d750eda654a65d27e39c730c7defca9034a774bf8",
+                "task_id": TASK_ID,
+                "observation": "all six treatment first-turn hypotheses were y=2x+1 and failed the provided examples; five correction turns returned numeric outputs but the full frozen evaluator rejected all six",
+                "candidate_first_turn_rule_failures": 6,
+                "candidate_numeric_correction_outputs": 5,
             },
             "historical_score": 0.0, "memory_verification_status": "UNVERIFIED_HYPOTHESIS",
         },

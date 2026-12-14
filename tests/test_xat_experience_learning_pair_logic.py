@@ -58,8 +58,10 @@ def test_strict_improvement_requires_valid_pairs_and_mean_gain():
     ) is False
 
 
-def test_next_experience_lesson_addresses_both_observed_failure_patterns():
+def test_next_experience_lesson_addresses_observed_failure_patterns():
+    assert "every supplied example" in LESSON
+    assert "first differences" in LESSON
+    assert "second differences" in LESSON
     assert "empty depends_on" in LESSON
-    assert "infer-rule" in LESSON
     assert "symbolic variables" in LESSON
     assert "words only" in LESSON

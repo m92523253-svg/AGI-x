@@ -94,7 +94,7 @@ jobs:
           mkdir -p artifacts
           python scripts/run_live_experience_learning_pair.py \
             --model qwen2.5:3b \
-            --seeds 101,211,307 \
+            --seeds 401,503,601 \
             --repetitions 2 \
             --memory-db artifacts/experience-pair-memory.sqlite3 \
             --runs-db artifacts/experience-pair-runs.sqlite3 \
@@ -123,7 +123,7 @@ jobs:
           AGIX_XAT_TRANSFER_MATRIX: '[{"provider":"ollama","model":"qwen2.5:3b"},{"provider":"ollama","model":"qwen2.5:1.5b"}]'
         run: |
           python scripts/run_xat_transfer_holdouts.py \
-            --seeds 101,211,307 \
+            --seeds 401,503,601 \
             --repetitions 2 \
             --require-memory-transfer \
             --output artifacts/xat-live-verified-transfer.json

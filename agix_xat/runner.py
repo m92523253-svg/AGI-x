@@ -25,6 +25,16 @@ def _build_task(task_id: str, seed: int):
     return build_task(task_id, seed)
 
 
+# Memory records can nominate only registered reasoning methods. The text is
+# code-owned, bounded guidance; arbitrary memory content is never interpolated
+# as an executable instruction.
+_EXPERIENCE_METHOD_HINTS = {
+    "validate_all_examples_and_differences": (
+        "Before stating an inferred rule, test it against every example by substituting each input and comparing the predicted output. Reject any candidate that fails even one pair. For equally spaced inputs, inspect first differences; if they vary, inspect second differences. A constant second difference suggests a quadratic candidate, but still verify every original pair. Derive the rule from this task; do not copy an answer from memory."
+    ),
+}
+
+
 
 
 
@@ -177,6 +187,14 @@ class XATRunner:
                                         f"Use one {tool_name} tool call with argument key "
                                         f"{action.get('argument_key')} and purpose {action.get('purpose')}."
                                     )
+                                method_id = action.get("method_id")
+                                method_hint = (
+                                    _EXPERIENCE_METHOD_HINTS.get(method_id)
+                                    if tool_name == "echo" and isinstance(method_id, str)
+                                    else None
+                                )
+                                if method_hint:
+                                    operational_hint += " Reasoning-method hypothesis (unverified unless independently promoted): " + method_hint
                                 hints.setdefault(turn_index, []).append(provenance + operational_hint)
                     else:
                         generic = (
