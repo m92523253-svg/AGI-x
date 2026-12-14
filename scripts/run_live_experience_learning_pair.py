@@ -37,7 +37,8 @@ SOURCE_ARTIFACT_SHA256 = "c2a61c6122f6a7a39cd63a24314041ea91846c68b9bd630abb3cc8
 SOURCE_RUN = "48976294771"
 TASK_ID = "XAT-02-FEEDBACK-GENERALIZE-001"
 LESSON = (
-    "For equally spaced numeric inputs, calculate first differences and then second differences. "
+    "Check every supplied example before stating the rule. For equally spaced numeric inputs, "
+    "calculate first differences and then second differences. "
     "If the second differences are constant, fit a quadratic f(x)=a*x*x+b*x+c with a equal to "
     "half the constant second difference; solve b and c from the first two examples. Substitute "
     "every original input and reject any candidate that fails one pair. If second differences "

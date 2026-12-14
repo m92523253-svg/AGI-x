@@ -166,7 +166,7 @@ class ExperienceRetrievalTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("test it against every example", adapter.requests[0].prompt)
         self.assertIn("second differences", adapter.requests[0].prompt)
         self.assertIn("a equal to half the constant second difference", adapter.requests[0].prompt)
-        self.assertIn("solve b and c", adapter.requests[0].prompt)
+        self.assertIn("Solve b and c", adapter.requests[0].prompt)
         self.assertIn("verification=unverified", adapter.requests[0].prompt)
         self.assertNotIn("second differences", adapter.requests[1].prompt)
 
