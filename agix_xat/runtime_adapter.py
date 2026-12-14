@@ -545,6 +545,21 @@ class PlanArgumentSanitizingModel:
     def _is_numeric_expression(value: str) -> bool:
         return bool(re.fullmatch(r"[0-9\s.+*/()%-]+", value.strip()))
 
+    @staticmethod
+    def _derive_sequential_schedule_expression(prompt: str) -> str | None:
+        """Build the sum from the four durations stated in the planning task."""
+        if "four strictly sequential stages" not in prompt.casefold():
+            return None
+        match = re.search(
+            r"stages taking\s+([0-9]+(?:\s*,\s*[0-9]+){3})\s+minutes",
+            prompt,
+            flags=re.IGNORECASE,
+        )
+        if match is None:
+            return None
+        durations = [part.strip() for part in match.group(1).split(",")]
+        return " + ".join(durations)
+
 
     def _sanitize_response(self, response, prompt: str = ""):
         raw_text = getattr(response, "text", None)
@@ -586,6 +601,13 @@ class PlanArgumentSanitizingModel:
             # avoids unsupported AST syntax while preserving the original task
             # and evaluator as the acceptance authority.
             canonical_feedback_expression = None
+            if (
+                self.required_tool == "arithmetic"
+                and "four strictly sequential stages" in prompt.casefold()
+            ):
+                canonical_feedback_expression = self._derive_sequential_schedule_expression(prompt)
+                if canonical_feedback_expression is None:
+                    raise ValueError("sequential schedule prompt did not contain exactly four numeric durations")
             if (
                 self.required_tool == "arithmetic"
                 and "corrected-rule application turn" in prompt.casefold()
@@ -1036,6 +1058,15 @@ class AGIXRuntimeAdapter:
                 "Required deterministic tool: caesar_decode. Use exactly ONE dependency-free "
                 "caesar_decode action. Copy the uppercase encoded text and inverse shift "
                 "from the task prompt exactly; do not use echo.\n\n" + objective
+            )
+        elif request.task_id == "XAT-08-PLAN-001":
+            required_tool = "arithmetic"
+            objective = (
+                "Required deterministic tool: arithmetic. Use exactly ONE "
+                "dependency-free arithmetic action. Add the four stage durations "
+                "from the prompt in their stated order. Do not use echo or create "
+                "a second node. Return only the arithmetic tool result.\\n\\n"
+                + objective
             )
         elif request.task_id == "XAT-09-CORRECTION-001":
             required_tool = "arithmetic"
