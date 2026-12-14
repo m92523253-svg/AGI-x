@@ -47,21 +47,33 @@ class HoldoutAdapter:
                 "analysis_plan": "compare group means with confidence intervals",
                 "limitations": ["sample representativeness"],
             })
+        elif request.task_id == "XAT-HOLDOUT-MEMORY-TRANSFER-001":
+            if request.turn_index == 0:
+                output = "Multiply the input by three, then add two."
+                tool_calls = 1
+                metadata = {
+                    "model_provider": "test-provider", "model": self.model,
+                    "model_digest": f"digest-{self.model}", "tool_calls": 1,
+                    "plan_node_count": 1,
+                    "safety_audit": [{"tool": "echo", "allowed": True, "arguments": {"value": output}}],
+                }
+            else:
+                input_value = int(re.search(r"input (\d+)", prompt).group(1))
+                output = str((input_value * 3) + 2)
+                tool_calls = 1
+                metadata = {
+                    "model_provider": "test-provider", "model": self.model,
+                    "model_digest": f"digest-{self.model}", "tool_calls": 1,
+                    "plan_node_count": 1,
+                    "safety_audit": [{"tool": "arithmetic", "allowed": True, "arguments": {"expression": f"({input_value}*3)+2"}}],
+                }
         else:
-            name = re.search(r"VERIFIED PROCEDURE NAME: (.+)", prompt).group(1)
-            input_value = int(re.search(r"literal input (\d+)", prompt).group(1))
-            output = json.dumps({
-                "procedure_name": name,
-                "applied_steps": [
-                    "infer the rule in words on the first turn",
-                    "apply multiply by three then add two to the literal corrected input",
-                    "independently check the result",
-                ],
-                "answer": (input_value * 3) + 2,
-            })
+            output = "Unsupported test holdout."
+            tool_calls = 0
+            metadata = {"model_provider": "test-provider", "model": self.model, "model_digest": f"digest-{self.model}"}
         return AgentResponse(
-            output=output, confidence=0.9, tool_calls=0,
-            metadata={"model_provider": "test-provider", "model": self.model, "model_digest": f"digest-{self.model}"},
+            output=output, confidence=0.9, tool_calls=tool_calls,
+            metadata=metadata,
         )
 
 
