@@ -293,11 +293,23 @@ def test_memory_transfer_acceptance_requires_verified_procedure_and_all_attempts
 
     reports = [
         type("Report", (), {"attempts": [
-            type("Attempt", (), {"task_id": "XAT-HOLDOUT-MEMORY-TRANSFER-001", "passed": True})()
+            type("Attempt", (), {
+                "task_id": "XAT-HOLDOUT-MEMORY-TRANSFER-001", "passed": True,
+                "evaluator_evidence": {"experience_retrieval": {
+                    "record_ids": ["procedure:test"],
+                    "matches": [{"record_id": "procedure:test", "match_reason": "verified_procedure", "verification_status": "verified"}],
+                }},
+            })()
             for _ in range(6)
         ]})(),
         type("Report", (), {"attempts": [
-            type("Attempt", (), {"task_id": "XAT-HOLDOUT-MEMORY-TRANSFER-001", "passed": True})()
+            type("Attempt", (), {
+                "task_id": "XAT-HOLDOUT-MEMORY-TRANSFER-001", "passed": True,
+                "evaluator_evidence": {"experience_retrieval": {
+                    "record_ids": ["procedure:test"],
+                    "matches": [{"record_id": "procedure:test", "match_reason": "verified_procedure", "verification_status": "verified"}],
+                }},
+            })()
             for _ in range(6)
         ]})(),
     ]
@@ -308,7 +320,13 @@ def test_memory_transfer_acceptance_requires_verified_procedure_and_all_attempts
 
     no_verified_memory = memory_transfer_acceptance(reports, 0, [101, 211, 307], 2)
     assert no_verified_memory["passed_all_models"] is False
-    failed_attempt = type("Attempt", (), {"task_id": "XAT-HOLDOUT-MEMORY-TRANSFER-001", "passed": False})()
+    failed_attempt = type("Attempt", (), {
+        "task_id": "XAT-HOLDOUT-MEMORY-TRANSFER-001", "passed": False,
+        "evaluator_evidence": {"experience_retrieval": {
+            "record_ids": ["procedure:test"],
+            "matches": [{"record_id": "procedure:test", "match_reason": "verified_procedure", "verification_status": "verified"}],
+        }},
+    })()
     reports[1].attempts[0] = failed_attempt
     one_model_failed = memory_transfer_acceptance(reports, 1, [101, 211, 307], 2)
     assert one_model_failed["passed_all_models"] is False
