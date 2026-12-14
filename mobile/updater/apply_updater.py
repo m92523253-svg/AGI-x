@@ -35,7 +35,7 @@ val xatSigningKeyPassword = System.getenv("XAT_KEY_PASSWORD")
 """
 if "val xatSigningStorePath" not in gradle_text:
     gradle_text = gradle_text.replace("android {", signing_block + "\nandroid {", 1)
-    gradle_marker = "\n}\n\n// XAT CI compatibility override"
+    gradle_marker = "\n}\n\n\n// XAT CI compatibility override"
     release_config = """
     signingConfigs {
         if (!xatSigningStorePath.isNullOrBlank()) {
