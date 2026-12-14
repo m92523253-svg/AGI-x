@@ -52,7 +52,10 @@ class HoldoutAdapter:
                 "analysis_plan": "compare group means with confidence intervals",
                 "limitations": ["sample representativeness"],
             })
-        elif request.task_id == "XAT-HOLDOUT-MEMORY-TRANSFER-001":
+        elif request.task_id in {
+            "XAT-HOLDOUT-MEMORY-TRANSFER-001",
+            "XAT-HOLDOUT-MEMORY-TRANSFER-CONTROL-001",
+        }:
             if request.turn_index == 0:
                 output = "Multiply the input by three, then add two."
                 tool_calls = 1
