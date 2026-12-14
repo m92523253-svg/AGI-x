@@ -101,13 +101,22 @@ jobs:
             --output artifacts/experience-learning-pair.json
       - name: Independently replay and promote verified experience procedure
         id: promotion
-        continue-on-error: true
         run: |
-          python scripts/promote_verified_experience.py \
+          PYTHONPATH=.:src python -m scripts.promote_verified_experience \
             --artifact artifacts/experience-learning-pair.json \
             --memory-db artifacts/transfer-memory.sqlite3 \
             --namespace agix-xat-live-transfer \
             --output artifacts/verified-experience-procedure.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("artifacts/verified-experience-procedure.json").read_text())
+          verification = report.get("verification") or {}
+          if verification.get("passed") is not True:
+              raise SystemExit("Independent experience replay verification failed; see report errors")
+          if report.get("procedure_promoted") is not True or report.get("verified_procedure_count", 0) < 1:
+              raise SystemExit("No verified procedure was promoted; cross-model transfer is blocked")
+          PY
       - name: Run fresh-session cross-model transfer including verified memory
         if: always() && steps.promotion.outcome == 'success'
         env:
