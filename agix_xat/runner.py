@@ -19,10 +19,9 @@ from .experimental_tasks import build_experimental_task, experimental_task_ids
 
 
 def _build_task(task_id: str, seed: int):
-    try:
-        return build_task(task_id, seed)
-    except KeyError:
+    if task_id in experimental_task_ids():
         return build_experimental_task(task_id, seed)
+    return build_task(task_id, seed)
 
 
 
