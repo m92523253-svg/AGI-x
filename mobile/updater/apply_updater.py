@@ -1,6 +1,7 @@
 from pathlib import Path
 import re
 import xml.etree.ElementTree as ET
+ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
 
 root = Path("mobile/XAT-Android")
 activity = root / "app/src/main/java/com/xat/mobile/MainActivity.kt"
@@ -26,7 +27,8 @@ permission = "android.permission.REQUEST_INSTALL_PACKAGES"
 if permission not in permissions:
     node = ET.Element("uses-permission")
     node.set(android + "name", permission)
-    root_xml.insert(0, node)
+    existing = [i for i, child in enumerate(list(root_xml)) if child.tag == "uses-permission"]
+    root_xml.insert((max(existing) + 1) if existing else 0, node)
 
 app = root_xml.find("application")
 if app is None:
