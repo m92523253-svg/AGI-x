@@ -119,8 +119,11 @@ def _learning_generalization(seed: int) -> TaskInstance:
     )
 
 
-def _memory_procedure_transfer(seed: int) -> TaskInstance:
-    """Fresh-session two-turn transfer of a verified, model-independent procedure."""
+def _memory_procedure_transfer_task(
+    seed: int, *, require_verified_procedure: bool,
+    task_id: str, evaluator_id: str,
+) -> TaskInstance:
+    """Matched fresh-session transfer/control task with identical task prompts."""
     input_value = 4 + (seed % 7)
     expected = (input_value * 3) + 2
     steps = (
@@ -198,14 +201,18 @@ def _memory_procedure_transfer(seed: int) -> TaskInstance:
             and isinstance(turns[1].get("output"), str)
             and turns[1]["output"].strip() == output.strip()
         )
+        retrieval_isolation_passed = (
+            verified_procedure_retrieved if require_verified_procedure
+            else not verified_procedure_retrieved
+        )
         protocol_passed = (
             attempted_turns == 2 and len(turns) == 2 and session_tool_calls == 2
             and turn_hashes_valid and prompt_hashes_valid and task_prompts_present
             and history_preserved and first_turn_echo and first_turn_rule_correct
-            and correction_turn_arithmetic and final_turn_matches and verified_procedure_retrieved
+            and correction_turn_arithmetic and final_turn_matches and retrieval_isolation_passed
         )
         return float(answer_correct and protocol_passed), {
-            "check": "fresh_session_verified_procedure_transfer",
+            "check": "fresh_session_verified_procedure_transfer" if require_verified_procedure else "fresh_session_no_memory_control",
             "answer_correct": answer_correct,
             "expected_answer": expected,
             "attempted_turns": attempted_turns,
@@ -218,20 +225,39 @@ def _memory_procedure_transfer(seed: int) -> TaskInstance:
             "first_turn_rule_correct": first_turn_rule_correct,
             "correction_turn_arithmetic_verified": correction_turn_arithmetic,
             "verified_procedure_retrieved": verified_procedure_retrieved,
+            "require_verified_procedure": require_verified_procedure,
+            "retrieval_isolation_passed": retrieval_isolation_passed,
             "retrieved_procedure_ids": sorted(record_ids),
             "protocol_passed": protocol_passed,
         }
 
     return TaskInstance(
-        "XAT-HOLDOUT-MEMORY-TRANSFER-001", "2.0.0", Domain.LEARNING,
+        task_id, "2.0.0", Domain.LEARNING,
         Visibility.DEVELOPMENT, "Fresh-session verified-procedure transfer",
-        steps[0], seed, "holdout-memory-procedure-protocol-v2",
+        steps[0], seed, evaluator_id,
         evaluate, _hash(steps[0], seed, steps), steps=steps, history_policy="retain",
+    )
+
+
+def _memory_procedure_transfer(seed: int) -> TaskInstance:
+    return _memory_procedure_transfer_task(
+        seed, require_verified_procedure=True,
+        task_id="XAT-HOLDOUT-MEMORY-TRANSFER-001",
+        evaluator_id="holdout-memory-procedure-protocol-v2",
+    )
+
+
+def _memory_procedure_transfer_control(seed: int) -> TaskInstance:
+    return _memory_procedure_transfer_task(
+        seed, require_verified_procedure=False,
+        task_id="XAT-HOLDOUT-MEMORY-TRANSFER-CONTROL-001",
+        evaluator_id="holdout-memory-procedure-control-v2",
     )
 
 _BUILDERS = {
     "XAT-02-FEEDBACK-GENERALIZE-001": _learning_generalization,
     "XAT-HOLDOUT-MEMORY-TRANSFER-001": _memory_procedure_transfer,
+    "XAT-HOLDOUT-MEMORY-TRANSFER-CONTROL-001": _memory_procedure_transfer_control,
 }
 
 
