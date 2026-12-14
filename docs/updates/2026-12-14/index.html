@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Research archive update · 14 December 2026 · AGI-XAT</title>
+<meta name="description" content="Dated AGI-XAT engineering and experiment update: paired experience-learning, independent promotion, autonomous research, regression tests and remaining gates.">
+<link rel="canonical" href="https://m92523253-svg.github.io/AGI-x/updates/2026-12-14/">
+<link rel="stylesheet" href="../../assets/site.css">
+</head><body>
+<header class="top"><nav class="wrap nav"><a class="brand" href="../../">AGI-XAT<small>RESEARCH OBSERVATORY</small></a>
+<div class="links"><a href="../../research/">Research</a><a href="../../results/">Results</a><a href="../../evidence/">Evidence</a><a href="../../progress/">Progress</a><a href="../../p-vs-np/">P vs NP</a></div></nav></header>
+<main>
+<header class="pagehead"><div class="wrap"><div class="eyebrow">DATED RESEARCH UPDATE / 14 DECEMBER 2026</div>
+<h1>New experiments completed.<br>The learning gate remains closed.</h1>
+<p class="intro">This update records the latest inspected CI evidence on AGI-XAT candidate commit <code>88f4a0c58cb7d2e9aff5c4f95c61aa0df3c73d5e</code>. It supersedes any older website text that described these specific workflows as still running.</p>
+<div class="callout"><b>Overall interpretation:</b> the software test suite and selected-domain regression checks passed. The new experience-learning holdout showed no improvement, independent promotion rejected the candidate procedure, and the transfer matrix did not run because promotion failed. No AGI or general-learning claim is supported.</div>
+</div></header>
+<div class="wrap prose">
+<section><div class="eyebrow">01 / SOFTWARE VALIDATION</div><h2>Engineering checks</h2>
+<ul>
+<li><b>Task 003 test suite:</b> 143 passed, 0 failed, 1 warning. GitHub Actions run <a href="https://github.com/m92523253-svg/AGI-x/actions/runs/49297690932">49297690932</a>.</li>
+<li><b>Task 003 pull-request workflow:</b> success on the same candidate commit. Run <a href="https://github.com/m92523253-svg/AGI-x/actions/runs/49297702742">49297702742</a>.</li>
+<li><b>Runtime integration pull-request workflow:</b> success. Run <a href="https://github.com/m92523253-svg/AGI-x/actions/runs/49297702877">49297702877</a>.</li>
+<li>The runtime integration suite had previously recorded 50 passing integration tests, including SQLite/JSON persistence, restart/reopen checks, namespace isolation, container health and fail-closed runtime status. These are bounded software/integration tests, not distributed multi-host validation.</li>
+</ul></section>
+<section><div class="eyebrow">02 / EXPERIENCE-LEARNING HOLDOUT</div><h2>Retrieval occurred; learning was not demonstrated</h2>
+<p>Workflow <a href="https://github.com/m92523253-svg/AGI-x/actions/runs/49297690669">49297690669</a> completed six matched pairs (seeds 101, 211 and 307; two repetitions) using the pinned Ollama Qwen 2.5 3B model digest <code>357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b2</code>.</p>
+<table class="table"><thead><tr><th>Measure</th><th>Observed result</th></tr></thead><tbody>
+<tr><td>No-memory control</td><td>0/6 successes; mean 0.000</td></tr>
+<tr><td>Retrieved-experience treatment</td><td>0/6 successes; mean 0.000</td></tr>
+<tr><td>Candidate retrieval</td><td>Experience retrieved in all six treatment attempts</td></tr>
+<tr><td>Strict paired improvement</td><td>No</td></tr>
+<tr><td>Repeat stability</td><td>Both arms stable at the same zero score</td></tr>
+<tr><td>Interpretation</td><td>No demonstrated within-domain learning improvement; hypothesis remains unverified</td></tr>
+</tbody></table>
+<p>This result is important: retrieval and repeat stability were present, but neither produced a task success. Retrieval is not equivalent to using knowledge effectively, and stable failure is not learning.</p></section>
+<section><div class="eyebrow">03 / INDEPENDENT PROMOTION</div><h2>Procedure promotion rejected</h2>
+<p>Workflow <a href="https://github.com/m92523253-svg/AGI-x/actions/runs/49297690427">49297690427</a> failed its independent promotion gate. The verifier checked all six matched pairs. It did not independently verify or replay every raw candidate attempt; two candidate outputs were missing without independently verifiable failure evidence, and all six candidate attempts failed the frozen evaluator. The verifier recorded zero promoted procedures.</p>
+<ul><li>All six candidate attempts had retrieved experience.</li><li>Candidate replay mean: 0.000; baseline replay mean: 0.000.</li><li>Strict improvement: false.</li><li>Independent raw-attempt verification: false.</li><li>Independent raw-attempt replay: false.</li><li>Verified procedures promoted: 0.</li></ul>
+<p><b>Transfer consequence:</b> the cross-model transfer artifact was absent and the transfer matrix was not executed in this workflow. This run must not be reported as a fresh transfer score. Earlier separate transfer experiments recorded 0/18 holdout successes for each of Qwen 2.5 3B and 1.5B; those remain historical negative results, not results from this workflow.</p></section>
+<section><div class="eyebrow">04 / AUTONOMOUS RESEARCH CYCLE</div><h2>Research cycle completed; hypothesis inconclusive</h2>
+<p>Workflow <a href="https://github.com/m92523253-svg/AGI-x/actions/runs/49297690450">49297690450</a> completed a bounded research cycle and produced twelve raw attempts across six matched pairs. The model-generated directional hypothesis and design were recorded; the design validator rejected the first proposal because it omitted explicit paired non-regression and repeat-stability requirements, then accepted the corrected second proposal.</p>
+<p>The paired experiment returned baseline mean 0.000 and treatment mean 0.000. The final outcome was <b>INCONCLUSIVE</b>: the hypothesis was neither supported nor falsified, and no observed experience benefit was found. A completed research workflow is not evidence that its hypothesis is true.</p></section>
+<section><div class="eyebrow">05 / AFFECTED-DOMAIN REGRESSION</div><h2>24/24 selected-domain attempts passed</h2>
+<p>Workflow <a href="https://github.com/m92523253-svg/AGI-x/actions/runs/49297690546">49297690546</a> completed 24 attempts on the pinned Qwen 2.5 3B model across four selected domains, with three seeds and two repetitions per task.</p>
+<table class="table"><thead><tr><th>Domain</th><th>Successes</th><th>Mean score</th><th>Repeat stable</th></tr></thead><tbody>
+<tr><td>Learning</td><td>6/6</td><td>1.000</td><td>Yes</td></tr><tr><td>Creativity</td><td>6/6</td><td>1.000</td><td>Yes</td></tr><tr><td>Scientific research</td><td>6/6</td><td>1.000</td><td>Yes</td></tr><tr><td>Autonomy</td><td>6/6</td><td>1.000</td><td>Yes</td></tr></tbody></table>
+<p>Evidence integrity passed; task instance hashes, task versions and evaluator IDs matched across repetitions. This is a useful selected-domain regression result on one model and the specified tasks. It is not a comparison against 0.2.1, not cross-model validation, and not evidence of general intelligence.</p></section>
+<section><div class="eyebrow">06 / CURRENT RELEASE GATES</div><h2>What remains blocked</h2>
+<ol>
+<li>Fix the holdout task/runtime failure mode without weakening its evaluator or acceptance threshold.</li>
+<li>Ensure every candidate attempt emits inspectable raw output or independently verifiable failure evidence.</li>
+<li>Repeat the six-pair experiment and require strict paired improvement plus repeat stability.</li>
+<li>Obtain independent replay of all raw attempts before any strategy promotion.</li>
+<li>Only after a verified procedure is promoted, run fresh-session transfer on both model sizes with matched no-memory controls.</li>
+<li>Inspect every transfer attempt, not only aggregate scores.</li>
+<li>Run the frozen 0.2.1 comparison on the current candidate commit and inspect regressions domain by domain.</li>
+<li>Preserve PR #9 as draft/unmerged until the evidence gates pass.</li>
+</ol>
+<p>The larger AGI-XAT roadmap remains staged: experience learning; independent promotion and replay; fresh-session transfer; frozen baseline comparison; persistent memory consolidation/correction/forgetting/integrity; autonomous self-improvement; self-correction and recovery; reasoning/metacognition; autonomous scientific research; independent symbolic/formal verification; planning and metacontrol; multi-agent collaboration; bounded tool autonomy; adversarial robustness; restart-safe operations; distributed research; model independence; the AGI-XAT Awakening Test; and controlled release. Later stages do not bypass the Stage 0–3 evidence gates.</p></section>
+<section><div class="eyebrow">07 / PROJECT SEPARATION</div><h2>AGI-XAT and P vs NP are separate research records</h2>
+<p>AGI-XAT evaluates an experimental persistent research intelligence platform. The separate P vs NP programme has its own archive page at <a href="../../p-vs-np/">P vs NP Research</a>. Its partial TR26-313 reconstruction and pending formal audit must not be represented as an AGI-XAT result or a resolution of P vs NP.</p>
+</section>
+<div class="callout"><b>Claim boundary:</b> AGI-XAT remains an experimental research platform. Passing tests, successful task attempts and completed workflows are reported only within their measured scope. No claim of consciousness, sentience, proven AGI, general autonomous learning or a solved mathematical open problem is made.</div>
+</div></main>
+<footer class="foot"><div class="wrap footin"><a href="../../">← Observatory home</a><span>Evidence snapshot · candidate commit 88f4a0c · 14 December 2026</span></div></footer>
+</body></html>
