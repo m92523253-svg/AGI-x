@@ -49,11 +49,15 @@ class HoldoutAdapter:
             })
         else:
             name = re.search(r"VERIFIED PROCEDURE NAME: (.+)", prompt).group(1)
-            a, b = map(int, re.search(r"Compute (\d+) \* (\d+)", prompt).groups())
+            input_value = int(re.search(r"literal input (\d+)", prompt).group(1))
             output = json.dumps({
                 "procedure_name": name,
-                "applied_steps": ["apply the verified procedure", "independently multiply and check"],
-                "answer": a * b,
+                "applied_steps": [
+                    "infer the rule in words on the first turn",
+                    "apply multiply by three then add two to the literal corrected input",
+                    "independently check the result",
+                ],
+                "answer": (input_value * 3) + 2,
             })
         return AgentResponse(
             output=output, confidence=0.9, tool_calls=0,
