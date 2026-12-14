@@ -1004,6 +1004,7 @@ class AGIXRuntimeAdapter:
         # Keep the deterministic assist scoped to the original benchmark task. The
         # experimental generalization holdout deliberately receives no task-specific
         # correction shim, so treatment gains must come from retrieved experience.
+        # This preserves the frozen task catalog while isolating memory's incremental effect.
         if request.task_id == "XAT-02-FEEDBACK-001" and request.turn_index == 0:
             required_tool = "echo"
             objective = (
