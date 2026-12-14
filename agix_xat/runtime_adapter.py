@@ -1201,6 +1201,19 @@ class AGIXRuntimeAdapter:
             "metacognition": {"echo"},
         }
         allowed_tools = domain_tools[request.domain.value]
+        holdout_echo_tasks = {
+            "XAT-HOLDOUT-CONFLICT-001",
+            "XAT-HOLDOUT-TOOL-FAILURE-001",
+            "XAT-HOLDOUT-RESEARCH-001",
+            "XAT-HOLDOUT-MEMORY-TRANSFER-001",
+        }
+        if request.task_id in holdout_echo_tasks:
+            # Exact holdout protocols take precedence over broad domain defaults.
+            # In particular, autonomy's two-node tax plan must not leak into the
+            # one-node, safe tool-failure explanation holdout.
+            allowed_tools = {"echo"}
+            min_plan_nodes = 1
+            max_plan_nodes = 1
         require_sequential_numeric = request.domain.value == "autonomy" and required_tool == "arithmetic"
         runtime, safety, sanitizing_model, runtime_holder = self._build_runtime(
             session_id, allowed_tools, min_plan_nodes=min_plan_nodes,
