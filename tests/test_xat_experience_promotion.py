@@ -1,0 +1,116 @@
+from __future__ import annotations
+
+import re
+
+from agix_xat.tasks import build_task
+from scripts.promote_verified_experience import (
+    ADDITIONAL_FAILURE_SHA256,
+    SOURCE_ARTIFACT_SHA256,
+    verify_experience_artifact,
+)
+
+
+MODEL_DIGEST = "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b"
+MODEL_IDENTITY = f"ollama/qwen2.5:3b@{MODEL_DIGEST}"
+
+
+def _attempt(task, output: str, *, score: float, status: str, candidate: bool):
+    metadata = {
+        "model_provider": "ollama",
+        "model": "qwen2.5:3b",
+        "model_digest": MODEL_DIGEST,
+    }
+    evidence = {
+        "agent_metadata": metadata,
+        "instance_hash": task.instance_hash,
+    }
+    if candidate:
+        evidence["experience_retrieval"] = {
+            "enabled": True,
+            "records_used": 1,
+            "record_ids": [f"episode:historical-failure:r-seed{task.seed}"],
+        }
+    return {
+        "task_id": task.task_id,
+        "task_version": task.version,
+        "evaluator_id": task.evaluator_id,
+        "seed": task.seed,
+        "status": status,
+        "score": score,
+        "agent_output": output,
+        "evidence": evidence,
+    }
+
+
+def _valid_artifact():
+    pairs = []
+    for repetition in (1, 2):
+        for seed in (101, 211, 307):
+            task = build_task("XAT-02-FEEDBACK-001", seed)
+            match = re.search(r"input (\d+)", task.steps[1])
+            assert match
+            correct = str(4 * int(match.group(1)) + 2)
+            baseline_score = 1.0 if seed == 307 else 0.0
+            baseline_output = correct if baseline_score else "incorrect"
+            baseline = _attempt(
+                task, baseline_output, score=baseline_score,
+                status="success" if baseline_score else "failure", candidate=False,
+            )
+            candidate = _attempt(
+                task, correct, score=1.0, status="success", candidate=True,
+            )
+            pairs.append({
+                "pair_key": f"r{repetition}-seed{seed}",
+                "repetition": repetition,
+                "seed": seed,
+                "task_version": task.version,
+                "evaluator_id": task.evaluator_id,
+                "instance_hash": task.instance_hash,
+                "model_identity_baseline": MODEL_IDENTITY,
+                "model_identity_candidate": MODEL_IDENTITY,
+                "expected_model_identity": MODEL_IDENTITY,
+                "pair_valid": True,
+                "baseline_attempt": baseline,
+                "candidate_attempt": candidate,
+                "experience_retrieval": candidate["evidence"]["experience_retrieval"],
+            })
+    return {
+        "schema": "agix-xat-experience-learning-paired-v1",
+        "source_failure": {
+            "artifact_zip_sha256": SOURCE_ARTIFACT_SHA256,
+            "memory_verification_status": "UNVERIFIED_HYPOTHESIS",
+            "additional_observed_failure": {
+                "artifact_zip_sha256": ADDITIONAL_FAILURE_SHA256,
+            },
+        },
+        "task_id": "XAT-02-FEEDBACK-001",
+        "model_identity": MODEL_IDENTITY,
+        "seeds": [101, 211, 307],
+        "repetitions": 2,
+        "pairs": pairs,
+    }
+
+
+def test_experience_artifact_is_independently_replayed_before_promotion():
+    result = verify_experience_artifact(_valid_artifact(), "a" * 64)
+    assert result["passed"] is True
+    assert result["paired_attempt_count"] == 6
+    assert result["baseline_mean_replayed"] < result["candidate_mean_replayed"]
+    assert result["all_candidates_retrieved_experience"] is True
+    assert result["all_raw_attempts_independently_replayed"] is True
+
+
+def test_experience_promotion_rejects_tampered_raw_output():
+    artifact = _valid_artifact()
+    artifact["pairs"][0]["candidate_attempt"]["agent_output"] = "not the evaluated answer"
+    result = verify_experience_artifact(artifact, "b" * 64)
+    assert result["passed"] is False
+    assert any("evaluator replay score mismatch" in item for item in result["errors"])
+
+
+def test_experience_promotion_rejects_unverified_model_identity():
+    artifact = _valid_artifact()
+    artifact["pairs"][0]["candidate_attempt"]["evidence"]["agent_metadata"]["model_digest"] = "different"
+    result = verify_experience_artifact(artifact, "c" * 64)
+    assert result["passed"] is False
+    assert any("attempt-level model digest mismatch" in item for item in result["errors"])
