@@ -123,6 +123,17 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Apply XAT browser integration
+        run: |
+          set -euo pipefail
+          python3 mobile/browser/apply_browser_upgrade.py
+          test -s mobile/browser/BrowserActivity.kt
+          grep -q 'BrowserActivity' mobile/XAT-Android/app/src/main/AndroidManifest.xml
+          grep -q 'BrowserActivity' mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt
+          grep -q 'versionCode = 5' mobile/XAT-Android/app/build.gradle.kts
+          grep -q 'versionName = "0.5.0"' mobile/XAT-Android/app/build.gradle.kts
+          echo 'PASS: XAT browser integration applied and source invariants verified.'
+
       - name: Assemble debug APK
         run: gradle -p mobile/XAT-Android --no-daemon --stacktrace assembleDebug
 
