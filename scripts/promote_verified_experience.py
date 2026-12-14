@@ -196,6 +196,7 @@ def verify_experience_artifact(artifact: dict, artifact_sha256: str) -> dict:
         "candidate_repeat_stable": candidate_stable,
         "all_candidates_retrieved_experience": all_candidates_retrieved,
         "all_raw_attempts_independently_verified": all_replayed,
+        "all_raw_attempts_independently_replayed": all_replayed,
         "checks": checks,
         "errors": errors,
     }
