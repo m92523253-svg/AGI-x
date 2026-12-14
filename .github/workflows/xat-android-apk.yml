@@ -131,27 +131,62 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Assemble debug APK
-        run: gradle -p mobile/XAT-Android --no-daemon --stacktrace assembleDebug
-
-      - name: Verify APK package and signature
+      - name: Configure optional stable XAT release signing
+        env:
+          XAT_KEYSTORE_BASE64: ${{ secrets.XAT_KEYSTORE_BASE64 }}
+          XAT_KEYSTORE_PASSWORD: ${{ secrets.XAT_KEYSTORE_PASSWORD }}
+          XAT_KEY_ALIAS: ${{ secrets.XAT_KEY_ALIAS }}
+          XAT_KEY_PASSWORD: ${{ secrets.XAT_KEY_PASSWORD }}
         run: |
-          APK="mobile/XAT-Android/app/build/outputs/apk/debug/app-debug.apk"
+          if [ -n "$XAT_KEYSTORE_BASE64" ] && [ -n "$XAT_KEYSTORE_PASSWORD" ] && [ -n "$XAT_KEY_ALIAS" ] && [ -n "$XAT_KEY_PASSWORD" ]; then
+            printf '%s' "$XAT_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/xat-release.jks"
+            test -s "$RUNNER_TEMP/xat-release.jks"
+            echo "XAT_KEYSTORE_PATH=$RUNNER_TEMP/xat-release.jks" >> "$GITHUB_ENV"
+            echo "XAT_STABLE_SIGNING=true" >> "$GITHUB_ENV"
+            echo "Stable XAT release signing is configured."
+          else
+            echo "XAT_STABLE_SIGNING=false" >> "$GITHUB_ENV"
+            echo "Stable signing secrets are not configured; building a debug-only APK."
+          fi
+
+      - name: Assemble XAT APK
+        env:
+          XAT_KEYSTORE_PASSWORD: ${{ secrets.XAT_KEYSTORE_PASSWORD }}
+          XAT_KEY_ALIAS: ${{ secrets.XAT_KEY_ALIAS }}
+          XAT_KEY_PASSWORD: ${{ secrets.XAT_KEY_PASSWORD }}
+        run: |
+          if [ "$XAT_STABLE_SIGNING" = "true" ]; then
+            gradle -p mobile/XAT-Android --no-daemon --stacktrace assembleRelease
+            APK="mobile/XAT-Android/app/build/outputs/apk/release/app-release.apk"
+            echo "stable-release" > SIGNING-MODE.txt
+          else
+            gradle -p mobile/XAT-Android --no-daemon --stacktrace assembleDebug
+            APK="mobile/XAT-Android/app/build/outputs/apk/debug/app-debug.apk"
+            echo "ephemeral-debug" > SIGNING-MODE.txt
+          fi
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee apk-badging.txt
-          grep -q "package: name='com.xat.mobile'" apk-badging.txt
-          grep -q "versionName='0.3.1'" apk-badging.txt
+          mkdir -p dist
+          cp "$APK" dist/XAT-0.3.1-Android.apk
+          sha256sum dist/XAT-0.3.1-Android.apk | awk '{print $1 "  XAT-0.3.1-Android.apk"}' > dist/XAT-0.3.1-Android.apk.sha256
+          cp SIGNING-MODE.txt dist/
+
+      - name: Verify APK package, version, signature and checksum
+        run: |
+          APK="dist/XAT-0.3.1-Android.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee dist/apk-badging.txt
+          grep -q "package: name='com.xat.mobile'" dist/apk-badging.txt
+          grep -q "versionName='0.3.1'" dist/apk-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
-          sha256sum "$APK" | tee APK-SHA256.txt
+          EXPECTED="$(awk '{print $1}' dist/XAT-0.3.1-Android.apk.sha256)"
+          ACTUAL="$(sha256sum "$APK" | awk '{print $1}')"
+          test "$EXPECTED" = "$ACTUAL"
           ls -lh "$APK"
 
-      - name: Upload installable APK and build evidence
+      - name: Upload XAT APK and build evidence
         uses: actions/upload-artifact@v4
         with:
-          name: XAT-0.3.1-Research-Enabled-Android-debug-APK
-          path: |
-            mobile/XAT-Android/app/build/outputs/apk/debug/app-debug.apk
-            APK-SHA256.txt
-            apk-badging.txt
+          name: XAT-0.3.1-Android-APK-and-checksum
+          path: dist/
           if-no-files-found: error
           retention-days: 30
