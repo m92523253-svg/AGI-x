@@ -50,6 +50,7 @@ class ScriptedFoundationModel:
 
 
 # Regression guard: normalize case-insensitive risk enums before runtime plan validation.
+# Final integration rerun also verifies failed-plan trace capture end to end.
 class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
     async def test_failed_arithmetic_attempt_retains_sanitized_plan_trace(self):
         model = ScriptedFoundationModel(value="x**2-5", tool="arithmetic")
