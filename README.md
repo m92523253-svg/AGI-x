@@ -26,7 +26,7 @@
 ## THE RESEARCH CONSOLE
 
 | RESEARCH TRACK | FOCUS | STATUS |
-|:--|:--|:--|
+| :-- | :-- | :-- |
 | **AGI-X Platform** | Modular runtime, model interfaces, tools, persistence, verification, and safety | Active platform |
 | **AGI-XAT 2.0** | Autonomous learning, persistent experience, capability remediation, and evaluation | Experimental |
 | **ECLIPSE** | Causal capability improvement, knowledge provenance, metacognition, and controlled evolution | Proposed research direction |
