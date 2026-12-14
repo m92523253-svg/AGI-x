@@ -7,6 +7,7 @@ on:
       - xat/android-apk-build
       - xat/research-web-access
       - xat/ui-refresh
+      - xat/in-app-updater
     paths:
       - "mobile/**"
       - ".github/workflows/xat-android-apk.yml"
@@ -20,7 +21,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build and verify XAT 0.3.0 debug APK
+    name: Build and verify XAT 0.3.1 debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -66,6 +67,14 @@ jobs:
           grep -q 'FrameLayout.LayoutParams(-1, -2)' mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt
           echo 'PASS: modern XAT UI patch applied and layout params verified.'
 
+      - name: Integrate verified GitHub release updater
+        run: |
+          cp mobile/updater/XatUpdater.kt mobile/XAT-Android/app/src/main/java/com/xat/mobile/XatUpdater.kt
+          python3 mobile/updater/apply_updater.py
+          grep -q 'XatUpdater.checkOnLaunch(this)' mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt
+          grep -q 'REQUEST_INSTALL_PACKAGES' mobile/XAT-Android/app/src/main/AndroidManifest.xml
+          grep -q 'XatInstallResultReceiver' mobile/XAT-Android/app/src/main/AndroidManifest.xml
+
       - name: Validate source layout
         run: |
           test -f mobile/XAT-Android/settings.gradle.kts
@@ -83,12 +92,12 @@ jobs:
           p = Path("mobile/XAT-Android/tools/validate_project.py")
           s = p.read_text(encoding="utf-8")
           s = s.replace("permissions=[x.tag for x in manifest if x.tag.endswith('uses-permission')]", "permissions=[x.attrib.get('{http://schemas.android.com/apk/res/android}name') for x in manifest if x.tag.endswith('uses-permission')]")
-          s = s.replace("assert not permissions, permissions", "assert permissions == ['android.permission.INTERNET'], permissions")
-          s = s.replace("assert 'versionCode = 2' in gradle and 'versionName = \"0.2.0\"' in gradle", "assert 'versionCode = 3' in gradle and 'versionName = \"0.3.0\"' in gradle")
-          s = s.replace("assert 'INTERNET' not in ''.join(permissions)", "assert permissions == ['android.permission.INTERNET']")
+          s = s.replace("assert not permissions, permissions", "assert permissions == ['android.permission.INTERNET', 'android.permission.REQUEST_INSTALL_PACKAGES'], permissions")
+          s = s.replace("assert 'versionCode = 2' in gradle and 'versionName = \"0.2.0\"' in gradle", "assert 'versionCode = 4' in gradle and 'versionName = \"0.3.1\"' in gradle")
+          s = s.replace("assert 'INTERNET' not in ''.join(permissions)", "assert permissions == ['android.permission.INTERNET', 'android.permission.REQUEST_INSTALL_PACKAGES']")
           s = s.replace("print('PASS: Android manifest parses; no app permissions requested')", "print('PASS: only Internet permission is requested for public research')")
-          assert "assert permissions == ['android.permission.INTERNET'], permissions" in s
-          assert "versionCode = 3" in s
+          assert "assert permissions == ['android.permission.INTERNET', 'android.permission.REQUEST_INSTALL_PACKAGES'], permissions" in s
+          assert "versionCode = 4" in s
           p.write_text(s, encoding="utf-8")
           print("PASS: validator permits only the declared Internet permission.")
           PY
@@ -117,7 +126,7 @@ jobs:
         if: github.ref == 'refs/heads/xat/research-web-access'
         uses: actions/upload-artifact@v4
         with:
-          name: XAT-0.3.0-research-enabled-source
+          name: XAT-0.3.1-research-enabled-source
           path: mobile/XAT-Android/
           if-no-files-found: error
           retention-days: 7
@@ -131,7 +140,7 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee apk-badging.txt
           grep -q "package: name='com.xat.mobile'" apk-badging.txt
-          grep -q "versionName='0.3.0'" apk-badging.txt
+          grep -q "versionName='0.3.1'" apk-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           sha256sum "$APK" | tee APK-SHA256.txt
           ls -lh "$APK"
@@ -139,7 +148,7 @@ jobs:
       - name: Upload installable APK and build evidence
         uses: actions/upload-artifact@v4
         with:
-          name: XAT-0.3.0-Research-Enabled-Android-debug-APK
+          name: XAT-0.3.1-Research-Enabled-Android-debug-APK
           path: |
             mobile/XAT-Android/app/build/outputs/apk/debug/app-debug.apk
             APK-SHA256.txt
