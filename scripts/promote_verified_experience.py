@@ -27,6 +27,25 @@ ADDITIONAL_FAILURE_SHA256 = "b8017385daace240f92bf6468b62735a00cc6d6cb45eccff460
 TASK_ID = "XAT-02-FEEDBACK-001"
 
 
+def _is_explicit_runtime_failure(attempt: dict) -> bool:
+    """Accept missing baseline output only with a complete failure record."""
+    evidence = attempt.get("evidence") or {}
+    metadata = evidence.get("agent_metadata") or {}
+    return (
+        attempt.get("status") == "failure"
+        and attempt.get("failure_reason") == "runtime_task_failed:"
+        and attempt.get("agent_output") is None
+        and float(attempt.get("score", -1)) == 0.0
+        and int(attempt.get("tool_calls", 0)) == 1
+        and int(evidence.get("attempted_turns", 0)) == 1
+        and evidence.get("runtime_status") == "FAILED"
+        and metadata.get("failure_stage") == "runtime_execution"
+        and metadata.get("runtime") == "AGI-X Stage 8.14.4.7 AgentRuntime"
+        and metadata.get("model_provider") == "ollama"
+        and metadata.get("model") == "qwen2.5:3b"
+        and bool(metadata.get("model_digest"))
+    )
+
 def verify_experience_artifact(artifact: dict, artifact_sha256: str) -> dict:
     """Rebuild each task and independently replay both arms' raw outputs."""
     errors: list[str] = []
@@ -62,6 +81,7 @@ def verify_experience_artifact(artifact: dict, artifact_sha256: str) -> dict:
     repeat_baseline: dict[int, set[float]] = defaultdict(set)
     repeat_candidate: dict[int, set[float]] = defaultdict(set)
     checks = []
+    replay_modes: list[str] = []
     all_candidates_retrieved = True
     no_regressions = True
     for pair in pairs:
@@ -111,25 +131,21 @@ def verify_experience_artifact(artifact: dict, artifact_sha256: str) -> dict:
             output = attempt.get("agent_output")
             if isinstance(output, str):
                 replay_score = float(task.evaluate(output, metadata)[0])
+                replay_modes.append("evaluator_replay")
                 if replay_score != float(attempt.get("score", -1)):
                     pair_errors.append(f"{arm} evaluator replay score mismatch")
                 expected_status = "success" if replay_score == 1.0 else "failure"
                 if attempt.get("status") != expected_status:
                     pair_errors.append(f"{arm} status does not match independently replayed score")
-            elif (
-                arm == "baseline"
-                and attempt.get("status") == "failure"
-                and attempt.get("failure_reason") == "wall_time_budget_exceeded"
-                and int(attempt.get("evidence", {}).get("attempted_turns", 0)) == 1
-                and float(attempt.get("score", -1)) == 0.0
-            ):
-                # A bounded timeout has no answer to replay. Verify its
-                # explicit runtime failure record rather than pretending an
-                # absent answer passed the evaluator.
+            elif arm == "baseline" and _is_explicit_runtime_failure(attempt):
+                # No answer exists to replay. Verify structured failure evidence,
+                # but do not mislabel it as evaluator replay.
                 replay_score = 0.0
+                replay_modes.append("recorded_runtime_failure")
             else:
-                pair_errors.append(f"{arm} raw output missing without an independently verifiable bounded failure")
+                pair_errors.append(f"{arm} raw output missing without independently verifiable failure evidence")
                 replay_score = 0.0
+                replay_modes.append("unverified_missing_output")
             replayed[arm] = replay_score
 
         baseline_attempt = pair.get("baseline_attempt") or {}
@@ -157,6 +173,8 @@ def verify_experience_artifact(artifact: dict, artifact_sha256: str) -> dict:
         repeat_candidate[int(seed)].add(replayed.get("candidate", 0.0))
         checks.append({
             "pair_key": pair.get("pair_key"),
+            "baseline_evidence_mode": replay_modes[-2] if len(replay_modes) >= 2 else "unknown",
+            "candidate_evidence_mode": replay_modes[-1] if replay_modes else "unknown",
             "seed": seed,
             "repetition": repetition,
             "baseline_replay_score": replayed.get("baseline"),
@@ -176,9 +194,10 @@ def verify_experience_artifact(artifact: dict, artifact_sha256: str) -> dict:
     baseline_mean = sum(baseline_scores) / len(baseline_scores) if baseline_scores else 0.0
     candidate_mean = sum(candidate_scores) / len(candidate_scores) if candidate_scores else 0.0
     strict_improvement = candidate_mean > baseline_mean
-    all_replayed = len(checks) == 6 and all(item["passed"] for item in checks)
+    all_evidence_verified = len(checks) == 6 and all(item["passed"] for item in checks)
+    all_outputs_replayed = len(replay_modes) == 12 and all(mode == "evaluator_replay" for mode in replay_modes)
     passed = (
-        not errors and pairing_complete and all_replayed
+        not errors and pairing_complete and all_evidence_verified
         and all_candidates_retrieved and no_regressions
         and baseline_stable and candidate_stable and strict_improvement
     )
@@ -195,8 +214,8 @@ def verify_experience_artifact(artifact: dict, artifact_sha256: str) -> dict:
         "baseline_repeat_stable": baseline_stable,
         "candidate_repeat_stable": candidate_stable,
         "all_candidates_retrieved_experience": all_candidates_retrieved,
-        "all_raw_attempts_independently_verified": all_replayed,
-        "all_raw_attempts_independently_replayed": all_replayed,
+        "all_raw_attempts_independently_verified": all_evidence_verified,
+        "all_raw_attempts_independently_replayed": all_outputs_replayed,
         "checks": checks,
         "errors": errors,
     }
@@ -233,11 +252,13 @@ async def main() -> int:
             record_id=f"procedure:verified-experience:{artifact_sha256[:20]}",
             name="two-turn corrective-feedback execution protocol",
             strategy=(
-                "Respect the task's turn structure. On a rule-inference turn, answer in words "
-                "without calling a numeric tool. On a later correction turn, treat explicit "
-                "corrective feedback as authoritative, use the literal numeric input, and "
-                "execute exactly one dependency-free arithmetic action. Never pass symbolic "
-                "variables or prior-turn plan identifiers to the arithmetic tool."
+                "Respect the task's turn structure. On a rule-inference turn, infer and state "
+                "the provisional rule in words without calling a numeric tool. On a later "
+                "correction turn, treat explicit corrective feedback as authoritative: extract "
+                "the exact operation and constants from that feedback, apply them to the literal "
+                "numeric input, and execute exactly one dependency-free arithmetic action. "
+                "Do not carry forward a contradicted provisional rule, hard-code constants "
+                "from an earlier task, or pass symbolic variables or prior-turn plan IDs."
             ),
             preconditions=[
                 f"task_id: {TASK_ID}",
