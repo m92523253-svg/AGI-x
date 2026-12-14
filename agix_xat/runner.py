@@ -386,12 +386,12 @@ class XATRunner:
                     evaluator_id=task.evaluator_id,
                     tool_calls=context.tool_calls_used,
                     evidence={
+                        **failure_evidence,
                         "instance_hash": task.instance_hash,
                         "attempted_turns": attempted_turns,
                         "turn_evidence": turn_evidence,
                         "session_tool_calls_total": context.tool_calls_used,
                         "experience_retrieval": experience_evidence,
-                        **failure_evidence,
                     },
                     failure_reason=reason, started_at=begin, completed_at=utc_now(),
                 ))
