@@ -26,6 +26,7 @@ The existing installed 0.3.0 debug APK may need one final manual replacement wit
 ## Validation expectations
 
 Before publishing a release:
+
 1. Build and verify the APK package name, version, and APK signature.
 2. Verify the SHA-256 sidecar against the exact APK bytes.
 3. Confirm the package name remains `com.xat.mobile`.
