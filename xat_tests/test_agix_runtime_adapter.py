@@ -15,10 +15,11 @@ class ScriptedFoundationModel:
     provider = "test"
     model = "scripted-plan-model"
 
-    def __init__(self, value="42", tool="echo", confidence=0.8):
+    def __init__(self, value="42", tool="echo", confidence=0.8, risk="LOW"):
         self.value = value
         self.tool = tool
         self.confidence = confidence
+        self.risk = risk
         self.calls = 0
 
     async def generate(self, prompt, **kwargs):
@@ -31,7 +32,7 @@ class ScriptedFoundationModel:
                 "tool": self.tool,
                 "arguments": {"value": self.value} if self.tool == "echo" else {"expression": "6*7"},
                 "depends_on": [],
-                "risk": "LOW",
+                "risk": self.risk,
                 "expected_value": 1.0,
                 "timeout_seconds": 10,
                 "retries": 0,
@@ -49,6 +50,20 @@ class ScriptedFoundationModel:
 
 
 class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
+    async def test_lowercase_risk_enum_is_normalized_before_plan_validation(self):
+        model = ScriptedFoundationModel(value="42", risk="low")
+        model.model_digest = "sha256:test-model-digest"
+        adapter = AGIXRuntimeAdapter(model)
+        request = AgentRequest(
+            task_id="XAT-INTEGRATION-LOWERCASE-RISK-001", task_version="1.0.0",
+            domain=Domain.REASONING, prompt="Return the answer 42.",
+            seed=11, mode="baseline",
+        )
+        context = ExecutionContext(Budget())
+        response = await adapter.execute(request, context)
+        self.assertEqual(response.output, "42")
+        self.assertEqual(response.metadata["planner_argument_sanitization"]["normalized_risk_values"], 1)
+
     async def test_actual_stage_8147_runtime_executes_model_plan(self):
         model = ScriptedFoundationModel(value="42")
         model.model_digest = "sha256:test-model-digest"

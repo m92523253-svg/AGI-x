@@ -517,6 +517,7 @@ class PlanArgumentSanitizingModel:
             "dropped_argument_keys": [],
             "required_tool": required_tool,
             "derived_arithmetic_expression": False,
+            "normalized_risk_values": 0,
         }
 
     async def generate(self, prompt: str, **kwargs):
@@ -575,6 +576,7 @@ class PlanArgumentSanitizingModel:
         sanitized = 0
         dropped = set()
         derived_arithmetic_expression = False
+        normalized_risk_values = 0
         preserved_metadata = set()
         planner_metadata_fields = {
             "depends_on", "risk", "expected_value", "timeout_seconds",
@@ -625,6 +627,14 @@ class PlanArgumentSanitizingModel:
                     if key not in node:
                         node[key] = original_arguments[key]
                     preserved_metadata.add(key)
+            risk_changed = False
+            risk_value = node.get("risk")
+            if isinstance(risk_value, str):
+                normalized_risk = risk_value.strip().upper()
+                if normalized_risk in {"LOW", "MEDIUM", "HIGH", "CRITICAL"} and normalized_risk != risk_value:
+                    node["risk"] = normalized_risk
+                    normalized_risk_values += 1
+                    risk_changed = True
             if self.required_tool and original_tool != self.required_tool:
                 expression = arguments.get("expression", arguments.get("value"))
                 if self.required_tool == "arithmetic" and expression is not None and not self._is_numeric_expression(str(expression)):
@@ -671,7 +681,7 @@ class PlanArgumentSanitizingModel:
                 filtered = {"expression": canonical_feedback_expression}
                 node["tool"] = "arithmetic"
                 derived_arithmetic_expression = True
-            if filtered != node.get("arguments") or tool != original_tool:
+            if filtered != node.get("arguments") or tool != original_tool or risk_changed:
                 sanitized += 1
             node["arguments"] = filtered
 
@@ -696,6 +706,7 @@ class PlanArgumentSanitizingModel:
             "preserved_planner_metadata": sorted(preserved_metadata),
             "required_tool": self.required_tool,
             "derived_arithmetic_expression": derived_arithmetic_expression,
+            "normalized_risk_values": normalized_risk_values,
         }
         return response
 
