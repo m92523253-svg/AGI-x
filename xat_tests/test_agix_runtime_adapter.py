@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from agix_xat.adapter import ExecutionContext
 from agix_xat.models import AgentRequest, Budget, Domain, OutcomeStatus
 from agix_xat.runner import XATRunner
-from agix_xat.runtime_adapter import AGIXRuntimeAdapter, _xat_task_current_state
+from agix_xat.runtime_adapter import AGIXRuntimeAdapter, AgentExecutionFailure, _xat_task_current_state
 
 
 class ScriptedFoundationModel:
@@ -51,6 +51,24 @@ class ScriptedFoundationModel:
 
 # Regression guard: normalize case-insensitive risk enums before runtime plan validation.
 class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
+    async def test_failed_arithmetic_attempt_retains_sanitized_plan_trace(self):
+        model = ScriptedFoundationModel(value="x**2-5", tool="arithmetic")
+        model.model_digest = "sha256:test-model-digest"
+        adapter = AGIXRuntimeAdapter(model)
+        request = AgentRequest(
+            task_id="XAT-INTEGRATION-FAILED-ARITHMETIC-001", task_version="1.0.0",
+            domain=Domain.REASONING, prompt="Evaluate the numeric expression.",
+            seed=12, mode="baseline",
+        )
+        context = ExecutionContext(Budget())
+        with self.assertRaises(AgentExecutionFailure) as caught:
+            await adapter.execute(request, context)
+        trace = caught.exception.evidence.get("plan_trace") or []
+        self.assertEqual(len(trace), 1)
+        self.assertEqual(trace[0]["tool"], "arithmetic")
+        self.assertEqual(trace[0]["arguments"].get("expression"), "x**2-5")
+        self.assertTrue(trace[0]["arguments_sha256"])
+
     async def test_lowercase_risk_enum_is_normalized_before_plan_validation(self):
         model = ScriptedFoundationModel(value="42", risk="low")
         model.model_digest = "sha256:test-model-digest"

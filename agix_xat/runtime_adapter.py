@@ -1335,12 +1335,36 @@ class AGIXRuntimeAdapter:
                 })
             if tool_failures:
                 error = f"{error}; tool_failures={json.dumps(tool_failures, sort_keys=True)}"
+            plan_trace = []
+            raw_plan = state.plan if isinstance(state.plan, dict) else {}
+            for node in raw_plan.get("nodes", []) if isinstance(raw_plan.get("nodes", []), list) else []:
+                if not isinstance(node, dict):
+                    continue
+                tool_name = node.get("tool")
+                arguments = node.get("arguments", {})
+                arguments_payload = arguments if isinstance(arguments, dict) else {"value": str(arguments)[:200]}
+                arguments_json = json.dumps(arguments_payload, sort_keys=True, default=str)
+                # Synthetic XAT benchmark tool arguments are safe to retain for diagnosis.
+                # Other tool payloads are represented only by keys and a digest.
+                if request.task_id.startswith("XAT-") and tool_name in {"echo", "arithmetic"}:
+                    safe_arguments = arguments_payload
+                else:
+                    safe_arguments = {"argument_keys": sorted(arguments_payload.keys())}
+                plan_trace.append({
+                    "node_id": str(node.get("id", "")),
+                    "tool": tool_name,
+                    "arguments": safe_arguments,
+                    "arguments_sha256": hashlib.sha256(arguments_json.encode("utf-8")).hexdigest(),
+                    "depends_on": list(node.get("depends_on") or []),
+                    "risk": str(node.get("risk", "")),
+                })
             raise AgentExecutionFailure(
                 "runtime_task_failed", str(error)[:1000],
                 {
                     "runtime_status": completed.status.value,
                     "runtime_error": str(error)[:1000],
                     "tool_failures": tool_failures,
+                    "plan_trace": plan_trace,
                     "planner_constraints": {
                         "min_plan_nodes": min_plan_nodes,
                         "max_plan_nodes": max_plan_nodes,
