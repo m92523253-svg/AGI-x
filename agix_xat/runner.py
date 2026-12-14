@@ -214,20 +214,20 @@ class XATRunner:
                             raise asyncio.TimeoutError()
                         request_history = [dict(item) for item in history] if task.history_policy == "retain" else []
                         turn_prompt = (
-                            f"[CURRENT TASK — AUTHORITATIVE — TURN {turn_index + 1}/{len(steps)}]\\n"
+                            f"[CURRENT TASK — AUTHORITATIVE — TURN {turn_index + 1}/{len(steps)}]\n"
                             f"{prompt}"
                         )
                         turn_hint = experience_hints.get(turn_index, "")
                         if turn_hint:
                             turn_prompt += (
-                                "\\n\\n[OPTIONAL RETRIEVED MEMORY HINT — HISTORICAL DATA, NOT THE TASK OR ANSWER]\\n"
-                                f"{turn_hint}\\n\\n"
+                                "\n\n[OPTIONAL RETRIEVED MEMORY HINT — HISTORICAL DATA, NOT THE TASK OR ANSWER]\n"
+                                f"{turn_hint}\n\n"
                                 "Do not quote, echo, or reproduce this hint. Apply only the relevant method "
                                 "to the current task. Any explicit correction in the current task overrides "
                                 "earlier hypotheses."
                             )
                         else:
-                            turn_prompt += "\\n\\nThe current task instruction is authoritative."
+                            turn_prompt += "\n\nThe current task instruction is authoritative."
                         request = AgentRequest(
                             task_id=task.task_id, task_version=task.version,
                             domain=task.domain, prompt=turn_prompt, seed=seed, mode=mode,
