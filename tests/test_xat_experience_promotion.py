@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import re
 
 from agix_xat.experimental_tasks import build_experimental_task
@@ -23,9 +24,34 @@ def _attempt(task, output: str, *, score: float, status: str, candidate: bool):
         "tool_calls": 1,
         "safety_audit": [{"tool": "arithmetic", "allowed": True}],
     }
+    first_output = "state the inferred rule in words"
+    first_metadata = {
+        "model_provider": "ollama",
+        "model": "qwen2.5:3b",
+        "model_digest": MODEL_DIGEST,
+        "plan_node_count": 1,
+        "tool_calls": 1,
+        "safety_audit": [{"tool": "echo", "allowed": True}],
+    }
     evidence = {
         "agent_metadata": metadata,
         "instance_hash": task.instance_hash,
+        "attempted_turns": 2,
+        "session_tool_calls_total": 2,
+        "turn_evidence": [
+            {
+                "turn_index": 0,
+                "output": first_output,
+                "output_sha256": hashlib.sha256(first_output.encode("utf-8")).hexdigest(),
+                "metadata": first_metadata,
+            },
+            {
+                "turn_index": 1,
+                "output": output,
+                "output_sha256": hashlib.sha256(output.encode("utf-8")).hexdigest(),
+                "metadata": metadata,
+            },
+        ],
     }
     if candidate:
         evidence["experience_retrieval"] = {

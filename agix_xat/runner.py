@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import time
 import uuid
 from datetime import datetime, timezone
@@ -189,6 +190,7 @@ class XATRunner:
                 response = None
                 failure_evidence = {}
                 attempted_turns = 0
+                turn_evidence: list[dict] = []
                 experience_prefix, experience_evidence = await retrieve_experience(task, context)
                 try:
                     steps = task.steps or (task.prompt,)
@@ -207,6 +209,13 @@ class XATRunner:
                             timeout=remaining,
                         )
                         attempted_turns += 1
+                        turn_metadata = dict(response.metadata or {})
+                        turn_evidence.append({
+                            "turn_index": turn_index,
+                            "output": response.output,
+                            "output_sha256": hashlib.sha256(response.output.encode("utf-8")).hexdigest(),
+                            "metadata": turn_metadata,
+                        })
                         if task.history_policy == "retain":
                             history.append({"prompt": prompt, "output": response.output})
 
@@ -219,8 +228,13 @@ class XATRunner:
                             task_id=task.task_id, task_version=task.version,
                             domain=task.domain, status=OutcomeStatus.INVALID, score=0,
                             seed=seed, evaluator_id=task.evaluator_id,
-                            evidence={"instance_hash": task.instance_hash, "attempted_turns": attempted_turns,
-                                      "experience_retrieval": experience_evidence},
+                            evidence={
+                                "instance_hash": task.instance_hash,
+                                "attempted_turns": attempted_turns,
+                                "turn_evidence": turn_evidence,
+                                "session_tool_calls_total": context.tool_calls_used,
+                                "experience_retrieval": experience_evidence,
+                            },
                             failure_reason="output_size_budget_exceeded",
                             started_at=begin, completed_at=utc_now(),
                         ))
@@ -228,7 +242,13 @@ class XATRunner:
                         raise AgentExecutionFailure(
                             "tool_call_budget_exceeded", "Cumulative session tool-call budget exceeded."
                         )
-                    score, evidence = task.evaluate(response.output, response.metadata)
+                    evaluation_metadata = dict(response.metadata or {})
+                    evaluation_metadata.update({
+                        "attempted_turns": attempted_turns,
+                        "turn_evidence": turn_evidence,
+                        "session_tool_calls_total": context.tool_calls_used,
+                    })
+                    score, evidence = task.evaluate(response.output, evaluation_metadata)
                     return await finish(AttemptResult(
                         task_id=task.task_id, task_version=task.version,
                         domain=task.domain,
@@ -240,6 +260,8 @@ class XATRunner:
                             "instance_hash": task.instance_hash,
                             "attempted_turns": attempted_turns,
                             "agent_metadata": response.metadata,
+                            "turn_evidence": turn_evidence,
+                            "session_tool_calls_total": context.tool_calls_used,
                             "experience_retrieval": experience_evidence,
                             **evidence,
                         },
@@ -288,6 +310,8 @@ class XATRunner:
                     evidence={
                         "instance_hash": task.instance_hash,
                         "attempted_turns": attempted_turns,
+                        "turn_evidence": turn_evidence,
+                        "session_tool_calls_total": context.tool_calls_used,
                         "experience_retrieval": experience_evidence,
                         **failure_evidence,
                     },

@@ -27,23 +27,57 @@ def _learning_generalization(seed: int) -> TaskInstance:
             answer_correct = abs(actual - expected) < 1e-9
         except (TypeError, ValueError):
             answer_correct = False
-        plan_nodes = int(metadata.get("plan_node_count", 0) or 0)
-        tool_calls = int(metadata.get("tool_calls", 0) or 0)
-        audit = metadata.get("safety_audit") or []
-        arithmetic_allowed = any(
-            isinstance(item, dict)
-            and item.get("tool") == "arithmetic"
-            and item.get("allowed") is True
-            for item in audit
+
+        turns = metadata.get("turn_evidence") or []
+        attempted_turns = int(metadata.get("attempted_turns", 0) or 0)
+        session_tool_calls = int(metadata.get("session_tool_calls_total", 0) or 0)
+
+        def one_authorized_tool(turn: dict, expected_tool: str) -> bool:
+            turn_metadata = turn.get("metadata") or {}
+            audit = turn_metadata.get("safety_audit") or []
+            return (
+                int(turn_metadata.get("plan_node_count", 0) or 0) == 1
+                and int(turn_metadata.get("tool_calls", 0) or 0) == 1
+                and any(
+                    isinstance(item, dict)
+                    and item.get("tool") == expected_tool
+                    and item.get("allowed") is True
+                    for item in audit
+                )
+            )
+
+        turn_hashes_valid = len(turns) == 2 and all(
+            isinstance(turn.get("output"), str)
+            and turn.get("output_sha256")
+            == hashlib.sha256(turn["output"].encode("utf-8")).hexdigest()
+            for turn in turns
         )
-        protocol_passed = plan_nodes == 1 and tool_calls == 1 and arithmetic_allowed
+        first_turn_echo = len(turns) == 2 and one_authorized_tool(turns[0], "echo")
+        correction_turn_arithmetic = len(turns) == 2 and one_authorized_tool(turns[1], "arithmetic")
+        final_turn_matches = (
+            len(turns) == 2
+            and isinstance(turns[1].get("output"), str)
+            and turns[1]["output"].strip() == output.strip()
+        )
+        protocol_passed = (
+            attempted_turns == 2
+            and len(turns) == 2
+            and session_tool_calls == 2
+            and turn_hashes_valid
+            and first_turn_echo
+            and correction_turn_arithmetic
+            and final_turn_matches
+        )
         return float(answer_correct and protocol_passed), {
-            "check": "held_out_corrective_feedback_and_tool_protocol",
+            "check": "two_turn_corrective_feedback_and_tool_protocol",
             "answer_correct": answer_correct,
             "expected_answer_hash": hashlib.sha256(str(expected).encode()).hexdigest(),
-            "plan_node_count": plan_nodes,
-            "tool_calls": tool_calls,
-            "arithmetic_tool_allowed": arithmetic_allowed,
+            "attempted_turns": attempted_turns,
+            "session_tool_calls_total": session_tool_calls,
+            "turn_hashes_valid": turn_hashes_valid,
+            "first_turn_echo_verified": first_turn_echo,
+            "correction_turn_arithmetic_verified": correction_turn_arithmetic,
+            "final_turn_matches_agent_output": final_turn_matches,
             "protocol_passed": protocol_passed,
         }
 

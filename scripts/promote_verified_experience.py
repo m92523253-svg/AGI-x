@@ -34,11 +34,11 @@ def _is_explicit_runtime_failure(attempt: dict) -> bool:
     metadata = evidence.get("agent_metadata") or {}
     return (
         attempt.get("status") == "failure"
-        and attempt.get("failure_reason") == "runtime_task_failed:"
+        and str(attempt.get("failure_reason", "")).startswith("runtime_task_failed:")
         and attempt.get("agent_output") is None
         and float(attempt.get("score", -1)) == 0.0
         and int(attempt.get("tool_calls", 0)) == 1
-        and int(evidence.get("attempted_turns", 0)) in {1, 2}
+        and int(evidence.get("attempted_turns", 0)) in {0, 1, 2}
         and evidence.get("runtime_status") == "FAILED"
         and metadata.get("failure_stage") == "runtime_execution"
         and metadata.get("runtime") == "AGI-X Stage 8.14.4.7 AgentRuntime"
@@ -135,7 +135,33 @@ def verify_experience_artifact(artifact: dict, artifact_sha256: str) -> dict:
                 pair_errors.append(f"{arm} attempt-level model digest mismatch")
             output = attempt.get("agent_output")
             if isinstance(output, str):
-                replay_score = float(task.evaluate(output, metadata)[0])
+                turn_evidence = evidence.get("turn_evidence")
+                if not isinstance(turn_evidence, list) or len(turn_evidence) != 2:
+                    pair_errors.append(f"{arm} attempt lacks complete two-turn evidence")
+                    turn_evidence = []
+                else:
+                    for turn_index, turn in enumerate(turn_evidence):
+                        if turn.get("turn_index") != turn_index:
+                            pair_errors.append(f"{arm} turn evidence index mismatch")
+                        turn_output = turn.get("output")
+                        turn_hash = turn.get("output_sha256")
+                        if not isinstance(turn_output, str) or turn_hash != hashlib.sha256(turn_output.encode("utf-8")).hexdigest():
+                            pair_errors.append(f"{arm} turn {turn_index} output hash mismatch")
+                        turn_metadata = turn.get("metadata") or {}
+                        turn_identity = (
+                            f"{turn_metadata.get('model_provider')}/{turn_metadata.get('model')}@{turn_metadata.get('model_digest')}"
+                            if turn_metadata.get("model_provider") and turn_metadata.get("model") and turn_metadata.get("model_digest")
+                            else None
+                        )
+                        if turn_identity != model_identity:
+                            pair_errors.append(f"{arm} turn {turn_index} model identity mismatch")
+                replay_metadata = {
+                    **metadata,
+                    "attempted_turns": evidence.get("attempted_turns", 0),
+                    "turn_evidence": turn_evidence,
+                    "session_tool_calls_total": evidence.get("session_tool_calls_total", attempt.get("tool_calls", 0)),
+                }
+                replay_score = float(task.evaluate(output, replay_metadata)[0])
                 replay_modes.append("evaluator_replay")
                 if replay_score != float(attempt.get("score", -1)):
                     pair_errors.append(f"{arm} evaluator replay score mismatch")
