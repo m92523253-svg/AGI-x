@@ -183,6 +183,15 @@ async def test_cross_session_holdout_requires_independently_promoted_procedure_a
             and item["match_reason"] == "verified_procedure"
             for item in retrieval["matches"]
         )
+        control_attempt = next(
+            x for x in report.attempts
+            if x.task_id == "XAT-HOLDOUT-MEMORY-TRANSFER-CONTROL-001"
+        )
+        assert control_attempt.passed is True
+        assert not any(
+            item.get("match_reason") == "verified_procedure"
+            for item in control_attempt.evaluator_evidence.get("experience_retrieval", {}).get("matches", [])
+        )
         assert (await verify_transfer_report(report, memory_manager=fresh_memory))["passed"] is True
     assert reports[0].model_identities != reports[1].model_identities
     assert verify_model_transfer_pairing(reports)["passed"] is True
