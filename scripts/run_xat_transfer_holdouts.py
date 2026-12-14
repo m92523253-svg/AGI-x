@@ -33,12 +33,30 @@ def memory_transfer_acceptance(reports, verified_procedure_count: int, seeds, re
         for report in reports
     ]
     expected = len(seeds) * repetitions
-    included = bool(verified_procedure_count) and bool(rows) and all(len(item) == expected for item in rows)
+    retrieval_verified_per_model = []
+    for item in rows:
+        retrieval_verified_per_model.append(all(
+            any(
+                match.get("match_reason") == "verified_procedure"
+                and match.get("verification_status") == "verified"
+                and match.get("record_id") in set(
+                    attempt.evaluator_evidence.get("experience_retrieval", {}).get("record_ids", [])
+                )
+                for match in attempt.evaluator_evidence.get("experience_retrieval", {}).get("matches", [])
+            )
+            for attempt in item
+        ))
+    included = (
+        bool(verified_procedure_count) and bool(rows)
+        and all(len(item) == expected for item in rows)
+        and all(retrieval_verified_per_model)
+    )
     passed = included and all(all(attempt.passed for attempt in item) for item in rows)
     return {
-        "included": bool(verified_procedure_count) and any(rows),
+        "included": included,
         "attempts_per_model": [len(item) for item in rows],
         "expected_attempts_per_model": expected,
+        "verified_procedure_retrieval_per_model": retrieval_verified_per_model,
         "passed_all_models": passed,
     }
 
