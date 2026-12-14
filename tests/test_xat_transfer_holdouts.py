@@ -293,47 +293,44 @@ async def test_transfer_replay_preserves_model_execution_failures_as_failed_atte
     assert verification["checks_passed"] == 3
 
 
-def test_memory_transfer_acceptance_requires_verified_procedure_and_all_attempts():
+def test_memory_transfer_acceptance_requires_verified_procedure_and_paired_gain():
     from scripts.run_xat_transfer_holdouts import memory_transfer_acceptance
 
-    reports = [
-        type("Report", (), {"attempts": [
-            type("Attempt", (), {
-                "task_id": "XAT-HOLDOUT-MEMORY-TRANSFER-001", "passed": True,
-                "evaluator_evidence": {"experience_retrieval": {
-                    "record_ids": ["procedure:test"],
-                    "matches": [{"record_id": "procedure:test", "match_reason": "verified_procedure", "verification_status": "verified"}],
-                }},
-            })()
-            for _ in range(6)
-        ]})(),
-        type("Report", (), {"attempts": [
-            type("Attempt", (), {
-                "task_id": "XAT-HOLDOUT-MEMORY-TRANSFER-001", "passed": True,
-                "evaluator_evidence": {"experience_retrieval": {
-                    "record_ids": ["procedure:test"],
-                    "matches": [{"record_id": "procedure:test", "match_reason": "verified_procedure", "verification_status": "verified"}],
-                }},
-            })()
-            for _ in range(6)
-        ]})(),
-    ]
+    def make_report(model, candidate_score=1.0, control_score=0.0):
+        attempts = []
+        for repetition in (1, 2):
+            for seed in (101, 211, 307):
+                attempts.append(type("Attempt", (), {
+                    "task_id": "XAT-HOLDOUT-MEMORY-TRANSFER-001",
+                    "passed": candidate_score == 1.0, "score": candidate_score,
+                    "seed": seed, "repetition": repetition,
+                    "evaluator_evidence": {"experience_retrieval": {
+                        "record_ids": ["procedure:test"],
+                        "matches": [{"record_id": "procedure:test", "match_reason": "verified_procedure", "verification_status": "verified"}],
+                    }},
+                })())
+                attempts.append(type("Attempt", (), {
+                    "task_id": "XAT-HOLDOUT-MEMORY-TRANSFER-CONTROL-001",
+                    "passed": control_score == 1.0, "score": control_score,
+                    "seed": seed, "repetition": repetition,
+                    "evaluator_evidence": {"experience_retrieval": {"record_ids": [], "matches": []}},
+                })())
+        return type("Report", (), {"adapter_id": model, "attempts": attempts})()
+
+    reports = [make_report("model-a"), make_report("model-b")]
     accepted = memory_transfer_acceptance(reports, 1, [101, 211, 307], 2)
     assert accepted["included"] is True
-    assert accepted["attempts_per_model"] == [6, 6]
+    assert accepted["candidate_attempts_per_model"] == [6, 6]
+    assert accepted["control_attempts_per_model"] == [6, 6]
+    assert accepted["strict_paired_improvement_per_model"] == [True, True]
     assert accepted["passed_all_models"] is True
 
     no_verified_memory = memory_transfer_acceptance(reports, 0, [101, 211, 307], 2)
     assert no_verified_memory["passed_all_models"] is False
-    failed_attempt = type("Attempt", (), {
-        "task_id": "XAT-HOLDOUT-MEMORY-TRANSFER-001", "passed": False,
-        "evaluator_evidence": {"experience_retrieval": {
-            "record_ids": ["procedure:test"],
-            "matches": [{"record_id": "procedure:test", "match_reason": "verified_procedure", "verification_status": "verified"}],
-        }},
-    })()
-    reports[1].attempts[0] = failed_attempt
-    one_model_failed = memory_transfer_acceptance(reports, 1, [101, 211, 307], 2)
+
+    # A candidate regression against the no-memory control must fail the gate.
+    regressed = [make_report("model-a", candidate_score=0.0, control_score=1.0), make_report("model-b")]
+    one_model_failed = memory_transfer_acceptance(regressed, 1, [101, 211, 307], 2)
     assert one_model_failed["passed_all_models"] is False
 
 
