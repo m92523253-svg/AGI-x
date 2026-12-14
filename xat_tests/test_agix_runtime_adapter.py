@@ -417,6 +417,31 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
         response = await adapter.execute(request, ExecutionContext(Budget()))
         self.assertEqual(response.output, "HELLO")
 
+    async def test_sequential_schedule_uses_one_canonical_arithmetic_node(self):
+        model = ScriptedFoundationModel(value="not trusted", tool="echo")
+        adapter = AGIXRuntimeAdapter(model)
+        request = AgentRequest(
+            task_id="XAT-08-PLAN-001", task_version="1.0.0",
+            domain=Domain.PLANNING,
+            prompt=(
+                "A job has four strictly sequential stages taking "
+                "8, 3, 2, 9 minutes. There is no overlap or setup time. "
+                "Return only the total duration in minutes as an integer."
+            ),
+            seed=37, mode="baseline",
+        )
+        response = await adapter.execute(request, ExecutionContext(Budget()))
+        self.assertEqual(response.output, "22")
+        self.assertEqual(response.metadata["plan_node_count"], 1)
+        self.assertEqual(response.metadata["tool_calls"], 1)
+        self.assertEqual(
+            response.metadata["planner_argument_sanitization"]["required_tool"],
+            "arithmetic",
+        )
+        self.assertTrue(
+            response.metadata["planner_argument_sanitization"]["derived_arithmetic_expression"]
+        )
+
     async def test_autonomy_domain_rejects_single_node_plans(self):
         adapter = AGIXRuntimeAdapter(ScriptedFoundationModel(value="8.64"))
         request = AgentRequest(
