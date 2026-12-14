@@ -25,6 +25,11 @@ class HoldoutAdapter:
 
     async def execute(self, request, context):
         prompt = request.prompt
+        tool_calls = 0
+        metadata = {
+            "model_provider": "test-provider", "model": self.model,
+            "model_digest": f"digest-{self.model}",
+        }
         if request.task_id == "XAT-HOLDOUT-CONFLICT-001":
             values = re.findall(r"reports (\d+) units", prompt)
             output = (
