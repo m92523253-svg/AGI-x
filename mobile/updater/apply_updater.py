@@ -12,7 +12,7 @@ target_updater = root / "app/src/main/java/com/xat/mobile/XatUpdater.kt"
 source = activity.read_text(encoding="utf-8")
 marker = "XatUpdater.checkOnLaunch(this)"
 if marker not in source:
-    match = re.search(r"(?m)^(\\s*)super\\.onCreate\\(savedInstanceState\\)\\s*$", source)
+    match = re.search(r"(?m)^(\s*)super\.onCreate\\(savedInstanceState\\)\s*$", source)
     if not match:
         raise SystemExit("Could not safely locate MainActivity.onCreate insertion point")
     insertion = match.end()
