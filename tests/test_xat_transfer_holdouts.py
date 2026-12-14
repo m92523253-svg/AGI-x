@@ -1,3 +1,4 @@
+import hashlib
 import json
 import re
 
@@ -145,6 +146,43 @@ def test_feedback_generalization_holdout_is_unambiguous_and_uses_safe_arithmetic
     assert "square the input, then subtract 5" in task.steps[1]
     assert "express squaring as multiplication" in task.steps[1]
     assert "not as a function call" in task.steps[1]
+
+def test_memory_transfer_rule_evaluator_accepts_equivalent_natural_language():
+    task = build_experimental_task("XAT-HOLDOUT-MEMORY-TRANSFER-001", 101)
+    first = "Multiply the input by three, then add two."
+    second = str((4 + (101 % 7)) * 3 + 2)
+
+    def turn(prompt, output, tool):
+        return {
+            "prompt": prompt,
+            "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
+            "output": output,
+            "output_sha256": hashlib.sha256(output.encode()).hexdigest(),
+            "history": [{"output": first}] if tool == "arithmetic" else [],
+            "metadata": {
+                "plan_node_count": 1, "tool_calls": 1,
+                "safety_audit": [{"tool": tool, "allowed": True}],
+            },
+        }
+
+    score, evidence = task.evaluate(second, {
+        "attempted_turns": 2,
+        "session_tool_calls_total": 2,
+        "turn_evidence": [
+            turn(task.steps[0], first, "echo"),
+            turn(task.steps[1], second, "arithmetic"),
+        ],
+        "experience_retrieval": {
+            "record_ids": ["procedure:test"],
+            "matches": [{
+                "record_id": "procedure:test",
+                "match_reason": "verified_procedure",
+                "verification_status": "verified",
+            }],
+        },
+    })
+    assert score == 1.0, evidence
+    assert evidence["first_turn_rule_correct"] is True
 
 
 @pytest.mark.asyncio
