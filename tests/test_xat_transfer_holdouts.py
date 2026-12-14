@@ -103,7 +103,8 @@ async def _promote_test_procedure(tmp_path, memory):
     result = ImprovementResult(
         experiment_id="experiment-verified", proposal_id="proposal-1",
         proposal_sha256="a" * 64, hypothesis="The strategy is reliable.",
-        strategy_instruction="Compute and independently check the expression.",
+        strategy_instruction=("For a corrected two-turn task, infer the mapping in words, "
+            "apply multiply the literal input by three then add two, and independently check the result."),
         proposal_rationale="Test evidence", proposer_id="test-proposer",
         proposer_provider="test", proposer_model="model",
         task_ids=[task.task_id], seeds=[11], repetitions=1,
@@ -257,7 +258,9 @@ async def test_transfer_replay_preserves_model_execution_failures_as_failed_atte
     report = await run_transfer_suite(FailingAdapter(), seeds=[101], repetitions=1)
     assert report.overall_attempts == 3
     assert report.overall_passes == 0
-    assert all(item.error == "TimeoutError" and item.passed is False for item in report.attempts)
+    assert all(item.error == "TimeoutError: provider timeout" and item.passed is False for item in report.attempts)
+    assert all(item.evaluator_evidence["exception_type"] == "TimeoutError" for item in report.attempts)
+    assert all(item.evaluator_evidence["exception_message"] == "provider timeout" for item in report.attempts)
     assert all(item.model_provider == "test-provider" for item in report.attempts)
     assert all(item.model_id == "test-model" for item in report.attempts)
     assert all(item.model_digest == "sha256:test-model" for item in report.attempts)
