@@ -26,8 +26,8 @@
 <h2>Bootstrap and reconstruction phase</h2>
 <p><b>Project identity.</b> P-VS-NP-Research is the approved name for a dedicated research repository. The repository has not yet been created through the connected GitHub access, so no repository URL, branch, commit or public source archive is claimed here.</p>
 <p><b>Known project artifact.</b> A prior project record identifies an archive named <code>PVNP-Research-Bootstrap-0.1.0.zip</code>. Its bytes are not currently available in the connected project file store, so this page does not claim to have uploaded or verified its contents.</p>
-<p><b>Latest recorded research activity.</b> PVNP-001 baseline work and a TR26-313 reconstruction were in progress. The recorded reconstruction covers Theorems 1–5 and their dependency graph. A full lemma audit, Lean 4 formalization, source hashing and independent review were still pending. These are reconstruction milestones, not a proof of the P versus NP question.</p>
-<p><b>Current evidence classification.</b> Research planning and partial theorem/dependency reconstruction are recorded. No independently verified theorem resolving P versus NP, no completed formal proof, and no third-party verification are claimed.</p>
+<p><b>Latest research record (14 December 2026).</b> A source-linked preliminary reconstruction of ECCC TR26-313 has been committed. The headline theorem and selected theorem hypotheses have been checked against the official ECCC record and paper PDF. The detailed Section 8.2 proof, parameter transfers, coefficient-growth analysis and independent reproduction remain open obligations.</p>
+<p><b>Current evidence classification.</b> The TR26-313 reconstruction is a preliminary source-checked research note, not a complete proof audit. No independently verified theorem resolving P versus NP, no completed Lean 4 proof, and no third-party verification are claimed.</p>
 </section>
 <section id="scope">
 <div class="eyebrow">02 / RESEARCH SCOPE</div>
@@ -57,15 +57,29 @@
 <li><b>Versioned publication.</b> Publish research notes, code, data, failures and verification reports with commit IDs and reproducibility metadata.</li>
 </ol>
 </section>
+<section id="tr26-313">
+<div class="eyebrow">04 / CURRENT MATHEMATICAL INVESTIGATION</div>
+<h2>TR26-313: low-degree PIT and an unconditional win–win</h2>
+<p><b>Primary source.</b> Nikolai Chukhin, Karthik Gajulapalli, Alexander Golovnev and Ivan Mihajlin, “A Little Derandomization Goes a Long Way: Unconditional Circuit Lower Bounds using Low-Degree PIT,” ECCC TR26-313 (5 November 2026; published 9 November 2026).</p>
+<p><a href="https://eccc.weizmann.ac.il/report/2026/313/">Official ECCC record</a> · <a href="https://eccc.weizmann.ac.il/report/2026/313/download/">Original paper PDF</a> · <a href="reports/PVNP-002-MATH-001-TR26-313-reconstruction.md">Read the reconstruction and audit note</a>.</p>
+<p><b>Main theorem.</b> The paper proves the disjunction
+\[
+NE\not\subseteq SIZE\!\left[\frac{2^n}{2n}\right]
+\quad\lor\quad VP^0_{\mathbb Z}\ne VNP^0_{\mathbb Z}.
+\]
+The Boolean alternative implies \(NP\not\subseteq SIZE[n^k]\) for every fixed constant \(k\ge1\). The result does not identify which branch holds and is not a proof of \(P\ne NP\).</p>
+<p><b>Reconstruction status.</b> The bibliographic record, headline disjunction, Boolean consequence, and selected low-degree PIT hypotheses have been checked against the source. The detailed heavy-gate decomposition, Section 8.2 contraction argument, parameter transfers, and coefficient/bit-complexity bounds remain under audit.</p>
+<p><b>Corrections policy.</b> An earlier proposed integer-rounding strengthening to \(\lfloor d/6\rfloor+1\) is withdrawn and must not be cited. A proposed Strassen-based contraction improvement remains derived but unverified; it is not presented as a theorem.</p>
+</section>
 <section id="evidence">
-<div class="eyebrow">04 / EVIDENCE REGISTER</div>
+<div class="eyebrow">05 / EVIDENCE REGISTER</div>
 <h2>What is and is not established</h2>
 <table class="table">
 <thead><tr><th>Item</th><th>Recorded status</th><th>Interpretation</th></tr></thead>
 <tbody>
 <tr><td>PVNP-001 baseline</td><td>In progress</td><td>Baseline record; not a result resolving P vs NP.</td></tr>
-<tr><td>TR26-313 reconstruction</td><td>In progress</td><td>Theorems 1–5 and dependency graph reconstructed in the project record.</td></tr>
-<tr><td>Complete lemma audit</td><td>Pending</td><td>Every inference and assumption still requires verification.</td></tr>
+<tr><td>TR26-313 reconstruction</td><td>Preliminary source-checked note published</td><td>Headline theorem and selected hypotheses checked; full proof audit remains open.</td></tr>
+<tr><td>Complete lemma audit</td><td>Open obligation</td><td>Section 8.2 contractions, parameter transfers and coefficient bounds remain to be checked line by line.</td></tr>
 <tr><td>Lean 4 formalization</td><td>Pending</td><td>No completed kernel-checked formal proof is claimed.</td></tr>
 <tr><td>Source hashing and provenance</td><td>Pending</td><td>Source identity and integrity manifest must be generated and checked.</td></tr>
 <tr><td>Independent review</td><td>Pending</td><td>No independent verification report is currently claimed.</td></tr>
@@ -73,12 +87,12 @@
 </tbody></table>
 </section>
 <section id="publication">
-<div class="eyebrow">05 / PUBLICATION POLICY</div>
+<div class="eyebrow">06 / PUBLICATION POLICY</div>
 <h2>Complete, traceable research history</h2>
 <p>The intended public archive is comprehensive: publish project-generated research notes, hypotheses, derivations, experiments, code, benchmarks, failures, counterexamples, proof attempts, formal verification reports and version history. Each entry must identify its authoring commit or source, date, environment and evidence level where applicable.</p>
 <p>Before publishing, remove credentials, access tokens, private keys, personal data and unrelated private material. Large datasets and binaries should be stored as versioned releases or artifacts with checksums and clear provenance rather than silently embedded in pages. No publication is considered complete until the public URL and repository commit are checked.</p>
 </section>
-<div class="callout"><b>Bottom line:</b> the project has a recorded partial reconstruction milestone and a defined verification programme. It has not produced a verified resolution of P versus NP. The next publication step is to create the dedicated GitHub repository, recover and inspect the bootstrap archive, then import the actual source material and attach provenance.</div>
+<div class="callout"><b>Bottom line:</b> the project has a recorded partial reconstruction milestone and a defined verification programme. It has not produced a verified resolution of P versus NP. The current public record includes a preliminary TR26-313 reconstruction note. The dedicated repository still requires creation; the current source is retained in the existing repository's P vs NP website branch pending that step.</div>
 </div>
 </main>
 <footer class="foot"><div class="wrap footin"><a href="../">← Main research observatory</a><span>P-VS-NP-Research · Separate mathematical research project</span></div></footer>
