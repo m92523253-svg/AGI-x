@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>P vs NP Research Archive · Independent Research Programme</title>
+<meta name="description" content="A public research archive for the separate P versus NP investigation: hypotheses, derivations, experiments, proof obligations, verification and limitations.">
+<link rel="canonical" href="https://m92523253-svg.github.io/AGI-x/p-vs-np/">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<header class="top"><nav class="wrap nav">
+<a class="brand" href="../">Research Archive<small>INDEPENDENT PROJECTS</small></a>
+<div class="links"><a href="../">AGI-XAT</a><a href="./">P vs NP</a><a href="#status">Status</a><a href="#roadmap">Research plan</a><a href="#evidence">Evidence</a></div>
+</nav></header>
+<main>
+<header class="pagehead"><div class="wrap">
+<div class="eyebrow">INDEPENDENT MATHEMATICAL RESEARCH / P VS NP</div>
+<h1>P versus NP:<br>research archive</h1>
+<p class="intro">A persistent, publicly accessible record of the investigation into the P versus NP problem. This project is separate from AGI-XAT. Its purpose is to preserve hypotheses, mathematical derivations, experiments, code, benchmarks, failures, counterexamples, proof attempts and verification history with provenance and reproducibility metadata.</p>
+<div class="callout"><b>Research integrity notice:</b> No proof of P = NP or P ≠ NP has been established by this project. The material below records the verified state of the work, not a solution to the open problem.</div>
+</div></header>
+<div class="wrap prose">
+<section id="status">
+<div class="eyebrow">01 / CURRENT STATUS</div>
+<h2>Bootstrap and reconstruction phase</h2>
+<p><b>Project identity.</b> P-VS-NP-Research is the approved name for a dedicated research repository. The repository has not yet been created through the connected GitHub access, so no repository URL, branch, commit or public source archive is claimed here.</p>
+<p><b>Known project artifact.</b> A prior project record identifies an archive named <code>PVNP-Research-Bootstrap-0.1.0.zip</code>. Its bytes are not currently available in the connected project file store, so this page does not claim to have uploaded or verified its contents.</p>
+<p><b>Latest recorded research activity.</b> PVNP-001 baseline work and a TR26-313 reconstruction were in progress. The recorded reconstruction covers Theorems 1–5 and their dependency graph. A full lemma audit, Lean 4 formalization, source hashing and independent review were still pending. These are reconstruction milestones, not a proof of the P versus NP question.</p>
+<p><b>Current evidence classification.</b> Research planning and partial theorem/dependency reconstruction are recorded. No independently verified theorem resolving P versus NP, no completed formal proof, and no third-party verification are claimed.</p>
+</section>
+<section id="scope">
+<div class="eyebrow">02 / RESEARCH SCOPE</div>
+<h2>What the archive is intended to preserve</h2>
+<ul>
+<li>Problem definitions, assumptions, notation and precise theorem statements.</li>
+<li>Hypotheses, conjectures, proof strategies and the reasons they were proposed.</li>
+<li>Every derivation, lemma, dependency edge and proof obligation, including unresolved gaps.</li>
+<li>Computational experiments, SAT instances, reductions, circuit analyses, benchmarks and source code.</li>
+<li>Counterexamples, failed approaches, contradictory evidence, timeouts and negative results.</li>
+<li>Lean 4 source, compiler/toolchain versions, kernel-check results and unverified proof drafts clearly distinguished.</li>
+<li>Source references, hashes, provenance, commit history, reproducibility instructions and independent-review reports.</li>
+</ul>
+<p>Publication must preserve project history rather than overwrite earlier claims. Corrections and superseding results will be dated and linked to the record they amend.</p>
+</section>
+<section id="roadmap">
+<div class="eyebrow">03 / RESEARCH PLAN</div>
+<h2>Technical workstreams</h2>
+<ol>
+<li><b>Formal problem specification.</b> Freeze the definitions of P, NP, polynomial-time many-one reductions and the exact statement under investigation.</li>
+<li><b>Source and theorem reconstruction.</b> Recover the complete source chain for TR26-313, identify Theorems 1–5, and map every dependency to its assumptions and cited source.</li>
+<li><b>Lemma-by-lemma audit.</b> Check definitions, quantifiers, parameter ranges, asymptotic bounds, hidden assumptions and every inference. Mark unresolved steps explicitly.</li>
+<li><b>Computational exploration.</b> Run bounded, reproducible SAT, reduction and restricted-circuit experiments. Treat finite data as exploratory evidence only.</li>
+<li><b>Formal verification.</b> Encode individual definitions and lemmas in Lean 4, pin the toolchain and dependencies, and require kernel-checked proofs. No <code>sorry</code>, <code>admit</code>, untrusted axioms or simulated prover output may count as proof.</li>
+<li><b>Adversarial review.</b> Search for counterexamples, invalid reductions, circular reasoning, complexity-model mismatches and unsupported asymptotic extrapolations.</li>
+<li><b>Independent reproduction.</b> Have a separate reviewer reproduce the computations and verify the formal proof from a clean checkout.</li>
+<li><b>Versioned publication.</b> Publish research notes, code, data, failures and verification reports with commit IDs and reproducibility metadata.</li>
+</ol>
+</section>
+<section id="evidence">
+<div class="eyebrow">04 / EVIDENCE REGISTER</div>
+<h2>What is and is not established</h2>
+<table class="table">
+<thead><tr><th>Item</th><th>Recorded status</th><th>Interpretation</th></tr></thead>
+<tbody>
+<tr><td>PVNP-001 baseline</td><td>In progress</td><td>Baseline record; not a result resolving P vs NP.</td></tr>
+<tr><td>TR26-313 reconstruction</td><td>In progress</td><td>Theorems 1–5 and dependency graph reconstructed in the project record.</td></tr>
+<tr><td>Complete lemma audit</td><td>Pending</td><td>Every inference and assumption still requires verification.</td></tr>
+<tr><td>Lean 4 formalization</td><td>Pending</td><td>No completed kernel-checked formal proof is claimed.</td></tr>
+<tr><td>Source hashing and provenance</td><td>Pending</td><td>Source identity and integrity manifest must be generated and checked.</td></tr>
+<tr><td>Independent review</td><td>Pending</td><td>No independent verification report is currently claimed.</td></tr>
+<tr><td>Proof of P = NP or P ≠ NP</td><td>Not established</td><td>The problem remains open; no solution is claimed by this project.</td></tr>
+</tbody></table>
+</section>
+<section id="publication">
+<div class="eyebrow">05 / PUBLICATION POLICY</div>
+<h2>Complete, traceable research history</h2>
+<p>The intended public archive is comprehensive: publish project-generated research notes, hypotheses, derivations, experiments, code, benchmarks, failures, counterexamples, proof attempts, formal verification reports and version history. Each entry must identify its authoring commit or source, date, environment and evidence level where applicable.</p>
+<p>Before publishing, remove credentials, access tokens, private keys, personal data and unrelated private material. Large datasets and binaries should be stored as versioned releases or artifacts with checksums and clear provenance rather than silently embedded in pages. No publication is considered complete until the public URL and repository commit are checked.</p>
+</section>
+<div class="callout"><b>Bottom line:</b> the project has a recorded partial reconstruction milestone and a defined verification programme. It has not produced a verified resolution of P versus NP. The next publication step is to create the dedicated GitHub repository, recover and inspect the bootstrap archive, then import the actual source material and attach provenance.</div>
+</div>
+</main>
+<footer class="foot"><div class="wrap footin"><a href="../">← Main research observatory</a><span>P-VS-NP-Research · Separate mathematical research project</span></div></footer>
+</body></html>
