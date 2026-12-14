@@ -8,6 +8,7 @@ on:
       - xat/research-web-access
       - xat/ui-refresh
       - xat/browser-conversational-platform
+      - xat/browser-crash-hardening
     paths:
       - "mobile/**"
       - ".github/workflows/xat-android-apk.yml"
@@ -132,7 +133,10 @@ jobs:
           grep -q 'BrowserActivity' mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt
           grep -q 'versionCode = 6' mobile/XAT-Android/app/build.gradle.kts
           grep -q 'versionName = "0.5.1"' mobile/XAT-Android/app/build.gradle.kts
-          echo 'PASS: XAT browser integration applied and source invariants verified.'
+          grep -q 'showStartupFailure(error)' mobile/browser/BrowserActivity.kt
+          grep -q 'rendererRecoveryInProgress' mobile/browser/BrowserActivity.kt
+          grep -q 'onRenderProcessGone' mobile/browser/BrowserActivity.kt
+          echo 'PASS: XAT browser integration and startup/renderer recovery guards verified.'
 
       - name: Assemble debug APK
         run: gradle -p mobile/XAT-Android --no-daemon --stacktrace assembleDebug
