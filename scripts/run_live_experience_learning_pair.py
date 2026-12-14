@@ -161,6 +161,7 @@ async def main() -> int:
                     "learning_strategy": LESSON,
                     "transfer_scope": "within_domain",
                     "source_task_id": "XAT-02-FEEDBACK-001",
+                    "verification_status": "unverified",
                     "turn_strategy": {
                         "inference": {
                             "tool": "echo", "argument_key": "value", "max_nodes": 1,

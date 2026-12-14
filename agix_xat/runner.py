@@ -148,7 +148,7 @@ class XATRunner:
                             if isinstance(action, dict):
                                 hints.setdefault(turn_index, []).append(
                                     f"Historical hint from source task {source_task_id} "
-                                    f"(status={metadata.get('status', 'unknown')}; match={match_reason}): "
+                                    f"(verification={metadata.get('verification_status', 'unverified')}; source_status={metadata.get('status', 'unknown')}; match={match_reason}): "
                                     f"tool={action.get('tool')}; argument_key={action.get('argument_key')}; "
                                     f"max_nodes={action.get('max_nodes')}; depends_on={action.get('depends_on')}; "
                                     f"purpose={action.get('purpose')}."
