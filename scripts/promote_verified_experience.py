@@ -257,13 +257,15 @@ async def main() -> int:
             record_id=f"procedure:verified-experience:{artifact_sha256[:20]}",
             name="two-turn corrective-feedback execution protocol",
             strategy=(
-                "Respect the task's turn structure. On a rule-inference turn, infer and state "
-                "the provisional rule in words without calling a numeric tool. On a later "
-                "correction turn, treat explicit corrective feedback as authoritative: extract "
-                "the exact operation and constants from that feedback, apply them to the literal "
-                "numeric input, and execute exactly one dependency-free arithmetic action. "
-                "Do not carry forward a contradicted provisional rule, hard-code constants "
-                "from an earlier task, or pass symbolic variables or prior-turn plan IDs."
+                "Respect the task's turn structure. On the inference turn, use exactly one "
+                "dependency-free echo action with arguments {value: <inferred rule>} to state "
+                "the provisional rule in words; do not call arithmetic. On the correction turn, "
+                "treat the explicit correction as authoritative, extract its exact operation "
+                "and constants, substitute the literal numeric input, and use exactly one "
+                "arithmetic action with arguments {expression: <numeric expression>} and an "
+                "empty depends_on list. Do not carry forward a contradicted provisional rule, "
+                "hard-code constants from an earlier task, or pass symbolic variables or "
+                "prior-turn plan IDs."
             ),
             preconditions=[
                 f"source_task_id: {SOURCE_TASK_ID}",
@@ -271,7 +273,7 @@ async def main() -> int:
                 "validated_task_version: 1.0.0",
                 "evaluator_id: feedback-generalization-protocol-v1",
                 "task_family: two-turn corrective-feedback tasks with explicit corrections and literal numeric inputs; empirically validated here only on the square(input)-5 holdout",
-                "required_protocol: one dependency-free echo action on the inference turn and one dependency-free arithmetic action on the correction turn",
+                "required_protocol: one dependency-free echo action with a value argument on the inference turn and one dependency-free arithmetic action with an expression argument and empty depends_on on the correction turn",
                 "transfer_scope: within-domain corrective-feedback tasks; cross-operation, broader task-family and cross-model transfer remain unproven until separately tested",
             ],
             expected_outcome="Pass the held-out answer and tool-protocol evaluator without paired regression.",
