@@ -113,6 +113,9 @@ def verify_experience_artifact(artifact: dict, artifact_sha256: str) -> dict:
                 replay_score = float(task.evaluate(output, metadata)[0])
                 if replay_score != float(attempt.get("score", -1)):
                     pair_errors.append(f"{arm} evaluator replay score mismatch")
+                expected_status = "success" if replay_score == 1.0 else "failure"
+                if attempt.get("status") != expected_status:
+                    pair_errors.append(f"{arm} status does not match independently replayed score")
             elif (
                 arm == "baseline"
                 and attempt.get("status") == "failure"
@@ -132,9 +135,13 @@ def verify_experience_artifact(artifact: dict, artifact_sha256: str) -> dict:
         baseline_attempt = pair.get("baseline_attempt") or {}
         candidate_attempt = pair.get("candidate_attempt") or {}
         retrieval = pair.get("experience_retrieval") or {}
+        baseline_retrieval = baseline_attempt.get("evidence", {}).get("experience_retrieval", {})
         candidate_retrieval = candidate_attempt.get("evidence", {}).get("experience_retrieval", {})
+        baseline_used = int(baseline_retrieval.get("records_used", 0) or 0)
         used = int(candidate_retrieval.get("records_used", retrieval.get("records_used", 0)) or 0)
         record_ids = candidate_retrieval.get("record_ids", retrieval.get("record_ids", []))
+        if baseline_used != 0 or baseline_retrieval.get("enabled") is True:
+            pair_errors.append("baseline arm was not isolated from retrieved experience")
         if used != 1 or not record_ids:
             all_candidates_retrieved = False
             pair_errors.append("candidate did not retrieve exactly one experience record")
