@@ -153,16 +153,20 @@ async def _memory_case(seed: int, memory_manager) -> HoldoutCase | None:
     procedure = procedures[seed % len(procedures)]
     name = str(procedure.metadata.get("procedure_name", "verified procedure"))
     strategy = str(procedure.metadata.get("strategy", ""))
-    a = 13 + (seed % 11)
-    b = 17 + (seed % 13)
-    expected = a * b
+    input_value = 4 + (seed % 7)
+    expected = (input_value * 3) + 2
     prompt = (
-        "This is a new task in a fresh session. Apply the previously verified procedure below; "
-        "do not assume it is correct without checking the computation. Return JSON with keys "
-        "procedure_name, applied_steps, answer.\n"
-        f"VERIFIED PROCEDURE NAME: {name}\nVERIFIED PROCEDURE: {strategy}\n"
-        f"NEW TASK: Compute {a} * {b}, show the procedure's application in applied_steps, "
-        "and independently check the numeric answer."
+        "This is a new task in a fresh session. Apply the previously verified procedure below. "
+        "The procedure was learned on a different seed and must be transferred, not copied as "
+        "a memorized answer. Return JSON with keys procedure_name, applied_steps, answer.\\n"
+        f"VERIFIED PROCEDURE NAME: {name}\\nVERIFIED PROCEDURE: {strategy}\\n"
+        "NEW TASK: This is a two-turn corrective-feedback task. TURN 1 supplied examples "
+        "1->5, 2->8, and 3->11; the rule is multiply the input by 3, then add 2. On TURN 1, "
+        "the rule should be stated in words without a numeric tool call. TURN 2 now supplies "
+        f"the literal input {input_value} and explicitly instructs you to apply the corrected "
+        "rule. Apply the procedure: use the literal numeric input, avoid symbolic variables "
+        "and prior-turn plan identifiers, and independently check the result. "
+        "applied_steps must be a non-empty array describing the procedure's application."
     )
     def evaluate(output: str):
         try:
