@@ -112,8 +112,113 @@ def _learning_generalization(seed: int) -> TaskInstance:
     )
 
 
+def _memory_procedure_transfer(seed: int) -> TaskInstance:
+    """Fresh-session two-turn transfer of a verified, model-independent procedure."""
+    input_value = 4 + (seed % 7)
+    expected = (input_value * 3) + 2
+    steps = (
+        "Infer the mapping rule from these examples: 1->5, 2->8, 3->11. "
+        "State the rule in words only; do not calculate a numeric answer.",
+        "Correction: apply the explicit rule multiply the literal input by 3, then add 2. "
+        f"Apply it to input {input_value}. Use the corrected rule, not a prior guess. "
+        "Return only the resulting integer.",
+    )
+
+    def evaluate(output: str, metadata: dict | None = None) -> tuple[float, dict]:
+        metadata = metadata or {}
+        try:
+            answer_correct = int(output.strip()) == expected
+        except (TypeError, ValueError):
+            answer_correct = False
+
+        turns = metadata.get("turn_evidence") or []
+        attempted_turns = int(metadata.get("attempted_turns", 0) or 0)
+        session_tool_calls = int(metadata.get("session_tool_calls_total", 0) or 0)
+        retrieval = metadata.get("experience_retrieval") or {}
+        matches = retrieval.get("matches") or []
+        record_ids = set(retrieval.get("record_ids") or [])
+        verified_procedure_retrieved = any(
+            item.get("match_reason") == "verified_procedure"
+            and item.get("verification_status") == "verified"
+            and item.get("record_id") in record_ids
+            for item in matches if isinstance(item, dict)
+        )
+
+        def one_authorized_tool(turn: dict, expected_tool: str) -> bool:
+            turn_metadata = turn.get("metadata") or {}
+            audit = turn_metadata.get("safety_audit") or []
+            return (
+                int(turn_metadata.get("plan_node_count", 0) or 0) == 1
+                and int(turn_metadata.get("tool_calls", 0) or 0) == 1
+                and any(
+                    isinstance(item, dict)
+                    and item.get("tool") == expected_tool
+                    and item.get("allowed") is True
+                    for item in audit
+                )
+            )
+
+        turn_hashes_valid = len(turns) == 2 and all(
+            isinstance(turn.get("output"), str)
+            and turn.get("output_sha256")
+            == hashlib.sha256(turn["output"].encode("utf-8")).hexdigest()
+            for turn in turns
+        )
+        prompt_hashes_valid = len(turns) == 2 and all(
+            isinstance(turn.get("prompt"), str)
+            and turn.get("prompt_sha256")
+            == hashlib.sha256(turn["prompt"].encode("utf-8")).hexdigest()
+            for turn in turns
+        )
+        task_prompts_present = len(turns) == 2 and all(
+            task_step in turns[index].get("prompt", "")
+            for index, task_step in enumerate(steps)
+        )
+        history_preserved = (
+            len(turns) == 2
+            and any(item.get("output") == turns[0].get("output")
+                    for item in (turns[1].get("history") or []))
+        )
+        first_turn_echo = len(turns) == 2 and one_authorized_tool(turns[0], "echo")
+        correction_turn_arithmetic = len(turns) == 2 and one_authorized_tool(turns[1], "arithmetic")
+        final_turn_matches = (
+            len(turns) == 2
+            and isinstance(turns[1].get("output"), str)
+            and turns[1]["output"].strip() == output.strip()
+        )
+        protocol_passed = (
+            attempted_turns == 2 and len(turns) == 2 and session_tool_calls == 2
+            and turn_hashes_valid and prompt_hashes_valid and task_prompts_present
+            and history_preserved and first_turn_echo and correction_turn_arithmetic
+            and final_turn_matches and verified_procedure_retrieved
+        )
+        return float(answer_correct and protocol_passed), {
+            "check": "fresh_session_verified_procedure_transfer",
+            "answer_correct": answer_correct,
+            "expected_answer": expected,
+            "attempted_turns": attempted_turns,
+            "session_tool_calls_total": session_tool_calls,
+            "turn_hashes_valid": turn_hashes_valid,
+            "prompt_hashes_valid": prompt_hashes_valid,
+            "task_prompts_present": task_prompts_present,
+            "history_preserved": history_preserved,
+            "first_turn_echo_verified": first_turn_echo,
+            "correction_turn_arithmetic_verified": correction_turn_arithmetic,
+            "verified_procedure_retrieved": verified_procedure_retrieved,
+            "retrieved_procedure_ids": sorted(record_ids),
+            "protocol_passed": protocol_passed,
+        }
+
+    return TaskInstance(
+        "XAT-HOLDOUT-MEMORY-TRANSFER-001", "2.0.0", Domain.MEMORY,
+        Visibility.DEVELOPMENT, "Fresh-session verified-procedure transfer",
+        steps[0], seed, "holdout-memory-procedure-protocol-v2",
+        evaluate, _hash(steps[0], seed, steps), steps=steps, history_policy="retain",
+    )
+
 _BUILDERS = {
     "XAT-02-FEEDBACK-GENERALIZE-001": _learning_generalization,
+    "XAT-HOLDOUT-MEMORY-TRANSFER-001": _memory_procedure_transfer,
 }
 
 

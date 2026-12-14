@@ -137,6 +137,7 @@ class XATRunner:
                     evidence["record_ids"].append(item.record_id)
                     evidence["matches"].append({
                         "record_id": item.record_id,
+                        "kind": item.kind.value,
                         "source_task_id": source_task_id,
                         "match_reason": match_reason,
                         "status": metadata.get("status", "unknown"),
@@ -148,9 +149,14 @@ class XATRunner:
                             action = turn_strategy.get(key)
                             if isinstance(action, dict):
                                 tool_name = action.get("tool")
+                                verification_status = metadata.get("verification_status", "unverified")
+                                provenance_label = (
+                                    "Verified procedure" if verification_status == "verified"
+                                    else "Unverified historical procedure"
+                                )
                                 provenance = (
-                                    f"Unverified historical procedure from source task {source_task_id} "
-                                    f"(verification={metadata.get('verification_status', 'unverified')}; "
+                                    f"{provenance_label} from source task {source_task_id} "
+                                    f"(verification={verification_status}; "
                                     f"source_status={metadata.get('status', 'unknown')}; match={match_reason}). "
                                 )
                                 if tool_name == "echo":
