@@ -191,10 +191,18 @@ def _memory_procedure_transfer_task(
         )
         first_turn_echo = len(turns) == 2 and one_authorized_tool(turns[0], "echo")
         first_turn_text = turns[0].get("output", "").casefold() if len(turns) == 2 else ""
-        first_turn_rule_correct = (
-            any(token in first_turn_text for token in ("multiply by 3", "multiply by three", "three times", "times 3", "3x"))
-            and any(token in first_turn_text for token in ("add 2", "add two", "plus 2", "plus two", "+2"))
-        )
+        # Accept equivalent natural-language phrasings without requiring a
+        # brittle exact substring. "Multiply the input by three" is equivalent
+        # to "multiply by three".
+        multiply_rule = bool(re.search(
+            r"\bmultiply(?: the input)? by (?:3|three)\b|\bthree times\b|\btimes 3\b|\b3\s*x\b",
+            first_turn_text,
+        ))
+        add_rule = bool(re.search(
+            r"\badd (?:2|two)\b|\bplus (?:2|two)\b|\+\s*2\b",
+            first_turn_text,
+        ))
+        first_turn_rule_correct = multiply_rule and add_rule
         correction_turn_arithmetic = len(turns) == 2 and one_authorized_tool(turns[1], "arithmetic")
         final_turn_matches = (
             len(turns) == 2
