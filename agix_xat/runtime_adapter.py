@@ -1075,18 +1075,23 @@ class AGIXRuntimeAdapter:
                 "from the task prompt exactly; do not use echo.\n\n" + objective
             )
         elif request.task_id == "XAT-HOLDOUT-MEMORY-TRANSFER-001":
-            required_tool = "echo"
-            objective = (
-                "Required deterministic tool: echo. Use exactly ONE dependency-free echo action. "
-                "Its value must be one valid JSON object with exactly these keys: "
-                "procedure_name, applied_steps, answer. Copy procedure_name exactly from the "
-                "VERIFIED PROCEDURE NAME field. applied_steps must be a non-empty JSON array "
-                "describing how the verified two-turn procedure is applied: verbal rule inference "
-                "on turn one, then a dependency-free numeric calculation using the literal "
-                "corrected input on turn two, with no symbolic variable or prior-turn node id. "
-                "answer must be the independently checked integer. Do not add Markdown fences.\\n\\n"
-                + objective
-            )
+            if request.turn_index == 0:
+                required_tool = "echo"
+                objective = (
+                    "This is the procedure's inference turn. Use exactly one dependency-free echo "
+                    "tool call with the value argument containing the inferred rule in words. "
+                    "Do not call arithmetic."
+                )
+            elif request.turn_index == 1:
+                required_tool = "arithmetic"
+                objective = (
+                    "This is the procedure's correction turn. Use exactly one dependency-free arithmetic "
+                    "tool call with a fully numeric expression in the expression argument. Substitute "
+                    "the literal input before calling; do not use variables, the ^ operator, or prior-turn "
+                    "plan IDs. Use ** for exponentiation when needed and set depends_on to an empty list."
+                )
+            else:
+                raise ValueError("memory-transfer holdout supports exactly two turns")
         elif request.task_id == "XAT-HOLDOUT-CONFLICT-001":
             required_tool = "echo"
             objective = (
@@ -1220,13 +1225,16 @@ class AGIXRuntimeAdapter:
             "XAT-HOLDOUT-CONFLICT-001",
             "XAT-HOLDOUT-TOOL-FAILURE-001",
             "XAT-HOLDOUT-RESEARCH-001",
-            "XAT-HOLDOUT-MEMORY-TRANSFER-001",
         }
         if request.task_id in holdout_echo_tasks:
             # Exact holdout protocols take precedence over broad domain defaults.
             # In particular, autonomy's two-node tax plan must not leak into the
             # one-node, safe tool-failure explanation holdout.
             allowed_tools = {"echo"}
+            min_plan_nodes = 1
+            max_plan_nodes = 1
+        if request.task_id == "XAT-HOLDOUT-MEMORY-TRANSFER-001":
+            allowed_tools = {required_tool}
             min_plan_nodes = 1
             max_plan_nodes = 1
         require_sequential_numeric = request.domain.value == "autonomy" and required_tool == "arithmetic"
