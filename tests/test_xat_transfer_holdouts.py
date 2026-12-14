@@ -13,6 +13,7 @@ from agix_xat.learning import ImprovementResult, PairedAttemptScore
 from agix_xat.models import AttemptResult, OutcomeStatus, RunRecord, RunStatus, utc_now
 from agix_xat.storage import XATStore
 from agix_xat.tasks import build_task
+from agix_xat.experimental_tasks import build_experimental_task
 from agix_xat.v2.contracts import MemoryKind, MemoryRecord
 from agix_xat.v2.memory import SQLiteMemoryStore
 from agix_xat.v2.memory_lifecycle import MemoryManager, VerificationStatus
@@ -136,6 +137,14 @@ async def _promote_test_procedure(tmp_path, memory):
     )
     verification = await independently_verify_and_promote(store, memory, result)
     return verification, await memory.store.get(memory.namespace, "procedure:experiment-verified")
+
+
+def test_feedback_generalization_holdout_is_unambiguous_and_uses_safe_arithmetic_syntax():
+    task = build_experimental_task("XAT-02-FEEDBACK-GENERALIZE-001", 101)
+    assert "0->3, 1->4, 2->7, 3->12, 4->19" in task.prompt
+    assert "square the input, then subtract 5" in task.steps[1]
+    assert "express squaring as multiplication" in task.steps[1]
+    assert "not as a function call" in task.steps[1]
 
 
 @pytest.mark.asyncio
