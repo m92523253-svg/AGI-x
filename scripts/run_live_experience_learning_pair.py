@@ -28,6 +28,7 @@ from agix_xat.runner import XATRunner
 from agix_xat.storage import XATStore
 from agix_xat.runtime_adapter import AGIXRuntimeAdapter
 from agix_xat.experimental_tasks import build_experimental_task
+from agix_xat.tasks import build_task
 from agix_xat.v2 import MemoryManager, SQLiteMemoryStore
 
 
@@ -102,6 +103,7 @@ async def main() -> int:
     for repetition in range(1, args.repetitions + 1):
         for seed in seeds:
             task = build_experimental_task(TASK_ID, seed)
+            source_task = build_task("XAT-02-FEEDBACK-001", seed)
             pair_key = f"r{repetition}-seed{seed}"
             baseline_adapter = AGIXRuntimeAdapter(model)
             baseline_run = await XATRunner(
@@ -115,8 +117,8 @@ async def main() -> int:
             memory = MemoryManager(memory_store, namespace=namespace)
             await memory.record_episode(
                 record_id=f"episode:historical-failure:{pair_key}",
-                task_id=TASK_ID,
-                objective=task.prompt,
+                task_id=source_task.task_id,
+                objective=source_task.prompt,
                 outcome=(
                     "Two inspected failure patterns from source task XAT-02-FEEDBACK-001: "
                     "(1) historical run 48976294771 passed symbolic expression (x*3)+1 to the "
@@ -141,9 +143,12 @@ async def main() -> int:
                 ],
                 confidence=0.5,
                 metadata={
-                    "domain": task.domain.value,
-                    "task_version": task.version,
-                    "evaluator_id": task.evaluator_id,
+                    "domain": source_task.domain.value,
+                    "task_version": source_task.version,
+                    "evaluator_id": source_task.evaluator_id,
+                    "target_task_id": TASK_ID,
+                    "target_task_version": task.version,
+                    "target_evaluator_id": task.evaluator_id,
                     "score": 0.0,
                     "status": "failure",
                     "failure_category": "tool_protocol_and_plan_dependency",
