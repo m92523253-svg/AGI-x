@@ -29,11 +29,22 @@ class BrowserActivity : Activity() {
     private val worker=Executors.newSingleThreadExecutor()
     private val filters by lazy { FilterListEngine(this) }
     private var blocking=true
+    private var rendererRecoveryInProgress=false
     private val blocked=setOf("doubleclick.net","googlesyndication.com","googleadservices.com","adservice.google.com","adnxs.com","adsrvr.org","adform.net","taboola.com","outbrain.com","criteo.com","scorecardresearch.com","hotjar.com","clarity.ms","segment.io","mixpanel.com","app-measurement.com","rubiconproject.com","pubmatic.com","amazon-adsystem.com")
     private fun dp(n:Int)=(n*resources.displayMetrics.density+.5f).toInt()
     private fun label(s:String,size:Float=13f,color:Int=ink)=TextView(this).apply{text=s;textSize=size;setTextColor(color)}
     private fun button(s:String,fn:()->Unit)=TextView(this).apply{text=s;textSize=13f;gravity=Gravity.CENTER;setTextColor(ink);setPadding(dp(12),dp(10),dp(12),dp(10));setBackgroundColor(Color.rgb(27,41,60));setOnClickListener{fn()}}
-    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);blocking=prefs.getBoolean("blocking",true);build(); newTab(prefs.getString("last_url","https://www.google.com") ?: "https://www.google.com")}
+    override fun onCreate(savedInstanceState:Bundle?){
+        super.onCreate(savedInstanceState)
+        try {
+            blocking=prefs.getBoolean("blocking",true)
+            build()
+            newTab(prefs.getString("last_url","https://www.google.com") ?: "https://www.google.com")
+        } catch (error: Exception) {
+            android.util.Log.e("XATBrowser","Browser startup failed",error)
+            showStartupFailure(error)
+        }
+    }
     private fun build(){
         val root=LinearLayout(this).apply{orientation=1;setBackgroundColor(bg)}
         val top=LinearLayout(this).apply{orientation=1;setPadding(dp(10),dp(8),dp(10),dp(8))}
@@ -62,10 +73,14 @@ class BrowserActivity : Activity() {
         root.addView(bottom);setContentView(root)
     }
     private fun handleRendererCrash(crashed:WebView, didCrash:Boolean) {
-        // A renderer can host more than one WebView. Discard every tab after renderer loss
-        // instead of leaving dead views attached or allowing the Activity to crash.
+        // Android may deliver one callback per WebView sharing the renderer. Handle the
+        // renderer loss once; recursive teardown can otherwise cascade through dead views.
+        if (rendererRecoveryInProgress || isFinishing || isDestroyed) return
+        rendererRecoveryInProgress=true
         tabs.toList().forEach { (_, webView) ->
-            runCatching { webView.stopLoading(); (webView.parent as? android.view.ViewGroup)?.removeView(webView); webView.destroy() }
+            runCatching { webView.stopLoading() }
+            runCatching { (webView.parent as? android.view.ViewGroup)?.removeView(webView) }
+            runCatching { webView.destroy() }
         }
         tabs.clear()
         active=0
@@ -88,6 +103,22 @@ class BrowserActivity : Activity() {
         panelView.addView(button("Restart browser tab") { newTab("https://www.google.com") })
         frame.addView(panelView,FrameLayout.LayoutParams(-1,-1))
         Toast.makeText(this,"Browser recovered from a WebView renderer failure",Toast.LENGTH_LONG).show()
+    }
+
+    private fun showStartupFailure(error: Exception) {
+        val message = error.javaClass.simpleName + ": " + (error.message ?: "No additional details")
+        val root = LinearLayout(this).apply {
+            orientation=1
+            gravity=Gravity.CENTER
+            setPadding(dp(24),dp(24),dp(24),dp(24))
+            setBackgroundColor(bg)
+        }
+        root.addView(label("XAT Browser could not start",18f))
+        root.addView(label(message,13f,muted))
+        val provider = runCatching { WebView.getCurrentWebViewPackage()?.versionName ?: "Unavailable" }.getOrDefault("Unavailable")
+        root.addView(label("Android WebView provider: " + provider,12f,muted))
+        root.addView(button("Retry browser") { recreate() })
+        setContentView(root)
     }
 
     private fun current()=tabs.getOrNull(active)?.second
