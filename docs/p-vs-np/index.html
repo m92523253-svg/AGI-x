@@ -26,7 +26,7 @@
 <h2>Bootstrap and reconstruction phase</h2>
 <p><b>Project identity.</b> P-VS-NP-Research is the approved name for a dedicated research repository. The repository has not yet been created through the connected GitHub access, so no repository URL, branch, commit or public source archive is claimed here.</p>
 <p><b>Known project artifact.</b> A prior project record identifies an archive named <code>PVNP-Research-Bootstrap-0.1.0.zip</code>. Its bytes are not currently available in the connected project file store, so this page does not claim to have uploaded or verified its contents.</p>
-<p><b>Latest research record (14 December 2026).</b> A source-linked preliminary reconstruction of ECCC TR26-313 has been committed. The headline theorem and selected theorem hypotheses have been checked against the official ECCC record and paper PDF. The detailed Section 8.2 proof, parameter transfers, coefficient-growth analysis and independent reproduction remain open obligations.</p>
+<p><b>Latest research records (14 December 2026).</b> A source-linked preliminary reconstruction of ECCC TR26-313 has been committed. The headline theorem and selected theorem hypotheses have been checked against the official ECCC record and paper PDF. A separate subclaim audit has now reconstructed the four-region cardinality argument in Lemma 8.5 and checked its integer rounding; the full inner-product, coefficient-growth and downstream proof audit remain open obligations.</p>
 <p><b>Current evidence classification.</b> The TR26-313 reconstruction is a preliminary source-checked research note, not a complete proof audit. No independently verified theorem resolving P versus NP, no completed Lean 4 proof, and no third-party verification are claimed.</p>
 </section>
 <section id="scope">
@@ -71,6 +71,14 @@ The Boolean alternative implies \(NP\not\subseteq SIZE[n^k]\) for every fixed co
 <p><b>Reconstruction status.</b> The bibliographic record, headline disjunction, Boolean consequence, and selected low-degree PIT hypotheses have been checked against the source. The detailed heavy-gate decomposition, Section 8.2 contraction argument, parameter transfers, and coefficient/bit-complexity bounds remain under audit.</p>
 <p><b>Corrections policy.</b> An earlier proposed integer-rounding strengthening to \(\lfloor d/6\rfloor+1\) is withdrawn and must not be cited. A proposed Strassen-based contraction improvement remains derived but unverified; it is not presented as a theorem.</p>
 </section>
+<section id="lemma-8-5-rounding">
+<div class="eyebrow">05 / SUBCLAIM AUDIT · 14 DECEMBER 2026</div>
+<h2>Lemma 8.5: region-count bound and integer rounding</h2>
+<p>A new audit reconstructs the four-region argument for the exponent-saving parameter. It proves the scoped inequality <code>μ ≥ d/6</code> and derives the exact integer consequence <code>μ ≥ ceil(d/6)</code>. An explicit infinite family of region-count witnesses disproves the stronger <code>floor(d/6)+1</code> claim when <code>d</code> is divisible by six.</p>
+<p>The accompanying exhaustive check enumerated 1,139,391 valid region-count partitions for dimensions 2 through 100: zero violations of the paper's bound, with tight witnesses in every tested dimension. This is corroboration of the proof, not a substitute for it.</p>
+<p><a href="reports/PVNP-003-MATH-002-lemma-8-5-rounding-audit.md">Read the mathematical audit</a> · <a href="code/verify_lemma_8_5_rounding.py">Audit script</a> · <a href="code/test_lemma_8_5_rounding.py">Tests</a> · <a href="data/PVNP-003-MATH-002-lemma-8-5-audit-results.json">Raw enumeration results</a></p>
+<p><b>Scope limitation.</b> This verifies only the region-count and rounding subclaim. The two contraction formulas, full Lemma 8.5 operation accounting, coefficient bounds, Theorem 5 proof and Section 8.2 transfer to Theorem 1 remain open.</p>
+</section>
 <section id="evidence">
 <div class="eyebrow">05 / EVIDENCE REGISTER</div>
 <h2>What is and is not established</h2>
@@ -79,6 +87,7 @@ The Boolean alternative implies \(NP\not\subseteq SIZE[n^k]\) for every fixed co
 <tbody>
 <tr><td>PVNP-001 baseline</td><td>In progress</td><td>Baseline record; not a result resolving P vs NP.</td></tr>
 <tr><td>TR26-313 reconstruction</td><td>Preliminary source-checked note published</td><td>Headline theorem and selected hypotheses checked; full proof audit remains open.</td></tr>
+<tr><td>Lemma 8.5 region-count / rounding subclaim</td><td>Scoped derivation checked; finite audit 2–100</td><td>Establishes μ ≥ ceil(d/6) for this subclaim and refutes floor(d/6)+1; not a verification of the whole lemma or Theorem 5.</td></tr>
 <tr><td>Complete lemma audit</td><td>Open obligation</td><td>Section 8.2 contractions, parameter transfers and coefficient bounds remain to be checked line by line.</td></tr>
 <tr><td>Lean 4 formalization</td><td>Pending</td><td>No completed kernel-checked formal proof is claimed.</td></tr>
 <tr><td>Source hashing and provenance</td><td>Pending</td><td>Source identity and integrity manifest must be generated and checked.</td></tr>
@@ -92,7 +101,7 @@ The Boolean alternative implies \(NP\not\subseteq SIZE[n^k]\) for every fixed co
 <p>The intended public archive is comprehensive: publish project-generated research notes, hypotheses, derivations, experiments, code, benchmarks, failures, counterexamples, proof attempts, formal verification reports and version history. Each entry must identify its authoring commit or source, date, environment and evidence level where applicable.</p>
 <p>Before publishing, remove credentials, access tokens, private keys, personal data and unrelated private material. Large datasets and binaries should be stored as versioned releases or artifacts with checksums and clear provenance rather than silently embedded in pages. No publication is considered complete until the public URL and repository commit are checked.</p>
 </section>
-<div class="callout"><b>Bottom line:</b> the project has a recorded partial reconstruction milestone and a defined verification programme. It has not produced a verified resolution of P versus NP. The current public record includes a preliminary TR26-313 reconstruction note. The dedicated repository still requires creation; the current source is retained in the existing repository's P vs NP website branch pending that step.</div>
+<div class="callout"><b>Bottom line:</b> the project has a preliminary TR26-313 reconstruction and one scoped Lemma 8.5 subclaim audit. The complete paper proof audit, formalization and independent reproduction remain unfinished. No resolution of P versus NP is claimed. The dedicated repository still requires creation; the current source is retained in the existing repository's P vs NP website branch pending that step.</div>
 </div>
 </main>
 <footer class="foot"><div class="wrap footin"><a href="../">← Main research observatory</a><span>P-VS-NP-Research · Separate mathematical research project</span></div></footer>
