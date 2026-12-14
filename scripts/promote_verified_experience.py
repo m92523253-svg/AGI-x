@@ -272,7 +272,6 @@ async def main() -> int:
         "baseline_mean": verification["baseline_mean_replayed"],
         "candidate_mean": verification["candidate_mean_replayed"],
     }, indent=2))
-    await manager.store.backend.close() if hasattr(manager.store, "backend") and hasattr(manager.store.backend, "close") else asyncio.sleep(0)
     return 0 if verification["passed"] and promoted and verified_procedures else 2
 
 
