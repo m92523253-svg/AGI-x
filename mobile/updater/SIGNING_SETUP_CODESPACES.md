@@ -31,11 +31,11 @@ Run the following command in the Codespaces terminal. Choose a strong, unique ke
 ```bash
 umask 077
 mkdir -p /tmp/xat-signing
-keytool -genkeypair -v \
-  -keystore /tmp/xat-signing/xat-release.p12 \
-  -storetype PKCS12 \
-  -alias xat-release \
-  -keyalg RSA -keysize 3072 \
+keytool -genkeypair -v \\
+  -keystore /tmp/xat-signing/xat-release.p12 \\
+  -storetype PKCS12 \\
+  -alias xat-release \\
+  -keyalg RSA -keysize 3072 \\
   -validity 10000
 ```
 
@@ -66,7 +66,6 @@ In the repository, open **Settings → Secrets and variables → Actions → New
 
 | Secret name | Value |
 | --- | --- |
-|---|---|
 | `XAT_KEYSTORE_BASE64` | Complete one-line Base64 content copied in step 3 |
 | `XAT_KEYSTORE_PASSWORD` | Keystore password chosen in step 2 |
 | `XAT_KEY_ALIAS` | `xat-release` |
