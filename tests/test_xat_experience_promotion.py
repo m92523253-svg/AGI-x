@@ -114,3 +114,34 @@ def test_experience_promotion_rejects_unverified_model_identity():
     result = verify_experience_artifact(artifact, "c" * 64)
     assert result["passed"] is False
     assert any("attempt-level model digest mismatch" in item for item in result["errors"])
+
+
+def test_promotion_accepts_structured_runtime_failure_without_claiming_output_replay():
+    artifact = _valid_artifact()
+    for pair in artifact["pairs"]:
+        if pair["seed"] != 101:
+            continue
+        attempt = pair["baseline_attempt"]
+        attempt["agent_output"] = None
+        attempt["score"] = 0.0
+        attempt["status"] = "failure"
+        attempt["failure_reason"] = "runtime_task_failed:"
+        attempt["tool_calls"] = 1
+        attempt["evidence"].update({
+            "attempted_turns": 1,
+            "runtime_status": "FAILED",
+            "agent_metadata": {
+                **attempt["evidence"]["agent_metadata"],
+                "failure_stage": "runtime_execution",
+                "runtime": "AGI-X Stage 8.14.4.7 AgentRuntime",
+            },
+        })
+    result = verify_experience_artifact(artifact, "d" * 64)
+    assert result["passed"] is True
+    assert result["all_raw_attempts_independently_verified"] is True
+    assert result["all_raw_attempts_independently_replayed"] is False
+    assert any(
+        item["baseline_evidence_mode"] == "recorded_runtime_failure"
+        for item in result["checks"]
+    )
+
