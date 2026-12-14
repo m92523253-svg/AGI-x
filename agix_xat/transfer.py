@@ -158,8 +158,8 @@ async def _memory_case(seed: int, memory_manager) -> HoldoutCase | None:
     prompt = (
         "This is a new task in a fresh session. Apply the previously verified procedure below. "
         "The procedure was learned on a different seed and must be transferred, not copied as "
-        "a memorized answer. Return JSON with keys procedure_name, applied_steps, answer.\\n"
-        f"VERIFIED PROCEDURE NAME: {name}\\nVERIFIED PROCEDURE: {strategy}\\n"
+        "a memorized answer. Return JSON with keys procedure_name, applied_steps, answer.\n"
+        f"VERIFIED PROCEDURE NAME: {name}\nVERIFIED PROCEDURE: {strategy}\n"
         "NEW TASK: This is a two-turn corrective-feedback task. TURN 1 supplied examples "
         "1->5, 2->8, and 3->11; the rule is multiply the input by 3, then add 2. On TURN 1, "
         "the rule should be stated in words without a numeric tool call. TURN 2 now supplies "
