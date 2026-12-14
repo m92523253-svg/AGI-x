@@ -16,6 +16,8 @@ from pydantic import BaseModel, Field
 
 from .adapter import AgentAdapter, ExecutionContext
 from .models import AgentRequest, Budget, Domain
+from .experimental_tasks import build_experimental_task
+from .runner import XATRunner
 
 
 @dataclass(frozen=True)
@@ -48,7 +50,7 @@ class TransferAttempt(BaseModel):
 
 
 class TransferReport(BaseModel):
-    suite_id: str = "AGI-XAT-HOLDOUT-TRANSFER-v1"
+    suite_id: str = "AGI-XAT-HOLDOUT-TRANSFER-v2"
     adapter_id: str
     memory_namespace: str | None = None
     attempts: list[TransferAttempt]
@@ -196,11 +198,9 @@ async def _memory_case(seed: int, memory_manager) -> HoldoutCase | None:
 
 
 async def build_holdout_cases(seed: int, memory_manager=None) -> list[HoldoutCase]:
-    cases = [_conflict_case(seed), _tool_failure_case(seed), _research_case(seed)]
-    memory_case = await _memory_case(seed, memory_manager)
-    if memory_case is not None:
-        cases.append(memory_case)
-    return cases
+    # Memory transfer is a genuine two-turn XATRunner task, not a one-turn
+    # JSON-answer prompt. Keep these independent single-turn holdouts separate.
+    return [_conflict_case(seed), _tool_failure_case(seed), _research_case(seed)]
 
 
 async def run_transfer_suite(
@@ -279,6 +279,48 @@ async def run_transfer_suite(
                         started_at=started,
                         completed_at=datetime.now(timezone.utc).isoformat(),
                     ))
+            if memory_manager is not None:
+                task = build_experimental_task("XAT-HOLDOUT-MEMORY-TRANSFER-001", int(seed))
+                xat_runner = XATRunner(
+                    adapter, memory_manager=memory_manager, max_concurrency=1,
+                )
+                started = datetime.now(timezone.utc)
+                combined_prompt = "\n\n---TURN---\n\n".join(task.steps)
+                prompt_hash = hashlib.sha256(combined_prompt.encode("utf-8")).hexdigest()
+                transfer_run = await xat_runner.run(
+                    seeds=[int(seed)], mode="baseline",
+                    budget=budget.model_copy(deep=True),
+                    selected_task_ids=[task.task_id],
+                    run_id=f"memory-transfer-{repetition}-{seed}-{hashlib.sha256(adapter.adapter_id.encode()).hexdigest()[:8]}",
+                )
+                xat_attempt = transfer_run.attempts[0]
+                runtime_evidence = dict(xat_attempt.evidence)
+                replay_score, task_evidence = task.evaluate(
+                    xat_attempt.agent_output or "", runtime_evidence,
+                )
+                runtime_evidence["task_evaluator"] = task_evidence
+                metadata = dict(runtime_evidence.get("agent_metadata") or {})
+                if not metadata and runtime_evidence.get("turn_evidence"):
+                    metadata = dict((runtime_evidence["turn_evidence"][0].get("metadata") or {}))
+                provider = metadata.get("model_provider") or metadata.get("provider")
+                model = metadata.get("model") or metadata.get("model_id")
+                digest = metadata.get("model_digest")
+                attempts.append(TransferAttempt(
+                    task_id=task.task_id, task_version=task.version,
+                    evaluator_id=task.evaluator_id,
+                    seed=int(seed), repetition=repetition,
+                    model_provider=str(provider) if provider else None,
+                    model_id=str(model) if model else None,
+                    model_digest=str(digest) if digest else None,
+                    prompt_sha256=prompt_hash, prompt=combined_prompt,
+                    output=xat_attempt.agent_output,
+                    score=float(xat_attempt.score if xat_attempt.score is not None else replay_score),
+                    passed=bool(xat_attempt.score == 1.0 and xat_attempt.status.value == "success"),
+                    evaluator_evidence=runtime_evidence,
+                    error=xat_attempt.failure_reason,
+                    started_at=xat_attempt.started_at.isoformat(),
+                    completed_at=xat_attempt.completed_at.isoformat(),
+                ))
     scores = {}
     for task_id in sorted({item.task_id for item in attempts}):
         rows = [item for item in attempts if item.task_id == task_id]
@@ -321,36 +363,51 @@ async def verify_transfer_report(report: TransferReport, *, memory_manager=None)
     checks = []
     for attempt in report.attempts:
         prompt_hash = hashlib.sha256(attempt.prompt.encode("utf-8")).hexdigest()
-        cases = await build_holdout_cases(attempt.seed, memory_manager)
-        case = next((item for item in cases if item.task_id == attempt.task_id), None)
-        if case is None:
-            checks.append({"task_id": attempt.task_id, "seed": attempt.seed, "passed": False, "reason": "holdout_definition_unavailable"})
-            continue
-        if attempt.error is not None:
-            # A captured execution failure is valid raw evidence, but it is not
-            # a capability pass and must remain visibly failed in the report.
-            score = 0.0
-            evidence = {
-                "exception_type": attempt.error.split(":", 1)[0],
-                "exception_message": attempt.error.split(": ", 1)[1] if ": " in attempt.error else "",
-            }
+        if attempt.task_id == "XAT-HOLDOUT-MEMORY-TRANSFER-001":
+            task = build_experimental_task(attempt.task_id, attempt.seed)
+            expected_prompt = "\n\n---TURN---\n\n".join(task.steps)
+            prompt_hash_matches = prompt_hash == hashlib.sha256(expected_prompt.encode("utf-8")).hexdigest()
+            score, evidence = task.evaluate(attempt.output or "", attempt.evaluator_evidence)
+            recorded_task_evidence = attempt.evaluator_evidence.get("task_evaluator")
             replay_matches = (
-                attempt.score == 0.0 and attempt.passed is False
-                and evidence == attempt.evaluator_evidence
+                score == attempt.score
+                and evidence == recorded_task_evidence
+                and attempt.passed is (score == 1.0)
             )
+            evaluator_id = task.evaluator_id
         else:
-            score, evidence = case.evaluate(attempt.output or "")
-            replay_matches = score == attempt.score and evidence == attempt.evaluator_evidence
+            cases = await build_holdout_cases(attempt.seed, memory_manager)
+            case = next((item for item in cases if item.task_id == attempt.task_id), None)
+            if case is None:
+                checks.append({"task_id": attempt.task_id, "seed": attempt.seed, "passed": False, "reason": "holdout_definition_unavailable"})
+                continue
+            prompt_hash_matches = prompt_hash == attempt.prompt_sha256
+            evaluator_id = case.evaluator_id
+            if attempt.error is not None:
+                # A captured execution failure is valid raw evidence, but it is not
+                # a capability pass and must remain visibly failed in the report.
+                score = 0.0
+                evidence = {
+                    "exception_type": attempt.error.split(":", 1)[0],
+                    "exception_message": attempt.error.split(": ", 1)[1] if ": " in attempt.error else "",
+                }
+                replay_matches = (
+                    attempt.score == 0.0 and attempt.passed is False
+                    and evidence == attempt.evaluator_evidence
+                )
+            else:
+                score, evidence = case.evaluate(attempt.output or "")
+                replay_matches = score == attempt.score and evidence == attempt.evaluator_evidence
         checks.append({
             "task_id": attempt.task_id, "seed": attempt.seed,
             "repetition": attempt.repetition,
-            "prompt_hash_matches": prompt_hash == attempt.prompt_sha256,
-            "evaluator_id_matches": case.evaluator_id == attempt.evaluator_id,
+            "prompt_hash_matches": prompt_hash_matches,
+            "evaluator_id_matches": evaluator_id == attempt.evaluator_id,
             "score_matches": replay_matches,
-            "evidence_matches": evidence == attempt.evaluator_evidence,
+            "evidence_matches": evidence == (recorded_task_evidence if attempt.task_id == "XAT-HOLDOUT-MEMORY-TRANSFER-001" else attempt.evaluator_evidence),
             "passed": (
-                prompt_hash == attempt.prompt_sha256
-                and case.evaluator_id == attempt.evaluator_id
+                prompt_hash_matches
+                and evaluator_id == attempt.evaluator_id
                 and replay_matches
             ),
         })
