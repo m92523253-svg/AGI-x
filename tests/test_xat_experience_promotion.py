@@ -68,10 +68,7 @@ def _attempt(task, output: str, *, score: float, status: str, candidate: bool):
                 "turn_index": 1,
                 "prompt": second_prompt,
                 "prompt_sha256": hashlib.sha256(second_prompt.encode("utf-8")).hexdigest(),
-                "history": [
-                    {"role": "user", "content": first_prompt},
-                    {"role": "assistant", "content": first_output},
-                ],
+                "history": [{"prompt": first_prompt, "output": first_output}],
                 "output": output,
                 "output_sha256": hashlib.sha256(output.encode("utf-8")).hexdigest(),
                 "metadata": metadata,
@@ -186,8 +183,26 @@ def test_promotion_accepts_structured_runtime_failure_without_claiming_output_re
                 **attempt["evidence"]["agent_metadata"],
                 "failure_stage": "runtime_execution",
                 "runtime": "AGI-X Stage 8.14.4.7 AgentRuntime",
+                "runtime_status": "FAILED",
             },
         })
+        task = build_experimental_task("XAT-02-FEEDBACK-GENERALIZE-001", 101)
+        first_turn = attempt["evidence"]["turn_evidence"][0]
+        failed_prompt = task.steps[1]
+        attempt["evidence"]["turn_evidence"] = [
+            first_turn,
+            {
+                "turn_index": 1,
+                "prompt": failed_prompt,
+                "prompt_sha256": hashlib.sha256(failed_prompt.encode("utf-8")).hexdigest(),
+                "history": [{"prompt": task.steps[0], "output": first_turn["output"]}],
+                "output": None,
+                "output_sha256": None,
+                "metadata": attempt["evidence"]["agent_metadata"],
+                "failure": {"category": "runtime_execution", "message": "synthetic failure"},
+                "failure_evidence": {"runtime_status": "FAILED"},
+            },
+        ]
     result = verify_experience_artifact(artifact, "d" * 64)
     assert result["passed"] is True
     assert result["all_raw_attempts_independently_verified"] is True

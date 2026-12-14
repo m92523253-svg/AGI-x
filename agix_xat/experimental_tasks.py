@@ -65,7 +65,7 @@ def _learning_generalization(seed: int) -> TaskInstance:
         history_preserved = (
             len(turns) == 2
             and any(
-                item.get("role") == "assistant" and item.get("content") == turns[0].get("output")
+                item.get("output") == turns[0].get("output")
                 for item in (turns[1].get("history") or [])
             )
         )

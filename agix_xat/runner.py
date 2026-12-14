@@ -147,13 +147,31 @@ class XATRunner:
                         for turn_index, key in enumerate(("inference", "correction")[:step_count]):
                             action = turn_strategy.get(key)
                             if isinstance(action, dict):
-                                hints.setdefault(turn_index, []).append(
-                                    f"Historical hint from source task {source_task_id} "
-                                    f"(verification={metadata.get('verification_status', 'unverified')}; source_status={metadata.get('status', 'unknown')}; match={match_reason}): "
-                                    f"tool={action.get('tool')}; argument_key={action.get('argument_key')}; "
-                                    f"max_nodes={action.get('max_nodes')}; depends_on={action.get('depends_on')}; "
-                                    f"purpose={action.get('purpose')}."
+                                tool_name = action.get("tool")
+                                provenance = (
+                                    f"Unverified historical procedure from source task {source_task_id} "
+                                    f"(verification={metadata.get('verification_status', 'unverified')}; "
+                                    f"source_status={metadata.get('status', 'unknown')}; match={match_reason}). "
                                 )
+                                if tool_name == "echo":
+                                    operational_hint = (
+                                        "For this inference turn, make exactly one echo tool call. "
+                                        "Put the inferred rule in words in the value argument. "
+                                        "Do not call arithmetic or submit symbolic expressions."
+                                    )
+                                elif tool_name == "arithmetic":
+                                    operational_hint = (
+                                        "For this correction turn, make exactly one arithmetic tool call. "
+                                        "Put a fully numeric expression in the expression argument. "
+                                        "Substitute the literal input and corrected rule before calling; "
+                                        "do not use variables or prior-turn plan IDs. Set depends_on to an empty list."
+                                    )
+                                else:
+                                    operational_hint = (
+                                        f"Use one {tool_name} tool call with argument key "
+                                        f"{action.get('argument_key')} and purpose {action.get('purpose')}."
+                                    )
+                                hints.setdefault(turn_index, []).append(provenance + operational_hint)
                     else:
                         generic = (
                             f"Historical lesson from source task {source_task_id} "
@@ -206,6 +224,7 @@ class XATRunner:
                 failure_evidence = {}
                 attempted_turns = 0
                 turn_evidence: list[dict] = []
+                current_turn_context: dict | None = None
                 experience_hints, experience_evidence = await retrieve_experience(task, context)
                 try:
                     steps = task.steps or (task.prompt,)
@@ -233,6 +252,12 @@ class XATRunner:
                             session_id=session_id, turn_index=turn_index,
                             history=request_history,
                         )
+                        current_turn_context = {
+                            "turn_index": turn_index,
+                            "prompt": turn_prompt,
+                            "prompt_sha256": hashlib.sha256(turn_prompt.encode("utf-8")).hexdigest(),
+                            "history": request_history,
+                        }
                         response = await asyncio.wait_for(
                             self.adapter.execute(request, context),
                             timeout=remaining,
@@ -248,6 +273,7 @@ class XATRunner:
                             "output_sha256": hashlib.sha256(response.output.encode("utf-8")).hexdigest(),
                             "metadata": turn_metadata,
                         })
+                        current_turn_context = None
                         if task.history_policy == "retain":
                             history.append({"prompt": prompt, "output": response.output})
 
@@ -301,11 +327,31 @@ class XATRunner:
                     ))
                 except asyncio.TimeoutError:
                     status, reason = OutcomeStatus.FAILURE, "wall_time_budget_exceeded"
+                    if current_turn_context is not None:
+                        turn_evidence.append({
+                            **current_turn_context, "output": None, "output_sha256": None,
+                            "metadata": {}, "failure": {"category": "timeout", "message": reason},
+                        })
+                        current_turn_context = None
                 except AgentExecutionFailure as exc:
                     status, reason = OutcomeStatus.FAILURE, f"{exc.category}:{str(exc)[:300]}"
                     failure_evidence = exc.evidence
+                    if current_turn_context is not None:
+                        turn_evidence.append({
+                            **current_turn_context, "output": None, "output_sha256": None,
+                            "metadata": dict(failure_evidence.get("agent_metadata") or {}),
+                            "failure": {"category": exc.category, "message": str(exc)[:1000]},
+                            "failure_evidence": failure_evidence,
+                        })
+                        current_turn_context = None
                 except Exception as exc:
                     status, reason = OutcomeStatus.INVALID, f"{type(exc).__name__}:{str(exc)[:300]}"
+                    if current_turn_context is not None:
+                        turn_evidence.append({
+                            **current_turn_context, "output": None, "output_sha256": None,
+                            "metadata": {}, "failure": {"category": type(exc).__name__, "message": str(exc)[:1000]},
+                        })
+                        current_turn_context = None
                 finally:
                     end_session = getattr(self.adapter, "end_session", None)
                     if end_session is not None:

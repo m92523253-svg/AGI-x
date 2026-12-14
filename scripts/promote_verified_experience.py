@@ -42,7 +42,7 @@ def _is_explicit_runtime_failure(attempt: dict) -> bool:
         and float(attempt.get("score", -1)) == 0.0
         and (planner_rejection or executed_tool_failure)
         and int(evidence.get("attempted_turns", 0)) in {0, 1, 2}
-        and evidence.get("runtime_status") == "FAILED"
+        and evidence.get("runtime_status", metadata.get("runtime_status")) == "FAILED"
         and metadata.get("failure_stage") == "runtime_execution"
         and metadata.get("runtime") == "AGI-X Stage 8.14.4.7 AgentRuntime"
         and metadata.get("model_provider") == "ollama"
@@ -194,8 +194,25 @@ def verify_experience_artifact(artifact: dict, artifact_sha256: str) -> dict:
                 if attempt.get("status") != expected_status:
                     pair_errors.append(f"{arm} status does not match independently replayed score")
             elif arm == "baseline" and _is_explicit_runtime_failure(attempt):
-                # No answer exists to replay. Verify structured failure evidence,
-                # but do not mislabel it as evaluator replay.
+                # No answer exists to replay. Verify the failed turn's prompt provenance,
+                # but do not mislabel the record as evaluator replay.
+                failed_turns = evidence.get("turn_evidence") or []
+                if not failed_turns:
+                    pair_errors.append("baseline runtime failure lacks failed-turn prompt evidence")
+                else:
+                    failed_turn = failed_turns[-1]
+                    failed_index = failed_turn.get("turn_index")
+                    failed_prompt = failed_turn.get("prompt")
+                    failed_prompt_hash = failed_turn.get("prompt_sha256")
+                    if (
+                        not isinstance(failed_index, int)
+                        or failed_index < 0
+                        or failed_index >= len(task.steps)
+                        or not isinstance(failed_prompt, str)
+                        or failed_prompt_hash != hashlib.sha256(failed_prompt.encode("utf-8")).hexdigest()
+                        or task.steps[failed_index] not in failed_prompt
+                    ):
+                        pair_errors.append("baseline runtime failure turn prompt could not be independently validated")
                 replay_score = 0.0
                 replay_modes.append("recorded_runtime_failure")
             else:
