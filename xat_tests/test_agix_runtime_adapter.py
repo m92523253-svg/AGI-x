@@ -133,7 +133,7 @@ class AGIXRuntimeAdapterTests(unittest.IsolatedAsyncioTestCase):
 
         adapter = AGIXRuntimeAdapter(LearningModel())
         request = AgentRequest(
-            task_id="XAT-LEARNING-INTEGRATION-001", task_version="1.0.0",
+            task_id="XAT-02-FEEDBACK-001", task_version="1.0.0",
             domain=Domain.LEARNING,
             prompt="Feedback: the correct rule is multiply by 4 then add 2. Apply it to input 5.",
             seed=19, mode="baseline", turn_index=1,
