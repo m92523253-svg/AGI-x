@@ -66,3 +66,14 @@ def test_next_experience_lesson_addresses_observed_failure_patterns():
     assert "symbolic variables" in LESSON
     assert "words only" in LESSON
     assert "words only" in LESSON
+
+
+def test_next_lesson_contains_an_independent_worked_example():
+    assert "Worked example using DIFFERENT data" in LESSON
+    assert "0->2, 1->5, 2->10, 3->17, 4->26" in LESSON
+    assert "first differences are [3,5,7,9]" in LESSON
+    assert "second differences are [2,2,2]" in LESSON
+    assert "a=2/(2*1*1)=1" in LESSON
+    assert "b=5-1-2=2" in LESSON
+    assert "recalculate every value from scratch" in LESSON
+    assert "do not copy the worked example's coefficients or output" in LESSON
