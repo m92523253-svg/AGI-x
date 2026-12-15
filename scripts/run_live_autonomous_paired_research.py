@@ -195,8 +195,8 @@ async def main():
 
     proposer = RouterResearchDesignProposer(
         OllamaResearchRouter(args.model, args.base_url), route="research",
-        allowed_tools={"arithmetic"}, max_input_tokens=4096, max_output_tokens=1600,
-        fixed_seeds=[101, 211, 307],
+        allowed_tools=REQUIRED_TOOLS, max_input_tokens=4096, max_output_tokens=1600,
+        fixed_seeds=EXPERIMENT_SEEDS,
     )
     question = (
         "Propose a falsifiable positive directional hypothesis for the experimental task "
