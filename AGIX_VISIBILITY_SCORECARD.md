@@ -74,3 +74,14 @@ The expanded license inventory found 65 root ZIP assets (60 unique), including s
 - Self-contained licensed source ZIP: **18,484,089 bytes**, below 25 MB; Actions artifact digest `sha256:bcc267015ca686cc24fe1133c9da927f7ab6b380222b74204b7554d73657f51d`.
 - Historical archives: unchanged.
 - External destination PRs: 0 submitted; 2 patches remain prepared. Fork creation and third-party repository write access are unavailable through the connected GitHub tools.
+
+
+## Final license and distribution verification — 2026-12-15
+
+- Scoped Apache-2.0 for original AGI-X work: **MERGED** — [PR #25](https://github.com/m92523253-svg/AGI-x/pull/25), commit `2d430dd0badf03ef96891286b13b9807bb34c577`.
+- Main package metadata: **LICENSE file declared**.
+- Source distribution: **built and verified** — 18,484,089 bytes, 755 entries; contains `LICENSE`, `LICENSE-SCOPE.md`, `NOTICE`, `THIRD_PARTY_NOTICES.md`; package metadata references `LICENSE`; `src/agix/` present.
+- Archive install CI: **PASS** — 263 passed, 1 warning; compileall and `agix-peer --help` passed; generated archive under 25 MB.
+- Documentation quality: **PASS**.
+- External candidate patches: 2 context-verified, now include Apache license scope; both **prepared-not-submitted**.
+- External PRs submitted: **0**. No third-party repository modified. Fork creation remains unavailable in the connected GitHub tools; korchasa's submission contract remains unclear.
