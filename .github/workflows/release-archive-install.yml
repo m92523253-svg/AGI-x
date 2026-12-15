@@ -64,7 +64,8 @@ jobs:
           (cd "$PROJECT_ROOT" && zip -qr "$OUTPUT" .)
           SIZE="$(stat -c %s "$OUTPUT")"
           test "$SIZE" -lt 25000000
-          unzip -l "$OUTPUT" | grep -E '(^|/)LICENSE
+          unzip -l "$OUTPUT" | grep "LICENSE"
+          unzip -l "$OUTPUT" | grep "LICENSE_SCOPE.md"
       - name: Inventory archive license and provenance markers
         run: |
           python - <<'PY'
