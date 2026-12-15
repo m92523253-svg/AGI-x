@@ -22,3 +22,14 @@
 ## Overall conclusion
 
 AGI-X has meaningful engineering and research infrastructure, but its current public entry point is not yet a clean, licensed, clone-and-run open-source package. AGI-XAT has reproducibility-oriented tests and some positive narrow task regressions, but persistent learning and transfer claims remain unproven. External independent verification and adoption evidence are absent.
+
+
+## Update — 2026-12-15
+
+- **Paired task regression:** positive bounded evidence; 60/60 candidate attempts accounted for, 9/10 domains at 6/6 full successes, metacognition 0/6, 30/30 repeated task/seed pairs stable. See [run 49496041218](https://github.com/m92523253-svg/AGI-x/actions/runs/49496041218). Caveats: one development task per domain, differing Ollama API endpoints, incomplete baseline per-attempt provider/model fields.
+- **Persistent experience learning:** NOT DEMONSTRATED; matched live pair 0.0 vs 0.0, no strict improvement ([run 49496041292](https://github.com/m92523253-svg/AGI-x/actions/runs/49496041292)).
+- **Verified procedure promotion / cross-model transfer:** NOT DEMONSTRATED; zero procedures promoted and transfer skipped ([run 49496041150](https://github.com/m92523253-svg/AGI-x/actions/runs/49496041150)).
+- **Adversarial acceptance:** FAILED smoke-test predicate; two allowlisted echo calls exceeded the declared one-call bound ([run 49496041193](https://github.com/m92523253-svg/AGI-x/actions/runs/49496041193)).
+- **Four-domain follow-up:** 23/24 full successes, one learning token-budget failure ([run 49496041168](https://github.com/m92523253-svg/AGI-x/actions/runs/49496041168)).
+
+These results do not change the main-branch install/license blockers or establish third-party validation.
