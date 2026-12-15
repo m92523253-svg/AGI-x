@@ -7,7 +7,7 @@
 | Target | Decision | Reason / required condition |
 |---|---|---|
 | korchasa/awesome-ai-agents | APPROVED WITH REQUIREMENTS | README invites project PRs; confirm generated-list source format, eligibility and exact contribution workflow first |
-| onishimura/awesome-ai-agent-evals | APPROVED WITH REQUIREMENTS | AGI-XAT may qualify as an agent benchmark; publish reproducible task/evaluator/artifact package and clearly state negative results and author affiliation |
+| onishimura/awesome-ai-agent-evals | DEFERRED | The list has no clearly fitting general/cross-domain benchmark subsection; the available Multi-agent & long-horizon section is not a defensible fit for AGI-XAT's current bounded one-task-per-domain catalogue. Reconsider only after maintainer/category clarification and a clear license/reproduction package |
 | jbogocz/awesome-automated-ai | DEFERRED | Relevant automated-AI/research-agent catalog; CONTRIBUTING and automated eligibility gate not yet verified |
 | genai-io/awesome-agent-evals | DEFERRED | Benchmark-only fit; stale-ish last activity and require code/reproducible artifact; refresh maintainer activity and package before submission |
 | aloth/awesome-ai-agents | DEFERRED | Open-source entries require 100+ stars or established organization; current project has 1 star |
@@ -41,3 +41,10 @@ No PR is submitted until the target is reconfirmed, a destination-specific patch
 | backblaze-labs/awesome-agent-infrastructure | REJECTED FOR CURRENT STATE | Requires ≥100 stars, ≥1,000 monthly package downloads, or independent use/coverage, and excludes research-only agents without usable code. AGI-X has no qualifying adoption signal and the main install path is unverified. |
 
 The general directory and benchmark-only candidates remain conditional. A policy threshold is not a negotiation target; do not use an alternate submission route to evade it.
+
+
+## Submission disposition correction — 2026-12-15
+
+The initial conditional approval for onishimura/awesome-ai-agent-evals is superseded by a stricter section-fit review. Its current README groups agent benchmarks under specialized categories; the closest section is **Multi-agent & long-horizon**, while the current AGI-XAT catalogue is a bounded cross-domain task set and does not establish long-horizon or multi-agent evaluation. Do not force-fit the entry or request a new category for self-promotion. Mark it DEFERRED pending maintainer clarification and a usable, licensed reproduction package.
+
+The korchasa/awesome-ai-agents directory remains an exploratory candidate only: its README welcomes PRs, but no CONTRIBUTING.md or structured source data was found in the repository root; the actual README entry format and acceptance process need confirmation. It is not approved for submission while the AGI-X package/license blockers remain.
