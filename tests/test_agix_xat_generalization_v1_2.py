@@ -152,6 +152,10 @@ def _valid_replay_artifact():
         "seeds": [101],
         "repetitions": 1,
         "attempt_count": 1,
+        "all_attempt_identities_valid": True,
+        "mean_score": score,
+        "strict_successes": int(evaluator_evidence["passed"]),
+        "repeat_stability": None,
         "attempts": [{
             "repetition": 1,
             "seed": 101,
