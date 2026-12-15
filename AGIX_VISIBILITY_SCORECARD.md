@@ -8,7 +8,7 @@
 | GitHub stars | 1 | Live API observed |
 | Forks | 0 | Live API observed |
 | Open issues | 3 | Live API observed |
-| External targets investigated | 12 | Executed |
+| External targets investigated | 14 | Executed |
 | High-priority candidates | 2 | Internal scoring |
 | Compliance-approved with requirements | 2 | Policy-dependent |
 | PR patches prepared | 0 | Not yet prepared |
