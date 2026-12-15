@@ -8,7 +8,7 @@
 ## Executed validation
 
 | Check | Result | Evidence / boundary |
-| --- | --- | --- |
+|---|---|---|
 | Independent node provisioning | PASS | Distinct Ed25519 identities, independent TLS CAs and private-key file permissions asserted |
 | Signed peer-card verification | PASS | Tampered endpoint rejected; fingerprint mismatch rejected; explicit fingerprint pin required |
 | Mutual TLS document exchange | PASS | Two independent node PKIs; live loopback HTTPS listener; client certificate authentication; document digest verified at receiver |

@@ -26,7 +26,7 @@
 ## THE RESEARCH CONSOLE
 
 | RESEARCH TRACK | FOCUS | STATUS |
-| :-- | :-- | :-- |
+|:--|:--|:--|
 | **AGI-X Platform** | Modular runtime, model interfaces, tools, persistence, verification, and safety | Active platform |
 | **AGI-XAT 2.0** | Autonomous learning, persistent experience, capability remediation, and evaluation | Experimental |
 | **ECLIPSE** | Causal capability improvement, knowledge provenance, metacognition, and controlled evolution | Proposed research direction |
@@ -200,15 +200,3 @@ The research direction is to strengthen persistent learning, cross-session conti
 <p align="center">
   <sub>AGI-X · Experimental autonomous intelligence research</sub>
 </p>
-
-## Angelina Engine (experimental)
-
-The `angelina_engine.py` module is an experimental, bounded execution framework. It provides pluggable strategies, a caller-supplied verifier, local JSON history, and execution reporting.
-
-Run the demonstration:
-
-```bash
-python angelina_engine.py
-```
-
-**Important limitations:** the bundled example strategy and verifier are demonstrations, not a general research agent or an independent third-party verification system. A verifier must explicitly set `independent=True` before the engine will label a result independently verified; this remains an assertion by the verifier author, not external attestation. JSON memory stores attempt history and resumable objective checkpoints. To resume after a restart, construct the same objective with its original `objective_id`, use the same memory file, and call `solve(objective, resume=True)`. Resume is checkpoint-based and does not restore arbitrary in-memory objects or external side effects; strategy callbacks must be safe to retry. Strategy callbacks execute in-process and are not sandboxed or forcibly timed out, so the runtime limit is checked between attempts and cannot interrupt a blocked callback. The verifier is responsible for checking the objective's success criteria. Treat outputs and verification claims according to the actual verifier and evidence supplied by the caller.
