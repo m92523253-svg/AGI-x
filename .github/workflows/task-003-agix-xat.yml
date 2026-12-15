@@ -62,7 +62,10 @@ jobs:
       - name: Run AGI-XAT tests
         run: |
           python -m unittest xat_tests.test_agix_xat -v
-          python -m pytest -q tests/test_xat_*.py tests/test_agix_xat_generalization_v1_2.py
+          # Collect every xat_tests module, including adversarial, runtime,
+          # persistent-job, and v2 bridge tests. These were previously omitted
+          # by the narrower tests/ glob.
+          python -m pytest -q xat_tests/ tests/test_xat_*.py tests/test_agix_xat_generalization_v1_2.py
 
   live-polynomial-baseline:
     if: github.event_name == 'push' && github.ref == 'refs/heads/research/agix-xat-generalization-v1.2'
