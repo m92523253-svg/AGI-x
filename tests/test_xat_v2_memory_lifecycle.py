@@ -391,3 +391,38 @@ async def test_integrity_fails_closed_on_unsealed_record_without_verified_backup
     manager = MemoryManager(backend, namespace="legacy")
     with pytest.raises(RuntimeError, match="no verified backup"):
         await manager.store.get("legacy", "legacy-unsealed")
+
+
+@pytest.mark.asyncio
+async def test_partial_conflict_resolution_never_promotes_winner_before_rejecting_rivals(tmp_path):
+    manager = MemoryManager(
+        SQLiteMemoryStore(tmp_path / "partial-conflict-resolution.sqlite3"),
+        namespace="partial-resolution",
+    )
+    await manager.record_fact(
+        record_id="winner", claim_key="critical-threshold", claim_value="12",
+        content="The threshold is 12.", source="source-a",
+    )
+    await manager.record_fact(
+        record_id="rival", claim_key="critical-threshold", claim_value="10",
+        content="The threshold is 10.", source="source-b",
+    )
+    original_put = manager.store.put
+
+    async def fail_winner_write(record):
+        if record.record_id == "winner":
+            raise OSError("simulated interruption before winner promotion")
+        return await original_put(record)
+
+    manager.store.put = fail_winner_write
+    with pytest.raises(OSError, match="simulated interruption"):
+        await manager.resolve_conflict(
+            winning_record_id="winner", verifier_id="independent-reviewer",
+            method="paired-source-review", evidence_refs=["source://a", "source://b"],
+        )
+
+    manager.store.put = original_put
+    winner = await manager.store.get("partial-resolution", "winner")
+    rival = await manager.store.get("partial-resolution", "rival")
+    assert winner.metadata["verification_status"] == VerificationStatus.DISPUTED.value
+    assert rival.metadata["verification_status"] == VerificationStatus.REJECTED.value
