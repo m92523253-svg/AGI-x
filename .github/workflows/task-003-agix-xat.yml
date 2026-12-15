@@ -25,6 +25,7 @@ on:
       - "xat_tests_v2/**"
       - "app.py"
       - "pyproject.toml"
+      - ".github/workflows/task-003-agix-xat.yml"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
