@@ -114,12 +114,24 @@ jobs:
                       licenses = [n for n in inner_names if names_re.search(n)]
                       nested_names = [n for n in inner_names if n.lower().endswith(('.zip', '.whl', '.tar.gz', '.tgz'))]
                       report += ['- ' + path.name + ' (' + str(path.stat().st_size) + ' bytes): ' + str(len(inner_names)) + ' entries; license paths: ' + (', '.join(licenses[:15]) if licenses else 'none found') + '; nested archives: ' + str(len(nested_names))]
+                      for license_path in licenses:
+                          try:
+                              license_text = az.read(license_path).decode('utf-8', 'replace')
+                              report += ['  - Text of ' + license_path + ':', *license_text.splitlines()[:80]]
+                          except Exception as exc:
+                              report += ['  - Unable to read ' + license_path + ': ' + type(exc).__name__]
                       for nested_name in nested_names:
                           try:
                               with zipfile.ZipFile(io.BytesIO(az.read(nested_name))) as nz:
                                   nested_licenses = [n for n in nz.namelist() if names_re.search(n)]
                                   if nested_licenses:
                                       report += ['  - nested ' + nested_name + ': ' + ', '.join(nested_licenses[:15])]
+                                      for license_path in nested_licenses[:5]:
+                                          try:
+                                              license_text = nz.read(license_path).decode('utf-8', 'replace')
+                                              report += ['    - Text of ' + license_path + ':', *license_text.splitlines()[:60]]
+                                          except Exception as exc:
+                                              report += ['    - Unable to read ' + license_path + ': ' + type(exc).__name__]
                           except Exception as exc:
                               report += ['  - nested ' + nested_name + ': unable to inspect (' + type(exc).__name__ + ')']
               except Exception as exc:
