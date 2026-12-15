@@ -375,3 +375,44 @@ def test_independent_replay_rejects_fabricated_output_on_runtime_failure():
     result = verify_artifact_payload(artifact)
     assert result["passed"] is False
     assert any("failed runtime attempt must not claim a model output" in error for error in result["errors"])
+
+
+def test_independent_replay_accepts_timeout_failure_without_runtime_status_envelope():
+    import hashlib
+
+    artifact = _valid_replay_artifact()
+    attempt = artifact["attempts"][0]["attempt"]
+    evidence = attempt["evidence"]
+    task = build_randomized_polynomial_task(101)
+    failure_message = "wall_time_budget_exceeded"
+    attempt["status"] = "failure"
+    attempt["failure_reason"] = failure_message
+    attempt["score"] = 0.0
+    attempt["agent_output"] = None
+    evidence["turn_evidence"] = [{
+        "turn_index": 0,
+        "prompt": task.prompt,
+        "prompt_sha256": hashlib.sha256(task.prompt.encode()).hexdigest(),
+        "output": None,
+        "output_sha256": None,
+        "metadata": {},
+        "failure": {"category": "timeout", "message": failure_message},
+    }]
+    for key in (
+        "check", "task_id", "task_version", "evaluator_id", "valid_expression",
+        "expression_error", "inferred_degree", "training_count", "training_matches",
+        "training_accuracy", "holdout_count", "holdout_matches", "holdout_accuracy",
+        "all_training_examples_match", "all_holdout_examples_match", "passed",
+        "expected_coefficients_for_audit", "training_examples",
+        "holdout_examples_not_shown_to_model", "seed",
+    ):
+        evidence.pop(key, None)
+    evidence.pop("runtime_status", None)
+    evidence.pop("runtime_error", None)
+    artifact["mean_score"] = 0.0
+    artifact["strict_successes"] = 0
+
+    result = verify_artifact_payload(artifact)
+    assert result["passed"] is True, result["errors"]
+    assert result["replayed_mean_score"] == 0.0
+    assert result["replayed_strict_successes"] == 0
