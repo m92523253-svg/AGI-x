@@ -336,3 +336,17 @@ Code inspection confirms that the candidate runtime in comparison commit `db6937
 The current runtime adapter blob is `664b542facdb5c98b02e4e8c67398f0a38b7c875`; the older 9041 comparison used `bf0ce3b02415830242b1ae20fe9d797ba6609a90`. Existing regression coverage includes `xat_tests/test_agix_runtime_adapter.py` and `tests/test_xat_v2_runtime_sanitizer.py`.
 
 These are implemented guards, not proof that the six old failure modes are eliminated. The 60-versus-60 current candidate comparison [49454010195](https://github.com/m92523253-svg/AGI-x/actions/runs/49454010195) must confirm their effect through raw repeat-level evidence.
+
+
+### 8.11 Third 3B replication remains 0/6
+
+The latest 3B run on research head `2d39b57c3c6b1185189fe488e49a064fbf616447` completed:
+
+- Run: [49454765776](https://github.com/m92523253-svg/AGI-x/actions/runs/49454765776).
+- Artifact: [16840221598](https://github.com/m92523253-svg/AGI-x/actions/runs/49454765776/artifacts/16840221598).
+- Artifact ZIP SHA-256: `2509c7af4c1db55f1c5c164f159ab29b9fde73ef63da92a963b30fe2136610e6`.
+- Six valid pairs; both arms repeat-stable; baseline mean 0.000; treatment mean 0.000.
+- All six treatment attempts retrieved the procedure and answered the correction turn correctly, but all six first-turn rules remained incorrect.
+- Model identity: `ollama/qwen2.5:3b@357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b`.
+
+This is a third reproducible 3B failure of the same narrow inference task. Stop treating more prompt paraphrasing on qwen2.5:3b as the primary fix. The active next experiment is qwen2.5:7b learning followed by fresh-session transfer attempts on qwen2.5:3b and qwen2.5:1.5b.
