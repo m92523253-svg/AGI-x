@@ -85,3 +85,8 @@ The expanded license inventory found 65 root ZIP assets (60 unique), including s
 - Documentation quality: **PASS**.
 - External candidate patches: 2 context-verified, now include Apache license scope; both **prepared-not-submitted**.
 - External PRs submitted: **0**. No third-party repository modified. Fork creation remains unavailable in the connected GitHub tools; korchasa's submission contract remains unclear.
+
+
+## Public quickstart correction — 2026-12-15
+
+[PR #27](https://github.com/m92523253-svg/AGI-x/pull/27) merged the README quickstart link to the self-contained Apache-2.0 source distribution. Final link-verification CI [run 49548713438](https://github.com/m92523253-svg/AGI-x/actions/runs/49548713438) passed the archive install, 263-test, compile, CLI, and archive-generation checks. The generated source ZIP is 18,484,092 bytes with SHA-256 `f32c991c4d6627c677f5adb99bda5136a0cdacfd1fec336f38ca9302b3606377`; GitHub Actions artifact expires 2027-03-15. External PRs remain 0.
