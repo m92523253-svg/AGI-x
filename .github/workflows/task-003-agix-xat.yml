@@ -13,6 +13,7 @@ on:
       - "xat_tests_v2/**"
       - "app.py"
       - "pyproject.toml"
+      - "test_*.py"
       - ".github/workflows/task-003-agix-xat.yml"
   pull_request:
     paths:
@@ -93,10 +94,10 @@ jobs:
       - name: Run AGI-XAT tests
         run: |
           python -m unittest xat_tests.test_agix_xat -v
-          # Collect every xat_tests module, including adversarial, runtime,
-          # persistent-job, and v2 bridge tests. These were previously omitted
-          # by the narrower tests/ glob.
-          python -m pytest -q xat_tests/ tests/test_xat_*.py tests/test_agix_xat_generalization_v1_2.py
+          # Run all repository regression suites, not just the AGI-XAT subset.
+          # This includes Task 002 persistence/data tests, AGIR two-node tests,
+          # all adversarial/runtime tests, and the 2.x conformance suite.
+          python -m pytest -q xat_tests/ tests/ test_async_jobs.py test_experiment_002.py test_research_agents.py test_stage81447_independent_hosts.py test_supabase_jobs.py
 
   live-polynomial-baseline:
     if: github.event_name == 'push' && github.ref == 'refs/heads/research/agix-xat-generalization-v1.2'
