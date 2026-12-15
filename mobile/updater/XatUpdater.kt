@@ -105,9 +105,7 @@ object XatUpdater {
     ) {
         worker.execute {
             try {
-                val expected = readUrl(checksumUrl).trim().split(Regex("\\s+")).firstOrNull()
-                    ?.lowercase() ?: throw IllegalStateException("Release checksum is empty")
-                require(expected.matches(Regex("[a-f0-9]{64}"))) { "Invalid SHA-256 manifest" }
+                val expected = parseSha256Sidecar(readUrl(checksumUrl))
 
                 val apk = File(activity.cacheDir, "xat-update-$version.apk")
                 download(apkUrl, apk)
@@ -175,9 +173,17 @@ object XatUpdater {
         return context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.0.0"
     }
 
-    private fun compareVersions(a: String, b: String): Int {
-        val left = a.substringBefore("-").split(".").map { it.toIntOrNull() ?: 0 }
-        val right = b.substringBefore("-").split(".").map { it.toIntOrNull() ?: 0 }
+    internal fun compareVersions(a: String, b: String): Int {
+        fun components(value: String): List<Int> {
+            val core = value.substringBefore("-").removePrefix("v").removePrefix("V")
+            val pieces = core.split(".")
+            require(pieces.size in 1..4 && pieces.all { it.matches(Regex("\\d+")) }) {
+                "Invalid version string"
+            }
+            return pieces.map { it.toInt() }
+        }
+        val left = components(a)
+        val right = components(b)
         for (i in 0 until maxOf(left.size, right.size)) {
             val delta = (left.getOrElse(i) { 0 }).compareTo(right.getOrElse(i) { 0 })
             if (delta != 0) return delta
@@ -185,27 +191,62 @@ object XatUpdater {
         return 0
     }
 
+    internal fun parseSha256Sidecar(content: String): String {
+        val value = content.trim().split(Regex("\\s+")).firstOrNull()?.lowercase()
+        require(!value.isNullOrBlank() && value.matches(Regex("[a-f0-9]{64}"))) {
+            "Invalid SHA-256 manifest"
+        }
+        return value
+    }
+
+    internal fun requireHttpsUrl(value: String): String {
+        val uri = Uri.parse(value)
+        require(uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank()) {
+            "Only absolute HTTPS URLs are allowed"
+        }
+        return value
+    }
+
     private fun readUrl(url: String): String {
-        val connection = URL(url).openConnection() as HttpURLConnection
+        val connection = URL(requireHttpsUrl(url)).openConnection() as HttpURLConnection
         connection.connectTimeout = 12000
         connection.readTimeout = 20000
         connection.setRequestProperty("User-Agent", "AGI-XAT-Android-Updater")
         connection.setRequestProperty("Accept", "application/vnd.github+json")
         try {
-            require(connection.responseCode in 200..299) { "HTTP ${connection.responseCode}" }
-            return connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val response = connection.responseCode
+            require(connection.url.protocol.equals("https", ignoreCase = true)) { "Insecure redirect rejected" }
+            require(response in 200..299) { "HTTP $response" }
+            val maxBytes = 64L * 1024L
+            val declared = connection.contentLengthLong
+            require(declared < 0L || declared <= maxBytes) { "Release metadata exceeds 64 KB" }
+            val output = java.io.ByteArrayOutputStream()
+            connection.inputStream.use { input ->
+                val buffer = ByteArray(4096)
+                var total = 0L
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= maxBytes) { "Release metadata exceeds 64 KB" }
+                    output.write(buffer, 0, count)
+                }
+            }
+            return output.toString(Charsets.UTF_8.name())
         } finally {
             connection.disconnect()
         }
     }
 
     private fun download(url: String, destination: File) {
-        val connection = URL(url).openConnection() as HttpURLConnection
+        val connection = URL(requireHttpsUrl(url)).openConnection() as HttpURLConnection
         connection.connectTimeout = 15000
         connection.readTimeout = 30000
         connection.setRequestProperty("User-Agent", "AGI-XAT-Android-Updater")
         try {
-            require(connection.responseCode in 200..299) { "APK download HTTP ${connection.responseCode}" }
+            val response = connection.responseCode
+            require(connection.url.protocol.equals("https", ignoreCase = true)) { "Insecure APK redirect rejected" }
+            require(response in 200..299) { "APK download HTTP $response" }
             val maxBytes = 25L * 1024L * 1024L
             val declared = connection.contentLengthLong
             require(declared in 1024L..maxBytes) { "APK size is missing or exceeds 25 MB" }
