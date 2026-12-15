@@ -649,11 +649,11 @@ class AngelinaEngine:
 
             "lessons": self.lessons,
 
-            "evidence_level": (
-                verified[-1].evidence_level.value
-                if verified
-                else EvidenceLevel.NONE.value
-            ),
+            "evidence_level": max(
+                (attempt.evidence_level for attempt in verified),
+                key=lambda level: list(EvidenceLevel).index(level),
+                default=EvidenceLevel.NONE,
+            ).value,
 
             "completed": self.state == State.COMPLETED,
 
