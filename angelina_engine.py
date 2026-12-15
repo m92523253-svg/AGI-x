@@ -290,6 +290,8 @@ class AngelinaEngine:
 
         self.start_time = None
 
+        self.latest_failure: Optional[str] = None
+
     # --------------------------------------------------------
     # PILLAR 1: MAXIMUM LEGITIMATE EFFORT
     # --------------------------------------------------------
@@ -527,32 +529,75 @@ class AngelinaEngine:
     # --------------------------------------------------------
 
     def save_checkpoint(self, objective: Objective):
-
-        self.memory.checkpoint({
-
+        """Persist a resumable objective snapshot and an audit checkpoint."""
+        now = time.time()
+        elapsed = max(0.0, now - self.start_time) if self.start_time else 0.0
+        self.memory.data["objectives"][objective.objective_id] = {
             "objective_id": objective.objective_id,
-
+            "description": objective.description,
             "state": self.state.value,
-
+            "started_at": self.start_time,
+            "updated_at": now,
+            "elapsed_seconds": elapsed,
+            "attempts": [asdict(attempt) for attempt in self.attempts],
+            "lessons": list(self.lessons),
+            "latest_failure": self.latest_failure,
+        }
+        self.memory.checkpoint({
+            "objective_id": objective.objective_id,
+            "state": self.state.value,
             "attempt_count": len(self.attempts),
-
-            "timestamp": time.time(),
-
-            "lessons": self.lessons
-
+            "timestamp": now,
+            "lessons": list(self.lessons),
         })
+
+    @staticmethod
+    def _restore_attempts(records: list[dict]) -> list[Attempt]:
+        restored = []
+        for record in records:
+            item = dict(record)
+            item["evidence_level"] = EvidenceLevel(
+                item.get("evidence_level", EvidenceLevel.NONE.value)
+            )
+            restored.append(Attempt(**item))
+        return restored
 
     # --------------------------------------------------------
     # PILLAR 8: MAIN PERSISTENT EXECUTION LOOP
     # --------------------------------------------------------
 
-    def solve(self, objective: Objective):
+    def solve(self, objective: Objective, resume: bool = False):
+        """Run an objective, optionally resuming its last durable checkpoint.
 
-        self.start_time = time.time()
+        To resume in a new process, reuse the same objective_id and memory file.
+        """
         self.attempts = []
         self.lessons = []
+        self.latest_failure = None
+
+        saved = self.memory.data["objectives"].get(objective.objective_id)
+        if resume:
+            if saved is None:
+                raise ValueError(
+                    f"No saved checkpoint exists for objective {objective.objective_id}"
+                )
+            if saved.get("description") != objective.description:
+                raise ValueError("Saved checkpoint objective does not match.")
+            self.attempts = self._restore_attempts(saved.get("attempts", []))
+            self.lessons = list(saved.get("lessons", []))
+            self.latest_failure = saved.get("latest_failure")
+            elapsed = max(0.0, float(saved.get("elapsed_seconds", 0.0)))
+            self.start_time = time.time() - elapsed
+            self.state = State(saved.get("state", State.RECOVERING.value))
+            if self.state == State.COMPLETED:
+                return self.report(objective)
+        else:
+            self.start_time = time.time()
 
         context = self.investigate(objective)
+        if self.latest_failure:
+            context["latest_failure"] = self.latest_failure
+        context["lessons"] = self.lessons[-20:]
 
         while self.within_limits(objective):
 
@@ -562,9 +607,8 @@ class AngelinaEngine:
             )
 
             if strategy is None:
-
                 self.state = State.BLOCKED
-
+                self.save_checkpoint(objective)
                 break
 
             attempt = self.execute(
@@ -580,44 +624,37 @@ class AngelinaEngine:
                 attempt
             )
 
-            self.learn(
-                strategy,
-                attempt,
-                verification
-            )
+            self.learn(strategy, attempt, verification)
 
-            self.save_checkpoint(objective)
-
-            # Completion requires verification.
-            if verification.passed:
-
-                if (
-                    objective.require_independent_verification
-                    and attempt.evidence_level
-                    not in (
-                        EvidenceLevel.INDEPENDENTLY_VERIFIED,
-                        EvidenceLevel.REPRODUCIBLY_VERIFIED
-                    )
-                ):
-                    continue
-
+            # Completion requires the configured evidence threshold.
+            if verification.passed and (
+                not objective.require_independent_verification
+                or attempt.evidence_level in (
+                    EvidenceLevel.INDEPENDENTLY_VERIFIED,
+                    EvidenceLevel.REPRODUCIBLY_VERIFIED,
+                )
+            ):
                 self.state = State.COMPLETED
-
+                self.save_checkpoint(objective)
                 return self.report(objective)
 
             self.state = State.RECOVERING
+            if verification.passed:
+                self.latest_failure = (
+                    "Verifier passed but did not assert independent verification."
+                )
+            else:
+                self.latest_failure = verification.explanation
 
-            # Preserve failure and revise context.
-            context["latest_failure"] = (
-                verification.explanation
-            )
-
+            # Preserve failure and revise context for the next strategy.
+            context["latest_failure"] = self.latest_failure
             context["lessons"] = self.lessons[-20:]
+            self.save_checkpoint(objective)
 
         if self.state != State.BLOCKED:
-
             self.state = State.EXHAUSTED
 
+        self.save_checkpoint(objective)
         return self.report(objective)
 
     # --------------------------------------------------------
