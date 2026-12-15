@@ -118,7 +118,7 @@ def verify_artifact_payload(payload: dict) -> dict:
             errors.append(f"{prefix}: task version mismatch")
         if entry.get("evaluator_id") != EVALUATOR_ID or attempt.get("evaluator_id") != EVALUATOR_ID:
             errors.append(f"{prefix}: evaluator ID mismatch")
-        if attempt.get("seed") != seed or attempt.get("seed") != task.seed:
+        if type(attempt.get("seed")) is not int or attempt.get("seed") != seed or attempt.get("seed") != task.seed:
             errors.append(f"{prefix}: seed mismatch")
         if entry.get("instance_hash") != task.instance_hash:
             errors.append(f"{prefix}: entry task-instance hash mismatch")
@@ -248,7 +248,7 @@ def verify_artifact_payload(payload: dict) -> dict:
 
     if observed_attempt_count != len(expected_keys):
         errors.append("attempt count does not match the preregistered design")
-    if payload.get("attempt_count") != observed_attempt_count:
+    if type(payload.get("attempt_count")) is not int or payload.get("attempt_count") != observed_attempt_count:
         errors.append("artifact attempt_count does not match raw attempt list")
     if payload.get("all_attempt_identities_valid") is not True:
         errors.append("runner did not certify all attempt identities")
@@ -266,7 +266,7 @@ def verify_artifact_payload(payload: dict) -> dict:
     stored_mean = _strict_score(payload.get("mean_score"))
     if replay_mean is None or stored_mean is None or abs(stored_mean - replay_mean) > 1e-12:
         errors.append("artifact mean_score differs from independent replay")
-    if payload.get("strict_successes") != replay_successes:
+    if type(payload.get("strict_successes")) is not int or payload.get("strict_successes") != replay_successes:
         errors.append("artifact strict_successes differs from independent replay")
     if repeat_stability is not None and payload.get("repeat_stability") != repeat_stability:
         errors.append("artifact repeat_stability differs from independent replay")

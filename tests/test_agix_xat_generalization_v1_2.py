@@ -416,3 +416,25 @@ def test_independent_replay_accepts_timeout_failure_without_runtime_status_envel
     assert result["passed"] is True, result["errors"]
     assert result["replayed_mean_score"] == 0.0
     assert result["replayed_strict_successes"] == 0
+
+
+def test_independent_replay_rejects_boolean_attempt_and_success_counters():
+    artifact = _valid_replay_artifact()
+    artifact["attempt_count"] = True
+    result = verify_artifact_payload(artifact)
+    assert result["passed"] is False
+    assert any("attempt_count does not match" in error for error in result["errors"])
+
+    artifact = _valid_replay_artifact()
+    artifact["strict_successes"] = True
+    result = verify_artifact_payload(artifact)
+    assert result["passed"] is False
+    assert any("strict_successes differs" in error for error in result["errors"])
+
+
+def test_independent_replay_rejects_boolean_attempt_seed():
+    artifact = _valid_replay_artifact()
+    artifact["attempts"][0]["attempt"]["seed"] = True
+    result = verify_artifact_payload(artifact)
+    assert result["passed"] is False
+    assert any("seed mismatch" in error for error in result["errors"])
