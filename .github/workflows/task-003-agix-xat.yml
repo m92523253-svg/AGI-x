@@ -2,25 +2,32 @@ name: Task 003 — AGI-XAT
 
 on:
   push:
-    branches: [feature/task-003-agix-awakening-test, research/agix-xat-persistent-autonomy, research/agix-xat-2.0-stage3]
+    branches: [feature/task-003-agix-awakening-test, research/agix-xat-persistent-autonomy, research/agix-xat-2.0-stage3, research/agix-xat-generalization-v1.2]
     paths:
       - "agix_xat/**"
       - "xat_tests/**"
       - "tests/test_xat_*.py"
+      - "tests/test_agix_xat_generalization_v1_2.py"
+      - "AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip"
       - "scripts/**"
       - "xat_tests_v2/**"
       - "app.py"
       - "pyproject.toml"
+      - "test_*.py"
       - ".github/workflows/task-003-agix-xat.yml"
   pull_request:
     paths:
       - "agix_xat/**"
       - "xat_tests/**"
       - "tests/test_xat_*.py"
+      - "tests/test_agix_xat_generalization_v1_2.py"
+      - "AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip"
       - "scripts/**"
       - "xat_tests_v2/**"
       - "app.py"
       - "pyproject.toml"
+      - "test_*.py"
+      - ".github/workflows/task-003-agix-xat.yml"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -56,14 +63,136 @@ jobs:
           cache: pip
       - name: Install project and test dependencies
         run: python -m pip install -e ".[dev,postgres]"
+      - name: Extract and install the pinned AGI-X runtime for adversarial tests
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          archive = Path("AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip")
+          target = Path(".xat-runtime")
+          with ZipFile(archive) as z:
+              if z.testzip():
+                  raise SystemExit("Pinned runtime archive CRC failure")
+              root = "AGI-X-Stage8.14.4.7-Independent-Host-Deployment/"
+              for item in z.infolist():
+                  if not item.filename.startswith(root):
+                      continue
+                  relative = item.filename[len(root):]
+                  if not relative:
+                      continue
+                  dest = (target / relative).resolve()
+                  if target.resolve() not in dest.parents and dest != target.resolve():
+                      raise SystemExit("Unsafe archive path")
+                  if item.is_dir():
+                      dest.mkdir(parents=True, exist_ok=True)
+                  else:
+                      dest.parent.mkdir(parents=True, exist_ok=True)
+                      dest.write_bytes(z.read(item))
+          PY
+          python -m pip install -e .xat-runtime
       - name: Compile AGI-XAT
         run: python -m compileall -q agix_xat scripts
+      - name: Ruff static analysis on repaired Python modules
+        run: |
+          python -m ruff check --select E4,E7,E9,F --ignore E402 \
+            agix_xat/api.py agix_xat/experimental_tasks.py agix_xat/generalization.py \
+            agix_xat/jobs.py agix_xat/runtime_adapter.py agix_xat/storage.py \
+            agix_xat/v2/integrity.py agix_xat/v2/memory_lifecycle.py \
+            scripts/run_live_polynomial_generalization_v1_2.py \
+            scripts/verify_polynomial_generalization_artifact.py \
+            tests/test_agix_xat_generalization_v1_2.py \
+            tests/test_xat_persistent_campaign_worker.py \
+            tests/test_xat_v2_memory_lifecycle.py \
+            xat_tests/test_agix_jobs.py xat_tests/test_agix_xat.py
       - name: Run AGI-XAT tests
         run: |
           python -m unittest xat_tests.test_agix_xat -v
-          mkdir -p /tmp/xat-v2-suite
-          cp -R agix_xat /tmp/xat-v2-suite/
-          cp tests/test_xat_*.py /tmp/xat-v2-suite/
-          cp -R scripts /tmp/xat-v2-suite/
-          cd /tmp/xat-v2-suite
-          python -m pytest -q
+          # Run all repository regression suites, not just the AGI-XAT subset.
+          # This includes Task 002 persistence/data tests, AGIR two-node tests,
+          # all adversarial/runtime tests, and the 2.x conformance suite.
+          python -m pytest -q xat_tests/ tests/ test_async_jobs.py test_experiment_002.py test_research_agents.py test_stage81447_independent_hosts.py test_supabase_jobs.py
+
+  live-polynomial-baseline:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/research/agix-xat-generalization-v1.2'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      OLLAMA_BASE_URL: http://127.0.0.1:11434
+      AGIX_XAT_MODEL_TIMEOUT: "240"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install AGI-XAT and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Extract and install the pinned AGI-X runtime
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          archive = Path("AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip")
+          target = Path(".xat-runtime")
+          with ZipFile(archive) as z:
+              if z.testzip():
+                  raise SystemExit("Pinned runtime archive CRC failure")
+              root = "AGI-X-Stage8.14.4.7-Independent-Host-Deployment/"
+              for item in z.infolist():
+                  if not item.filename.startswith(root):
+                      continue
+                  relative = item.filename[len(root):]
+                  if not relative:
+                      continue
+                  dest = (target / relative).resolve()
+                  if target.resolve() not in dest.parents and dest != target.resolve():
+                      raise SystemExit("Unsafe archive path")
+                  if item.is_dir():
+                      dest.mkdir(parents=True, exist_ok=True)
+                  else:
+                      dest.parent.mkdir(parents=True, exist_ok=True)
+                      dest.write_bytes(z.read(item))
+          PY
+          python -m pip install -e .xat-runtime
+      - name: Install and start Ollama
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          if ! curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then
+            ollama serve > /tmp/ollama-polynomial.log 2>&1 &
+            for attempt in $(seq 1 60); do
+              curl -fsS http://127.0.0.1:11434/api/tags >/dev/null && break
+              sleep 2
+            done
+          fi
+          curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
+      - name: Pull and pin the live model
+        run: |
+          ollama pull qwen2.5:3b
+          MODEL_DIGEST="$(curl -fsS http://127.0.0.1:11434/api/tags | python -c 'import json,sys; print(next((m.get("digest", "") for m in json.load(sys.stdin).get("models", []) if m.get("name") == "qwen2.5:3b"), ""))')"
+          test -n "$MODEL_DIGEST"
+          echo "AGIX_XAT_MODEL_DIGEST=$MODEL_DIGEST" >> "$GITHUB_ENV"
+      - name: Execute randomized polynomial induction baseline
+        run: |
+          mkdir -p artifacts
+          python scripts/run_live_polynomial_generalization_v1_2.py \
+            --model qwen2.5:3b \
+            --seeds 101,211,307 \
+            --repetitions 2 \
+            --output artifacts/polynomial-v1.2-live-baseline.json
+          python scripts/verify_polynomial_generalization_artifact.py \
+            artifacts/polynomial-v1.2-live-baseline.json \
+            --output artifacts/polynomial-v1.2-independent-replay.json
+      - name: Upload raw attempts and provenance
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agix-xat-polynomial-v1.2-${{ github.run_id }}
+          path: |
+            artifacts/polynomial-v1.2-live-baseline.json
+            artifacts/polynomial-v1.2-live-baseline.json.sha256
+            artifacts/polynomial-v1.2-independent-replay.json
+            artifacts/polynomial-v1.2-runs.sqlite3
+            /tmp/ollama-polynomial.log
+          if-no-files-found: warn
+          retention-days: 90

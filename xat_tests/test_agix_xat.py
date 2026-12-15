@@ -146,3 +146,36 @@ class XATApiTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class XATApiAuthorizationTests(unittest.TestCase):
+    def test_unauthenticated_mode_is_loopback_only(self):
+        import os
+        from unittest.mock import patch
+        from fastapi import HTTPException
+        from agix_xat.api import _authorize_api_request
+
+        with patch.dict(os.environ, {
+            "AGIX_XAT_API_KEY": "",
+            "AGIX_XAT_ALLOW_UNAUTHENTICATED": "true",
+        }):
+            _authorize_api_request(None, "127.0.0.1")
+            _authorize_api_request(None, "::1")
+            with self.assertRaises(HTTPException) as caught:
+                _authorize_api_request(None, "203.0.113.10")
+            self.assertEqual(caught.exception.status_code, 503)
+
+    def test_api_key_authenticates_remote_clients_and_invalid_key_is_rejected(self):
+        import os
+        from unittest.mock import patch
+        from fastapi import HTTPException
+        from agix_xat.api import _authorize_api_request
+
+        with patch.dict(os.environ, {
+            "AGIX_XAT_API_KEY": "test-secret",
+            "AGIX_XAT_ALLOW_UNAUTHENTICATED": "false",
+        }):
+            _authorize_api_request("test-secret", "203.0.113.10")
+            with self.assertRaises(HTTPException) as caught:
+                _authorize_api_request(None, "203.0.113.10")
+            self.assertEqual(caught.exception.status_code, 401)

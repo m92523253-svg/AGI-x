@@ -19,7 +19,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, StrictStr
 
-from .adapter import AgentAdapter, ExecutionContext
+from .adapter import ExecutionContext
 from .models import AgentRequest, AgentResponse
 from .v2.runtime_bridge import RouterFoundationModel, RuntimeMemoryFacade
 
@@ -256,7 +256,8 @@ class StrictAGIXPlanner:
             "For echo, value must be the actual final answer, never a restatement of the task prompt. "
             "For arithmetic, expression may contain only numeric literals, parentheses, and + - * / **; "
             "no names, variables, or function calls. "
-            "For structured tasks, use the registered structured-output tool when available. "
+            "For structured tasks, use the exact registered tool listed above; when echo is allowlisted, "
+            "put the complete JSON answer in echo.value. Never invent a tool name. "
             "For experiment design, use experiment_design with all seven typed fields; do not use echo. "
             "The final tool result must contain the answer. Do not claim success without executing a tool.\n"
             f"OBJECTIVE:\n{objective}\nCONTEXT:\n{context}\n"
@@ -276,6 +277,9 @@ class StrictAGIXPlanner:
         elif ("required deterministic tool: arithmetic" in objective_lower
               and "arithmetic" in self.allowed_tools):
             required_tool = "arithmetic"
+        elif ("required deterministic tool: echo" in objective_lower
+              and "echo" in self.allowed_tools):
+            required_tool = "echo"
         elif ("required deterministic tool: caesar_decode" in objective_lower
               and "caesar_decode" in self.allowed_tools):
             required_tool = "caesar_decode"
@@ -369,7 +373,6 @@ class StrictAGIXPlanner:
         if duplicates and any(node.depends_on for node in plan.nodes):
             if any(dep in duplicates for node in plan.nodes for dep in node.depends_on):
                 raise ValueError("duplicate node IDs make dependency references ambiguous")
-        unique_original = set(original_ids) - duplicates
         id_map = {value: f"xat-step-{index + 1}" for index, value in enumerate(original_ids)
                   if value not in duplicates}
         for index, node in enumerate(plan.nodes):
@@ -751,7 +754,6 @@ class AGIXRuntimeAdapter:
         if memory_namespace_scope == "shared" and memory_store is None:
             raise ValueError("shared memory scope requires an explicit durable MemoryStore")
         try:
-            from agix.core.runtime import AgentRuntime
             from agix.core.types import ResourceBudget, ToolSpec
             from agix.core.budget import BudgetLedger
             from agix.planning.dag import DAGExecutor

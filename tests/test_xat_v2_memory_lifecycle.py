@@ -138,7 +138,7 @@ async def test_namespace_isolation_and_verification_validation(tmp_path, backend
 @pytest.mark.parametrize("backend", ["sqlite", "json"])
 async def test_runner_persists_evaluated_attempt_as_episode_for_future_model(tmp_path, backend):
     from agix_xat.adapter import ExecutionContext
-    from agix_xat.models import AgentResponse, Budget, Domain
+    from agix_xat.models import AgentResponse, Budget
     from agix_xat.runner import XATRunner
 
     class FixedAdapter:
@@ -343,3 +343,86 @@ async def test_integrity_check_fails_closed_on_bad_or_missing_backup(tmp_path, c
     assert report["passed"] is False
     assert report["errors"]
     assert report["errors"][0]["record_id"] == "protected-record"
+
+
+@pytest.mark.asyncio
+async def test_integrity_recovers_primary_when_checksum_metadata_is_removed(tmp_path):
+    import json
+    import sqlite3
+
+    store_path = tmp_path / "checksum-stripped-primary.sqlite3"
+    manager = MemoryManager(SQLiteMemoryStore(store_path), namespace="checksum-stripped")
+    await manager.record_episode(
+        record_id="protected", task_id="task", objective="original objective",
+        outcome="original outcome",
+    )
+    with sqlite3.connect(store_path) as db:
+        row = db.execute(
+            "SELECT metadata_json FROM xat_memory WHERE namespace=? AND record_id=?",
+            ("checksum-stripped", "protected"),
+        ).fetchone()
+        metadata = json.loads(row[0])
+        assert "_integrity_sha256" in metadata
+        metadata.pop("_integrity_sha256")
+        db.execute(
+            "UPDATE xat_memory SET content=?, metadata_json=? WHERE namespace=? AND record_id=?",
+            ("attacker-modified content", json.dumps(metadata), "checksum-stripped", "protected"),
+        )
+
+    recovered = await manager.store.get("checksum-stripped", "protected")
+    assert recovered is not None
+    assert "original objective" in recovered.content
+    assert "attacker-modified" not in recovered.content
+    report = await manager.integrity_check()
+    assert report["passed"] is True
+    assert any(item["record_id"] == "protected" for item in report["recovered_records"])
+
+
+@pytest.mark.asyncio
+async def test_integrity_fails_closed_on_unsealed_record_without_verified_backup(tmp_path):
+    from agix_xat.v2.contracts import MemoryKind, MemoryRecord
+
+    backend = SQLiteMemoryStore(tmp_path / "unsealed-no-backup.sqlite3")
+    await backend.put(MemoryRecord(
+        record_id="legacy-unsealed", namespace="legacy", kind=MemoryKind.EPISODIC,
+        content="unsealed content", provenance={"source": "legacy"},
+        created_at=datetime.now(timezone.utc),
+    ))
+    manager = MemoryManager(backend, namespace="legacy")
+    with pytest.raises(RuntimeError, match="no verified backup"):
+        await manager.store.get("legacy", "legacy-unsealed")
+
+
+@pytest.mark.asyncio
+async def test_partial_conflict_resolution_never_promotes_winner_before_rejecting_rivals(tmp_path):
+    manager = MemoryManager(
+        SQLiteMemoryStore(tmp_path / "partial-conflict-resolution.sqlite3"),
+        namespace="partial-resolution",
+    )
+    await manager.record_fact(
+        record_id="winner", claim_key="critical-threshold", claim_value="12",
+        content="The threshold is 12.", source="source-a",
+    )
+    await manager.record_fact(
+        record_id="rival", claim_key="critical-threshold", claim_value="10",
+        content="The threshold is 10.", source="source-b",
+    )
+    original_put = manager.store.put
+
+    async def fail_winner_write(record):
+        if record.record_id == "winner":
+            raise OSError("simulated interruption before winner promotion")
+        return await original_put(record)
+
+    manager.store.put = fail_winner_write
+    with pytest.raises(OSError, match="simulated interruption"):
+        await manager.resolve_conflict(
+            winning_record_id="winner", verifier_id="independent-reviewer",
+            method="paired-source-review", evidence_refs=["source://a", "source://b"],
+        )
+
+    manager.store.put = original_put
+    winner = await manager.store.get("partial-resolution", "winner")
+    rival = await manager.store.get("partial-resolution", "rival")
+    assert winner.metadata["verification_status"] == VerificationStatus.DISPUTED.value
+    assert rival.metadata["verification_status"] == VerificationStatus.REJECTED.value
