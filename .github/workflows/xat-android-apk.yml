@@ -252,19 +252,27 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
           script: |
             set -eu
-            gradle -p mobile/XAT-Android --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.xat.mobile.XacbAcceptanceTest
+            echo "=== Starting XACB acceptance instrumentation ==="
+            timeout 300s gradle -p mobile/XAT-Android --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.xat.mobile.XacbAcceptanceTest
+            echo "=== Completed XACB acceptance instrumentation ==="
             mkdir -p artifacts/xacb-acceptance-report
             cp -a mobile/XAT-Android/app/build/reports/androidTests/connected/debug/. artifacts/xacb-acceptance-report/
             adb shell am force-stop com.xat.mobile
             adb shell pm path com.xat.mobile | grep -q '^package:'
             adb shell pm path com.xat.mobile.test | grep -q '^package:'
-            gradle -p mobile/XAT-Android --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.xat.mobile.XacbPersistenceTest
+            echo "=== Starting XACB persistence instrumentation ==="
+            timeout 180s gradle -p mobile/XAT-Android --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.xat.mobile.XacbPersistenceTest
+            echo "=== Completed XACB persistence instrumentation ==="
             mkdir -p artifacts/xacb-persistence-report
             cp -a mobile/XAT-Android/app/build/reports/androidTests/connected/debug/. artifacts/xacb-persistence-report/
-            gradle -p mobile/XAT-Android --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.xat.mobile.XatUpdaterSafetyTest
+            echo "=== Starting updater safety instrumentation ==="
+            timeout 180s gradle -p mobile/XAT-Android --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.xat.mobile.XatUpdaterSafetyTest
+            echo "=== Completed updater safety instrumentation ==="
             mkdir -p artifacts/updater-safety-report
             cp -a mobile/XAT-Android/app/build/reports/androidTests/connected/debug/. artifacts/updater-safety-report/
-            gradle -p mobile/XAT-Android --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.xat.mobile.BrowserRecoveryTest
+            echo "=== Starting browser recovery instrumentation ==="
+            timeout 180s gradle -p mobile/XAT-Android --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.xat.mobile.BrowserRecoveryTest
+            echo "=== Completed browser recovery instrumentation ==="
             mkdir -p artifacts/browser-recovery-report
             cp -a mobile/XAT-Android/app/build/reports/androidTests/connected/debug/. artifacts/browser-recovery-report/
             adb logcat -d -s AndroidRuntime:E > browser-runtime-errors.txt
