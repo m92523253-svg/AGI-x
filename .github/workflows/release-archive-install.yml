@@ -1,0 +1,65 @@
+name: Release archive install verification
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "README.md"
+      - "AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip"
+      - ".github/workflows/release-archive-install.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-archive-install-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Verify and extract source archive
+        shell: bash
+        run: |
+          ARCHIVE="AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip"
+          test -s "$ARCHIVE"
+          SIZE="$(stat -c %s "$ARCHIVE")"
+          test "$SIZE" -lt 25000000
+          mkdir -p "$RUNNER_TEMP/agix-source"
+          unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/agix-source"
+          PROJECT_ROOT="$(find "$RUNNER_TEMP/agix-source" -type f -name pyproject.toml -print -quit | xargs -r dirname)"
+          test -n "$PROJECT_ROOT"
+          test -d "$PROJECT_ROOT/src/agix"
+          echo "PROJECT_ROOT=$PROJECT_ROOT" >> "$GITHUB_ENV"
+          echo "Archive size: $SIZE bytes"
+          echo "Project root: $PROJECT_ROOT"
+
+      - name: Install package and development dependencies
+        working-directory: ${{ env.PROJECT_ROOT }}
+        run: python -m pip install -e ".[dev]"
+
+      - name: Compile package
+        working-directory: ${{ env.PROJECT_ROOT }}
+        run: python -m compileall -q src/agix
+
+      - name: Run test suite
+        working-directory: ${{ env.PROJECT_ROOT }}
+        env:
+          PYTHONPATH: src
+        run: python -m pytest -q
+
+      - name: Verify installed peer CLI
+        working-directory: ${{ env.PROJECT_ROOT }}
+        run: agix-peer --help
