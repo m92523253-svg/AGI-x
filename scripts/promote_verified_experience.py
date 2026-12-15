@@ -55,6 +55,68 @@ def _is_explicit_runtime_failure(attempt: dict, expected_model_identity: str) ->
         and actual_identity == expected_model_identity
     )
 
+def _is_explicit_budget_timeout(
+    attempt: dict, expected_model_identity: str, task, arm: str,
+) -> bool:
+    """Verify a bounded timeout as a zero-score failure without inventing an output."""
+    evidence = attempt.get("evidence") or {}
+    metadata = evidence.get("agent_metadata") or {}
+    provider, model, digest = (
+        metadata.get("model_provider"), metadata.get("model"), metadata.get("model_digest")
+    )
+    actual_identity = f"{provider}/{model}@{digest}" if provider and model and digest else None
+    turns = evidence.get("turn_evidence") or []
+    completed_turns = int(evidence.get("attempted_turns", -1))
+    if not (
+        attempt.get("status") == "failure"
+        and attempt.get("failure_reason") == "wall_time_budget_exceeded"
+        and attempt.get("agent_output") is None
+        and float(attempt.get("score", -1)) == 0.0
+        and actual_identity == expected_model_identity
+        and completed_turns in {0, 1}
+        and isinstance(turns, list)
+        and len(turns) == completed_turns + 1
+        and len(turns) <= len(task.steps)
+    ):
+        return False
+
+    for index, turn in enumerate(turns):
+        prompt = turn.get("prompt")
+        prompt_hash = turn.get("prompt_sha256")
+        if (
+            turn.get("turn_index") != index
+            or not isinstance(prompt, str)
+            or prompt_hash != hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+            or task.steps[index] not in prompt
+        ):
+            return False
+        if index < completed_turns:
+            output = turn.get("output")
+            if not isinstance(output, str) or turn.get("output_sha256") != hashlib.sha256(output.encode("utf-8")).hexdigest():
+                return False
+        else:
+            failure = turn.get("failure") or {}
+            if (
+                turn.get("output") is not None
+                or turn.get("output_sha256") is not None
+                or failure.get("category") != "timeout"
+                or failure.get("message") != "wall_time_budget_exceeded"
+            ):
+                return False
+
+    if arm == "candidate":
+        first_prompt = turns[0].get("prompt", "")
+        required = (
+            "Check every supplied example before stating a rule.",
+            "Worked example using DIFFERENT data",
+            "second differences",
+            "recalculate every value from scratch",
+        )
+        if any(value not in first_prompt for value in required):
+            return False
+    return True
+
+
 def verify_experience_artifact(artifact: dict, artifact_sha256: str) -> dict:
     """Rebuild each task and independently replay both arms' raw outputs."""
     errors: list[str] = []
@@ -225,12 +287,16 @@ def verify_experience_artifact(artifact: dict, artifact_sha256: str) -> dict:
                 expected_status = "success" if replay_score == 1.0 else "failure"
                 if attempt.get("status") != expected_status:
                     pair_errors.append(f"{arm} status does not match independently replayed score")
-            elif arm == "baseline" and _is_explicit_runtime_failure(attempt, model_identity):
-                # No answer exists to replay. Verify the failed turn's prompt provenance,
-                # but do not mislabel the record as evaluator replay.
+            elif (
+                _is_explicit_runtime_failure(attempt, model_identity)
+                or _is_explicit_budget_timeout(attempt, model_identity, task, arm)
+            ):
+                # A classified runtime failure or bounded timeout has no model
+                # answer to replay. Verify its prompt provenance and model digest,
+                # and record it as a zero-score failure rather than inventing output.
                 failed_turns = evidence.get("turn_evidence") or []
                 if not failed_turns:
-                    pair_errors.append("baseline runtime failure lacks failed-turn prompt evidence")
+                    pair_errors.append(f"{arm} recorded failure lacks failed-turn prompt evidence")
                 else:
                     failed_turn = failed_turns[-1]
                     failed_index = failed_turn.get("turn_index")
@@ -244,9 +310,13 @@ def verify_experience_artifact(artifact: dict, artifact_sha256: str) -> dict:
                         or failed_prompt_hash != hashlib.sha256(failed_prompt.encode("utf-8")).hexdigest()
                         or task.steps[failed_index] not in failed_prompt
                     ):
-                        pair_errors.append("baseline runtime failure turn prompt could not be independently validated")
+                        pair_errors.append(f"{arm} recorded failure turn prompt could not be independently validated")
                 replay_score = 0.0
-                replay_modes.append("recorded_runtime_failure")
+                replay_modes.append(
+                    "recorded_runtime_failure"
+                    if _is_explicit_runtime_failure(attempt, model_identity)
+                    else "recorded_budget_timeout"
+                )
             else:
                 pair_errors.append(f"{arm} raw output missing without independently verifiable failure evidence")
                 replay_score = 0.0
