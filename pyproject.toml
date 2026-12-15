@@ -5,6 +5,8 @@ build-backend="setuptools.build_meta"
 name="agi-x"
 version="2.5.6"
 description="AGI-X: experimental modular autonomous intelligence research platform"
+license = { file = "LICENSE" }
+classifiers = ["License :: OSI Approved :: Apache Software License"]
 requires-python=">=3.11"
 dependencies=[
  "fastapi>=0.115,<1","uvicorn[standard]>=0.30,<1","pydantic>=2.8,<3","pydantic-settings>=2.4,<3",
