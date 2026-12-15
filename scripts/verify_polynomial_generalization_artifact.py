@@ -146,10 +146,10 @@ def verify_artifact_payload(payload: dict) -> dict:
 
         status = attempt.get("status")
         is_runtime_failure = (
-            status == "failure"
+            status in {"failure", "invalid"}
             and (
                 evidence.get("runtime_status") == "FAILED"
-                or isinstance(turn, dict) and "failure" in turn
+                or isinstance(turn, dict) and isinstance(turn.get("failure"), dict)
             )
         )
         if is_runtime_failure:
@@ -163,16 +163,29 @@ def verify_artifact_payload(payload: dict) -> dict:
                 errors.append(f"{prefix}: failed runtime attempt must not claim a model output")
             if turn.get("output_sha256") is not None:
                 errors.append(f"{prefix}: failed runtime attempt must not claim an output checksum")
-            if not isinstance(failure, dict) or failure.get("category") != "runtime_task_failed":
+            category = failure.get("category") if isinstance(failure, dict) else None
+            failure_message = failure.get("message") if isinstance(failure, dict) else None
+            if not isinstance(category, str) or not category.strip():
                 errors.append(f"{prefix}: runtime failure category is missing or invalid")
-            if not isinstance(runtime_error, str) or not runtime_error:
-                errors.append(f"{prefix}: runtime failure reason is missing")
-            elif failure.get("message") != runtime_error:
-                errors.append(f"{prefix}: runtime failure message differs from attempt evidence")
-            if evidence.get("runtime_status") != "FAILED":
-                errors.append(f"{prefix}: failed attempt runtime status is not FAILED")
-            if not isinstance(failure_evidence, dict) or failure_evidence.get("runtime_status") != "FAILED":
-                errors.append(f"{prefix}: nested runtime failure evidence is missing or invalid")
+            if not isinstance(failure_message, str) or not failure_message:
+                errors.append(f"{prefix}: runtime failure message is missing")
+            else:
+                recorded_reason = runtime_error or attempt.get("failure_reason")
+                if category == "timeout":
+                    if recorded_reason != failure_message:
+                        errors.append(f"{prefix}: timeout reason differs from attempt evidence")
+                elif category == "runtime_task_failed":
+                    if recorded_reason != failure_message:
+                        errors.append(f"{prefix}: runtime failure message differs from attempt evidence")
+                    if evidence.get("runtime_status") != "FAILED":
+                        errors.append(f"{prefix}: failed attempt runtime status is not FAILED")
+                    if not isinstance(failure_evidence, dict) or failure_evidence.get("runtime_status") != "FAILED":
+                        errors.append(f"{prefix}: nested runtime failure evidence is missing or invalid")
+                else:
+                    if not isinstance(recorded_reason, str) or not recorded_reason.startswith(category + ":"):
+                        errors.append(f"{prefix}: failure category differs from attempt failure reason")
+                    if not isinstance(failure_evidence, dict):
+                        errors.append(f"{prefix}: nested failure evidence is missing")
             stored_score = _strict_score(attempt.get("score"))
             if stored_score != 0.0:
                 errors.append(f"{prefix}: failed runtime attempt must have a numeric zero score")
