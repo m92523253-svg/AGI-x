@@ -321,3 +321,18 @@ Task 003 CI on research commit `2d39b57c3c6b1185189fe488e49a064fbf616447` comple
 - Run: [49454765807](https://github.com/m92523253-svg/AGI-x/actions/runs/49454765807).
 - Result: **156 tests passed**, one warning.
 - This validates the code/test changes through the model-independent promotion verifier, explicit research task allowlists, and the latest evidence metadata. It does not qualify the live learning hypothesis or replace the pending live experiments.
+
+
+### 8.10 Current runtime contains targeted guards for the six older instability modes
+
+Code inspection confirms that the candidate runtime in comparison commit `db69373b0dfcf3438bf7e8d8a73c287ffb0ce1c8` includes deterministic protocol constraints absent from the older comparison commit `9041fc079d7b223141a13b97a46642ae07723f0a`:
+
+- Arithmetic benchmark tasks are constrained to exactly one dependency-free arithmetic node with a numeric expression.
+- Caesar-cipher tasks are constrained to exactly one dependency-free `caesar_decode` node with canonical text/shift arguments.
+- Memory store/retrieve tasks are routed through their registered deterministic tools with canonical key/value arguments.
+- Creativity output aggregation normalizes inline numbered separators into separate lines while preserving model-generated words.
+- Runtime evidence retains sanitized plan traces and output-node provenance.
+
+The current runtime adapter blob is `664b542facdb5c98b02e4e8c67398f0a38b7c875`; the older 9041 comparison used `bf0ce3b02415830242b1ae20fe9d797ba6609a90`. Existing regression coverage includes `xat_tests/test_agix_runtime_adapter.py` and `tests/test_xat_v2_runtime_sanitizer.py`.
+
+These are implemented guards, not proof that the six old failure modes are eliminated. The 60-versus-60 current candidate comparison [49454010195](https://github.com/m92523253-svg/AGI-x/actions/runs/49454010195) must confirm their effect through raw repeat-level evidence.
