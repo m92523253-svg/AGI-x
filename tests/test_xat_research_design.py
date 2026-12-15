@@ -13,9 +13,10 @@ from agix_xat.storage import XATStore
 
 
 class FakeResearchRouter:
-    def __init__(self, required_tools=None, seeds=None):
+    def __init__(self, required_tools=None, seeds=None, task_ids=None):
         self.required_tools = required_tools or ["echo"]
         self.seeds = seeds or [11, 23]
+        self.task_ids = task_ids or ["XAT-06-SCIENCE-001"]
 
     async def complete(self, route, request):
         assert route == "research-test"
@@ -23,7 +24,7 @@ class FakeResearchRouter:
             "title": "Sleep schedule and reaction time",
             "hypothesis": "A consistent sleep schedule improves next-day reaction time.",
             "objective": "Compare reaction-time outcomes under consistent and variable sleep schedules.",
-            "task_ids": ["XAT-06-SCIENCE-001"],
+            "task_ids": self.task_ids,
             "seeds": self.seeds,
             "repetitions": 2,
             "required_tools": self.required_tools,
@@ -94,3 +95,33 @@ async def test_research_designer_rejects_model_that_changes_preregistered_seeds(
     )
     with pytest.raises(ValueError):
         await proposer.propose("Design a paired experience retrieval holdout.")
+
+
+@pytest.mark.asyncio
+async def test_router_research_designer_can_use_an_explicit_experimental_task_allowlist():
+    experimental_task = "XAT-02-FEEDBACK-GENERALIZE-001"
+    proposer = RouterResearchDesignProposer(
+        FakeResearchRouter(
+            required_tools=["arithmetic", "echo"],
+            seeds=[101, 211, 307],
+            task_ids=[experimental_task],
+        ),
+        route="research-test",
+        allowed_tools={"echo", "arithmetic"},
+        fixed_seeds=[101, 211, 307],
+        allowed_task_ids=[experimental_task],
+    )
+    proposal = await proposer.propose("Design the separately versioned experimental holdout.")
+    assert proposal.task_ids == [experimental_task]
+
+
+@pytest.mark.asyncio
+async def test_router_research_designer_rejects_tasks_outside_explicit_allowlist():
+    proposer = RouterResearchDesignProposer(
+        FakeResearchRouter(task_ids=["XAT-06-SCIENCE-001"]),
+        route="research-test",
+        allowed_tools={"echo", "arithmetic"},
+        allowed_task_ids=["XAT-02-FEEDBACK-GENERALIZE-001"],
+    )
+    with pytest.raises(ValueError, match="configured allowlist"):
+        await proposer.propose("Design the separately versioned experimental holdout.")
