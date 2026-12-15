@@ -231,6 +231,7 @@ class XATJobFailureSemanticsTests(unittest.IsolatedAsyncioTestCase):
     async def test_retry_transition_is_atomic_and_bounded(self):
         with tempfile.TemporaryDirectory() as directory:
             store = XATStore(str(Path(directory) / "retry.sqlite3"))
+            store.initialize()
             job_id = "bounded-retry-job"
             store.enqueue_job(job_id, XATRunRequest(
                 seeds=[11], task_ids=["XAT-01-ARITH-001"]
@@ -248,6 +249,7 @@ class XATJobFailureSemanticsTests(unittest.IsolatedAsyncioTestCase):
     async def test_complete_job_rejects_non_completed_run(self):
         with tempfile.TemporaryDirectory() as directory:
             store = XATStore(str(Path(directory) / "complete-guard.sqlite3"))
+            store.initialize()
             job_id = "failed-run-job"
             store.enqueue_job(job_id, XATRunRequest(
                 seeds=[11], task_ids=["XAT-01-ARITH-001"]
