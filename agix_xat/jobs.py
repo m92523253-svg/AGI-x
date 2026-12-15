@@ -42,6 +42,18 @@ class XATJobManager:
     async def start(self) -> None:
         if self._worker_task is not None and not self._worker_task.done():
             return
+        if self._worker_lease_token is not None:
+            self.store.release_job_worker_lease(
+                lease_token=self._worker_lease_token, worker_name=self._worker_name
+            )
+            self._worker_lease_token = None
+        if self._heartbeat_task is not None:
+            self._heartbeat_task.cancel()
+            try:
+                await self._heartbeat_task
+            except asyncio.CancelledError:
+                pass
+            self._heartbeat_task = None
         self.store.initialize()
         lease = self.store.claim_job_worker_lease(
             owner_id=self._owner_id, worker_name=self._worker_name,
@@ -91,10 +103,11 @@ class XATJobManager:
 
     async def _heartbeat_loop(self) -> None:
         interval = max(3.0, self._worker_lease_seconds / 3)
-        while not self._stopping and self._worker_lease_token is not None:
+        # Keep renewing during graceful shutdown until the active job has
+        # finished; otherwise a long task could outlive its lease and be
+        # recovered by a second process while this worker is still executing.
+        while self._worker_lease_token is not None:
             await asyncio.sleep(interval)
-            if self._stopping:
-                return
             if not self.store.renew_job_worker_lease(
                 lease_token=self._worker_lease_token,
                 worker_name=self._worker_name,
