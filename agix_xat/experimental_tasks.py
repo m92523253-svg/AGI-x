@@ -6,6 +6,7 @@ import random
 import re
 
 from .tasks import Domain, TaskInstance, Visibility, _hash
+from .generalization import build_randomized_polynomial_task
 
 
 def _learning_generalization(seed: int) -> TaskInstance:
@@ -298,6 +299,7 @@ def _memory_procedure_candidate_replay_control(seed: int) -> TaskInstance:
 
 
 _BUILDERS = {
+    "XAT-02-POLYNOMIAL-INDUCTION-001": build_randomized_polynomial_task,
     "XAT-02-FEEDBACK-GENERALIZE-001": _learning_generalization,
     "XAT-HOLDOUT-MEMORY-TRANSFER-001": _memory_procedure_transfer,
     "XAT-HOLDOUT-MEMORY-TRANSFER-CONTROL-001": _memory_procedure_transfer_control,
