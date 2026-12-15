@@ -41,3 +41,8 @@ The four-domain follow-up [49496041168](https://github.com/m92523253-svg/AGI-x/a
 ## Safe public summary
 
 AGI-X is an experimental research platform. AGI-XAT 2.x has artifact-backed positive regression results on a bounded ten-task development catalogue, alongside failed and inconclusive learning, transfer and adversarial gates. The project publishes raw evidence and preserves the frozen 0.2.1 baseline. It does not claim proven AGI, persistent learning, cross-model transfer, production readiness, or third-party certification.
+
+
+## Campaign continuation note — 2026-12-15
+
+The global visibility campaign now has a separate branch with 18 destination reviews and an updated artifact-backed AGI-XAT evidence audit. See [AGIX_CAMPAIGN_FINAL_REPORT.md](AGIX_CAMPAIGN_FINAL_REPORT.md) and [AGIX_LIVE_EVIDENCE_UPDATE_2026-12-15.md](AGIX_LIVE_EVIDENCE_UPDATE_2026-12-15.md). No external submissions have been made; repository packaging and license blockers remain unresolved.
