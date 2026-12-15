@@ -242,7 +242,7 @@ def test_independent_replay_rejects_non_object_artifact_root():
 
 
 
-@pytest.mark.parametrize("bad_score", [True, "1.0", 10**10000, float("nan"), -0.1, 1.1])
+@pytest.mark.parametrize("bad_score", [True, "1.0", float("nan"), -0.1, 1.1])
 def test_independent_replay_rejects_non_numeric_or_out_of_range_scores(bad_score):
     artifact = _valid_replay_artifact()
     artifact["attempts"][0]["attempt"]["score"] = bad_score
@@ -312,3 +312,12 @@ def test_polynomial_task_requires_the_registered_echo_tool():
     task = build_randomized_polynomial_task(101)
     assert "required deterministic tool: echo" in task.prompt.casefold()
     assert "complete JSON object in echo.value" in task.prompt
+
+
+
+def test_independent_replay_rejects_extremely_large_integer_score_without_overflow():
+    artifact = _valid_replay_artifact()
+    artifact["attempts"][0]["attempt"]["score"] = 10**10000
+    result = verify_artifact_payload(artifact)
+    assert result["passed"] is False
+    assert any("stored score must be a finite JSON number" in error for error in result["errors"])
