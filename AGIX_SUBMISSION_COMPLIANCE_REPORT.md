@@ -6,7 +6,7 @@
 
 | Target | Decision | Reason / required condition |
 |---|---|---|
-| korchasa/awesome-ai-agents | APPROVED WITH REQUIREMENTS | README invites project PRs; confirm generated-list source format, eligibility and exact contribution workflow first |
+| korchasa/awesome-ai-agents | DEFERRED | README welcomes PRs, but no CONTRIBUTING.md or structured source data was found; confirm exact format and maintainer expectations, then resolve AGI-X package/license blockers |
 | onishimura/awesome-ai-agent-evals | DEFERRED | The list has no clearly fitting general/cross-domain benchmark subsection; the available Multi-agent & long-horizon section is not a defensible fit for AGI-XAT's current bounded one-task-per-domain catalogue. Reconsider only after maintainer/category clarification and a clear license/reproduction package |
 | jbogocz/awesome-automated-ai | DEFERRED | Relevant automated-AI/research-agent catalog; CONTRIBUTING and automated eligibility gate not yet verified |
 | genai-io/awesome-agent-evals | DEFERRED | Benchmark-only fit; stale-ish last activity and require code/reproducible artifact; refresh maintainer activity and package before submission |
