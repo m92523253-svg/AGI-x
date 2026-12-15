@@ -92,6 +92,18 @@ jobs:
           python -m pip install -e .xat-runtime
       - name: Compile AGI-XAT
         run: python -m compileall -q agix_xat scripts
+      - name: Ruff static analysis on repaired Python modules
+        run: |
+          python -m ruff check \
+            agix_xat/api.py agix_xat/experimental_tasks.py agix_xat/generalization.py \
+            agix_xat/jobs.py agix_xat/runtime_adapter.py agix_xat/storage.py \
+            agix_xat/v2/integrity.py agix_xat/v2/memory_lifecycle.py \
+            scripts/run_live_polynomial_generalization_v1_2.py \
+            scripts/verify_polynomial_generalization_artifact.py \
+            tests/test_agix_xat_generalization_v1_2.py \
+            tests/test_xat_persistent_campaign_worker.py \
+            tests/test_xat_v2_memory_lifecycle.py \
+            xat_tests/test_agix_jobs.py xat_tests/test_agix_xat.py
       - name: Run AGI-XAT tests
         run: |
           python -m unittest xat_tests.test_agix_xat -v
