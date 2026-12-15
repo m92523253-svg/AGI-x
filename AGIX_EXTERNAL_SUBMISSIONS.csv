@@ -1,0 +1,13 @@
+target_repository,submission_type,submission_url,branch,commit_sha,submission_date,review_status,maintainer_feedback,last_checked,next_action
+korchasa/awesome-ai-agents,project listing,,not created,,,"prepared-not-submitted",,2026-12-15,"Inspect contribution data format and eligibility; then prepare one-line factual patch"
+onishimura/awesome-ai-agent-evals,benchmark listing,,not created,,,"prepared-not-submitted",,2026-12-15,"Verify benchmark evidence package and prepare AGI-XAT-only entry with negative result disclosure"
+jbogocz/awesome-automated-ai,project listing,,not created,,,"deferred",,2026-12-15,"Read CONTRIBUTING and automated inclusion criteria"
+genai-io/awesome-agent-evals,benchmark listing,,not created,,,"deferred",,2026-12-15,"Reconfirm activity and provide stable reproducible benchmark artifact"
+aloth/awesome-ai-agents,project listing,,not created,,,"deferred",,2026-12-15,"Wait until explicit 100-star or established-organization requirement is met organically"
+benchflow-ai/awesome-evals,project/evaluation listing,,not created,,,"deferred",,2026-12-15,"Build independent external-use evidence before reconsidering"
+TeleAI-UAGI/Awesome-Agent-Memory,project listing,,not created,,,"rejected",,2026-12-15,"Out of scope: not a dedicated memory system"
+Amz34/awesome-agent-infrastructure,project listing,,not created,,,"rejected",,2026-12-15,"Automated gate requires at least 800 stars"
+HaoyuanXu/awesome-multi-tool-agents,paper/official implementation,,not created,,,"deferred",,2026-12-15,"Requires a citable research paper or eligible official implementation"
+mnemoverse/awesome-agent-memory,project listing,,not created,,,"rejected",,2026-12-15,"Out of scope: not a dedicated memory system"
+Umar-444/Awesome-Artificial-Intelligence-Agents,project listing,,not created,,,"rejected",,2026-12-15,"Inactive repository; no dedicated contribution guide found"
+musichen/awesome-artificial-intelligence,project listing,,not created,,,"deferred",,2026-12-15,"Resolve packaging/license and meet evidence/distinctiveness bar"
