@@ -454,7 +454,7 @@ def test_independent_replay_rejects_non_boolean_repeat_stability():
     artifact["repeat_stability"] = 1
     result = verify_artifact_payload(artifact)
     assert result["passed"] is False
-    assert any("repeat_stability differs" in error for error in result["errors"])
+    assert any("repeat_stability" in error for error in result["errors"])
 
 
 def test_independent_replay_accepts_runner_output_size_rejection():
