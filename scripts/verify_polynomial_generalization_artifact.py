@@ -29,10 +29,15 @@ def verify_artifact_payload(payload: dict) -> dict:
     seeds = payload.get("seeds")
     repetitions = payload.get("repetitions")
     attempts = payload.get("attempts")
-    if not isinstance(seeds, list) or not seeds or len(set(seeds)) != len(seeds):
+    if (
+        not isinstance(seeds, list)
+        or not seeds
+        or any(type(seed) is not int for seed in seeds)
+        or len(set(seeds)) != len(seeds)
+    ):
         errors.append("invalid or duplicate seed list")
         seeds = []
-    if not isinstance(repetitions, int) or not 1 <= repetitions <= 4:
+    if type(repetitions) is not int or not 1 <= repetitions <= 4:
         errors.append("invalid repetition count")
         repetitions = 0
     if not isinstance(attempts, list):
@@ -46,25 +51,38 @@ def verify_artifact_payload(payload: dict) -> dict:
     }
     observed_keys: list[tuple[int, int]] = []
     replay_scores: list[float] = []
+    replay_scores_by_key: dict[tuple[int, int], float] = {}
     replay_successes = 0
     artifact_identity = payload.get("model_identity") or {}
+    if not isinstance(artifact_identity, dict):
+        errors.append("artifact model_identity must be an object")
+        artifact_identity = {}
 
     for index, entry in enumerate(attempts):
         prefix = f"attempt[{index}]"
+        if not isinstance(entry, dict):
+            errors.append(f"{prefix}: entry must be an object")
+            continue
         repetition = entry.get("repetition")
         seed = entry.get("seed")
+        if type(repetition) is not int or type(seed) is not int:
+            errors.append(f"{prefix}: repetition and seed must be integers")
+            continue
         key = (repetition, seed)
         observed_keys.append(key)
         if key not in expected_keys:
             errors.append(f"{prefix}: unexpected repetition/seed key")
 
         try:
-            task = build_experimental_task(TASK_ID, int(seed))
+            task = build_experimental_task(TASK_ID, seed)
         except (TypeError, ValueError, KeyError) as exc:
             errors.append(f"{prefix}: cannot reconstruct task: {type(exc).__name__}")
             continue
 
-        attempt = entry.get("attempt") or {}
+        attempt = entry.get("attempt")
+        if not isinstance(attempt, dict):
+            errors.append(f"{prefix}: raw attempt must be an object")
+            continue
         if entry.get("task_id") != TASK_ID or attempt.get("task_id") != TASK_ID:
             errors.append(f"{prefix}: task ID mismatch")
         if entry.get("task_version") != TASK_VERSION or attempt.get("task_version") != TASK_VERSION:
@@ -76,17 +94,25 @@ def verify_artifact_payload(payload: dict) -> dict:
         if entry.get("instance_hash") != task.instance_hash:
             errors.append(f"{prefix}: entry task-instance hash mismatch")
 
-        evidence = attempt.get("evidence") or {}
+        evidence = attempt.get("evidence")
+        if not isinstance(evidence, dict):
+            errors.append(f"{prefix}: attempt evidence must be an object")
+            evidence = {}
         if evidence.get("instance_hash") != task.instance_hash:
             errors.append(f"{prefix}: attempt task-instance hash mismatch")
 
         raw_output = attempt.get("agent_output")
-        turn_evidence = evidence.get("turn_evidence") or []
         if not isinstance(raw_output, str):
             errors.append(f"{prefix}: raw model output is missing")
             raw_output = ""
-        if len(turn_evidence) != 1:
+        if len(raw_output) > 4096:
+            errors.append(f"{prefix}: raw model output exceeds the 4096-character replay limit")
+            raw_output = ""
+        turn_evidence = evidence.get("turn_evidence")
+        if not isinstance(turn_evidence, list) or len(turn_evidence) != 1:
             errors.append(f"{prefix}: expected exactly one recorded prompt/output turn")
+        elif not isinstance(turn_evidence[0], dict):
+            errors.append(f"{prefix}: recorded turn evidence must be an object")
         else:
             turn = turn_evidence[0]
             if turn.get("prompt") != task.prompt:
@@ -105,15 +131,23 @@ def verify_artifact_payload(payload: dict) -> dict:
             stored_score = float("nan")
         if stored_score != replay_score:
             errors.append(f"{prefix}: stored score differs from independent replay")
-        if evidence.get("passed") != replay_evidence.get("passed"):
-            errors.append(f"{prefix}: stored pass flag differs from independent replay")
-        if evidence.get("training_accuracy") != replay_evidence.get("training_accuracy"):
-            errors.append(f"{prefix}: training accuracy differs from independent replay")
-        if evidence.get("holdout_accuracy") != replay_evidence.get("holdout_accuracy"):
-            errors.append(f"{prefix}: holdout accuracy differs from independent replay")
+        for field in (
+            "valid_expression", "inferred_degree",
+            "training_count", "training_matches", "training_accuracy",
+            "holdout_count", "holdout_matches", "holdout_accuracy",
+            "all_training_examples_match", "all_holdout_examples_match", "passed",
+        ):
+            if field not in evidence or evidence.get(field) != replay_evidence.get(field):
+                errors.append(f"{prefix}: {field} differs from independent replay")
 
         identity = entry.get("model_identity") or {}
         agent_identity = evidence.get("agent_metadata") or {}
+        if not isinstance(identity, dict):
+            errors.append(f"{prefix}: attempt model_identity must be an object")
+            identity = {}
+        if not isinstance(agent_identity, dict):
+            errors.append(f"{prefix}: agent_metadata must be an object")
+            agent_identity = {}
         for field, metadata_field in (
             ("provider", "model_provider"),
             ("model", "model"),
@@ -127,6 +161,7 @@ def verify_artifact_payload(payload: dict) -> dict:
             errors.append(f"{prefix}: runner's identity/pairing validation was false")
 
         replay_scores.append(replay_score)
+        replay_scores_by_key[key] = replay_score
         replay_successes += int(replay_evidence.get("passed") is True)
 
     if len(attempts) != len(expected_keys):
@@ -139,11 +174,9 @@ def verify_artifact_payload(payload: dict) -> dict:
         errors.append("repetition/seed keys are duplicated or incomplete")
 
     repeat_stability = None
-    if repetitions == 2 and seeds and len(attempts) == len(expected_keys):
-        indexed = {(item.get("repetition"), item.get("seed")): item for item in attempts}
+    if repetitions == 2 and seeds and len(replay_scores_by_key) == len(expected_keys):
         repeat_stability = all(
-            float(indexed[(1, seed)]["attempt"]["score"])
-            == float(indexed[(2, seed)]["attempt"]["score"])
+            replay_scores_by_key[(1, seed)] == replay_scores_by_key[(2, seed)]
             for seed in seeds
         )
 
