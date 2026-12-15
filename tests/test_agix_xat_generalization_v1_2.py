@@ -235,3 +235,8 @@ def test_repository_root_import_is_safe_when_optional_runtime_is_absent():
     )
     assert completed.returncode == 0, completed.stderr
 
+def test_independent_replay_rejects_non_object_artifact_root():
+    result = verify_artifact_payload(None)
+    assert result["passed"] is False
+    assert result["errors"] == ["artifact root must be a JSON object"]
+
