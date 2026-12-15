@@ -133,3 +133,14 @@ The packaging finding was refined after recovering the existing Stage 8.14.4.7 v
 To correct the user path without altering the runtime archive or historical source, draft PR [#21](https://github.com/m92523253-svg/AGI-x/pull/21) was opened. It updates the README to install from the validated archive, discloses the unlicensed status, and adds an archive extraction/install/test/CLI CI workflow. Workflow [49543229424](https://github.com/m92523253-svg/AGI-x/actions/runs/49543229424) was observed queued and then in progress; its result remains pending and is not claimed as passing. The PR is draft, open, unmerged. Main remains unchanged.
 
 This does not resolve the license blocker. No license was added because rights and provenance for the historical archives and imported materials have not been established. The owner must choose a license and confirm the scope of material they have rights to license before a top-level license can be added.
+
+
+## CI reproduction and licensing inventory — 2026-12-15
+
+The archive-backed install workflow on draft PR #21 completed successfully: [run 49543718999](https://github.com/m92523253-svg/AGI-x/actions/runs/49543718999). On Python 3.11 it extracted the Stage 8.14.4.7 source ZIP, installed the editable package and development dependencies, compiled `src/agix`, ran **263 passed, 1 warning**, and verified `agix-peer --help`. Documentation quality also passed in [run 49543719015](https://github.com/m92523253-svg/AGI-x/actions/runs/49543719015).
+
+The first unconstrained run failed one legacy test because FastAPI 0.168.1 changed route-registration internals; the test assumes every `app.routes` object has a `.path` attribute. The documented test environment is now pinned to FastAPI 0.115.x. The package metadata itself still permits newer versions, so the legacy test should be modernized before that test constraint is removed. The passing result is explicitly tied to the tested FastAPI range.
+
+A CI inventory scanned the 322-entry release archive and 23 nested historical ZIPs one level deep. It found no license-named paths in the outer archive or inspected nested archives, no SPDX/copyright/license markers in 171 inspected package/metadata files, and no license field/classifiers in package metadata. This does not prove ownership or the absence of third-party code. The detailed scan is recorded in `AGIX_ARCHIVE_LICENSE_PROVENANCE_SCAN_2026-12-15.md`. A blanket license remains legally blocked pending the owner's rights/provenance confirmation and explicit license selection.
+
+PR #21 remains draft, open and unmerged. The root checkout's misleading installation instructions now have a tested archive-backed correction proposed. No changes were made to main, historical archives, frozen baselines, the research branch, or the public project website.
