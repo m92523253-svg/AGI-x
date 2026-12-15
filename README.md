@@ -161,16 +161,19 @@ source .venv/bin/activate
 # Windows PowerShell
 # .venv\\Scripts\\Activate.ps1
 
-python -m pip install -e '.[dev]'
+python -m pip install -e '.[dev]' 'fastapi>=0.115,<0.116'
 PYTHONPATH=src python -m pytest -q
 agix-peer --help
 ```
 
 The Stage 8.14.4.7 archive validation record reports a successful wheel build and 262 passing tests. See the [implementation and validation report](STAGE_8_14_4_7_VALIDATION.md) for the exact evidence boundary: its two-node integration test is local loopback, not a real independently administered two-host deployment.
 
+The full test suite currently needs the explicit FastAPI 0.115.x constraint above: one legacy route-registration test inspects FastAPI route object internals that changed in later releases. The package metadata still permits newer FastAPI versions; that test must be modernized before the test-suite constraint can safely be removed.
+
 The GitHub repository currently has no declared license. It is public, but should not be treated as open-source licensed or redistributed under an assumed license.
 
 For node provisioning and peer operations, begin with the [Stage 8.14.4.7 release notes](RELEASE_NOTES_STAGE_8_14_4_7.md) and the operational guide in the release archive.
+
 ## Project documentation
 
 - [Documentation hub](docs/README.md) — architecture, research, benchmarks, roadmap, and contribution standards.
