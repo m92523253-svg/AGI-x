@@ -102,3 +102,15 @@ Not established:
 5. Retain complete negative and positive attempts, including failures and timeouts.
 6. Keep all claims task-specific; do not turn a passing CI run into an intelligence claim.
 7. Keep Angelina's limitations adjacent to its demo instructions.
+
+
+## Superseding packaging and licensing result — 2026-12-15
+
+The initial audit's package-install and no-license blockers have been resolved at the user-facing distribution level:
+
+- [PR #21](https://github.com/m92523253-svg/AGI-x/pull/21) corrected the root README to use the actual cumulative source archive and added reproducible archive-install CI. The root Git checkout remains an index/archive repository rather than an unpacked source checkout.
+- [PR #25](https://github.com/m92523253-svg/AGI-x/pull/25) merged a scoped Apache-2.0 grant for identified original AGI-X-authored work, added LICENSE-SCOPE.md, NOTICE and THIRD_PARTY_NOTICES.md, and added license metadata.
+- Final CI [49547823357](https://github.com/m92523253-svg/AGI-x/actions/runs/49547823357) passed: 263 tests, 1 warning, compileall, CLI, package metadata validation, and licensed archive generation.
+- The new source ZIP is 18,484,089 bytes and includes the license/scope/notice documents. The original historical archive was not modified.
+
+The root Apache-2.0 grant is not a blanket license for all repository content. HAGI, Grok-workspace skills, nested archives, third-party materials, datasets, generated outputs, and unknown-provenance content remain excluded as defined in LICENSE-SCOPE.md.
