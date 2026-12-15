@@ -169,3 +169,20 @@ The repository-wide license blocker is **not legally cleared**. The scan identif
 Two destination-specific external contribution patches remain prepared but unsubmitted: Git-Deoloper/Awesome-AI-Agents and korchasa/awesome-ai-agents. The GitHub connection has no fork-creation operation, and korchasa's contribution workflow is unclear. External PRs submitted: 0. No third-party repository was changed.
 
 The two external candidate patch files were rechecked against the current target README files after preparation: both insertion rows and their surrounding context lines match. This is context validation only; neither patch was applied to or submitted to the third-party repositories.
+
+
+## Owner-authorized scoped license merged — 2026-12-15
+
+The project owner confirmed sole ownership of original AGI-X work and authorized the previously recommended Apache-2.0 grant for that original work only. PR [#22](https://github.com/m92523253-svg/AGI-x/pull/22) was merged into `main` as [`8c9224d`](https://github.com/m92523253-svg/AGI-x/commit/8c9224d9b30fc43702909eafdcf6f12699399371).
+
+The merge adds a scoped Apache-2.0 LICENSE, explicit [LICENSE-SCOPE.md](https://github.com/m92523253-svg/AGI-x/blob/main/LICENSE-SCOPE.md), [THIRD_PARTY_NOTICES.md](https://github.com/m92523253-svg/AGI-x/blob/main/THIRD_PARTY_NOTICES.md), and a README license section. The grant covers only the enumerated AGI-X-authored source, tests, project configuration, CI workflows, and project documentation. All ZIP archives, financial datasets, generated artifacts, imported/unknown-provenance materials, and files not affirmatively listed are excluded. HAGI's own Apache-2.0 and Grok-workspace skill MIT notices remain separate.
+
+Validation on the PR head passed:
+- Documentation quality: [run 49546778237](https://github.com/m92523253-svg/AGI-x/actions/runs/49546778237) — PASS.
+- Archive install verification: [run 49546778537](https://github.com/m92523253-svg/AGI-x/actions/runs/49546778537) — PASS; 263 tests passed, 1 warning; package compile, install, archive provenance inventory, and `agix-peer --help` all passed.
+
+The merged commit was verified as the current `main` HEAD. This resolves the declared-license blocker for the scoped original AGI-X work, not for excluded archives or data.
+
+## External contribution submission status
+
+The Git-Deoloper/Awesome-AI-Agents target's current CONTRIBUTING.md explicitly requires forking, a feature branch, a concise table row, a PR title in the form `Add: ToolName to CategoryName`, and an accurate description of at most 150 characters. It also states contributions are licensed under that repository's Apache-2.0 license. The prepared AGI-X row was checked against the README insertion context. The available GitHub connector does not expose fork creation, and the user's TinyFish GitHub browser profile is not signed in; therefore no external fork or PR was created. The korchasa target remains deferred because its contribution workflow is not sufficiently explicit. External PRs submitted remain 0; no third-party repository has been modified.
