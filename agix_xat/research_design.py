@@ -75,16 +75,17 @@ class RouterResearchDesignProposer:
         self.router = router
         self.route = route
         self.allowed_tools = set(allowed_tools or {"echo", "arithmetic"})
-        self.allowed_task_ids = (
-            sorted(set(allowed_task_ids)) if allowed_task_ids is not None
-            else sorted(frozen_task_ids())
-        )
-        if (
-            not self.allowed_task_ids
-            or any(not isinstance(task_id, str) or not task_id.strip() for task_id in self.allowed_task_ids)
-            or len(self.allowed_task_ids) != len(set(self.allowed_task_ids))
-        ):
-            raise ValueError("allowed_task_ids must be a non-empty unique list of task IDs")
+        if allowed_task_ids is None:
+            self.allowed_task_ids = sorted(frozen_task_ids())
+        else:
+            provided_task_ids = list(allowed_task_ids)
+            if (
+                not provided_task_ids
+                or any(not isinstance(task_id, str) or not task_id.strip() for task_id in provided_task_ids)
+                or len(provided_task_ids) != len(set(provided_task_ids))
+            ):
+                raise ValueError("allowed_task_ids must be a non-empty unique list of task IDs")
+            self.allowed_task_ids = sorted(provided_task_ids)
         self.max_input_tokens = max(256, min(int(max_input_tokens), 8192))
         self.max_output_tokens = max(256, min(int(max_output_tokens), 2400))
         self.fixed_seeds = list(fixed_seeds) if fixed_seeds is not None else None
@@ -192,7 +193,9 @@ def create_research_campaign_from_design(
     """Persist a proposed hypothesis and a bounded draft campaign.
 
     The campaign remains DRAFT. An operator must explicitly activate it before
-    ResearchCoordinator.advance can execute any experiment.
+    ResearchCoordinator.advance can execute any experiment. This generic campaign
+    builder intentionally accepts only the frozen benchmark task catalog; custom
+    experimental tasks must use their own bounded runner and explicit validator.
     """
     known_tasks = set(frozen_task_ids())
     if set(proposal.task_ids) - known_tasks:
