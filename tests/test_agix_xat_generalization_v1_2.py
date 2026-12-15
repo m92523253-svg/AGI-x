@@ -49,7 +49,7 @@ def test_exact_equivalent_polynomial_passes_training_and_hidden_holdouts():
     # equivalent candidate; this tests the evaluator, not model capability.
     coefficients = task.evaluate("x", {})[1]["expected_coefficients_for_audit"]
     candidate = _format_rule(coefficients)
-    score, result = task.evaluate(candidate, {})
+    score, result = task.evaluate('{"rule": "' + candidate + '"}', {})
 
     assert score == 1.0
     assert result["valid_expression"] is True
