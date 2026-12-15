@@ -14,13 +14,13 @@ AGI-XAT is a benchmark and experimental framework within AGI-X. Its current rese
 ## Live repository facts
 
 - Public repository; default branch: main; not archived.
-- GitHub API snapshot: 1 star, 0 forks, 3 open issues, no declared repository license.
+- GitHub API snapshot at campaign baseline: 1 star, 0 forks, 3 open issues. A scoped Apache-2.0 license for original AGI-X work was subsequently merged into main via PR #25.
 - Repository size reported by GitHub: 68,582 KB.
 - Latest main head at evidence cut: ca6423ff13e5ac567b3147021a389890026cec49.
 - Latest main commit timestamp: 2026-12-15 07:35:29 UTC.
 - Main contains 144 tracked tree entries at the inspected commit.
-- No src/ directory exists in the inspected main tree, although pyproject.toml configures setuptools package discovery under src and declares agix CLI entry points. The README's documented clean-install route is therefore unverified and likely blocked.
-- No LICENSE file was present in the inspected main tree; GitHub repository metadata reports license=null. Do not describe the repository as OSI-licensed until the owner selects and adds a license.
+- The main branch remains an index/archive repository without an unpacked src/ tree. The README now directs users to the cumulative source archive; the archive-backed installation, compilation, tests, and CLI were reproduced in CI.
+- A repository-root LICENSE, LICENSE-SCOPE.md, NOTICE, and THIRD_PARTY_NOTICES.md are now present. Apache-2.0 applies only to identified original AGI-X-authored work; bundled archives, third-party, generated, data, and unknown-provenance materials are excluded.
 - Main contains a root README, architecture/research/benchmark docs, an experimental Angelina engine and its regression tests, numerous historical ZIP archives, and Stage 8.14.4.7 release material.
 
 ## Branch map
@@ -78,13 +78,23 @@ AGI-XAT is a benchmark and experimental framework within AGI-X. Its current rese
 4. The project has published both positive task-specific regressions and negative live-model results, including failed attempts.
 5. The polynomial benchmark runner and in-repository replay verifier executed a six-attempt negative baseline with replay integrity passing.
 
-Do not claim achieved AGI, generalized autonomous learning, successful cross-model transfer, third-party independent verification, external adoption, or a clean install until the corresponding blockers are resolved.
+Do not claim achieved AGI, generalized autonomous learning, successful cross-model transfer, third-party independent verification, or external adoption. The archive-backed clean-install path is now verified, but the root Git checkout itself is not the installable runtime.
 
 ## Key blockers before outreach
 
-1. Reconcile the main-branch source layout with pyproject.toml and README installation instructions.
-2. Select and add an explicit repository license.
+1. Keep the root Git checkout and cumulative source archive relationship explicit; preserve the validated archive-backed installation workflow.
+2. Preserve the scoped Apache-2.0 grant and third-party exclusions; expand scope only after file-level provenance review.
 3. Publish a minimal clean-checkout quickstart that succeeds from main.
 4. Provide a single, clearly identified AGI-XAT research entry point with pinned branch/commit and downloadable raw artifacts.
 5. Ensure benchmark claims link directly to run manifests, raw attempts, checksums and replay output.
 6. Keep the frozen baseline unchanged.
+
+
+## Superseding live status — 2026-12-15
+
+The package and license blockers identified in the original baseline are resolved as follows:
+
+- [PR #21](https://github.com/m92523253-svg/AGI-x/pull/21) corrected the README install instructions and added archive-backed CI; merged as `65f16b7`.
+- [PR #25](https://github.com/m92523253-svg/AGI-x/pull/25) completed scoped Apache-2.0 licensing and the licensed distribution workflow; merged as `2d430dd`.
+- Final CI [run 49547823357](https://github.com/m92523253-svg/AGI-x/actions/runs/49547823357) passed with 263 tests, 1 warning, compileall, CLI, metadata, and archive creation checks.
+- The new source distribution is 18,484,089 bytes, 755 entries, includes the four license/notice documents, and remains under 25 MB.
