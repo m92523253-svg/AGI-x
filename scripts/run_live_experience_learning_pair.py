@@ -37,15 +37,23 @@ SOURCE_ARTIFACT_SHA256 = "c2a61c6122f6a7a39cd63a24314041ea91846c68b9bd630abb3cc8
 SOURCE_RUN = "48976294771"
 TASK_ID = "XAT-02-FEEDBACK-GENERALIZE-001"
 LESSON = (
-    "Check every supplied example before stating the rule. For equally spaced numeric inputs, "
-    "calculate first differences and then second differences. "
-    "If the second differences are constant, fit a quadratic f(x)=a*x*x+b*x+c with a equal to "
-    "half the constant second difference; solve b and c from the first two examples. Substitute "
-    "every original input and reject any candidate that fails one pair. If second differences "
-    "are not constant, do not force a quadratic. On the first turn, use exactly one dependency-free "
-    "echo action to state the inferred rule in words only. On the correction turn, obey the explicit "
-    "correction, substitute the literal numeric input, and use exactly one arithmetic action with "
-    "an empty depends_on list. Never use symbolic variables or prior-turn plan IDs."
+    "Use a derivation, not a visual guess. For equally spaced x inputs, write the y values in input "
+    "order; compute each first difference as the next y minus the previous y; then compute second "
+    "differences as adjacent first differences subtracted. If second differences are not constant, "
+    "do not force a quadratic. If the spacing is h and the constant second difference is D, set "
+    "a=D/(2*h*h) in f(x)=a*x*x+b*x+c, then solve b and c from two distinct input-output pairs. "
+    "Substitute every original x into the candidate and compare every predicted y with the supplied "
+    "y. If even one pair fails, do not state the rule; recompute.\n"
+    "Worked example using DIFFERENT data (never reuse its coefficients): 0->2, 1->5, 2->10, "
+    "3->17, 4->26. The y values are [2,5,10,17,26]; first differences are [3,5,7,9]; second "
+    "differences are [2,2,2]. With h=1, a=2/(2*1*1)=1. Since x=0 gives y=2, c=2. Since x=1 "
+    "gives y=5, b=5-1-2=2. The candidate is f(x)=x*x+2*x+2; substituting x=0,1,2,3,4 gives "
+    "2,5,10,17,26, so every example matches. For the CURRENT task, recalculate every value from "
+    "scratch; do not copy the worked example's coefficients or output.\n"
+    "Only after checking every current-task pair, use exactly one dependency-free echo action on "
+    "the first turn to state the inferred rule in words only. On the correction turn, obey the "
+    "explicit correction, substitute the literal numeric input, and use exactly one arithmetic "
+    "action with an empty depends_on list. Never use symbolic variables or prior-turn plan IDs."
 )
 
 
@@ -123,16 +131,19 @@ async def main() -> int:
                 task_id=source_task.task_id,
                 objective=source_task.prompt,
                 outcome=(
-                    "Four inspected failure patterns in the learning domain: "
+                    "Five inspected failure patterns in the learning domain: "
                     "(1) historical run 48976294771 passed symbolic expression (x*3)+1 to the "
                     "numeric-only arithmetic tool; (2) run 49014925388 had two correction-turn "
                     "plans reference unknown dependency infer-rule; (3) run 49297690669 showed "
                     "all six treatment attempts stating y=2x+1 despite the examples; (4) run "
-                    "49310594585 injected the all-example/finite-difference method in all six candidate "
-                    "prompts, but all six candidates still stated y=2x^2+1. All six correction turns "
-                    "returned numeric outputs, but the frozen evaluator correctly rejected all six "
-                    "because the first-turn rule was wrong. The next hypothesis is an explicit "
-                    "quadratic-coefficient derivation procedure; it remains unverified."
+                    "49310594585 injected an abstract all-example/finite-difference method in all six "
+                    "candidate prompts, but all six candidates still stated y=2x^2+1; (5) run "
+                    "49318438958 retrieved that method in all six treatment attempts and completed "
+                    "both turns, but all six inferred the wrong first-turn rule (2x^2+x+1 or "
+                    "2*x^2+1) even though the correction-turn answer was correct. The frozen evaluator "
+                    "correctly scored treatment 0/6. The next hypothesis is that a worked example with "
+                    "explicit intermediate differences and coefficient calculations makes the method "
+                    "more executable; this remains unverified."
                 ),
                 actions=[
                     "first turn: compute first and second differences; if second differences are constant, fit a quadratic from the first two pairs; verify all examples; then use exactly one dependency-free echo action",
@@ -153,6 +164,9 @@ async def main() -> int:
                     "github-actions-run:49310594585",
                     "github-actions-artifact:16763383257",
                     "artifact-zip-sha256:88255b81d47bec8b3f8810c24c58ccdbf9948c422eccff5adf76778349b998a5",
+                    "github-actions-run:49318438958",
+                    "github-actions-artifact:16766609680",
+                    "artifact-zip-sha256:54a88b3803fda000245a900046ead740c1885fc4243aed995ee98fc4414aef79",
                 ],
                 confidence=0.5,
                 metadata={
@@ -166,10 +180,10 @@ async def main() -> int:
                     "status": "failure",
                     "failure_category": "tool_protocol_and_plan_dependency",
                     "improvement_hypothesis": (
-                        "A retrieved finite-difference procedure that derives quadratic coefficients "
-                        "from equally spaced examples, checks every pair, and preserves the two-turn "
-                        "echo/arithmetic protocol may prevent unsupported rule guesses without "
-                        "copying a prior task's answer."
+                        "A retrieved worked-example procedure that explicitly demonstrates first "
+                        "differences, second differences, coefficient calculation, and checking every "
+                        "pair may make the finite-difference method executable on a new task without "
+                        "copying the worked example's coefficients or answer."
                     ),
                     "learning_strategy": LESSON,
                     "transfer_scope": "within_domain",
