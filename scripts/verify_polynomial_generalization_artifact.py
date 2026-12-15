@@ -287,7 +287,10 @@ def verify_artifact_payload(payload: dict) -> dict:
         errors.append("artifact mean_score differs from independent replay")
     if type(payload.get("strict_successes")) is not int or payload.get("strict_successes") != replay_successes:
         errors.append("artifact strict_successes differs from independent replay")
-    if repeat_stability is not None and (
+    if repeat_stability is None:
+        if payload.get("repeat_stability") is not None:
+            errors.append("artifact repeat_stability must be null when repeat stability is not measurable")
+    elif (
         type(payload.get("repeat_stability")) is not bool
         or payload.get("repeat_stability") != repeat_stability
     ):
