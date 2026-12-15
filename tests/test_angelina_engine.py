@@ -146,6 +146,47 @@ class AngelinaEngineTests(unittest.TestCase):
         self.assertEqual(second["attempts"], 1)
         self.assertEqual(len(engine.attempts), 1)
 
+    def test_resume_restores_checkpoint_in_new_engine_instance(self):
+        objective = self.objective(max_attempts=1)
+        first_strategy = Strategy(
+            "answer", lambda objective, context: {"answer": 0}
+        )
+        verifier = lambda objective, output: VerificationResult(
+            passed=output.get("answer") == 42,
+            explanation="answer checked",
+            independent=True,
+            reproducible=True,
+        )
+        first_engine = AngelinaEngine(
+            [first_strategy], verifier, AngelinaMemory(self.memory_path)
+        )
+        first = first_engine.solve(objective)
+        self.assertFalse(first["completed"])
+        self.assertEqual(first["attempts"], 1)
+
+        # Simulate a later process starting with a larger total attempt budget.
+        objective.max_attempts = 2
+        resumed_strategy = Strategy(
+            "answer", lambda objective, context: {"answer": 42}
+        )
+        resumed_engine = AngelinaEngine(
+            [resumed_strategy], verifier, AngelinaMemory(self.memory_path)
+        )
+        resumed = resumed_engine.solve(objective, resume=True)
+        self.assertTrue(resumed["completed"])
+        self.assertEqual(resumed["attempts"], 2)
+        self.assertEqual(
+            resumed["evidence_level"], EvidenceLevel.REPRODUCIBLY_VERIFIED.value
+        )
+
+    def test_resume_requires_existing_checkpoint(self):
+        engine = AngelinaEngine(
+            [], lambda objective, output: VerificationResult(False, "unused"),
+            AngelinaMemory(self.memory_path),
+        )
+        with self.assertRaises(ValueError):
+            engine.solve(self.objective(), resume=True)
+
     def test_no_enabled_strategy_blocks_cleanly(self):
         engine = AngelinaEngine(
             [Strategy("disabled", lambda objective, context: None, enabled=False)],
