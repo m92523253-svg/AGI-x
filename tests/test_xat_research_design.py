@@ -125,3 +125,14 @@ async def test_router_research_designer_rejects_tasks_outside_explicit_allowlist
     )
     with pytest.raises(ValueError, match="configured allowlist"):
         await proposer.propose("Design the separately versioned experimental holdout.")
+
+
+@pytest.mark.parametrize("task_ids", [[], [" "], ["XAT-02-FEEDBACK-GENERALIZE-001", "XAT-02-FEEDBACK-GENERALIZE-001"]])
+def test_research_designer_rejects_invalid_explicit_task_allowlists(task_ids):
+    with pytest.raises(ValueError, match="allowed_task_ids"):
+        RouterResearchDesignProposer(
+            FakeResearchRouter(),
+            route="research-test",
+            allowed_tools={"echo", "arithmetic"},
+            allowed_task_ids=task_ids,
+        )
