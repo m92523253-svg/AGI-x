@@ -15,19 +15,19 @@
 
 ## 2. Research question and hypothesis
 
-**Question**
+### Question
 
 State one question that can be answered by the proposed procedure.
 
-**Hypothesis**
+### Hypothesis
 
 State the expected observation and the conditions under which it should occur.
 
-**Disconfirmation rule**
+### Disconfirmation rule
 
 State in advance what result would reject the hypothesis or make the result inconclusive.
 
-**Scope**
+### Scope
 
 Describe what this experiment can and cannot establish.
 
@@ -107,6 +107,7 @@ A result is not independently replicated merely because the original maintainer 
 ## 8. Deviations, failures, and threats to validity
 
 Record:
+
 - Protocol deviations.
 - Evaluator or task defects.
 - Data leakage or contamination risks.
