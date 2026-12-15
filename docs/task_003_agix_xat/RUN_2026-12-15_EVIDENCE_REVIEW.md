@@ -4,7 +4,7 @@
 
 - Repository: `m92523253-svg/AGI-x`
 - Reporting branch: `research/agix-xat-generalization-v1.2`
-- Branch tip represented by PR #19: `403d57adaf95476b73c0f78c7f34c07ac3950e88`
+- PR #19 source tip before merge: `403d57adaf95476b73c0f78c7f34c07ac3950e88`; this report commit: `e9a1de70f6611c2b0ea1d0751e64f3a62b8c75bb`
 - PR #19: **closed and merged** into PR #9's Stage 3 feature branch, not into `main`.
 - Merge commit / PR #9 head at inspection: `ee4a6b5de03309058b7b35cb57232c04260e21a6`.
 - PR #9 remains **open and draft**, based on `research/agix-xat-persistent-autonomy`; no merge or release was performed.
@@ -30,7 +30,7 @@ Inspected the live PR state, current Stage 3 head workflow runs, job conclusions
 ### Fresh paired baseline comparison
 
 - Workflow run [49496041218](https://github.com/m92523253-svg/AGI-x/actions/runs/49496041218): paired-comparison job completed successfully.
-- Artifact [16862421889](https://github.com/m92523253-svg/AGI-x/actions/runs/49496041218/artifacts/16862421889), ZIP SHA-256 (from the workflow upload log): `<retrieve-from-run-log>`.
+- Artifact [16862421889](https://github.com/m92523253-svg/AGI-x/actions/runs/49496041218/artifacts/16862421889), ZIP SHA-256 (from the workflow upload log): `8e711e237343f721e603984d0001a15c4c8a4b9f414ecf781265656a893edb77`.
 - The report contains 60 paired attempts across 10 domains, two repetitions, seeds 11, 23, 37. Same Qwen 2.5 3B weight digest was attested on both paths: `5ee4f07cdb9beadbbb293e85803c569b01bd37ed059d2715faa7bb405f31caa6`.
 - Candidate scores were higher than the freshly executed 0.2.1 baseline in adaptability (+1.0), autonomy (+1.0), creativity (+1.0), learning (+1.0), memory (+0.333333), planning (+0.333333), reasoning (+0.333333), and scientific research (+1.0); metacognition and self-correction were tied.
 - Repeats were identical for all 30 task-seed instances on each path.
