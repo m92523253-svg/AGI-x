@@ -312,3 +312,12 @@ Research head at this addendum: `2d39b57c3c6b1185189fe488e49a064fbf616447`.
 - Frozen 0.2.1 paired comparison [49454010195](https://github.com/m92523253-svg/AGI-x/actions/runs/49454010195) — still executing the immutable baseline phase.
 
 No result is claimed for any run still pending or in progress.
+
+
+### 8.9 Latest engineering regression suite
+
+Task 003 CI on research commit `2d39b57c3c6b1185189fe488e49a064fbf616447` completed successfully:
+
+- Run: [49454765807](https://github.com/m92523253-svg/AGI-x/actions/runs/49454765807).
+- Result: **156 tests passed**, one warning.
+- This validates the code/test changes through the model-independent promotion verifier, explicit research task allowlists, and the latest evidence metadata. It does not qualify the live learning hypothesis or replace the pending live experiments.
