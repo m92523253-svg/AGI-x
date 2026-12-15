@@ -350,3 +350,23 @@ The latest 3B run on research head `2d39b57c3c6b1185189fe488e49a064fbf616447` co
 - Model identity: `ollama/qwen2.5:3b@357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b`.
 
 This is a third reproducible 3B failure of the same narrow inference task. Stop treating more prompt paraphrasing on qwen2.5:3b as the primary fix. The active next experiment is qwen2.5:7b learning followed by fresh-session transfer attempts on qwen2.5:3b and qwen2.5:1.5b.
+
+
+### 8.12 Generalization task evaluator is fixed-instance and token-based
+
+Inspection of `agix_xat/experimental_tasks.py` confirms a second benchmark-design limitation:
+
+- The first-turn examples `1->5, 2->8, 3->11` (in the transfer task) and the quadratic mapping examples in `XAT-02-FEEDBACK-GENERALIZE-001` are fixed across seeds.
+- For `XAT-02-FEEDBACK-GENERALIZE-001`, seeds vary the correction-turn numeric input, not the mapping examples.
+- The first-turn correctness check for the quadratic task checks for tokens expressing “square” and “add three”; it does not parse a proposed expression and verify mathematical equivalence against every example.
+- Therefore the current 1.1.0 task is a narrow fixed-instance protocol test. It is not a valid general-purpose measure of polynomial induction or broad generalization.
+
+Preserve version 1.1.0 unchanged as a historical mechanism-level test. Before claiming generalization, create a new versioned task (proposed 1.2.0) with:
+1. Per-seed generated mapping examples and hidden coefficients.
+2. A preregistered family of supported functions and input ranges.
+3. A symbolic or deterministic evaluator that parses the candidate rule and checks it against every supplied example, including equivalent algebraic forms.
+4. A held-out input not present in the examples.
+5. A no-memory control, verified-procedure treatment, irrelevant-memory control, and fresh-session condition.
+6. A task-instance hash and evaluator-version hash in every attempt.
+
+The evaluator must verify the candidate rule mathematically; it must not accept a rule merely because it contains expected words.
