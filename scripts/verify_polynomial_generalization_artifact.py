@@ -147,6 +147,11 @@ def verify_artifact_payload(payload: dict) -> dict:
         status = attempt.get("status")
         if not isinstance(status, str) or status not in {"success", "partial", "failure", "invalid"}:
             errors.append(f"{prefix}: attempt status is missing or invalid")
+        is_output_size_failure = (
+            status == "invalid"
+            and attempt.get("failure_reason") == "output_size_budget_exceeded"
+            and isinstance(turn.get("output"), str)
+        )
         is_runtime_failure = (
             isinstance(status, str) and status in {"failure", "invalid"}
             and (
@@ -154,7 +159,20 @@ def verify_artifact_payload(payload: dict) -> dict:
                 or isinstance(turn, dict) and isinstance(turn.get("failure"), dict)
             )
         )
-        if is_runtime_failure:
+        if is_output_size_failure:
+            oversized_output = turn["output"]
+            if attempt.get("agent_output") is not None:
+                errors.append(f"{prefix}: output-size rejection must not claim an accepted model output")
+            if len(oversized_output) <= 4096:
+                errors.append(f"{prefix}: output-size rejection did not exceed the 4096-character limit")
+            if turn.get("output_sha256") != hashlib.sha256(oversized_output.encode()).hexdigest():
+                errors.append(f"{prefix}: rejected oversized output checksum mismatch")
+            stored_score = _strict_score(attempt.get("score"))
+            if stored_score != 0.0:
+                errors.append(f"{prefix}: output-size rejection must have a numeric zero score")
+            replay_score = 0.0
+            replay_evidence = {"passed": False}
+        elif is_runtime_failure:
             # A runtime failure has no model answer to evaluate. Replay the failure
             # envelope and its zero score instead of demanding evaluator evidence
             # that could not have been produced.
@@ -184,10 +202,9 @@ def verify_artifact_payload(payload: dict) -> dict:
                     if not isinstance(failure_evidence, dict) or failure_evidence.get("runtime_status") != "FAILED":
                         errors.append(f"{prefix}: nested runtime failure evidence is missing or invalid")
                 else:
-                    if not isinstance(recorded_reason, str) or not recorded_reason.startswith(category + ":"):
-                        errors.append(f"{prefix}: failure category differs from attempt failure reason")
-                    if not isinstance(failure_evidence, dict):
-                        errors.append(f"{prefix}: nested failure evidence is missing")
+                    expected_reason = category + ":" + failure_message[:300]
+                    if recorded_reason != expected_reason:
+                        errors.append(f"{prefix}: failure category/message differs from attempt failure reason")
             stored_score = _strict_score(attempt.get("score"))
             if stored_score != 0.0:
                 errors.append(f"{prefix}: failed runtime attempt must have a numeric zero score")
