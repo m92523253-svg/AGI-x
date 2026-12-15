@@ -138,6 +138,7 @@ def _valid_replay_artifact():
         "evaluator_id": task.evaluator_id,
         "seed": task.seed,
         "score": score,
+        "status": "success" if score == 1.0 else "partial" if score > 0.0 else "failure",
         "agent_output": output,
         "evidence": {
             "instance_hash": task.instance_hash,
