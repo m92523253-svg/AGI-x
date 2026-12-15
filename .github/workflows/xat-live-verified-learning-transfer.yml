@@ -35,7 +35,7 @@ jobs:
     timeout-minutes: 240
     env:
       OLLAMA_BASE_URL: http://127.0.0.1:11434
-      AGIX_XAT_MODEL_TIMEOUT: "60"
+      AGIX_XAT_MODEL_TIMEOUT: "120"
       AGIX_XAT_USE_V2_ROUTER: "true"
       AGIX_XAT_PERSISTENT_MEMORY_ENABLED: "true"
       AGIX_XAT_MEMORY_DB_PATH: ./artifacts/transfer-memory.sqlite3
@@ -84,8 +84,9 @@ jobs:
             sleep 2
           done
           curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
-      - name: Pull two model versions
+      - name: Pull the learning model and two independent transfer models
         run: |
+          ollama pull qwen2.5:7b
           ollama pull qwen2.5:3b
           ollama pull qwen2.5:1.5b
       - name: Run paired no-experience versus retrieved-experience holdout
@@ -93,7 +94,7 @@ jobs:
         run: |
           mkdir -p artifacts
           python scripts/run_live_experience_learning_pair.py \
-            --model qwen2.5:3b \
+            --model qwen2.5:7b \
             --seeds 701,809,907 \
             --repetitions 2 \
             --memory-db artifacts/experience-pair-memory.sqlite3 \
