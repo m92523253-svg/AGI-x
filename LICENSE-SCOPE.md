@@ -1,12 +1,12 @@
 # AGI-X license scope
 
-**License:** Apache License 2.0  
-**Licensor:** The AGI-X project owner, who has confirmed sole ownership of the original AGI-X work.  
-**SPDX identifier:** Apache-2.0
+**License:** Apache License 2.0 (SPDX: Apache-2.0)  
+**Copyright notice:** Copyright 2026 m92523253-svg  
+**Authorization:** On 2026-12-15, the project owner confirmed sole ownership of original AGI-X work and authorized Apache-2.0 for that work.
 
 ## What is licensed
 
-The Apache-2.0 grant in the repository-root `LICENSE` applies only to original AGI-X-authored source code, tests, project configuration, CI workflows, and project documentation in the following paths, to the extent those files are original work controlled by the AGI-X project owner:
+The Apache-2.0 grant in the repository-root `LICENSE` applies only to original AGI-X-authored work owned by the AGI-X project owner, including the following identified source, tests, configuration, CI, and documentation paths:
 
 ### Runtime and test source
 
@@ -47,24 +47,31 @@ The Apache-2.0 grant in the repository-root `LICENSE` applies only to original A
 - `AGI-X_ROADMAP.txt`
 - `AGI_Research_System_Engineering_Prompt.txt`
 
-The grant is limited to the original expression in those files. It does not grant rights in third-party components, ideas, facts, data, trademarks, model weights, or services.
+### Current cumulative source distribution
 
-## Explicit exclusions
+The cumulative source archive `AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip` is an identified distribution container. Within it, the Apache-2.0 grant covers only files that are identifiable as original AGI-X-authored source code, tests, project configuration, and documentation owned by the AGI-X project owner.
 
-The following are not licensed by the root Apache-2.0 grant:
+The grant does **not** extend to nested ZIP archives, imported or vendored projects, third-party code, data, generated artifacts, benchmark results, model weights, or material with separate or unknown provenance merely because those items are stored inside the cumulative archive.
 
-- Every repository ZIP archive and its contents, unless that archive contains a separate license expressly governing a component.
-- `HAGI.zip` and the HAGI materials within it; preserve and follow its own Apache-2.0 license and notices.
-- Grok-workspace skills found inside bundled archives that carry MIT notices and `Copyright (c) 2026 0x0funky`; preserve and follow those notices for their corresponding files.
-- Financial-market data, including `CNMSshvol*.txt`, `VIX_History*.csv`, and any source data or derived datasets.
-- `llms-full.txt`, generated outputs, benchmark result artifacts, hash manifests, inventories, and other machine-generated records.
-- Any imported, copied, vendored, generated, or third-party material whose provenance or licensing is separate or not established.
-- Any file not affirmatively listed in the licensed scope above.
+## What is not licensed
+
+The root Apache-2.0 grant does not relicense or override any separately licensed, third-party, generated, or unknown-provenance material. In particular:
+
+- All repository-root ZIP archives other than the identified cumulative source distribution above, and their contents, are excluded.
+- Every nested ZIP/archive contained within the cumulative source distribution is excluded unless a file-specific license expressly governs that component.
+- `HAGI.zip` and HAGI materials are excluded; preserve and follow the bundle's own Apache-2.0 license and notices.
+- `grok-workspace-1.zip`, `grok-workspace.zip`, and their contents are excluded. The three skill-specific MIT notices carrying `Copyright (c) 2026 0x0funky` remain in force.
+- Financial-market data, including `CNMSshvol*.txt`, `VIX_History*.csv`, source data, and derived datasets, is excluded.
+- `llms-full.txt`, generated outputs, benchmark result artifacts, hash manifests, inventories, and other machine-generated records are excluded.
+- Third-party libraries, copied snippets, imported repositories, model weights, trademarks, and services are not licensed by this grant.
+- Any file not affirmatively identified in the covered paths or the covered portions of the cumulative source distribution is excluded.
+
+The grant is limited to original expression owned by the copyright holder. It does not grant rights in ideas, facts, data, third-party work, trademarks, model weights, or services. Repository inclusion is not evidence of ownership or redistribution permission.
 
 ## Contributions
 
-Contributions intentionally submitted for inclusion in the licensed AGI-X work are governed by Section 5 of Apache-2.0 unless the copyright owner explicitly states otherwise in writing. This file does not grant contributors ownership of AGI-X or alter third-party component licenses.
+Contributions intentionally submitted for inclusion in the covered AGI-X work are governed by Section 5 of Apache-2.0 unless the copyright owner explicitly states otherwise in writing or a separate agreement applies. This does not transfer contributor ownership or alter third-party component licenses.
 
 ## Scope changes
 
-The AGI-X project owner may expand or narrow this scope through a future explicit repository change. A filename extension or repository location alone must not be interpreted as proof that an excluded or unlisted file is covered.
+The AGI-X project owner may expand or narrow this scope through a future explicit repository change. A filename extension, archive name, or repository location alone must not be interpreted as proof that excluded or unlisted material is covered. When provenance is uncertain, treat the material as excluded until reviewed.
