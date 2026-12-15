@@ -65,6 +65,7 @@ class AngelinaEngineTests(unittest.TestCase):
             explanation="answer checked",
             evidence={"answer": output.get("answer")},
             reproducible=True,
+            independent=True,
         )
         engine = AngelinaEngine(
             [strategy], verifier, AngelinaMemory(self.memory_path)
@@ -75,6 +76,22 @@ class AngelinaEngineTests(unittest.TestCase):
         self.assertEqual(
             result["evidence_level"], EvidenceLevel.REPRODUCIBLY_VERIFIED.value
         )
+        self.assertEqual(result["independently_verified_attempts"], 1)
+        self.assertEqual(result["verification_passed_attempts"], 1)
+
+    def test_verifier_must_explicitly_assert_independence(self):
+        strategy = Strategy("answer", lambda objective, context: {"answer": 42})
+        verifier = lambda objective, output: VerificationResult(
+            passed=True, explanation="local check passed", reproducible=True
+        )
+        engine = AngelinaEngine(
+            [strategy], verifier, AngelinaMemory(self.memory_path)
+        )
+        result = engine.solve(self.objective(max_attempts=1))
+        self.assertFalse(result["completed"])
+        self.assertEqual(result["final_state"], State.EXHAUSTED.value)
+        self.assertEqual(result["evidence_level"], EvidenceLevel.TESTED.value)
+        self.assertEqual(result["independently_verified_attempts"], 0)
 
     def test_failed_verification_does_not_report_completion(self):
         strategy = Strategy("wrong", lambda objective, context: {"answer": 0})
