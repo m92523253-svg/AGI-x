@@ -228,6 +228,13 @@ def verify_artifact_payload(payload: dict) -> dict:
                 errors.append(f"{prefix}: stored score must be a finite JSON number between 0 and 1")
             elif stored_score != replay_score:
                 errors.append(f"{prefix}: stored score differs from independent replay")
+            expected_status = (
+                "success" if replay_score == 1.0
+                else "partial" if replay_score > 0.0
+                else "failure"
+            )
+            if status != expected_status:
+                errors.append(f"{prefix}: attempt status differs from independent replay")
             for field, expected_value in replay_evidence.items():
                 if field not in evidence:
                     errors.append(f"{prefix}: {field} is missing from evaluator evidence")

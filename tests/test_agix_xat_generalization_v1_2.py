@@ -531,3 +531,11 @@ def test_independent_replay_accepts_recorded_python_exception_failure():
 
     result = verify_artifact_payload(artifact)
     assert result["passed"] is True, result["errors"]
+
+
+def test_independent_replay_rejects_status_that_disagrees_with_evaluator_score():
+    artifact = _valid_replay_artifact()
+    artifact["attempts"][0]["attempt"]["status"] = "failure"
+    result = verify_artifact_payload(artifact)
+    assert result["passed"] is False
+    assert any("attempt status differs from independent replay" in error for error in result["errors"])
