@@ -59,3 +59,12 @@ The polynomial workflow itself is an automated GitHub Actions path on a research
 - Stage 3 release/acceptance report: https://github.com/m92523253-svg/AGI-x/blob/research/agix-xat-2.0-stage3/docs/task_003_agix_xat/AGI_XAT_2.0_STAGE3_RELEASE.md
 - Phase 2 frozen criteria: https://github.com/m92523253-svg/AGI-x/blob/research/agix-xat-persistent-autonomy/docs/task_003_agix_xat/AGI_XAT_PHASE_2_FROZEN_ACCEPTANCE_CRITERIA.md
 - Current research PR: https://github.com/m92523253-svg/AGI-x/pull/9
+
+
+## New paired regression demonstration (2026-12-15)
+
+A stronger task-specific demonstration is now available through [paired frozen-baseline run 49496041218](https://github.com/m92523253-svg/AGI-x/actions/runs/49496041218) and [artifact 16862421889](https://github.com/m92523253-svg/AGI-x/actions/runs/49496041218/artifacts/16862421889).
+
+The run freshly executed 60 frozen-baseline and 60 Stage 3 candidate attempts across ten development domains, using three seeds and two repetitions. Both arms were stable on 30/30 task/seed pairs. The candidate recorded full success in nine of ten domains; metacognition remained 0/6. The result is descriptive and task-specific: there is one development task per domain, no aggregate intelligence score, and the baseline/candidate used different Ollama API endpoints. The run does not prove persistent learning or broad generalization.
+
+For a balanced demonstration, show this positive regression alongside the negative polynomial-induction baseline and the failed persistent-learning and adversarial gates. Do not show only the positive table. Full details and checksums are in [AGIX_LIVE_EVIDENCE_UPDATE_2026-12-15.md](AGIX_LIVE_EVIDENCE_UPDATE_2026-12-15.md).
