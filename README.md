@@ -26,7 +26,7 @@
 ## THE RESEARCH CONSOLE
 
 | RESEARCH TRACK | FOCUS | STATUS |
-|:--|:--|:--|
+| :-- | :-- | :-- |
 | **AGI-X Platform** | Modular runtime, model interfaces, tools, persistence, verification, and safety | Active platform |
 | **AGI-XAT 2.0** | Autonomous learning, persistent experience, capability remediation, and evaluation | Experimental |
 | **ECLIPSE** | Causal capability improvement, knowledge provenance, metacognition, and controlled evolution | Proposed research direction |
@@ -212,4 +212,3 @@ python angelina_engine.py
 ```
 
 **Important limitations:** the bundled example strategy and verifier are demonstrations, not a general research agent or an independent third-party verification system. JSON memory stores history and checkpoints; it does not automatically resume an interrupted objective. Strategy callbacks execute in-process and are not sandboxed or forcibly timed out. Treat outputs and verification claims according to the actual verifier and evidence supplied by the caller.
-
