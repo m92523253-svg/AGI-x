@@ -1,0 +1,178 @@
+# AGI-XAT Stage 0 — Evidence Integrity and Experimental Audit
+
+**Evidence cut:** 2026-12-15  
+**Audit status:** IN PROGRESS — historical evidence inspected; current-head reruns pending  
+**Research PR:** https://github.com/m92523253-svg/AGI-x/pull/9  
+**Research branch:** `research/agix-xat-2.0-stage3`  
+**Research head at audit cut:** `13316c4dbe28efcd92106659c936ae18a38d4a5a`  
+**Frozen benchmark:** AGI-XAT 0.2.1
+
+This report separates implementation, execution, benchmark performance, repeatability, independent verification, and scientific qualification. It does not certify AGI-XAT as AGI.
+
+## 1. Repository and baseline integrity
+
+- Repository: https://github.com/m92523253-svg/AGI-x
+- PR #9 is open, draft, and unmerged. Its base is `research/agix-xat-persistent-autonomy`.
+- The frozen branch `baseline/agix-xat-0.2.1-live` exists.
+- Frozen benchmark source commit: `1c040b3a76d12493556ee340623e99dd455c7506`.
+- The baseline branch head at audit time is `ed38a3884be5e6c3ec5b68f5ce6a80c371b64c74`. Comparing the frozen source commit with that branch head shows only two added baseline documentation files: `BASELINE_REPORT.md` and `MANIFEST.sha256`. No benchmark task, score, or raw result was changed by those additions.
+- Canonical baseline run: [48935665751](https://github.com/m92523253-svg/AGI-x/actions/runs/48935665751).
+- Canonical baseline artifact: [16601269877](https://github.com/m92523253-svg/AGI-x/actions/runs/48935665751/artifacts/16601269877).
+- Baseline artifact ZIP SHA-256: `654cd6503d5e7da46003bbbe2afb2d99ced1d7099a9bc1c7d7626173c119e9d0`.
+- Baseline: 60 attempts, ten domains, seeds 11/23/37, two repetitions, 30 repeated task/seed instances. All 30 repeated scores were stable.
+- Core baseline scorecards: reasoning 4/6 (0.667), learning 0/6, memory 4/6 (0.667), autonomy 0/6. These are task/evaluator-specific outcomes, not intelligence measurements.
+
+**Disposition:** historical baseline integrity is supported by the branch comparison and immutable artifact manifest. The baseline remains untouched.
+
+## 2. Frozen-baseline comparison evidence
+
+Latest inspected 60-versus-60 paired comparison available at this audit cut:
+
+- Run: [49067276343](https://github.com/m92523253-svg/AGI-x/actions/runs/49067276343).
+- Artifact: [16657636742](https://github.com/m92523253-svg/AGI-x/actions/runs/49067276343/artifacts/16657636742).
+- Artifact ZIP SHA-256: `65f5e12490c42a0d569dae7b9a511b43d6aa44e7f42f20132c1937cf8d516c59`.
+- Candidate source commit: `9041fc079d7b223141a13b97a46642ae07723f0a`.
+- 60 baseline and 60 candidate attempts; 30 task/seed fingerprints; two repetitions; all 60 task/evaluator pairs included.
+- Baseline repeat stability: 30/30. Candidate repeat stability: 24/30.
+- The comparison explicitly reports descriptive scores only, not a statistical significance test and not an aggregate intelligence score.
+
+| Domain | Frozen 0.2.1 mean | Candidate mean | Difference |
+|---|---:|---:|---:|
+| Adaptability | 0.000 | 0.833 | +0.833 |
+| Autonomy | 0.000 | 1.000 | +1.000 |
+| Creativity | 0.000 | 0.852 | +0.852 |
+| Learning | 0.000 | 0.667 | +0.667 |
+| Memory | 0.667 | 0.833 | +0.167 |
+| Metacognition | 0.000 | 0.000 | 0.000 |
+| Planning | 0.667 | 1.000 | +0.333 |
+| Reasoning | 0.667 | 0.667 | 0.000 |
+| Scientific research | 0.000 | 1.000 | +1.000 |
+| Self-correction | 1.000 | 1.000 | 0.000 |
+
+The candidate's domain means are non-regressing in this comparison, but the candidate is not repeat-stable. The comparison also records a provider API difference (`/api/generate` for baseline versus `/api/chat` for candidate). The run-level manifest records the same model-weight blob SHA-256, but the 60 candidate raw attempts in this artifact have missing attempt-level model digests. Consequently, this artifact is useful descriptive evidence but does not satisfy the strongest per-attempt provenance standard.
+
+### 2.1 Six unstable candidate task/seed pairs
+
+Raw records from the six candidate run exports in artifact 16657636742 show these six pairs changed score between repetitions:
+
+| Task | Seed | Repetition 1 | Repetition 2 | Observed failure mode |
+|---|---:|---|---|---|
+| Arithmetic reasoning | 11 | 320, score 1.0 | `$result`, score 0.0 | Planner emitted a final echo of an unresolved result placeholder after an arithmetic action. |
+| Arithmetic reasoning | 37 | 58, score 1.0 | 49, score 0.0 | Second run produced an incorrect numeric result and used echo actions instead of a verified arithmetic result. |
+| Persistent memory | 23 | empty output, score 0.0 | `JNYJQV`, score 1.0 | Same retrieval task produced an empty final answer in one repetition and the correct retrieved value in the other. |
+| Adaptability / cipher | 11 | `UEESC`, score 1.0 | `ZJJXH`, score 0.0 | Second run called the decoder but returned/echoed the original encoded string rather than the decoded result. |
+| Creativity | 23 | score 0.556 | score 1.0 | Output structure and constraint satisfaction varied; one response did not satisfy the required numbered-step format. |
+| Creativity | 37 | score 0.667 | score 0.889 | Output structure and exact constraint satisfaction varied across repetitions. |
+
+The instability is distributed across reasoning, memory, adaptability, and creativity. It is not explained by a single learning subsystem defect.
+
+### 2.2 Required reliability repairs
+
+- Arithmetic: prevent unresolved result placeholders from being treated as final answers; validate tool-result dependencies and final-output provenance.
+- Memory: verify that a successful memory-retrieval tool result is propagated into the final response; distinguish retrieval success from final answer success.
+- Adaptability: require the final output to be the decoder result, not a repetition of the encoded input.
+- Creativity: make the task's formatting contract explicit and validate numbered-step formatting without silently rewriting model content.
+- Provenance: rerun the paired comparison on the current head with immutable model identity/digest recorded on every attempt.
+
+Do not relax the evaluator or change the frozen baseline to make these failures disappear.
+
+## 3. Experience-learning and independent promotion evidence
+
+Latest inspected paired experience-learning run on the prior current head:
+
+- Run: [49318438958](https://github.com/m92523253-svg/AGI-x/actions/runs/49318438958).
+- Artifact: [16766609680](https://github.com/m92523253-svg/AGI-x/actions/runs/49318438958/artifacts/16766609680).
+- Artifact ZIP SHA-256: `54a88b3803fda000245a900046ead740c1885fc4243aed995ee98fc4414aef79`.
+- Experiment JSON SHA-256: `4ff282aaa5f4a976483844ef2452f8b6b9b7ef42bf1a77885e153bf63c07806c`.
+- Six valid matched pairs; both arms repeat-stable.
+- Control mean: 0.000. Treatment mean: 0.000.
+- All six treatment attempts retrieved the intended unverified episodic lesson.
+- All six treatment attempts completed both turns and returned the correct second-turn numeric answer (`59`).
+- All six treatment attempts inferred the first-turn mapping incorrectly (e.g. `2x^2+x+1` or `2*x^2+1`) instead of a rule fitting all five examples. The frozen evaluator correctly scored all six treatment attempts zero.
+
+The result demonstrates retrieval and execution continuity, but no measured learning improvement. It does not qualify the lesson as a verified procedure.
+
+### 3.1 Independent promotion and transfer gate
+
+- Run: [49318438983](https://github.com/m92523253-svg/AGI-x/actions/runs/49318438983).
+- Artifact: [16768968923](https://github.com/m92523253-svg/AGI-x/actions/runs/49318438983/artifacts/16768968923).
+- Artifact ZIP SHA-256: `da2b189cb4630d837a0ce3e96a3ffa0967cf1470d690e8d140d5150cc24bc29a`.
+- Independent verifier: `AGI-XAT-IndependentRawReplayVerifier-v1`.
+- Candidate replay score: 0.000; baseline replay score: 0.000.
+- Candidate attempts did retrieve experience, but all six failed the frozen evaluator.
+- Independent verification: failed.
+- Verified procedures: 0.
+- Promoted procedures: 0.
+- Cross-model transfer step: skipped because no verified procedure was available.
+
+This was a correct fail-closed outcome. Do not bypass or weaken the verifier.
+
+### 3.2 Learning-method diagnosis
+
+The previous abstract finite-difference lesson was present in all treatment prompts but did not cause the model to correctly derive the target rule. The model executed the correction turn but did not validate the first-turn candidate formula against all examples.
+
+A new intervention has been committed to the research branch: the lesson now includes a worked finite-difference example using a different dataset, explicit first/second differences, coefficient calculation, substitution checks, and an instruction to recalculate the current task from scratch rather than copy the example. The frozen task/evaluator and baseline were not changed.
+
+- Script commit: `ce276dd9c84cc76a32bc8a25ffa113fc16aef37e`.
+- Test commit: `13316c4dbe28efcd92106659c936ae18a38d4a5a`.
+- New test coverage checks that the worked example is present and its intermediate calculations are explicit.
+- Live experience run [49453139708](https://github.com/m92523253-svg/AGI-x/actions/runs/49453139708) and promotion/transfer run [49453139882](https://github.com/m92523253-svg/AGI-x/actions/runs/49453139882) were triggered on the script change and were still running at this evidence cut. Their outcomes are not yet accepted.
+
+Important benchmark limitation: the current generalization task uses the same first-turn example mapping for every seed; the seed changes the correction-turn input. Six attempts therefore do not represent six independently generated mapping problems. Preserve this task as a mechanism-level replication, then add a new versioned task with per-seed randomized mappings before making broader generalization claims.
+
+## 4. Persistent memory evidence
+
+Current-head real-runtime integration:
+
+- Run: [49318452433](https://github.com/m92523253-svg/AGI-x/actions/runs/49318452433).
+- Artifact: [16768447426](https://github.com/m92523253-svg/AGI-x/actions/runs/49318452433/artifacts/16768447426).
+- The controlled experiment passed for both `SQLiteMemoryStore` and `JsonFileMemoryStore`.
+- A fresh writer store/adapter and reader store/adapter retrieved a record through an explicitly shared namespace after reopening the store.
+- Default session namespaces remained isolated; a reader in a different default namespace received no writer records.
+
+Limitations recorded by the artifact:
+- A deterministic provider controls planner outputs, so this isolates storage/runtime behavior and does not evaluate live-model recall quality.
+- Shared namespace retrieval is explicit opt-in; default session scope remains isolated.
+- SQLite is single-host durable storage, not distributed replication or multi-host consensus.
+- JSON atomic replacement is for modest single-process workloads, not concurrent multi-writer/distributed storage.
+- Writer and reader are separate store/adapter instances, not separate machines.
+
+**Disposition:** persistence and namespace isolation are implemented and tested at the storage/runtime level. Live-model recall quality, distributed persistence, and cross-host recovery remain unproven.
+
+## 5. Current-head CI and integration
+
+On research head `0fdce2f4a071d48cc31bae516d3473bb2a6cd092`:
+
+- Task 003 CI run [49318452593](https://github.com/m92523253-svg/AGI-x/actions/runs/49318452593): completed successfully.
+- Real-runtime integration run [49318452433](https://github.com/m92523253-svg/AGI-x/actions/runs/49318452433): completed successfully.
+- Verified learning/transfer run [49318438983](https://github.com/m92523253-svg/AGI-x/actions/runs/49318438983): failed at the independent promotion gate, as described above.
+
+On the newer research head `13316c4dbe28efcd92106659c936ae18a38d4a5a`, Task 003 CI, real-runtime integration, and the new live experiment workflows were queued/in progress at this evidence cut. Their outcomes must be inspected before updating this report.
+
+## 6. Stage 0 conclusions
+
+| Question | Finding | Status |
+|---|---|---|
+| Is the frozen 0.2.1 reference preserved? | Baseline branch contains the frozen source plus baseline report/manifest additions only; original benchmark evidence remains separately hashed. | PASS |
+| Are historical comparison results reproducible and inspectable? | Raw 60-attempt candidate exports and comparison JSON were downloaded and inspected. | PASS for inspected artifact |
+| Is the latest candidate repeat-stable? | 24/30 repeated candidate task/seed scores matched, versus 30/30 baseline. | FAIL |
+| Is experience retrieval working? | All six treatment attempts retrieved the intended episode. | PASS for retrieval |
+| Did the latest treatment improve performance? | Both arms scored 0/6; treatment did not improve. | FAIL |
+| Was a procedure independently verified and promoted? | No; zero procedures promoted. | FAIL / correctly rejected |
+| Was cross-model memory transfer demonstrated? | No; transfer was skipped after promotion rejection. | NOT DEMONSTRATED |
+| Does persistent storage survive store/adapter reopening? | Yes for SQLite and JSON under the controlled deterministic-provider test. | PASS, limited scope |
+| Is live-model cross-session recall qualified? | Not tested by the deterministic storage experiment. | NOT TESTED |
+| Is the current research head benchmarked against frozen 0.2.1? | Latest inspected 60-versus-60 run targets commit 9041fc..., not current head 13316c4... | BLOCKED / RERUN REQUIRED |
+
+## 7. Immediate Stage 0 exit criteria
+
+1. Inspect the worked-example live experience run [49453139708] at the raw-attempt level.
+2. Inspect promotion and cross-model transfer run [49453139882]; require independent replay and a verified procedure before transfer is attempted.
+3. Inspect current-head Task 003 CI and runtime integration results for commit `13316c4dbe28efcd92106659c936ae18a38d4a5a`.
+4. Run a fresh 60-versus-60 frozen-baseline comparison and affected-domain regression on the current head, preserving the frozen 0.2.1 source and artifacts.
+5. Require attempt-level immutable model identity/digest in every comparison record.
+6. Diagnose and repair the six repeat-stability failures without changing the frozen task/evaluator.
+7. Design and preregister a new versioned randomized generalization task whose mapping examples vary by seed; keep the existing 1.1.0 task as a historical mechanism-level test.
+8. Update the evidence ledger, checksums, and reproducibility instructions.
+
+**Stage 0 remains IN PROGRESS.** The evidence is sufficient to identify concrete engineering targets, but not to claim the candidate is repeat-stable, that general learning is established, or that cross-model memory transfer has been achieved.
