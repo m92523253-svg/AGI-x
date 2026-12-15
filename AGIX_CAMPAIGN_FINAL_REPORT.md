@@ -167,3 +167,5 @@ The final merged-head CI passed: [archive install run 49544587591](https://githu
 The repository-wide license blocker is **not legally cleared**. The scan identified separate Apache-2.0 HAGI and MIT Grok-workspace skill components, including a third-party copyright notice for `0x0funky`; many other archives have no license/provenance markers. A scoped Apache-2.0 recommendation and third-party notice inventory are drafted, but no root license was added. The owner must confirm rights and approve the scope before a license can be granted.
 
 Two destination-specific external contribution patches remain prepared but unsubmitted: Git-Deoloper/Awesome-AI-Agents and korchasa/awesome-ai-agents. The GitHub connection has no fork-creation operation, and korchasa's contribution workflow is unclear. External PRs submitted: 0. No third-party repository was changed.
+
+The two external candidate patch files were rechecked against the current target README files after preparation: both insertion rows and their surrounding context lines match. This is context validation only; neither patch was applied to or submitted to the third-party repositories.
