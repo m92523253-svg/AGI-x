@@ -11,16 +11,18 @@ from scripts.promote_verified_experience import (
     SOURCE_ARTIFACT_SHA256,
     verify_experience_artifact,
 )
+from scripts.run_live_experience_learning_pair import LESSON
 
 
-MODEL_DIGEST = "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b"
-MODEL_IDENTITY = f"ollama/qwen2.5:3b@{MODEL_DIGEST}"
+MODEL_NAME = "qwen2.5:7b"
+MODEL_DIGEST = "test-digest-7b-123"
+MODEL_IDENTITY = f"ollama/{MODEL_NAME}@{MODEL_DIGEST}"
 
 
 def _attempt(task, output: str, *, score: float, status: str, candidate: bool):
     metadata = {
         "model_provider": "ollama",
-        "model": "qwen2.5:3b",
+        "model": MODEL_NAME,
         "model_digest": MODEL_DIGEST,
         "plan_node_count": 1,
         "tool_calls": 1,
@@ -37,10 +39,7 @@ def _attempt(task, output: str, *, score: float, status: str, candidate: bool):
     }
     first_prompt = task.steps[0]
     if candidate:
-        first_prompt += (
-            " Reasoning-method hypothesis: test it against every example. "
-            "For equally spaced numeric x examples, calculate first differences and second differences."
-        )
+        first_prompt += " [OPTIONAL RETRIEVED MEMORY HINT] " + LESSON
     second_prompt = task.steps[1]
     record_id = f"episode:historical-failure:r-seed{task.seed}"
     evidence = {
@@ -144,12 +143,15 @@ def _valid_artifact():
                 "artifact_zip_sha256": PREVIOUS_FAILURE_SHA256,
             },
             "latest_observed_failure": {
-                "workflow_run": "49310594585",
-                "artifact_id": 16763383257,
+                "workflow_run": "49318438958",
+                "artifact_id": 16766609680,
                 "artifact_zip_sha256": LATEST_FAILURE_SHA256,
                 "task_id": "XAT-02-FEEDBACK-GENERALIZE-001",
                 "candidate_first_turn_rule_failures": 6,
-                "method_present_in_candidate_prompts": 6,
+                "abstract_method_present_in_candidate_prompts": 6,
+                "candidate_correction_turns_completed": 6,
+                "candidate_correction_answers_correct": 6,
+                "candidate_scores": [0, 0, 0, 0, 0, 0],
             },
         },
         "task_id": "XAT-02-FEEDBACK-GENERALIZE-001",
