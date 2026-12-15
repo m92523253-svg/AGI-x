@@ -151,7 +151,8 @@ def build_randomized_polynomial_task(seed: int) -> TaskInstance:
         "Infer the polynomial rule from these input-output examples. The hidden rule is a "
         "polynomial with integer coefficients and degree from 1 through 3. Find one expression "
         f"that fits every example: {_format_examples(training)}. "
-        "Return only the expression in variable x (for example: 2*x**2 - 3*x + 1). "
+        "Return only a JSON object with exactly one key, rule, whose string value is the expression "
+        "in variable x (example: {\\\"rule\\\": \\\"2*x**2 - 3*x + 1\\\"}). "
         "You may use +, -, *, / by a nonzero constant, parentheses, and integer powers 0 through 3. "
         "Do not return code, a function call, or a numerical prediction."
     )
@@ -171,6 +172,16 @@ def build_randomized_polynomial_task(seed: int) -> TaskInstance:
     def evaluate(output: str, metadata: dict | None = None) -> tuple[float, dict]:
         metadata = metadata or {}
         expression = output.strip()
+        # Ollama's adapter uses JSON mode; accept the explicit one-field contract.
+        try:
+            decoded = json.loads(expression)
+        except (TypeError, json.JSONDecodeError):
+            decoded = None
+        if isinstance(decoded, dict):
+            if set(decoded) != {"rule"} or not isinstance(decoded.get("rule"), str):
+                decoded = None
+            else:
+                expression = decoded["rule"].strip()
         # Accept a single fenced expression or a conventional f(x)= / y= prefix.
         if expression.startswith("```") and expression.endswith("```"):
             expression = expression[3:-3].strip()
