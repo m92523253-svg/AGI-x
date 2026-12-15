@@ -37,6 +37,7 @@ class XATJobManager:
         self._worker_lease_seconds = 60
         self._worker_lease_token: str | None = None
         self._heartbeat_task: asyncio.Task | None = None
+        self._lease_retry_task: asyncio.Task | None = None
         self._lease_lost = False
 
     async def start(self) -> None:
@@ -54,6 +55,7 @@ class XATJobManager:
             except asyncio.CancelledError:
                 pass
             self._heartbeat_task = None
+        self._stopping = False
         self.store.initialize()
         lease = self.store.claim_job_worker_lease(
             owner_id=self._owner_id, worker_name=self._worker_name,
@@ -63,13 +65,16 @@ class XATJobManager:
             # Another API process owns the shared SQLite queue. Enqueue remains
             # available to this process; the active owner will consume the job.
             logger.info("AGI-XAT queue worker is already active in another process")
+            if self._lease_retry_task is None or self._lease_retry_task.done():
+                self._lease_retry_task = asyncio.create_task(
+                    self._retry_worker_lease(), name="agix-xat-worker-lease-retry"
+                )
             return
         self._worker_lease_token = lease["lease_token"]
         self._lease_lost = False
         recovery = self.store.recover_interrupted_jobs(self.max_attempts)
         if recovery["requeued"] or recovery["failed"]:
             logger.warning("Recovered interrupted AGI-XAT jobs: %s", recovery)
-        self._stopping = False
         self._wake_event = asyncio.Event()
         self._worker_task = asyncio.create_task(self._worker_loop(), name="agix-xat-worker")
         self._heartbeat_task = asyncio.create_task(
@@ -79,6 +84,13 @@ class XATJobManager:
 
     async def stop(self) -> None:
         self._stopping = True
+        if self._lease_retry_task is not None:
+            self._lease_retry_task.cancel()
+            try:
+                await self._lease_retry_task
+            except asyncio.CancelledError:
+                pass
+        self._lease_retry_task = None
         if self._wake_event is not None:
             self._wake_event.set()
         if self._worker_task is not None:
@@ -100,6 +112,16 @@ class XATJobManager:
             )
         self._worker_lease_token = None
         self._wake_event = None
+
+    async def _retry_worker_lease(self) -> None:
+        """Take over automatically after the current worker releases or expires."""
+        while not self._stopping and self._worker_lease_token is None:
+            await asyncio.sleep(2.0)
+            if self._stopping:
+                return
+            await self.start()
+            if self._worker_lease_token is not None:
+                return
 
     async def _heartbeat_loop(self) -> None:
         interval = max(3.0, self._worker_lease_seconds / 3)
