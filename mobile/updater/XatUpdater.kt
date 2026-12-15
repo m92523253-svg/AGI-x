@@ -32,6 +32,13 @@ object XatUpdater {
     private val worker = Executors.newSingleThreadExecutor()
 
     fun checkOnLaunch(activity: Activity) {
+        // Debug APKs are ephemeral-signed and cannot safely update to the stable
+        // release certificate. Keep automatic release checks out of debug/test
+        // sessions; pure validation helpers remain covered by instrumentation.
+        if (BuildConfig.DEBUG) {
+            Log.d("XATUpdater", "Skipping release check in debug-signed build")
+            return
+        }
         verifyPreviousInstall(activity)
         Handler(Looper.getMainLooper()).postDelayed({
             if (!activity.isFinishing && !activity.isDestroyed) checkForRelease(activity)
