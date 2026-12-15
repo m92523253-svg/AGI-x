@@ -29,6 +29,7 @@ The 20 test warnings are 18 multiprocessing `fork()` deprecations and 2 Uvicorn/
 The new integration test provisions two distinct identities and two distinct TLS CAs and exercises mTLS document exchange after a simulated network partition and retry. Both services run on one machine in the test harness. This is loopback interoperability evidence, not proof of separately administered hosts.
 
 Not yet completed:
+
 - deployment to two separately administered hosts;
 - real cross-host partition/restart recovery;
 - external trusted timestamping;

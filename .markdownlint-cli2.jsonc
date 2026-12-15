@@ -6,6 +6,9 @@
     "MD041": false,
     "MD024": {
       "siblings_only": true
+    },
+    "MD060": {
+      "style": "consistent"
     }
   }
 }
