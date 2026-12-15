@@ -37,7 +37,7 @@ SOURCE_ARTIFACT_SHA256 = "c2a61c6122f6a7a39cd63a24314041ea91846c68b9bd630abb3cc8
 SOURCE_RUN = "48976294771"
 TASK_ID = "XAT-02-FEEDBACK-GENERALIZE-001"
 LESSON = (
-    "Use a derivation, not a visual guess. For equally spaced x inputs, write the y values in input "
+    "Check every supplied example before stating a rule. Use a derivation, not a visual guess. For equally spaced x inputs, write the y values in input "
     "order; compute each first difference as the next y minus the previous y; then compute second "
     "differences as adjacent first differences subtracted. If second differences are not constant, "
     "do not force a quadratic. If the spacing is h and the constant second difference is D, set "
