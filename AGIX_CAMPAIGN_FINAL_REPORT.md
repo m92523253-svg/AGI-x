@@ -156,3 +156,14 @@ The inventory was expanded from the Stage 8.14.4.7 source archive to all top-lev
 The Stage 8.14.4.7 runtime source archive itself has no license-named path, no license field/classifiers in `pyproject.toml`, and no SPDX/copyright/license markers in 171 inspected package/metadata files. The root scan found no copyright/SPDX markers in 53 repository text/source files. Other ZIP archives had no license-named paths detected by the one-level scan. This does not establish ownership of those unmarked files, and archives nested more than one level were not recursively inspected.
 
 A license-scope recommendation and a separate third-party notices draft were added to the campaign branch. The recommendation is Apache-2.0 for clearly identified AGI-X-authored code only, if the owner confirms rights and authorizes it; HAGI and Grok-workspace components must remain under their own notices. No root LICENSE was added. The project remains public but without a declared repository-wide license.
+
+
+## Final verified packaging disposition — 2026-12-15
+
+The archive-backed install correction is now **merged into main** via [PR #21](https://github.com/m92523253-svg/AGI-x/pull/21), merge commit [65f16b7](https://github.com/m92523253-svg/AGI-x/commit/65f16b7b0fe73958ff6f800aa5c7acefa6a83c17). The main README no longer tells users to install from the incomplete Git checkout root; it directs them to the validated Stage 8.14.4.7 cumulative source archive and its actual package root. A permanent GitHub Actions workflow now checks archive extraction, install, compile, test, CLI, and license inventory.
+
+The final merged-head CI passed: [archive install run 49544587591](https://github.com/m92523253-svg/AGI-x/actions/runs/49544587591) — **263 passed, 1 warning**, compileall passed, and `agix-peer --help` passed. [Documentation quality run 49544587610](https://github.com/m92523253-svg/AGI-x/actions/runs/49544587610) also passed. The documented test setup pins FastAPI 0.115.x because one legacy route-registration test is incompatible with newer route-object internals; the source archive metadata itself still permits later versions.
+
+The repository-wide license blocker is **not legally cleared**. The scan identified separate Apache-2.0 HAGI and MIT Grok-workspace skill components, including a third-party copyright notice for `0x0funky`; many other archives have no license/provenance markers. A scoped Apache-2.0 recommendation and third-party notice inventory are drafted, but no root license was added. The owner must confirm rights and approve the scope before a license can be granted.
+
+Two destination-specific external contribution patches remain prepared but unsubmitted: Git-Deoloper/Awesome-AI-Agents and korchasa/awesome-ai-agents. The GitHub connection has no fork-creation operation, and korchasa's contribution workflow is unclear. External PRs submitted: 0. No third-party repository was changed.
