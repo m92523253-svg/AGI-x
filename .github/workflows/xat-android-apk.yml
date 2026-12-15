@@ -177,6 +177,8 @@ jobs:
           script: |
             set -eu
             gradle -p mobile/XAT-Android --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.xat.mobile.XacbAcceptanceTest
+            mkdir -p artifacts/xacb-acceptance-report
+            cp -a mobile/XAT-Android/app/build/reports/androidTests/connected/debug/. artifacts/xacb-acceptance-report/
             adb shell am force-stop com.xat.mobile
             adb shell pm path com.xat.mobile | grep -q '^package:'
             adb shell pm path com.xat.mobile.test | grep -q '^package:'
@@ -184,6 +186,8 @@ jobs:
             # force-stop. Do not relaunch MainActivity here; the test runner starts
             # a fresh process and verifies storage without depending on UI routing.
             gradle -p mobile/XAT-Android --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.xat.mobile.XacbPersistenceTest
+            mkdir -p artifacts/xacb-persistence-report
+            cp -a mobile/XAT-Android/app/build/reports/androidTests/connected/debug/. artifacts/xacb-persistence-report/
             adb logcat -d -s AndroidRuntime:E > android-runtime-errors.txt
             cat android-runtime-errors.txt
             ! grep -q "FATAL EXCEPTION" android-runtime-errors.txt
@@ -193,7 +197,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: XAT-Android-instrumentation-reports
-          path: mobile/XAT-Android/app/build/reports/androidTests/
+          path: |
+            mobile/XAT-Android/app/build/reports/androidTests/
+            artifacts/xacb-acceptance-report/
+            artifacts/xacb-persistence-report/
+            android-runtime-errors.txt
           if-no-files-found: ignore
           retention-days: 7
 
