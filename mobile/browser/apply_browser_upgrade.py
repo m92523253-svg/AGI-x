@@ -40,10 +40,10 @@ gradle.write_text(g)
 if "testInstrumentationRunner" not in g:
     g = g.replace(
         'versionName = "0.5.1"',
-        'versionName = "0.5.1"\\n        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"',
+        'versionName = "0.5.1"\n        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"',
         1,
     )
 if "androidTestImplementation" not in g:
-    g += "\\n\\ndependencies {\\n    androidTestImplementation(\\"androidx.test:runner:1.6.2\\")\\n    androidTestImplementation(\\"androidx.test.ext:junit:1.2.1\\")\\n}\\n"
+    g += "\n\ndependencies {\n    androidTestImplementation(\\"androidx.test:runner:1.6.2\\")\n    androidTestImplementation(\\"androidx.test.ext:junit:1.2.1\\")\n}\n"
 gradle.write_text(g)
 print("PASS: browser sources, renderer-recovery instrumentation test, manifest, navigation and version applied.")
