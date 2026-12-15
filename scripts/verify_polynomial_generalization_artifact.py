@@ -145,6 +145,8 @@ def verify_artifact_payload(payload: dict) -> dict:
             errors.append(f"{prefix}: prompt checksum mismatch")
 
         status = attempt.get("status")
+        if not isinstance(status, str) or status not in {"success", "partial", "failure", "invalid"}:
+            errors.append(f"{prefix}: attempt status is missing or invalid")
         is_runtime_failure = (
             isinstance(status, str) and status in {"failure", "invalid"}
             and (
