@@ -329,6 +329,11 @@ class MemoryManager:
                 MemoryQuery(self.namespace, "", kinds=[MemoryKind.SEMANTIC], limit=self.scan_limit)
             )
             related = [x for x in candidates if x.metadata.get("claim_key") == claim_key]
+            # Local backends may need several durable writes. Reject every
+            # losing claim before promoting the winner, so an interruption can
+            # leave the claim disputed but can never expose a partially resolved
+            # winner as verified while conflicting records remain unresolved.
+            related.sort(key=lambda item: item.record_id == winning_record_id)
             # PostgreSQL can resolve every claim version under one shared
             # transaction/advisory lock; local backends use the same safe API
             # through the existing serialized per-record fallback below.
