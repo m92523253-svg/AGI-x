@@ -122,3 +122,17 @@ Four more repositories were inspected, bringing the total research inventory to 
 | https://github.com/uhub/awesome-agent | 9 stars, 12 forks, pushed 2026-12-15, no declared license | Large broad directory; no CONTRIBUTING.md was found and no clear entry-validation process was established. | DEFERRED — unclear contribution contract, no license evidence and low discovery value. |
 
 These additions increase the candidate count, not the number of qualified submissions. The top two conditional candidates remain deferred as recorded above.
+
+
+## Destination-specific patch preparation — 2026-12-15
+
+Two exact README patch candidates were prepared against the currently inspected destination files and committed in the campaign branch:
+
+1. **Git-Deoloper/Awesome-AI-Agents** — candidate row for the `Agent Evaluation & Observability` section, using the maintainer's exact three-column Markdown table format. The wording describes AGI-X as experimental and explicitly says the reported results are task-specific and do not establish AGI. Its CONTRIBUTING guide requires a fork, a branch and a PR. The available GitHub connection has no fork-creation operation, so no PR was submitted. Project package readiness is also unresolved.
+2. **korchasa/awesome-ai-agents** — candidate row for `LLM-Powered Platforms`, positioned alphabetically in the current README list. The repository README says project PRs are welcome, but the repository root contains only README.md and LICENSE; no CONTRIBUTING.md or structured source-data file was found. The exact submission workflow is therefore not confirmed. No PR was submitted.
+
+Patch files:
+- `campaign/patches/Git-Deoloper-Awesome-AI-Agents.patch`
+- `campaign/patches/korchasa-awesome-ai-agents.patch`
+
+These are prepared patches, not submissions or maintainer-approved entries. The two destinations are not marked compliance-approved. The patches must not be represented as accepted or published. The repository remains public but unlicensed, and the documented main-branch install path remains broken/unverified.
