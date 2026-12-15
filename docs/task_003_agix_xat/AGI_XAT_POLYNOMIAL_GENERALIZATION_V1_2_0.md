@@ -1,9 +1,9 @@
-# AGI-XAT randomized polynomial generalization benchmark v1.2.0
+# AGI-XAT randomized polynomial generalization benchmark v1.2.1
 
 **Task ID:** `XAT-02-POLYNOMIAL-INDUCTION-001`  
-**Version:** `1.2.0`  
+**Version:** `1.2.1`  
 **Evaluator:** `polynomial-exact-and-heldout-v1`  
-**Status:** Implemented on experimental branch; CI and live-model validation pending.
+**Status:** Experimental revision 1.2.1; deterministic CI and a fresh live-model baseline are required before acceptance.
 
 ## Purpose
 
@@ -18,7 +18,7 @@ For each deterministic seed, the generator selects:
 - Four distinct training inputs sampled from -5 through 5.
 - Two hidden holdout inputs sampled outside the training set.
 
-The model receives only the four input-output examples and must return a polynomial expression in `x`. The holdout inputs and outputs are not included in the prompt.
+The model receives only the four input-output examples and must return a polynomial expression in `x` as a JSON object through the registered, bounded `echo` tool. The required tool is part of the execution protocol; no unregistered structured-output tool is permitted. The holdout inputs and outputs are not included in the prompt.
 
 The instance hash binds the task ID, version, seed, training data, hidden holdout data, coefficients and evaluator identity. The same seed produces the same instance.
 

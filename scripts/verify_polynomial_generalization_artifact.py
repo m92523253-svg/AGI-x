@@ -10,6 +10,18 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+MAX_ARTIFACT_BYTES = 5 * 1024 * 1024
+MAX_SEEDS = 8
+MAX_ATTEMPTS = 32
+
+
+def _strict_score(value: object) -> float | None:
+    """Accept only finite JSON numbers in the benchmark score range."""
+    if type(value) is int:
+        return float(value) if 0 <= value <= 1 else None
+    if type(value) is float and math.isfinite(value) and 0.0 <= value <= 1.0:
+        return value
+    return None
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
@@ -44,6 +56,7 @@ def verify_artifact_payload(payload: dict) -> dict:
     if (
         not isinstance(seeds, list)
         or not seeds
+        or len(seeds) > MAX_SEEDS
         or any(type(seed) is not int for seed in seeds)
         or len(set(seeds)) != len(seeds)
     ):
@@ -55,6 +68,10 @@ def verify_artifact_payload(payload: dict) -> dict:
     if not isinstance(attempts, list):
         errors.append("attempts must be a list")
         attempts = []
+    observed_attempt_count = len(attempts)
+    if observed_attempt_count > MAX_ATTEMPTS:
+        errors.append(f"attempt count exceeds the {MAX_ATTEMPTS}-attempt replay limit")
+        attempts = attempts[:MAX_ATTEMPTS]
 
     expected_keys = {
         (repetition, seed)
@@ -137,19 +154,22 @@ def verify_artifact_payload(payload: dict) -> dict:
                 errors.append(f"{prefix}: output checksum mismatch")
 
         replay_score, replay_evidence = task.evaluate(raw_output, {})
-        try:
-            stored_score = float(attempt.get("score"))
-        except (TypeError, ValueError):
-            stored_score = float("nan")
-        if stored_score != replay_score:
+        stored_score = _strict_score(attempt.get("score"))
+        if stored_score is None:
+            errors.append(f"{prefix}: stored score must be a finite JSON number between 0 and 1")
+        elif stored_score != replay_score:
             errors.append(f"{prefix}: stored score differs from independent replay")
-        for field in (
-            "valid_expression", "inferred_degree",
-            "training_count", "training_matches", "training_accuracy",
-            "holdout_count", "holdout_matches", "holdout_accuracy",
-            "all_training_examples_match", "all_holdout_examples_match", "passed",
-        ):
-            if field not in evidence or evidence.get(field) != replay_evidence.get(field):
+        for field, expected_value in replay_evidence.items():
+            if field not in evidence:
+                errors.append(f"{prefix}: {field} is missing from evaluator evidence")
+                continue
+            try:
+                actual_json = json.dumps(evidence[field], sort_keys=True, separators=(",", ":"), allow_nan=False)
+                expected_json = json.dumps(expected_value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+            except (TypeError, ValueError):
+                actual_json = None
+                expected_json = "<invalid-json-value>"
+            if actual_json != expected_json:
                 errors.append(f"{prefix}: {field} differs from independent replay")
 
         identity = entry.get("model_identity") or {}
@@ -176,9 +196,9 @@ def verify_artifact_payload(payload: dict) -> dict:
         replay_scores_by_key[key] = replay_score
         replay_successes += int(replay_evidence.get("passed") is True)
 
-    if len(attempts) != len(expected_keys):
+    if observed_attempt_count != len(expected_keys):
         errors.append("attempt count does not match the preregistered design")
-    if payload.get("attempt_count") != len(attempts):
+    if payload.get("attempt_count") != observed_attempt_count:
         errors.append("artifact attempt_count does not match raw attempt list")
     if payload.get("all_attempt_identities_valid") is not True:
         errors.append("runner did not certify all attempt identities")
@@ -193,11 +213,8 @@ def verify_artifact_payload(payload: dict) -> dict:
         )
 
     replay_mean = sum(replay_scores) / len(replay_scores) if replay_scores else None
-    try:
-        stored_mean = float(payload.get("mean_score"))
-    except (TypeError, ValueError):
-        stored_mean = float("nan")
-    if replay_mean is None or not math.isfinite(stored_mean) or abs(stored_mean - replay_mean) > 1e-12:
+    stored_mean = _strict_score(payload.get("mean_score"))
+    if replay_mean is None or stored_mean is None or abs(stored_mean - replay_mean) > 1e-12:
         errors.append("artifact mean_score differs from independent replay")
     if payload.get("strict_successes") != replay_successes:
         errors.append("artifact strict_successes differs from independent replay")
@@ -209,7 +226,7 @@ def verify_artifact_payload(payload: dict) -> dict:
         "passed": not errors,
         "errors": errors,
         "expected_attempts": len(expected_keys),
-        "observed_attempts": len(attempts),
+        "observed_attempts": observed_attempt_count,
         "replayed_attempts": len(replay_scores),
         "replayed_mean_score": replay_mean,
         "replayed_strict_successes": replay_successes,
@@ -223,12 +240,16 @@ def main() -> int:
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     try:
-        payload = json.loads(args.artifact.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        with args.artifact.open("rb") as artifact_file:
+            raw_artifact = artifact_file.read(MAX_ARTIFACT_BYTES + 1)
+        if len(raw_artifact) > MAX_ARTIFACT_BYTES:
+            raise ValueError(f"artifact exceeds the {MAX_ARTIFACT_BYTES}-byte input limit")
+        payload = json.loads(raw_artifact.decode("utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, RecursionError, ValueError) as exc:
         result = {
             "schema": "agix-xat-polynomial-generalization-independent-replay-v1",
             "passed": False,
-            "errors": [f"unable to read a valid JSON artifact: {type(exc).__name__}"],
+            "errors": [f"unable to read a valid JSON artifact: {type(exc).__name__}: {str(exc)[:200]}"],
             "expected_attempts": 0,
             "observed_attempts": 0,
             "replayed_attempts": 0,

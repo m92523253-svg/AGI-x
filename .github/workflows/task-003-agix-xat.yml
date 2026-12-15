@@ -71,7 +71,7 @@ jobs:
     timeout-minutes: 75
     env:
       OLLAMA_BASE_URL: http://127.0.0.1:11434
-      AGIX_XAT_MODEL_TIMEOUT: "150"
+      AGIX_XAT_MODEL_TIMEOUT: "240"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

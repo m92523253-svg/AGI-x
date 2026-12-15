@@ -26,7 +26,7 @@ from agix_xat.runtime_adapter import AGIXRuntimeAdapter
 from agix_xat.storage import XATStore
 
 TASK_ID = "XAT-02-POLYNOMIAL-INDUCTION-001"
-TASK_VERSION = "1.2.0"
+TASK_VERSION = "1.2.1"
 EVALUATOR_ID = "polynomial-exact-and-heldout-v1"
 
 
@@ -67,8 +67,8 @@ async def main() -> int:
     store = XATStore(str(runs_db))
     store.initialize()
     budget = Budget(
-        wall_time_seconds=150,
-        max_tool_calls=0,
+        wall_time_seconds=240,
+        max_tool_calls=1,
         max_model_calls=2,
         max_tokens=2048,
         max_memory_reads=0,

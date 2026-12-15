@@ -41,7 +41,7 @@ def test_task_identity_and_seeded_generation_are_stable():
     different = build_randomized_polynomial_task(211)
 
     assert first.task_id == TASK_ID
-    assert first.version == TASK_VERSION == "1.2.0"
+    assert first.version == TASK_VERSION == "1.2.1"
     assert first.evaluator_id == EVALUATOR_ID
     assert first.instance_hash == repeated.instance_hash
     assert first.prompt == repeated.prompt
@@ -240,3 +240,75 @@ def test_independent_replay_rejects_non_object_artifact_root():
     assert result["passed"] is False
     assert result["errors"] == ["artifact root must be a JSON object"]
 
+
+
+@pytest.mark.parametrize("bad_score", [True, "1.0", 10**10000, float("nan"), -0.1, 1.1])
+def test_independent_replay_rejects_non_numeric_or_out_of_range_scores(bad_score):
+    artifact = _valid_replay_artifact()
+    artifact["attempts"][0]["attempt"]["score"] = bad_score
+    result = verify_artifact_payload(artifact)
+    assert result["passed"] is False
+    assert any("stored score must be a finite JSON number" in error for error in result["errors"])
+
+
+@pytest.mark.parametrize(
+    "field, replacement",
+    [
+        ("expected_coefficients_for_audit", [999]),
+        ("training_examples", [[999, 999]]),
+        ("holdout_examples_not_shown_to_model", [[999, 999]]),
+        ("seed", 999),
+        ("expression_error", "tampered"),
+    ],
+)
+def test_independent_replay_rejects_tampered_audit_evidence(field, replacement):
+    artifact = _valid_replay_artifact()
+    artifact["attempts"][0]["attempt"]["evidence"][field] = replacement
+    result = verify_artifact_payload(artifact)
+    assert result["passed"] is False
+    assert any(f"{field} differs from independent replay" in error for error in result["errors"])
+
+
+def test_independent_replay_rejects_string_and_boolean_aggregate_scores():
+    for bad_mean in (True, "1.0", 10**10000):
+        artifact = _valid_replay_artifact()
+        artifact["mean_score"] = bad_mean
+        result = verify_artifact_payload(artifact)
+        assert result["passed"] is False
+        assert any("mean_score differs from independent replay" in error for error in result["errors"])
+
+
+def test_independent_replay_caps_seed_and_attempt_counts():
+    artifact = _valid_replay_artifact()
+    artifact["seeds"] = list(range(9))
+    result = verify_artifact_payload(artifact)
+    assert result["passed"] is False
+    assert any("invalid or duplicate seed list" in error for error in result["errors"])
+
+    artifact = _valid_replay_artifact()
+    artifact["attempts"] = [None] * 33
+    artifact["attempt_count"] = 33
+    result = verify_artifact_payload(artifact)
+    assert result["passed"] is False
+    assert result["observed_attempts"] == 33
+    assert any("attempt count exceeds the 32-attempt replay limit" in error for error in result["errors"])
+
+
+def test_replay_cli_rejects_oversized_artifact_before_json_parsing(tmp_path):
+    from scripts.verify_polynomial_generalization_artifact import MAX_ARTIFACT_BYTES
+
+    artifact_path = tmp_path / "oversized.json"
+    artifact_path.write_bytes(b" " * (MAX_ARTIFACT_BYTES + 1))
+    verifier = Path(__file__).resolve().parents[1] / "scripts" / "verify_polynomial_generalization_artifact.py"
+    completed = subprocess.run(
+        [sys.executable, str(verifier), str(artifact_path)],
+        capture_output=True, text=True, check=False,
+    )
+    assert completed.returncode == 2
+    assert "artifact exceeds the" in completed.stdout
+
+
+def test_polynomial_task_requires_the_registered_echo_tool():
+    task = build_randomized_polynomial_task(101)
+    assert "required deterministic tool: echo" in task.prompt.casefold()
+    assert "complete JSON object in echo.value" in task.prompt

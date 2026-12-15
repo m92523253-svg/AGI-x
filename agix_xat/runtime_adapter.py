@@ -256,7 +256,8 @@ class StrictAGIXPlanner:
             "For echo, value must be the actual final answer, never a restatement of the task prompt. "
             "For arithmetic, expression may contain only numeric literals, parentheses, and + - * / **; "
             "no names, variables, or function calls. "
-            "For structured tasks, use the registered structured-output tool when available. "
+            "For structured tasks, use the exact registered tool listed above; when echo is allowlisted, "
+            "put the complete JSON answer in echo.value. Never invent a tool name. "
             "For experiment design, use experiment_design with all seven typed fields; do not use echo. "
             "The final tool result must contain the answer. Do not claim success without executing a tool.\n"
             f"OBJECTIVE:\n{objective}\nCONTEXT:\n{context}\n"
@@ -276,6 +277,9 @@ class StrictAGIXPlanner:
         elif ("required deterministic tool: arithmetic" in objective_lower
               and "arithmetic" in self.allowed_tools):
             required_tool = "arithmetic"
+        elif ("required deterministic tool: echo" in objective_lower
+              and "echo" in self.allowed_tools):
+            required_tool = "echo"
         elif ("required deterministic tool: caesar_decode" in objective_lower
               and "caesar_decode" in self.allowed_tools):
             required_tool = "caesar_decode"

@@ -16,7 +16,7 @@ from .models import Domain, Visibility
 from .tasks import TaskInstance
 
 TASK_ID = "XAT-02-POLYNOMIAL-INDUCTION-001"
-TASK_VERSION = "1.2.0"
+TASK_VERSION = "1.2.1"
 EVALUATOR_ID = "polynomial-exact-and-heldout-v1"
 _MAX_AST_NODES = 64
 _MAX_COEFFICIENT_BITS = 128
@@ -154,7 +154,8 @@ def build_randomized_polynomial_task(seed: int) -> TaskInstance:
         "Return only a JSON object with exactly one key, rule, whose string value is the expression "
         'in variable x (example: {"rule": "2*x**2 - 3*x + 1"}). '
         "You may use +, -, *, / by a nonzero constant, parentheses, and integer powers 0 through 3. "
-        "Do not return code, a function call, or a numerical prediction."
+        "Required deterministic tool: echo. Put the complete JSON object in echo.value. "
+        "Do not return code or a numerical prediction."
     )
     instance_payload = {
         "task_id": TASK_ID,
