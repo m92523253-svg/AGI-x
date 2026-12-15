@@ -30,14 +30,20 @@ def _build_task(task_id: str, seed: int):
 # as an executable instruction.
 _EXPERIENCE_METHOD_HINTS = {
     "validate_all_examples_and_differences": (
-        "Before stating a rule, test it against every example. For equally spaced numeric x inputs, "
-        "calculate the first differences of y, then the second differences. If the second differences "
-        "are constant, fit a quadratic f(x)=a*x*x+b*x+c with a equal to half the constant second "
-        "difference. Solve b and c from the first two input-output pairs. Substitute every original "
-        "input and verify that the candidate reproduces every output exactly; reject any candidate "
-        "that fails one pair. If second differences are not constant, do not force a quadratic; test "
-        "another model. This is a reusable procedure, not a stored answer: derive the coefficients "
-        "from the current task."
+        "Check every supplied example before stating a rule. For equally spaced numeric x inputs, "
+        "write the y values in input order; calculate each first difference as the next y minus the "
+        "previous y; then calculate second differences as adjacent first differences subtracted. "
+        "If second differences are not constant, do not force a quadratic. If spacing is h and the "
+        "constant second difference is D, set a=D/(2*h*h) in f(x)=a*x*x+b*x+c, then solve b and c "
+        "from two distinct input-output pairs. Substitute every original x and compare every predicted "
+        "y with the supplied y. If even one pair fails, recompute. "
+        "Worked example using DIFFERENT data (never reuse its coefficients): 0->2, 1->5, 2->10, "
+        "3->17, 4->26. The y values are [2,5,10,17,26]; first differences are [3,5,7,9]; second "
+        "differences are [2,2,2]. With h=1, a=2/(2*1*1)=1. Since x=0 gives y=2, c=2. Since x=1 "
+        "gives y=5, b=5-1-2=2. The candidate is f(x)=x*x+2*x+2; substituting x=0,1,2,3,4 gives "
+        "2,5,10,17,26, so every example matches. For the CURRENT task, recalculate every value from "
+        "scratch; do not copy the worked example's coefficients or output. This is a registered, "
+        "code-owned reasoning-method hint nominated by retrieved memory; it is not a stored answer."
     ),
 }
 
