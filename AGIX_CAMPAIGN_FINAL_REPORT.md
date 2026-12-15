@@ -144,3 +144,15 @@ The first unconstrained run failed one legacy test because FastAPI 0.168.1 chang
 A CI inventory scanned the 322-entry release archive and 23 nested historical ZIPs one level deep. It found no license-named paths in the outer archive or inspected nested archives, no SPDX/copyright/license markers in 171 inspected package/metadata files, and no license field/classifiers in package metadata. This does not prove ownership or the absence of third-party code. The detailed scan is recorded in `AGIX_ARCHIVE_LICENSE_PROVENANCE_SCAN_2026-12-15.md`. A blanket license remains legally blocked pending the owner's rights/provenance confirmation and explicit license selection.
 
 PR #21 remains draft, open and unmerged. The root checkout's misleading installation instructions now have a tested archive-backed correction proposed. No changes were made to main, historical archives, frozen baselines, the research branch, or the public project website.
+
+
+## Repository-wide license scan — 2026-12-15
+
+The inventory was expanded from the Stage 8.14.4.7 source archive to all top-level ZIP assets in `main`: 65 ZIP files were found, with 5 byte-identical duplicate copies (60 unique contents). The scan found four separate license files across two bundled archives:
+
+- `HAGI.zip/HAGI/LICENSE`: Apache License 2.0.
+- `grok-workspace-1.zip`: three skill-specific MIT license files carrying `Copyright (c) 2026 0x0funky` (the byte-identical `grok-workspace.zip` duplicate contains the same content).
+
+The Stage 8.14.4.7 runtime source archive itself has no license-named path, no license field/classifiers in `pyproject.toml`, and no SPDX/copyright/license markers in 171 inspected package/metadata files. The root scan found no copyright/SPDX markers in 53 repository text/source files. Other ZIP archives had no license-named paths detected by the one-level scan. This does not establish ownership of those unmarked files, and archives nested more than one level were not recursively inspected.
+
+A license-scope recommendation and a separate third-party notices draft were added to the campaign branch. The recommendation is Apache-2.0 for clearly identified AGI-X-authored code only, if the owner confirms rights and authorizes it; HAGI and Grok-workspace components must remain under their own notices. No root LICENSE was added. The project remains public but without a declared repository-wide license.
