@@ -9,8 +9,8 @@
 | Forks | 0 | Live API observed |
 | Open issues | 3 | Live API observed |
 | External targets investigated | 14 | Executed |
-| High-priority candidates | 2 | Internal scoring |
-| Compliance-approved with requirements | 2 | Policy-dependent |
+| Conditional research candidates | 2 | korchasa and onishimura; both deferred pending fit/readiness checks |
+| Compliance-approved with requirements | 0 | No target currently clears all fit and project-readiness gates |
 | PR patches prepared | 0 | Not yet prepared |
 | External PRs submitted | 0 | Verified |
 | External PRs accepted | 0 | Verified |
