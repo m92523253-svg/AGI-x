@@ -170,7 +170,7 @@ The Stage 8.14.4.7 archive validation record reports a successful wheel build an
 
 The full test suite currently needs the explicit FastAPI 0.115.x constraint above: one legacy route-registration test inspects FastAPI route object internals that changed in later releases. The package metadata still permits newer FastAPI versions; that test must be modernized before the test-suite constraint can safely be removed.
 
-The GitHub repository currently has no declared repository-wide license. It is public, but should not be treated as open-source licensed or redistributed under an assumed license. The bundled archive collection contains separate Apache-2.0 and MIT-licensed components; those notices apply to their own contents only and do not license AGI-X as a whole.
+Original AGI-X-authored work identified in [LICENSE-SCOPE.md](LICENSE-SCOPE.md) is licensed under the [Apache License 2.0](LICENSE). The grant is deliberately scoped: third-party components, nested archives, datasets, generated outputs, and files with separate or unknown provenance are excluded. See [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); preserve all component-specific license and attribution notices.
 
 For node provisioning and peer operations, begin with the [Stage 8.14.4.7 release notes](RELEASE_NOTES_STAGE_8_14_4_7.md) and the operational guide in the release archive.
 
@@ -187,6 +187,17 @@ For node provisioning and peer operations, begin with the [Stage 8.14.4.7 releas
 - [AGI-XAT 2.0 implementation](https://github.com/m92523253-svg/AGI-x/tree/research/agix-xat-2.0-stage3) — current Stage 3 research branch.
 - [AGI-XAT 2.0 release and acceptance report](https://github.com/m92523253-svg/AGI-x/blob/research/agix-xat-2.0-stage3/docs/task_003_agix_xat/AGI_XAT_2.0_STAGE3_RELEASE.md) — implementation scope and acceptance gates.
 - [42-attempt regression report](https://github.com/m92523253-svg/AGI-x/blob/research/agix-x-persistent-autonomy/docs/task_003_agix_xat/AGI_XAT_42_ATTEMPT_REGRESSION_RUN_48946205972.md) — inspected raw benchmark results and limitations.
+
+## License
+
+Original AGI-X-authored work in the scope defined by [LICENSE-SCOPE.md](LICENSE-SCOPE.md) is licensed under **Apache-2.0**.
+
+- [LICENSE](LICENSE) — full Apache License 2.0 text and scope notice.
+- [LICENSE-SCOPE.md](LICENSE-SCOPE.md) — exact covered work and exclusions.
+- [NOTICE](NOTICE) — copyright and attribution notices.
+- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) — separately licensed components identified in bundled archives.
+
+The root license does not relicense every repository file or ZIP archive. HAGI, the Grok-workspace skills, third-party code, datasets, generated outputs, and materials with unknown provenance remain under their own terms or excluded from the grant.
 
 ## Development
 
