@@ -1,0 +1,43 @@
+name: Angelina Engine CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "angelina_engine.py"
+      - "tests/test_angelina_engine.py"
+      - ".github/workflows/angelina-engine-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "angelina_engine.py"
+      - "tests/test_angelina_engine.py"
+      - ".github/workflows/angelina-engine-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: angelina-engine-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Python ${{ matrix.python-version }} regression suite
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Compile engine and tests
+        run: python -m compileall -q angelina_engine.py tests
+      - name: Run regression tests
+        run: python -m unittest discover -s tests -v
