@@ -90,4 +90,10 @@ if permission not in {node.get(android + "name") for node in ET.parse(manifest).
     raise SystemExit("Install permission did not verify")
 if not updater.is_file():
     raise SystemExit("Updater Kotlin source is missing")
-print("PASS: XAT release updater integrated; Android approval and install-result receiver registered.")
+test_source = Path("mobile/updater/XatUpdaterSafetyTest.kt")
+test_destination = root / "app/src/androidTest/java/com/xat/mobile/XatUpdaterSafetyTest.kt"
+if not test_source.is_file():
+    raise SystemExit("Updater safety instrumentation test is missing")
+test_destination.parent.mkdir(parents=True, exist_ok=True)
+test_destination.write_text(test_source.read_text(encoding="utf-8"), encoding="utf-8")
+print("PASS: XAT release updater and safety instrumentation test integrated; Android approval and install-result receiver registered.")
