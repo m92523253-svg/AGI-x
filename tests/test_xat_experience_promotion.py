@@ -31,7 +31,7 @@ def _attempt(task, output: str, *, score: float, status: str, candidate: bool):
     first_output = "square the input and add three"
     first_metadata = {
         "model_provider": "ollama",
-        "model": "qwen2.5:3b",
+        "model": MODEL_NAME,
         "model_digest": MODEL_DIGEST,
         "plan_node_count": 1,
         "tool_calls": 1,
