@@ -285,3 +285,30 @@ Corrective changes:
 Task 003 CI on `a85c6a77fd2561c2fc626bd507fc65bf62089a3d` passed. The newest CI run for the subsequent research-design changes is still pending/in progress.
 
 **Current execution state:** the latest 7B learning/transfer run [49454334879](https://github.com/m92523253-svg/AGI-x/actions/runs/49454334879) is installing Ollama; the frozen-baseline comparison [49454010195](https://github.com/m92523253-svg/AGI-x/actions/runs/49454010195) is executing the immutable 0.2.1 baseline; the newly corrected autonomous research run [49454508663](https://github.com/m92523253-svg/AGI-x/actions/runs/49454508663) is pending. All three remain unqualified until their raw artifacts are inspected.
+
+
+### 8.7 Second 3B replication confirms the learning failure
+
+A second live 3B experience-learning run on the expanded worked-example lesson completed:
+
+- Run: [49453508514](https://github.com/m92523253-svg/AGI-x/actions/runs/49453508514).
+- Artifact: [16838617522](https://github.com/m92523253-svg/AGI-x/actions/runs/49453508514/artifacts/16838617522).
+- Artifact ZIP SHA-256: `9722043f8f7309c92aefeb4a266cb5d32c0193202515191388d0e61002ccb5ee`.
+- Six valid pairs; control mean 0.000; treatment mean 0.000; both arms repeat-stable.
+- All six treatment attempts retrieved the expanded lesson and answered the correction turn correctly.
+- All six first-turn inferred rules were incorrect. The outputs varied between `2x^2+x+1` and `2*x+1`.
+- No strict improvement; lesson remains unverified.
+
+The associated promotion/transfer workflow [49453508577](https://github.com/m92523253-svg/AGI-x/actions/runs/49453508577) produced artifact [16838918545](https://github.com/m92523253-svg/AGI-x/actions/runs/49453508577/artifacts/16838918545), ZIP SHA-256 `4181b7dc0e97125cd5c35909be59ac0892dc981e682837c5a7b8a7792a536595`. Independent replay scored all six candidate attempts 0.000, rejected the candidate, and promoted no procedure. This is the expected fail-closed result.
+
+### 8.8 Latest run set on research head
+
+Research head at this addendum: `2d39b57c3c6b1185189fe488e49a064fbf616447`.
+
+- Task 003 CI: [49454765807](https://github.com/m92523253-svg/AGI-x/actions/runs/49454765807) — in progress at the time of this update.
+- 3B paired experience replication: [49454765776](https://github.com/m92523253-svg/AGI-x/actions/runs/49454765776) — in progress.
+- 7B learning with 3B/1.5B transfer targets: [49454765843](https://github.com/m92523253-svg/AGI-x/actions/runs/49454765843) — in progress with the updated promotion verifier and latest failure provenance.
+- Autonomous research cycle with explicit experimental-task allowlist: [49454765777](https://github.com/m92523253-svg/AGI-x/actions/runs/49454765777) — pending.
+- Frozen 0.2.1 paired comparison [49454010195](https://github.com/m92523253-svg/AGI-x/actions/runs/49454010195) — still executing the immutable baseline phase.
+
+No result is claimed for any run still pending or in progress.
