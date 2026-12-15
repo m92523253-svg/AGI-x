@@ -438,3 +438,19 @@ def test_independent_replay_rejects_boolean_attempt_seed():
     result = verify_artifact_payload(artifact)
     assert result["passed"] is False
     assert any("seed mismatch" in error for error in result["errors"])
+
+
+def test_independent_replay_rejects_unhashable_attempt_status_without_crashing():
+    artifact = _valid_replay_artifact()
+    artifact["attempts"][0]["attempt"]["status"] = ["failure"]
+    result = verify_artifact_payload(artifact)
+    assert result["passed"] is False
+    assert any("raw model output is missing" in error for error in result["errors"])
+
+
+def test_independent_replay_rejects_non_boolean_repeat_stability():
+    artifact = _valid_replay_artifact()
+    artifact["repeat_stability"] = 1
+    result = verify_artifact_payload(artifact)
+    assert result["passed"] is False
+    assert any("repeat_stability differs" in error for error in result["errors"])

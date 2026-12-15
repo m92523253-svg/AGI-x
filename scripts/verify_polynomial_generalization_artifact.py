@@ -146,7 +146,7 @@ def verify_artifact_payload(payload: dict) -> dict:
 
         status = attempt.get("status")
         is_runtime_failure = (
-            status in {"failure", "invalid"}
+            isinstance(status, str) and status in {"failure", "invalid"}
             and (
                 evidence.get("runtime_status") == "FAILED"
                 or isinstance(turn, dict) and isinstance(turn.get("failure"), dict)
@@ -216,7 +216,7 @@ def verify_artifact_payload(payload: dict) -> dict:
                 try:
                     actual_json = json.dumps(evidence[field], sort_keys=True, separators=(",", ":"), allow_nan=False)
                     expected_json = json.dumps(expected_value, sort_keys=True, separators=(",", ":"), allow_nan=False)
-                except (TypeError, ValueError):
+                except (TypeError, ValueError, RecursionError):
                     actual_json = None
                     expected_json = "<invalid-json-value>"
                 if actual_json != expected_json:
@@ -268,7 +268,10 @@ def verify_artifact_payload(payload: dict) -> dict:
         errors.append("artifact mean_score differs from independent replay")
     if type(payload.get("strict_successes")) is not int or payload.get("strict_successes") != replay_successes:
         errors.append("artifact strict_successes differs from independent replay")
-    if repeat_stability is not None and payload.get("repeat_stability") != repeat_stability:
+    if repeat_stability is not None and (
+        type(payload.get("repeat_stability")) is not bool
+        or payload.get("repeat_stability") != repeat_stability
+    ):
         errors.append("artifact repeat_stability differs from independent replay")
 
     return {
