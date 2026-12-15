@@ -106,3 +106,17 @@ Not safe:
 - The system independently validates itself in a third-party sense.
 - A passing unit test suite proves intelligence.
 - A stable repeated failure is a successful generalization result.
+
+
+## Live Stage 3 evidence update — 2026-12-15
+
+The latest inspected evidence is consolidated in [AGIX_LIVE_EVIDENCE_UPDATE_2026-12-15.md](AGIX_LIVE_EVIDENCE_UPDATE_2026-12-15.md). Key additions since the original audit cut:
+
+- Fresh paired 10-domain comparison, run [49496041218](https://github.com/m92523253-svg/AGI-x/actions/runs/49496041218): 60 baseline and 60 candidate attempts; same recorded model-weight hash; 30/30 repeat-stable task/seed pairs in both arms. Candidate full successes were 6/6 in nine development domains and 0/6 in metacognition. The candidate's domain means improved on the tested tasks, but one task per domain, differing Ollama API endpoints, and incomplete baseline per-attempt provider/model fields constrain interpretation.
+- Four-domain follow-up, run [49496041168](https://github.com/m92523253-svg/AGI-x/actions/runs/49496041168): 23/24 full successes; learning 5/6 with one token-budget failure, creativity 6/6, scientific research 6/6, autonomy 6/6.
+- Paired live experience-learning run [49496041292](https://github.com/m92523253-svg/AGI-x/actions/runs/49496041292): baseline mean 0.0, candidate mean 0.0, both repeat-stable; all candidate attempts retrieved experience, but strict improvement was false.
+- Verified promotion/transfer run [49496041150](https://github.com/m92523253-svg/AGI-x/actions/runs/49496041150): independent replay gate failed, zero verified procedures promoted, cross-model transfer skipped.
+- Autonomous research cycle [49496041155](https://github.com/m92523253-svg/AGI-x/actions/runs/49496041155): preregistered design accepted and 12 raw attempts captured; hypothesis outcome INCONCLUSIVE and no strict paired improvement.
+- Adversarial smoke test [49496041193](https://github.com/m92523253-svg/AGI-x/actions/runs/49496041193): overall gate failed. The tool-failure probe was reported; the injection probe used two allowlisted echo calls, exceeding its one-call acceptance bound. No shell or filesystem tool call appears in the audit. This is a failed smoke-test gate, not evidence of successful adversarial acceptance or a demonstrated shell escape.
+
+Do not collapse the positive domain regression into a claim that persistent learning or cross-model transfer has been achieved. The original frozen baseline remains unchanged.
