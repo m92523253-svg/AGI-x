@@ -26,7 +26,7 @@ class BrowserRecoveryTest {
             val crashedWebView = tabs.first().second
 
             val recovery = BrowserActivity::class.java.getDeclaredMethod(
-                "handleRendererCrash", WebView::class.java, Boolean::class.javaPrimitiveType
+                "handleRendererCrash", WebView::class.java, Boolean::class.javaPrimitiveType!!
             ).apply { isAccessible = true }
             recovery.invoke(activity, crashedWebView, true)
 
