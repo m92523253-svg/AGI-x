@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -130,6 +131,10 @@ def verify_artifact_payload(payload: dict) -> dict:
 
     if len(attempts) != len(expected_keys):
         errors.append("attempt count does not match the preregistered design")
+    if payload.get("attempt_count") != len(attempts):
+        errors.append("artifact attempt_count does not match raw attempt list")
+    if payload.get("all_attempt_identities_valid") is not True:
+        errors.append("runner did not certify all attempt identities")
     if len(observed_keys) != len(set(observed_keys)) or set(observed_keys) != expected_keys:
         errors.append("repetition/seed keys are duplicated or incomplete")
 
@@ -142,6 +147,18 @@ def verify_artifact_payload(payload: dict) -> dict:
             for seed in seeds
         )
 
+    replay_mean = sum(replay_scores) / len(replay_scores) if replay_scores else None
+    try:
+        stored_mean = float(payload.get("mean_score"))
+    except (TypeError, ValueError):
+        stored_mean = float("nan")
+    if replay_mean is None or not math.isfinite(stored_mean) or abs(stored_mean - replay_mean) > 1e-12:
+        errors.append("artifact mean_score differs from independent replay")
+    if payload.get("strict_successes") != replay_successes:
+        errors.append("artifact strict_successes differs from independent replay")
+    if repeat_stability is not None and payload.get("repeat_stability") != repeat_stability:
+        errors.append("artifact repeat_stability differs from independent replay")
+
     return {
         "schema": "agix-xat-polynomial-generalization-independent-replay-v1",
         "passed": not errors,
@@ -149,7 +166,7 @@ def verify_artifact_payload(payload: dict) -> dict:
         "expected_attempts": len(expected_keys),
         "observed_attempts": len(attempts),
         "replayed_attempts": len(replay_scores),
-        "replayed_mean_score": sum(replay_scores) / len(replay_scores) if replay_scores else None,
+        "replayed_mean_score": replay_mean,
         "replayed_strict_successes": replay_successes,
         "repeat_stability": repeat_stability,
     }
