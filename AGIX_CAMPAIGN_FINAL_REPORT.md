@@ -45,7 +45,7 @@ The repository has no LICENSE file and GitHub metadata reports license=null. A p
 
 ### External target status
 
-Twelve targets were scored and dispositioned. Best current candidates:
+Eighteen targets were investigated and dispositioned. Best current candidates:
 - korchasa/awesome-ai-agents — investigate exact automated-list submission format.
 - onishimura/awesome-ai-agent-evals — consider a benchmark-only entry after final reproducibility packaging.
 
