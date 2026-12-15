@@ -54,3 +54,16 @@ The campaign material is factually cautious and preserves negative evidence. It 
 - Community introductions: NOT CLEARED for publication until the clean-install and license blockers are resolved.
 
 No separate independent reviewer was available in the connected tool environment. This checklist is an internal second-pass review, not a claim that a distinct agent or human independently audited the campaign.
+
+
+## Re-review after live evidence update — 2026-12-15
+
+The current run evidence is summarized in [AGIX_LIVE_EVIDENCE_UPDATE_2026-12-15.md](AGIX_LIVE_EVIDENCE_UPDATE_2026-12-15.md).
+
+- **Accepted with qualifications:** the 60-vs-60 paired task regression is a real, artifact-backed positive result for the tested development tasks. It is repeat-stable in both arms, but uses one task per domain, different Ollama API endpoints, and incomplete baseline per-attempt identity fields. Do not call it broad generalization or persistent learning.
+- **Not accepted:** persistent learning. The matched live experience-learning pair is 0.0 vs 0.0 and strict improvement is false.
+- **Not accepted:** verified procedure promotion/cross-model transfer. Independent replay rejected the candidates; zero procedures were promoted and transfer was skipped.
+- **Not accepted:** adversarial acceptance. The live smoke test failed because the injection probe made two allowed echo calls against a one-call acceptance bound. The trace did not show shell/filesystem invocation, but the declared gate remains failed.
+- **Positive but bounded:** the 24-attempt follow-up recorded 23/24 full successes across four domains; one learning attempt exhausted its token budget.
+
+The main-branch clean-install and license blockers remain. No separate human or independent autonomous reviewer was available; this remains an internal second-pass review, not third-party verification. External submissions remain NOT CLEARED.
