@@ -273,4 +273,4 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
 
-# 2026-12-13 evidence refresh: rerun live research gates; no workflow behavior changed.
+# 2026-12-15 Stage 0 evidence refresh: rerun the frozen 0.2.1 vs current 2.x candidate comparison on the updated research head.
