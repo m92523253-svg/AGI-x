@@ -28,9 +28,11 @@
 - Install: `python -m pip install -e ".[dev,postgres]"`
 - Compile: `python -m compileall -q agix_xat scripts`
 - Legacy suite: `python -m unittest xat_tests.test_agix_xat -v`
-- Research suite: `python -m pytest -q tests/test_xat_*.py tests/test_agix_xat_generalization_v1_2.py`
+- Full repository regression suite: `python -m pytest -q xat_tests/ tests/ test_async_jobs.py test_experiment_002.py test_research_agents.py test_stage81447_independent_hosts.py test_supabase_jobs.py`
+- Install the pinned Stage 8.14.4.7 runtime archive before running the adversarial/runtime and independent-host suites; CI performs a CRC and path-traversal check before installation.
+- Ruff on repaired modules: `python -m ruff check --select E4,E7,E9,F --ignore E402 <repaired Python modules>` (E402 is intentionally ignored for scripts that bootstrap `sys.path` before project imports).
 - Live-model experiments must be separately gated and must never run as a substitute for deterministic tests.
-- Record exact workflow run IDs and inspect uploaded artifacts before interpreting results.
+- Record exact workflow run IDs, inspect uploaded artifacts, and independently recompute artifact checksums before interpreting results.
 
 ## Change management
 - Work on a dedicated research branch.
