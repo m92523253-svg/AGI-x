@@ -1,0 +1,14 @@
+AGI-X — NOTICE
+
+Copyright 2026 m92523253-svg
+
+The original AGI-X-authored work identified in LICENSE-SCOPE.md is licensed under the Apache License, Version 2.0. A copy of that license is provided in LICENSE.
+
+This NOTICE applies only to the original AGI-X work within the scope defined by LICENSE-SCOPE.md. It does not extend the AGI-X license to separately licensed, third-party, generated, or unknown-provenance material.
+
+Known separately licensed components identified by the 2026-12-15 archive inventory:
+
+- HAGI.zip contains HAGI/LICENSE, identifying Apache License 2.0 for the HAGI component only. This does not establish that AGI-X owns HAGI or that HAGI's license applies to other repository material.
+- grok-workspace-1.zip and its byte-identical duplicate grok-workspace.zip contain three skill-specific MIT license files with the notice "Copyright (c) 2026 0x0funky". Those notices apply to their corresponding skills only.
+
+Preserve all separate LICENSE, NOTICE, copyright, and attribution files when redistributing bundled components. See THIRD_PARTY_NOTICES.md and LICENSE-SCOPE.md.
