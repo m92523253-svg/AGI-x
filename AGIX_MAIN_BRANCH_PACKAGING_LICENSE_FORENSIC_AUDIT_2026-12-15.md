@@ -8,7 +8,7 @@
 
 ## Executive finding
 
-The packaging blocker is not just a setuptools search-path typo. The tracked `main` tree does not contain the package modules referenced by the packaging metadata, root import, or console entry points. A metadata-only fix would create a wheel with missing runtime modules or broken commands. No source reconstruction or placeholder modules should be invented.
+The packaging blocker is not just a setuptools search-path typo. The tracked `main` Git tree does not contain the unpacked package modules referenced by its root packaging metadata, root import, or console entry points. However, `main` does contain the 17,561,496-byte Stage 8.14.4.7 cumulative source ZIP. The separate Stage 8.14.4.7 validation report records a successful wheel build and 262 passing tests from the extracted release source. Thus the validated release archive exists; the defect is that the repository-root checkout and its quickstart instructions imply that the package is unpacked there. A metadata-only fix to the Git checkout would still leave missing runtime modules.
 
 The licensing blocker is also not solved by adding a generic license file. The repository contains many historical ZIP archives and imported materials. Rights and provenance need to be established before a blanket license can truthfully cover the entire repository.
 
@@ -42,7 +42,7 @@ The root `__init__.py` imports `agix.continuity`, which is absent from the main 
 
 ### 3. README install promise
 
-The main README tells users to run:
+The main README (before draft PR #21) told users to run:
 
 ```bash
 python -m pip install -e '.[dev]'
@@ -70,7 +70,7 @@ Do **not**:
 - Copy AGI-XAT research-branch code into main as an unreviewed packaging workaround.
 - Claim that a wheel, editable install, or clean quickstart has passed without executing it against the actual intended source tree.
 
-A valid packaging repair requires the canonical runtime source tree to be restored or explicitly identified, then a clean isolated build/install, import checks, console-script checks, and the documented test suite. Historical releases and frozen benchmark baselines must remain unchanged.
+A safe repository repair can either restore the exact canonical runtime source tree into a reviewed main-branch layout or make the documented install path explicitly extract the validated release archive. A draft PR (#21) now implements the latter documentation path and adds CI to repeat extraction, installation, compilation, test-suite and CLI checks. The new CI run is pending; the existing archive validation report is prior evidence, not a pass for this new workflow. Historical releases and frozen benchmark baselines remain unchanged.
 
 ## Licensing / provenance decision
 
@@ -102,8 +102,17 @@ Until this inventory is complete and the owner explicitly selects the license, t
 | Declared CLI target modules present | FAIL; absent from main tree |
 | Root import consistent with tree | FAIL; imports absent `agix.continuity` |
 | LICENSE file present | FAIL; absent |
-| Clean wheel build/install | NOT RUN; source/package mismatch makes result non-diagnostic until canonical source is restored |
+| Clean wheel build/install from main checkout root | NOT VALID; unpacked `src/agix` is absent |
+| Wheel build from extracted Stage 8.14.4.7 release archive | PASS in existing validation report; 262 tests passed |
+| New archive-install CI run on draft PR #21 | IN PROGRESS; no result claimed |
 | External PRs | 0 submitted |
 | Main branch modified | NO |
 
 This audit records observed repository state; it does not claim the packaging or licensing blocker has been fixed.
+
+
+## Archive-backed release evidence clarification
+
+The source archive is present in the main repository as `AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip` (17,561,496 bytes). The main-branch report `STAGE_8_14_4_7_VALIDATION.md` records that the extracted release source passed 262 tests and built `agi_x-2.5.6-py3-none-any.whl`; it also verifies that `agix-peer` is included. Therefore, do not describe Stage 8.14.4.7 itself as unbuildable. The specific defect is the mismatch between the repository-root checkout (which omits the unpacked source tree) and the root README's previous clone-then-install instructions.
+
+Draft PR [#21](https://github.com/m92523253-svg/AGI-x/pull/21) now directs users to the validated source archive and adds a CI workflow to repeat extraction, install, compile, pytest, and CLI checks. Its run [49543229424](https://github.com/m92523253-svg/AGI-x/actions/runs/49543229424) was observed in progress; no result is claimed yet.
