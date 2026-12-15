@@ -218,3 +218,10 @@ The licensed source ZIP is 18,484,089 bytes (under the 25 MB project limit), wit
 Two destination-specific patches remain prepared and context-verified: Git-Deoloper/Awesome-AI-Agents and korchasa/awesome-ai-agents. Both now disclose the scoped Apache license and avoid AGI claims. Neither was submitted: Git-Deoloper requires a fork and PR, but no fork-creation action is available through the connected GitHub tools; korchasa welcomes PRs but its exact submission contract remains unclear. No external repository was changed. Other targets retain explicit star, adoption, or category-fit blockers. External PRs submitted: 0; external posts: 0; no artificial engagement.
 
 The campaign is therefore no longer blocked by the main package quickstart or the absence of an AGI-X license. It has not yet achieved external acceptance, adoption, or independent recognition. No project website publication was made.
+
+
+## Quickstart distribution link and manifest — 2026-12-15
+
+[PR #27](https://github.com/m92523253-svg/AGI-x/pull/27) is merged as `8699d76f411646aa94ebd928804583183a2f9c19`. The main README quickstart now points to the self-contained Apache-2.0 source artifact rather than the historical ZIP that lacks embedded license documents. The README also explains the two-layer Actions artifact download and the 90-day retention period.
+
+The latest artifact from [run 49548713438](https://github.com/m92523253-svg/AGI-x/actions/runs/49548713438) is artifact [16882604267](https://github.com/m92523253-svg/AGI-x/actions/runs/49548713438/artifacts/16882604267). Its inner source ZIP is 18,484,092 bytes, 755 entries, and SHA-256 `f32c991c4d6627c677f5adb99bda5136a0cdacfd1fec336f38ca9302b3606377`. The archive includes LICENSE, LICENSE-SCOPE.md, NOTICE, THIRD_PARTY_NOTICES.md, and a package metadata license reference. The manifest is `AGIX_LICENSED_DISTRIBUTION_MANIFEST_2026-12-15.md` on this campaign branch.
