@@ -63,3 +63,14 @@ The expanded license inventory found 65 root ZIP assets (60 unique), including s
 - Git-Deoloper/Awesome-AI-Agents: target rules verified; submission patch context checked; external fork/PR blocked because no GitHub browser sign-in profile is connected and GitHub connector has no fork operation.
 - korchasa/awesome-ai-agents: deferred; contribution process not sufficiently specified.
 - External PRs submitted: 0. No third-party repository changed.
+
+## Licensing and source distribution — verified 2026-12-15
+
+- Original AGI-X project work: **Apache-2.0 licensed**, owner-authorized.
+- Scope: explicitly limited in `LICENSE-SCOPE.md`; third-party and unknown-provenance materials excluded.
+- Root license, scope, NOTICE, third-party notices: merged in PR #22.
+- Package metadata, README correction, and licensed archive packaging: merged in PR #25 as `2d430dd`.
+- Final CI: **PASS** — 263 tests passed, 1 warning; install, compile, CLI, archive checks passed.
+- Self-contained licensed source ZIP: **18,484,089 bytes**, below 25 MB; Actions artifact digest `sha256:bcc267015ca686cc24fe1133c9da927f7ab6b380222b74204b7554d73657f51d`.
+- Historical archives: unchanged.
+- External destination PRs: 0 submitted; 2 patches remain prepared. Fork creation and third-party repository write access are unavailable through the connected GitHub tools.
