@@ -64,6 +64,16 @@ class XATStore:
                 ON xat_jobs(status, created_at)
             """)
             db.execute("""
+                CREATE TABLE IF NOT EXISTS xat_job_worker_leases (
+                    worker_name TEXT PRIMARY KEY,
+                    owner_id TEXT NOT NULL,
+                    lease_token TEXT NOT NULL,
+                    fencing_token INTEGER NOT NULL,
+                    expires_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+            """)
+            db.execute("""
                 CREATE TABLE IF NOT EXISTS xat_attempt_checkpoints (
                     run_id TEXT NOT NULL,
                     task_id TEXT NOT NULL,
@@ -890,6 +900,73 @@ class XATStore:
             item.pop("result_json")
             result.append(item)
         return result
+
+    def claim_job_worker_lease(
+        self, *, owner_id: str, worker_name: str = "default", lease_seconds: int = 60,
+    ) -> dict[str, Any] | None:
+        """Acquire the single active queue-worker lease across API processes."""
+        import uuid
+        if not owner_id.strip() or not worker_name.strip():
+            raise ValueError("worker owner and name must be non-empty")
+        lease_seconds = max(10, min(int(lease_seconds), 300))
+        now_dt = datetime.now(timezone.utc)
+        now = now_dt.isoformat()
+        expires = (now_dt + __import__("datetime").timedelta(seconds=lease_seconds)).isoformat()
+        token = str(uuid.uuid4())
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            current = db.execute(
+                "SELECT owner_id, lease_token, fencing_token, expires_at "
+                "FROM xat_job_worker_leases WHERE worker_name=?",
+                (worker_name,),
+            ).fetchone()
+            if current and current["expires_at"] > now:
+                db.execute("ROLLBACK")
+                return None
+            fence = int(current["fencing_token"]) + 1 if current else 1
+            db.execute(
+                """INSERT INTO xat_job_worker_leases
+                   (worker_name, owner_id, lease_token, fencing_token, expires_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(worker_name) DO UPDATE SET
+                   owner_id=excluded.owner_id, lease_token=excluded.lease_token,
+                   fencing_token=excluded.fencing_token, expires_at=excluded.expires_at,
+                   updated_at=excluded.updated_at""",
+                (worker_name, owner_id, token, fence, expires, now),
+            )
+            db.execute("COMMIT")
+        return {
+            "worker_name": worker_name, "owner_id": owner_id,
+            "lease_token": token, "fencing_token": fence, "expires_at": expires,
+        }
+
+    def renew_job_worker_lease(
+        self, *, lease_token: str, worker_name: str = "default", lease_seconds: int = 60,
+    ) -> bool:
+        lease_seconds = max(10, min(int(lease_seconds), 300))
+        now_dt = datetime.now(timezone.utc)
+        now = now_dt.isoformat()
+        expires = (now_dt + __import__("datetime").timedelta(seconds=lease_seconds)).isoformat()
+        with self._connect() as db:
+            cursor = db.execute(
+                """UPDATE xat_job_worker_leases SET expires_at=?, updated_at=?
+                   WHERE worker_name=? AND lease_token=? AND expires_at>?""",
+                (expires, now, worker_name, lease_token, now),
+            )
+            return cursor.rowcount == 1
+
+    def release_job_worker_lease(
+        self, *, lease_token: str, worker_name: str = "default",
+    ) -> bool:
+        """Expire the lease without deleting its monotonic fencing counter."""
+        now = _now()
+        with self._connect() as db:
+            cursor = db.execute(
+                """UPDATE xat_job_worker_leases SET expires_at=?, updated_at=?
+                   WHERE worker_name=? AND lease_token=?""",
+                (now, now, worker_name, lease_token),
+            )
+            return cursor.rowcount == 1
 
     def enqueue_job(self, job_id: str, request: XATRunRequest, max_pending: int = 20) -> None:
         now = _now()

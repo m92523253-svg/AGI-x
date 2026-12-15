@@ -32,17 +32,37 @@ class XATJobManager:
         self._worker_task: asyncio.Task | None = None
         self._wake_event: asyncio.Event | None = None
         self._stopping = False
+        self._owner_id = str(uuid.uuid4())
+        self._worker_name = "default"
+        self._worker_lease_seconds = 60
+        self._worker_lease_token: str | None = None
+        self._heartbeat_task: asyncio.Task | None = None
+        self._lease_lost = False
 
     async def start(self) -> None:
         if self._worker_task is not None and not self._worker_task.done():
             return
         self.store.initialize()
+        lease = self.store.claim_job_worker_lease(
+            owner_id=self._owner_id, worker_name=self._worker_name,
+            lease_seconds=self._worker_lease_seconds,
+        )
+        if lease is None:
+            # Another API process owns the shared SQLite queue. Enqueue remains
+            # available to this process; the active owner will consume the job.
+            logger.info("AGI-XAT queue worker is already active in another process")
+            return
+        self._worker_lease_token = lease["lease_token"]
+        self._lease_lost = False
         recovery = self.store.recover_interrupted_jobs(self.max_attempts)
         if recovery["requeued"] or recovery["failed"]:
             logger.warning("Recovered interrupted AGI-XAT jobs: %s", recovery)
         self._stopping = False
         self._wake_event = asyncio.Event()
         self._worker_task = asyncio.create_task(self._worker_loop(), name="agix-xat-worker")
+        self._heartbeat_task = asyncio.create_task(
+            self._heartbeat_loop(), name="agix-xat-worker-lease-heartbeat"
+        )
         self._wake_event.set()
 
     async def stop(self) -> None:
@@ -50,9 +70,43 @@ class XATJobManager:
         if self._wake_event is not None:
             self._wake_event.set()
         if self._worker_task is not None:
-            await self._worker_task
+            try:
+                await self._worker_task
+            except asyncio.CancelledError:
+                pass
         self._worker_task = None
+        if self._heartbeat_task is not None:
+            self._heartbeat_task.cancel()
+            try:
+                await self._heartbeat_task
+            except asyncio.CancelledError:
+                pass
+        self._heartbeat_task = None
+        if self._worker_lease_token is not None:
+            self.store.release_job_worker_lease(
+                lease_token=self._worker_lease_token, worker_name=self._worker_name
+            )
+        self._worker_lease_token = None
         self._wake_event = None
+
+    async def _heartbeat_loop(self) -> None:
+        interval = max(3.0, self._worker_lease_seconds / 3)
+        while not self._stopping and self._worker_lease_token is not None:
+            await asyncio.sleep(interval)
+            if self._stopping:
+                return
+            if not self.store.renew_job_worker_lease(
+                lease_token=self._worker_lease_token,
+                worker_name=self._worker_name,
+                lease_seconds=self._worker_lease_seconds,
+            ):
+                self._lease_lost = True
+                logger.error("AGI-XAT queue worker lease lost; stopping stale worker")
+                if self._wake_event is not None:
+                    self._wake_event.set()
+                if self._worker_task is not None and not self._worker_task.done():
+                    self._worker_task.cancel()
+                return
 
     async def submit(self, request: XATRunRequest) -> str:
         await self.start()
@@ -63,7 +117,14 @@ class XATJobManager:
         return job_id
 
     async def _worker_loop(self) -> None:
-        while not self._stopping:
+        while not self._stopping and not self._lease_lost:
+            if self._worker_lease_token is None or not self.store.renew_job_worker_lease(
+                lease_token=self._worker_lease_token,
+                worker_name=self._worker_name,
+                lease_seconds=self._worker_lease_seconds,
+            ):
+                self._lease_lost = True
+                return
             job = self.store.claim_next_job(self.max_attempts)
             if job is None:
                 if self._wake_event is None:
