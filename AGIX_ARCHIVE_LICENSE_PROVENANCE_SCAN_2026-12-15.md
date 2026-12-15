@@ -65,3 +65,8 @@ The other root ZIP archives had no license-named paths detected by this scan. Th
 The repository is a mixed archive collection, not a single homogeneous codebase with established ownership. At minimum it contains a separately Apache-2.0 licensed HAGI bundle and MIT-licensed Grok-workspace skills bearing another copyright notice. The Stage 8.14.4.7 runtime archive itself has no visible license file or source-level license/copyright markers in the inspected paths.
 
 A blanket root LICENSE is therefore unsafe. A future project license should be scoped to clearly identified AGI-X-authored source and documentation only, with separate third-party notices and explicit exclusions for bundled archives and components whose provenance is unknown or governed by their own terms. The project owner must confirm rights to the AGI-X-authored subset and authorize the license before it is added.
+
+
+## Final licensed distribution verification
+
+The original source archive remains unchanged. The final CI workflow creates a separate Apache-2.0 scoped distribution by copying the license and notices into the extracted project, updating its package metadata to reference `LICENSE`, and re-zipping the project. The resulting archive contains 755 entries, is 18,484,089 bytes, and includes `LICENSE`, `LICENSE-SCOPE.md`, `NOTICE`, and `THIRD_PARTY_NOTICES.md`. Its `pyproject.toml` license field is `{ file = "LICENSE" }`. CI run [49547823357](https://github.com/m92523253-svg/AGI-x/actions/runs/49547823357) passed the 263-test suite and all packaging checks. The root license scope excludes nested archives and unknown-provenance materials; it covers only identifiable original AGI-X-authored source within the cumulative distribution.
