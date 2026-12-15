@@ -49,6 +49,7 @@ jobs:
       - name: Inventory archive license and provenance markers
         run: |
           python - <<'PY'
+          import io
           import os
           import re
           import zipfile
@@ -66,7 +67,7 @@ jobs:
               for name in names:
                   if not name.endswith(('.py', '.toml', '.md', '.txt', '.yaml', '.yml')):
                       continue
-                  if name.startswith(('src/agix/', 'agix/')) or name.endswith(('pyproject.toml', 'PKG-INFO')):
+                  if '/src/agix/' in name or name.endswith(('pyproject.toml', 'PKG-INFO')):
                       scanned += 1
                       try:
                           data = z.read(name)[:12000].decode('utf-8', 'replace')
@@ -76,9 +77,17 @@ jobs:
                           if marker_re.search(line):
                               hits.append('- ' + name + ':' + str(number) + ': ' + line.strip()[:240])
               report += ['Files scanned: ' + str(scanned), *hits] if hits else ['Files scanned: ' + str(scanned), '- No matching header markers found.']
-              report += ['', '## Nested archives', '']
+              report += ['', '## Nested archive license paths', '']
               nested = [n for n in names if n.lower().endswith(('.zip', '.whl', '.tar.gz', '.tgz'))]
-              report += ['- ' + n for n in nested] or ['- No nested archives found.']
+              report += ['Nested archives inspected: ' + str(len(nested))]
+              for name in nested:
+                  try:
+                      with zipfile.ZipFile(io.BytesIO(z.read(name))) as nz:
+                          inner = nz.namelist()
+                          hits = [n for n in inner if names_re.search(n)]
+                          report += ['- ' + name + ': ' + (', '.join(hits[:20]) if hits else 'no matching license paths') ]
+                  except Exception as exc:
+                      report += ['- ' + name + ': unable to inspect (' + type(exc).__name__ + ')']
               report += ['', '## Package metadata', '']
               for name in names:
                   if name.endswith('pyproject.toml') or name.endswith('PKG-INFO'):
@@ -92,7 +101,6 @@ jobs:
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as f:
               f.write('\n'.join(report) + '\n')
           PY
-
       - name: Upload license/provenance inventory
         uses: actions/upload-artifact@v4
         with:
@@ -102,7 +110,7 @@ jobs:
 
       - name: Install package and development dependencies
         working-directory: ${{ env.PROJECT_ROOT }}
-        run: python -m pip install -e ".[dev]"
+        run: python -m pip install -e ".[dev]" "fastapi>=0.115,<0.116"
 
       - name: Compile package
         working-directory: ${{ env.PROJECT_ROOT }}
