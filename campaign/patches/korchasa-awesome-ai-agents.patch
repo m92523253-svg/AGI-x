@@ -1,0 +1,7 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@
+ #### LLM-Powered Platforms
++
++- [m92523253-svg/AGI-x](https://github.com/m92523253-svg/AGI-x) (1 Python) - Experimental agent research platform; AGI-XAT reports task-specific evaluation results and does not claim achieved AGI.
