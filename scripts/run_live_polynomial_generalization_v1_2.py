@@ -70,7 +70,7 @@ async def main() -> int:
         wall_time_seconds=240,
         max_tool_calls=1,
         max_model_calls=2,
-        max_tokens=2048,
+        max_tokens=4096,
         max_memory_reads=0,
         max_output_chars=4000,
     )

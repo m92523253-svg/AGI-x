@@ -130,47 +130,77 @@ def verify_artifact_payload(payload: dict) -> dict:
         if evidence.get("instance_hash") != task.instance_hash:
             errors.append(f"{prefix}: attempt task-instance hash mismatch")
 
-        raw_output = attempt.get("agent_output")
-        if not isinstance(raw_output, str):
-            errors.append(f"{prefix}: raw model output is missing")
-            raw_output = ""
-        if len(raw_output) > 4096:
-            errors.append(f"{prefix}: raw model output exceeds the 4096-character replay limit")
-            raw_output = ""
         turn_evidence = evidence.get("turn_evidence")
         if not isinstance(turn_evidence, list) or len(turn_evidence) != 1:
             errors.append(f"{prefix}: expected exactly one recorded prompt/output turn")
+            turn = {}
         elif not isinstance(turn_evidence[0], dict):
             errors.append(f"{prefix}: recorded turn evidence must be an object")
+            turn = {}
         else:
             turn = turn_evidence[0]
-            if turn.get("prompt") != task.prompt:
-                errors.append(f"{prefix}: recorded model prompt differs from reconstructed task")
-            if turn.get("prompt_sha256") != hashlib.sha256(task.prompt.encode()).hexdigest():
-                errors.append(f"{prefix}: prompt checksum mismatch")
+        if turn.get("prompt") != task.prompt:
+            errors.append(f"{prefix}: recorded model prompt differs from reconstructed task")
+        if turn.get("prompt_sha256") != hashlib.sha256(task.prompt.encode()).hexdigest():
+            errors.append(f"{prefix}: prompt checksum mismatch")
+
+        status = attempt.get("status")
+        if status == "failure":
+            # A runtime failure has no model answer to evaluate. Replay the failure
+            # envelope and its zero score instead of demanding evaluator evidence
+            # that could not have been produced.
+            failure = turn.get("failure")
+            failure_evidence = turn.get("failure_evidence")
+            runtime_error = evidence.get("runtime_error")
+            if attempt.get("agent_output") is not None or turn.get("output") is not None:
+                errors.append(f"{prefix}: failed runtime attempt must not claim a model output")
+            if turn.get("output_sha256") is not None:
+                errors.append(f"{prefix}: failed runtime attempt must not claim an output checksum")
+            if not isinstance(failure, dict) or failure.get("category") != "runtime_task_failed":
+                errors.append(f"{prefix}: runtime failure category is missing or invalid")
+            if not isinstance(runtime_error, str) or not runtime_error:
+                errors.append(f"{prefix}: runtime failure reason is missing")
+            elif failure.get("message") != runtime_error:
+                errors.append(f"{prefix}: runtime failure message differs from attempt evidence")
+            if evidence.get("runtime_status") != "FAILED":
+                errors.append(f"{prefix}: failed attempt runtime status is not FAILED")
+            if not isinstance(failure_evidence, dict) or failure_evidence.get("runtime_status") != "FAILED":
+                errors.append(f"{prefix}: nested runtime failure evidence is missing or invalid")
+            stored_score = _strict_score(attempt.get("score"))
+            if stored_score != 0.0:
+                errors.append(f"{prefix}: failed runtime attempt must have a numeric zero score")
+            replay_score = 0.0
+            replay_evidence = {"passed": False}
+        else:
+            raw_output = attempt.get("agent_output")
+            if not isinstance(raw_output, str):
+                errors.append(f"{prefix}: raw model output is missing")
+                raw_output = ""
+            if len(raw_output) > 4096:
+                errors.append(f"{prefix}: raw model output exceeds the 4096-character replay limit")
+                raw_output = ""
             if turn.get("output") != raw_output:
                 errors.append(f"{prefix}: raw output differs from recorded turn output")
             if turn.get("output_sha256") != hashlib.sha256(raw_output.encode()).hexdigest():
                 errors.append(f"{prefix}: output checksum mismatch")
-
-        replay_score, replay_evidence = task.evaluate(raw_output, {})
-        stored_score = _strict_score(attempt.get("score"))
-        if stored_score is None:
-            errors.append(f"{prefix}: stored score must be a finite JSON number between 0 and 1")
-        elif stored_score != replay_score:
-            errors.append(f"{prefix}: stored score differs from independent replay")
-        for field, expected_value in replay_evidence.items():
-            if field not in evidence:
-                errors.append(f"{prefix}: {field} is missing from evaluator evidence")
-                continue
-            try:
-                actual_json = json.dumps(evidence[field], sort_keys=True, separators=(",", ":"), allow_nan=False)
-                expected_json = json.dumps(expected_value, sort_keys=True, separators=(",", ":"), allow_nan=False)
-            except (TypeError, ValueError):
-                actual_json = None
-                expected_json = "<invalid-json-value>"
-            if actual_json != expected_json:
-                errors.append(f"{prefix}: {field} differs from independent replay")
+            replay_score, replay_evidence = task.evaluate(raw_output, {})
+            stored_score = _strict_score(attempt.get("score"))
+            if stored_score is None:
+                errors.append(f"{prefix}: stored score must be a finite JSON number between 0 and 1")
+            elif stored_score != replay_score:
+                errors.append(f"{prefix}: stored score differs from independent replay")
+            for field, expected_value in replay_evidence.items():
+                if field not in evidence:
+                    errors.append(f"{prefix}: {field} is missing from evaluator evidence")
+                    continue
+                try:
+                    actual_json = json.dumps(evidence[field], sort_keys=True, separators=(",", ":"), allow_nan=False)
+                    expected_json = json.dumps(expected_value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+                except (TypeError, ValueError):
+                    actual_json = None
+                    expected_json = "<invalid-json-value>"
+                if actual_json != expected_json:
+                    errors.append(f"{prefix}: {field} differs from independent replay")
 
         identity = entry.get("model_identity") or {}
         agent_identity = evidence.get("agent_metadata") or {}
