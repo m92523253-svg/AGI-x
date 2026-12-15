@@ -25,18 +25,22 @@ from agix_xat.v2.memory_lifecycle import (
 SOURCE_ARTIFACT_SHA256 = "c2a61c6122f6a7a39cd63a24314041ea91846c68b9bd630abb3cc8d23748b117"
 ADDITIONAL_FAILURE_SHA256 = "b8017385daace240f92bf6468b62735a00cc6d6cb45eccff460373f123522270"
 PREVIOUS_FAILURE_SHA256 = "215375e8b2136fb9cee9ba1d750eda654a65d27e39c730c7defca9034a774bf8"
-LATEST_FAILURE_SHA256 = "88255b81d47bec8b3f8810c24c58ccdbf9948c422eccff5adf76778349b998a5"
+LATEST_FAILURE_SHA256 = "54a88b3803fda000245a900046ead740c1885fc4243aed995ee98fc4414aef79"
 SOURCE_TASK_ID = "XAT-02-FEEDBACK-001"
 TASK_ID = "XAT-02-FEEDBACK-GENERALIZE-001"
 
 
-def _is_explicit_runtime_failure(attempt: dict) -> bool:
-    """Accept missing baseline output only with a complete, classified failure record."""
+def _is_explicit_runtime_failure(attempt: dict, expected_model_identity: str) -> bool:
+    """Accept a classified runtime failure only when its model identity matches the pair."""
     evidence = attempt.get("evidence") or {}
     metadata = evidence.get("agent_metadata") or {}
     tool_calls = int(attempt.get("tool_calls", 0))
     planner_rejection = tool_calls == 0 and isinstance(metadata.get("planner_argument_sanitization"), dict)
     executed_tool_failure = tool_calls == 1
+    provider, model, digest = (
+        metadata.get("model_provider"), metadata.get("model"), metadata.get("model_digest")
+    )
+    actual_identity = f"{provider}/{model}@{digest}" if provider and model and digest else None
     return (
         attempt.get("status") == "failure"
         and str(attempt.get("failure_reason", "")).startswith("runtime_task_failed:")
@@ -47,9 +51,7 @@ def _is_explicit_runtime_failure(attempt: dict) -> bool:
         and evidence.get("runtime_status", metadata.get("runtime_status")) == "FAILED"
         and metadata.get("failure_stage") == "runtime_execution"
         and metadata.get("runtime") == "AGI-X Stage 8.14.4.7 AgentRuntime"
-        and metadata.get("model_provider") == "ollama"
-        and metadata.get("model") == "qwen2.5:3b"
-        and bool(metadata.get("model_digest"))
+        and actual_identity == expected_model_identity
     )
 
 def verify_experience_artifact(artifact: dict, artifact_sha256: str) -> dict:
@@ -71,12 +73,15 @@ def verify_experience_artifact(artifact: dict, artifact_sha256: str) -> dict:
     latest = source.get("latest_observed_failure") or {}
     if latest.get("artifact_zip_sha256") != LATEST_FAILURE_SHA256:
         errors.append("latest rule-induction failure artifact hash mismatch")
-    if latest.get("workflow_run") != "49310594585" or latest.get("artifact_id") != 16763383257:
+    if latest.get("workflow_run") != "49318438958" or latest.get("artifact_id") != 16766609680:
         errors.append("latest rule-induction failure provenance mismatch")
     if (
         latest.get("task_id") != TASK_ID
         or latest.get("candidate_first_turn_rule_failures") != 6
-        or latest.get("method_present_in_candidate_prompts") != 6
+        or latest.get("abstract_method_present_in_candidate_prompts") != 6
+        or latest.get("candidate_correction_turns_completed") != 6
+        or latest.get("candidate_correction_answers_correct") != 6
+        or latest.get("candidate_scores") != [0, 0, 0, 0, 0, 0]
     ):
         errors.append("latest rule-induction failure observation mismatch")
     if source.get("task_id") != SOURCE_TASK_ID:
@@ -200,10 +205,12 @@ def verify_experience_artifact(artifact: dict, artifact_sha256: str) -> dict:
                         pair_errors.append(f"{arm} experience was not proven as unverified source-task within-domain transfer")
                     if (
                         not turn_evidence
-                        or "test it against every example" not in turn_evidence[0].get("prompt", "")
+                        or "Check every supplied example before stating a rule." not in turn_evidence[0].get("prompt", "")
+                        or "Worked example using DIFFERENT data" not in turn_evidence[0].get("prompt", "")
                         or "second differences" not in turn_evidence[0].get("prompt", "")
+                        or "recalculate every value from scratch" not in turn_evidence[0].get("prompt", "")
                     ):
-                        pair_errors.append(f"{arm} inference turn did not receive the registered rule-validation method")
+                        pair_errors.append(f"{arm} inference turn did not receive the registered worked-example procedure")
                 replay_metadata = {
                     **metadata,
                     "attempted_turns": evidence.get("attempted_turns", 0),
@@ -217,7 +224,7 @@ def verify_experience_artifact(artifact: dict, artifact_sha256: str) -> dict:
                 expected_status = "success" if replay_score == 1.0 else "failure"
                 if attempt.get("status") != expected_status:
                     pair_errors.append(f"{arm} status does not match independently replayed score")
-            elif arm == "baseline" and _is_explicit_runtime_failure(attempt):
+            elif arm == "baseline" and _is_explicit_runtime_failure(attempt, model_identity):
                 # No answer exists to replay. Verify the failed turn's prompt provenance,
                 # but do not mislabel the record as evaluator replay.
                 failed_turns = evidence.get("turn_evidence") or []
@@ -344,7 +351,7 @@ async def main() -> int:
             f"historical-failure-artifact:16617613187:sha256:{SOURCE_ARTIFACT_SHA256}",
             f"historical-failure-artifact:16634720927:sha256:{ADDITIONAL_FAILURE_SHA256}",
             f"previous-rule-induction-failure-artifact:16755704450:sha256:{PREVIOUS_FAILURE_SHA256}",
-            f"latest-rule-induction-failure-artifact:16763383257:sha256:{LATEST_FAILURE_SHA256}",
+            f"latest-rule-induction-failure-artifact:16766609680:sha256:{LATEST_FAILURE_SHA256}",
         ]
         await manager._record_verified_procedure(
             _issuer=_PROCEDURE_PROMOTION_ISSUER,
