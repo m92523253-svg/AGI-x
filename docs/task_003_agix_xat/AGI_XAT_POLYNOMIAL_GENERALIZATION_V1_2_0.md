@@ -3,7 +3,7 @@
 **Task ID:** `XAT-02-POLYNOMIAL-INDUCTION-001`  
 **Version:** `1.2.1`  
 **Evaluator:** `polynomial-exact-and-heldout-v1`  
-**Status:** Experimental revision 1.2.1; deterministic CI and a fresh live-model baseline are required before acceptance.
+**Status:** Experimental revision 1.2.1; deterministic CI and one fresh live-model baseline have passed independent replay. The benchmark remains unaccepted because strict success was 0/6.
 
 ## Purpose
 
@@ -45,6 +45,36 @@ The evaluator reports training accuracy and hidden-holdout accuracy separately. 
 
 A score below 1.0 is not a successful induction result. The evaluator records detailed evidence, including the task instance hash, inferred degree, per-split matches, and audit-only expected coefficients.
 
+## Initial live baseline evidence
+
+The exact-head live baseline completed in GitHub Actions run [49488912938](https://github.com/m92523253-svg/AGI-x/actions/runs/49488912938), using source commit `12155205fc28455da5ab39dae1e07891eedde7f8`.
+
+- Provider/model: `ollama / qwen2.5:3b`
+- Pinned model digest: `357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b`
+- Seeds: `101, 211, 307`; two repetitions; six attempts total.
+- Mean descriptive score: `0.10416666666666667`.
+- Strict successes: `0/6`.
+- Repeat stability: `false`.
+- All six outputs were valid expressions in the permitted syntax, but none solved all training and hidden holdout points.
+- Independent replay: `passed=true`, six attempts replayed, zero replay errors.
+- Raw JSON SHA-256: `25b7999a27709afe3325496a096fb7e6bd066e7f68612a8f595032be13a055df`.
+- Uploaded ZIP SHA-256: `b170637dcc0d864493b8d346d3e70b465a64491de211cd288a855902bfaab6c0`.
+
+Per-attempt evaluator results:
+
+| Repetition | Seed | Training matches | Holdout matches | Score |
+|---:|---:|---:|---:|---:|
+| 1 | 101 | 0/4 | 0/2 | 0.000 |
+| 1 | 211 | 0/4 | 0/2 | 0.000 |
+| 1 | 307 | 1/4 | 0/2 | 0.125 |
+| 2 | 101 | 0/4 | 0/2 | 0.000 |
+| 2 | 211 | 1/4 | 0/2 | 0.125 |
+| 2 | 307 | 1/4 | 1/2 | 0.375 |
+
+This is a reproducible negative baseline, not a learning or generalization success. The live run demonstrates that the runner, pinned model identity, artifact capture and independent replay functioned; it does not demonstrate that the model acquired the target capability.
+
+The repository-wide deterministic validation completed in [run 49488922286](https://github.com/m92523253-svg/AGI-x/actions/runs/49488922286): 303 tests passed, Ruff passed, and Python compilation passed (33 non-blocking warnings).
+
 ## Limitations
 
 This is a narrow, controlled polynomial-induction benchmark, not a general intelligence measure. It tests one bounded family of functions and should be followed by additional task families (for example, rational functions, piecewise rules, sequences, symbolic transformations and constraint problems) only after this version is independently validated.
@@ -62,4 +92,4 @@ The task's evaluator metadata contains hidden holdout values and expected coeffi
 7. Preserve raw prompts, outputs, model digests, evaluator evidence and artifact hashes.
 8. Require independent replay before any learning claim.
 
-**Current acceptance:** not yet accepted. Source implementation and tests have been committed; the connected CI workflow must execute successfully, followed by live-model experiments.
+**Current acceptance:** not yet accepted. Deterministic CI and the initial live baseline have completed with independent replay. Paired no-memory versus verified-experience conditions, additional model/provider comparisons, and further task families remain outstanding.
