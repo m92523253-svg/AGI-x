@@ -11,7 +11,7 @@
 | External targets investigated | 18 | Executed |
 | Conditional research candidates | 2 | korchasa and onishimura; both deferred pending fit/readiness checks |
 | Compliance-approved with requirements | 0 | No target currently clears all fit and project-readiness gates |
-| PR patches prepared | 0 | Not yet prepared |
+| PR patches prepared | 2 | Candidate patches prepared for korchasa and Git-Deoloper; neither cleared for submission |
 | External PRs submitted | 0 | Verified |
 | External PRs accepted | 0 | Verified |
 | External PRs rejected | 0 | Verified |
@@ -29,3 +29,10 @@ The current star count is a baseline, not a performance target. No artificial en
 ## Follow-up evidence note — 2026-12-15
 
 The target-research inventory has expanded from 12 to 18 repositories after six additional relevant lists were inspected. These are not all qualified or submission-ready: the additional candidates have explicit minimum-star/adoption thresholds that AGI-X does not currently meet. The number of investigated destinations is not a measure of external reach. External PRs submitted and accepted remain 0; community posts submitted remain 0.
+
+
+## Packaging and patch-preparation update — 2026-12-15
+
+A complete recursive `main` tree inspection found no `src/`, `agix/`, or `agix_xat/` package, although `pyproject.toml` declares package discovery under `src`, imports `agix.*` in the root module, and exposes `agix.*` CLI entry points. The root install instructions therefore remain unverified and the metadata references absent modules. The repository also has no LICENSE file. A forensic audit was committed to the campaign branch.
+
+Two destination-specific candidate README patches were prepared and stored under `campaign/patches/`: korchasa/awesome-ai-agents and Git-Deoloper/Awesome-AI-Agents. Both remain prepared-not-submitted. The Git-Deoloper guide requires a fork and PR; the GitHub connection exposes no fork-creation operation. The korchasa README welcomes PRs but exposes no contribution guide or structured data source; its submission workflow remains unclear. No external repository was changed.
