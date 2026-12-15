@@ -7,7 +7,7 @@ import uuid
 from typing import Callable
 
 from .kernel import CognitiveKernel
-from .models import XATRunRequest
+from .models import RunStatus, XATRunRequest
 from .storage import XATStore
 
 
@@ -78,13 +78,16 @@ class XATJobManager:
             job_id = job["job_id"]
             try:
                 existing = self.store.get(job_id)
-                if existing is not None:
+                if existing is not None and existing.status == RunStatus.COMPLETED:
                     if existing.attempts and self.store.get_metacognitive_report(job_id) is None:
                         CognitiveKernel(
                             self.store,
                             memory_manager=self.memory_manager_getter(),
                         ).assess_existing(existing)
                     self.store.complete_job(job_id, existing.run_id)
+                    continue
+                if existing is not None and existing.status == RunStatus.INVALID:
+                    self.store.fail_job(job_id, "persisted run is invalid; inspect the run evidence")
                     continue
                 adapter = self.adapter_getter()
                 if adapter is None:
@@ -101,17 +104,28 @@ class XATJobManager:
                     budget=request.budget,
                     run_id=job_id,
                 )
-                self.store.complete_job(job_id, result.run.run_id)
+                if result.run.status == RunStatus.COMPLETED:
+                    self.store.complete_job(job_id, result.run.run_id)
+                else:
+                    self.store.fail_job(
+                        job_id,
+                        f"run did not complete successfully: {result.run.status.value}",
+                    )
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
                 existing = self.store.get(job_id)
-                if existing is not None:
-                    self.store.complete_job(job_id, existing.run_id)
-                    continue
+                if existing is not None and existing.status == RunStatus.COMPLETED:
+                    if not existing.attempts or self.store.get_metacognitive_report(job_id) is not None:
+                        self.store.complete_job(job_id, existing.run_id)
+                        continue
                 message = f"{type(exc).__name__}: job execution failed; inspect service-side diagnostics"
                 logger.error("AGI-XAT job %s failed (%s)", job_id, type(exc).__name__)
-                self.store.fail_job(job_id, message)
+                if self.store.retry_job(job_id, message, max_attempts=self.max_attempts):
+                    if self._wake_event is not None:
+                        self._wake_event.set()
+                else:
+                    self.store.fail_job(job_id, message)
 
     def get(self, job_id: str):
         return self.store.get_job(job_id)

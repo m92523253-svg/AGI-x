@@ -202,3 +202,62 @@ class XATApiJobTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class XATJobFailureSemanticsTests(unittest.IsolatedAsyncioTestCase):
+    async def test_invalid_run_is_not_reported_as_completed_job(self):
+        class InvalidAdapter:
+            adapter_id = "invalid-test-adapter"
+            async def execute(self, request, context):
+                raise ValueError("synthetic invalid result")
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = XATStore(str(Path(directory) / "invalid-job.sqlite3"))
+            manager = XATJobManager(store, lambda: InvalidAdapter(), max_attempts=1)
+            try:
+                job_id = await manager.submit(XATRunRequest(
+                    seeds=[11], task_ids=["XAT-01-ARITH-001"]
+                ))
+                for _ in range(300):
+                    job = manager.get(job_id)
+                    if job and job["status"] in {"completed", "failed"}:
+                        break
+                    await asyncio.sleep(0.01)
+                self.assertEqual(job["status"], "failed", job)
+                self.assertIn("run did not complete successfully: invalid", job["error"])
+            finally:
+                await manager.stop()
+
+    async def test_retry_transition_is_atomic_and_bounded(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = XATStore(str(Path(directory) / "retry.sqlite3"))
+            job_id = "bounded-retry-job"
+            store.enqueue_job(job_id, XATRunRequest(
+                seeds=[11], task_ids=["XAT-01-ARITH-001"]
+            ))
+            first = store.claim_next_job(max_attempts=2)
+            self.assertEqual(first["attempts"], 1)
+            self.assertTrue(store.retry_job(job_id, "first transient failure", max_attempts=2))
+            self.assertEqual(store.get_job(job_id)["status"], "queued")
+            second = store.claim_next_job(max_attempts=2)
+            self.assertEqual(second["attempts"], 2)
+            self.assertFalse(store.retry_job(job_id, "second transient failure", max_attempts=2))
+            store.fail_job(job_id, "retry budget exhausted")
+            self.assertEqual(store.get_job(job_id)["status"], "failed")
+
+    async def test_complete_job_rejects_non_completed_run(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = XATStore(str(Path(directory) / "complete-guard.sqlite3"))
+            job_id = "failed-run-job"
+            store.enqueue_job(job_id, XATRunRequest(
+                seeds=[11], task_ids=["XAT-01-ARITH-001"]
+            ))
+            store.claim_next_job(max_attempts=1)
+            failed = RunRecord(
+                run_id=job_id, status=RunStatus.FAILED, mode="baseline",
+                adapter_id="test", task_count=1, created_at=utc_now(),
+            )
+            store.save(failed)
+            with self.assertRaisesRegex(ValueError, "run status failed"):
+                store.complete_job(job_id, job_id)
+            self.assertEqual(store.get_job(job_id)["status"], "running")

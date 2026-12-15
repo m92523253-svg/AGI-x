@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .models import (
-    AttemptResult, HypothesisStatus, ResearchHypothesis, RunRecord, XATRunRequest, utc_now,
+    AttemptResult, HypothesisStatus, ResearchHypothesis, RunRecord, RunStatus, XATRunRequest, utc_now,
 )
 
 
@@ -941,12 +941,41 @@ class XATStore:
         return {"requeued": requeued, "failed": failed}
 
     def complete_job(self, job_id: str, run_id: str) -> None:
+        run = self.get(run_id)
+        if run is None:
+            raise ValueError("cannot complete a job without a persisted run")
+        if run.status != RunStatus.COMPLETED:
+            raise ValueError(f"cannot complete a job for run status {run.status.value}")
         with self._connect() as db:
-            db.execute(
+            cursor = db.execute(
                 "UPDATE xat_jobs SET status='completed', run_id=?, error=NULL, updated_at=? "
-                "WHERE job_id=?",
+                "WHERE job_id=? AND status='running'",
                 (run_id, _now(), job_id),
             )
+            if cursor.rowcount != 1:
+                raise ValueError("job is missing or no longer in the running state")
+
+    def retry_job(self, job_id: str, error: str, *, max_attempts: int = 2) -> bool:
+        """Atomically requeue a running job only while its bounded retry budget remains."""
+        max_attempts = max(1, min(int(max_attempts), 3))
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT status, attempts FROM xat_jobs WHERE job_id=?", (job_id,)
+            ).fetchone()
+            if row is None or row["status"] != "running" or int(row["attempts"]) >= max_attempts:
+                db.execute("ROLLBACK")
+                return False
+            cursor = db.execute(
+                "UPDATE xat_jobs SET status='queued', error=?, updated_at=? "
+                "WHERE job_id=? AND status='running' AND attempts=?",
+                (error[:1000], _now(), job_id, int(row["attempts"])),
+            )
+            if cursor.rowcount != 1:
+                db.execute("ROLLBACK")
+                return False
+            db.execute("COMMIT")
+            return True
 
     def fail_job(self, job_id: str, error: str) -> None:
         with self._connect() as db:
