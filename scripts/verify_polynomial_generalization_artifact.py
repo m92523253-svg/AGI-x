@@ -19,6 +19,18 @@ from agix_xat.generalization import EVALUATOR_ID, TASK_ID, TASK_VERSION
 
 def verify_artifact_payload(payload: dict) -> dict:
     errors: list[str] = []
+    if not isinstance(payload, dict):
+        return {
+            "schema": "agix-xat-polynomial-generalization-independent-replay-v1",
+            "passed": False,
+            "errors": ["artifact root must be a JSON object"],
+            "expected_attempts": 0,
+            "observed_attempts": 0,
+            "replayed_attempts": 0,
+            "replayed_mean_score": None,
+            "replayed_strict_successes": 0,
+            "repeat_stability": None,
+        }
     if payload.get("schema") != "agix-xat-polynomial-generalization-live-v1":
         errors.append("unexpected artifact schema")
     if payload.get("task_id") != TASK_ID or payload.get("task_version") != TASK_VERSION:
@@ -210,8 +222,22 @@ def main() -> int:
     parser.add_argument("artifact", type=Path)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    payload = json.loads(args.artifact.read_text(encoding="utf-8"))
-    result = verify_artifact_payload(payload)
+    try:
+        payload = json.loads(args.artifact.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        result = {
+            "schema": "agix-xat-polynomial-generalization-independent-replay-v1",
+            "passed": False,
+            "errors": [f"unable to read a valid JSON artifact: {type(exc).__name__}"],
+            "expected_attempts": 0,
+            "observed_attempts": 0,
+            "replayed_attempts": 0,
+            "replayed_mean_score": None,
+            "replayed_strict_successes": 0,
+            "repeat_stability": None,
+        }
+    else:
+        result = verify_artifact_payload(payload)
     serialized = json.dumps(result, sort_keys=True, indent=2) + "\n"
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
