@@ -154,6 +154,11 @@ class VerificationResult:
 
     reproducible: bool = False
 
+    # This is an explicit assertion by the verifier author, not third-party
+    # attestation. Set True only when the verification procedure is genuinely
+    # independent of the strategy under evaluation.
+    independent: bool = False
+
 
 # ============================================================
 # 6. PERSISTENT MEMORY
@@ -434,16 +439,11 @@ class AngelinaEngine:
             attempt.verification_passed = bool(result.passed)
 
             if result.passed:
-
-                attempt.evidence_level = (
-                    EvidenceLevel.INDEPENDENTLY_VERIFIED
-                )
-
-                if result.reproducible:
-
-                    attempt.evidence_level = (
-                        EvidenceLevel.REPRODUCIBLY_VERIFIED
-                    )
+                attempt.evidence_level = EvidenceLevel.TESTED
+                if result.independent:
+                    attempt.evidence_level = EvidenceLevel.INDEPENDENTLY_VERIFIED
+                    if result.reproducible:
+                        attempt.evidence_level = EvidenceLevel.REPRODUCIBLY_VERIFIED
 
             return result
 
@@ -646,7 +646,15 @@ class AngelinaEngine:
 
             "attempts": len(self.attempts),
 
-            "verified_attempts": len(verified),
+            "verification_passed_attempts": len(verified),
+
+            "independently_verified_attempts": sum(
+                attempt.evidence_level in (
+                    EvidenceLevel.INDEPENDENTLY_VERIFIED,
+                    EvidenceLevel.REPRODUCIBLY_VERIFIED,
+                )
+                for attempt in verified
+            ),
 
             "lessons": self.lessons,
 
@@ -694,12 +702,13 @@ def example_verifier(objective, output):
     return VerificationResult(
         passed=passed,
         explanation=(
-            "Independent check passed."
+            "Local demonstration check passed."
             if passed
             else "Expected result was not obtained."
         ),
         evidence={"checked_value": output},
-        reproducible=passed
+        reproducible=passed,
+        independent=False,
     )
 
 
@@ -734,7 +743,8 @@ if __name__ == "__main__":
 
         max_attempts=10,
 
-        max_runtime_seconds=300
+        max_runtime_seconds=300,
+        require_independent_verification=False,
 
     )
 
