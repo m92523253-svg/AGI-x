@@ -138,7 +138,7 @@ async def test_namespace_isolation_and_verification_validation(tmp_path, backend
 @pytest.mark.parametrize("backend", ["sqlite", "json"])
 async def test_runner_persists_evaluated_attempt_as_episode_for_future_model(tmp_path, backend):
     from agix_xat.adapter import ExecutionContext
-    from agix_xat.models import AgentResponse, Budget, Domain
+    from agix_xat.models import AgentResponse, Budget
     from agix_xat.runner import XATRunner
 
     class FixedAdapter:

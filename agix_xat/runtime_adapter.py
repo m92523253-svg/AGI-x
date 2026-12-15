@@ -19,7 +19,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, StrictStr
 
-from .adapter import AgentAdapter, ExecutionContext
+from .adapter import ExecutionContext
 from .models import AgentRequest, AgentResponse
 from .v2.runtime_bridge import RouterFoundationModel, RuntimeMemoryFacade
 
