@@ -343,3 +343,51 @@ async def test_integrity_check_fails_closed_on_bad_or_missing_backup(tmp_path, c
     assert report["passed"] is False
     assert report["errors"]
     assert report["errors"][0]["record_id"] == "protected-record"
+
+
+@pytest.mark.asyncio
+async def test_integrity_recovers_primary_when_checksum_metadata_is_removed(tmp_path):
+    import json
+    import sqlite3
+
+    store_path = tmp_path / "checksum-stripped-primary.sqlite3"
+    manager = MemoryManager(SQLiteMemoryStore(store_path), namespace="checksum-stripped")
+    await manager.record_episode(
+        record_id="protected", task_id="task", objective="original objective",
+        outcome="original outcome",
+    )
+    with sqlite3.connect(store_path) as db:
+        row = db.execute(
+            "SELECT metadata_json FROM xat_memory WHERE namespace=? AND record_id=?",
+            ("checksum-stripped", "protected"),
+        ).fetchone()
+        metadata = json.loads(row[0])
+        assert "_integrity_sha256" in metadata
+        metadata.pop("_integrity_sha256")
+        db.execute(
+            "UPDATE xat_memory SET content=?, metadata_json=? WHERE namespace=? AND record_id=?",
+            ("attacker-modified content", json.dumps(metadata), "checksum-stripped", "protected"),
+        )
+
+    recovered = await manager.store.get("checksum-stripped", "protected")
+    assert recovered is not None
+    assert "original objective" in recovered.content
+    assert "attacker-modified" not in recovered.content
+    report = await manager.integrity_check()
+    assert report["passed"] is True
+    assert any(item["record_id"] == "protected" for item in report["recovered_records"])
+
+
+@pytest.mark.asyncio
+async def test_integrity_fails_closed_on_unsealed_record_without_verified_backup(tmp_path):
+    from agix_xat.v2.contracts import MemoryKind, MemoryRecord
+
+    backend = SQLiteMemoryStore(tmp_path / "unsealed-no-backup.sqlite3")
+    await backend.put(MemoryRecord(
+        record_id="legacy-unsealed", namespace="legacy", kind=MemoryKind.EPISODIC,
+        content="unsealed content", provenance={"source": "legacy"},
+        created_at=datetime.now(timezone.utc),
+    ))
+    manager = MemoryManager(backend, namespace="legacy")
+    with pytest.raises(RuntimeError, match="no verified backup"):
+        await manager.store.get("legacy", "legacy-unsealed")

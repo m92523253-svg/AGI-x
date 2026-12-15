@@ -44,8 +44,12 @@ def _digest(record: MemoryRecord) -> str:
 class IntegrityMemoryStore:
     """MemoryStore decorator with verified backups, recovery, and deletion."""
 
-    def __init__(self, backend):
+    def __init__(self, backend, *, allow_legacy_records: bool = False):
         self.backend = backend
+        # Legacy records have no checksum and cannot be authenticated. Keep
+        # migration opt-in; the default must fail closed and restore from a
+        # verified backup instead of silently blessing a checksum-stripped row.
+        self.allow_legacy_records = bool(allow_legacy_records)
         self.recoveries: list[dict[str, str]] = []
 
     @staticmethod
@@ -54,9 +58,9 @@ class IntegrityMemoryStore:
 
     def _verified(self, record: MemoryRecord) -> bool:
         expected = record.metadata.get(_DIGEST_KEY)
-        # Backward compatibility: a legacy record is accepted once and upgraded
-        # on the next put. New writes always carry a checksum and backup.
-        return expected is None or expected == _digest(record)
+        if expected is None:
+            return self.allow_legacy_records
+        return expected == _digest(record)
 
     @staticmethod
     def _public_record(record: MemoryRecord) -> MemoryRecord:
