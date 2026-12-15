@@ -286,7 +286,15 @@ class XATJobFailureSemanticsTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(store_a.get_job(second_job)["status"], "queued")
                 self.assertFalse(adapter_b.started.is_set())
 
+                # Gracefully stop the active owner while its first job is
+                # running. It must finish that job, leave the queued job intact,
+                # release the lease, and let the waiting process take over.
+                stopping_owner = asyncio.create_task(manager_a.stop())
+                await asyncio.sleep(0.05)
                 adapter_a.release.set()
+                await asyncio.wait_for(stopping_owner, timeout=5)
+                await asyncio.wait_for(adapter_b.started.wait(), timeout=5)
+                adapter_b.release.set()
                 for _ in range(400):
                     first = store_a.get_job(first_job)
                     second = store_a.get_job(second_job)
@@ -295,7 +303,7 @@ class XATJobFailureSemanticsTests(unittest.IsolatedAsyncioTestCase):
                     await asyncio.sleep(0.01)
                 self.assertEqual(first["status"], "completed", first)
                 self.assertEqual(second["status"], "completed", second)
-                self.assertFalse(adapter_b.started.is_set())
+                self.assertTrue(adapter_b.started.is_set())
             finally:
                 adapter_a.release.set()
                 adapter_b.release.set()
