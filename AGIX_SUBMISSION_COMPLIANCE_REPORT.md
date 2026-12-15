@@ -31,3 +31,13 @@
 ## Publication rule
 
 No PR is submitted until the target is reconfirmed, a destination-specific patch is prepared, affiliation is disclosed, a maintainer policy check is recorded, and a second review verifies every claim. No PR has been submitted as of this report.
+
+
+## Additional policy checks — 2026-12-15
+
+| Target | Decision | Reason |
+|---|---|---|
+| kaushikb11/awesome-llm-agents | DEFERRED | Self-submissions are allowed, but new entries require ≥25 stars or publication by a recognized organization/research lab. AGI-X has 1 star and no verified recognized-lab qualification. |
+| backblaze-labs/awesome-agent-infrastructure | REJECTED FOR CURRENT STATE | Requires ≥100 stars, ≥1,000 monthly package downloads, or independent use/coverage, and excludes research-only agents without usable code. AGI-X has no qualifying adoption signal and the main install path is unverified. |
+
+The general directory and benchmark-only candidates remain conditional. A policy threshold is not a negotiation target; do not use an alternate submission route to evade it.
