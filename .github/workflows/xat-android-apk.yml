@@ -138,15 +138,26 @@ jobs:
           XAT_KEY_ALIAS: ${{ secrets.XAT_KEY_ALIAS }}
           XAT_KEY_PASSWORD: ${{ secrets.XAT_KEY_PASSWORD }}
         run: |
+          set -euo pipefail
+          SIGNING_OK=false
+          KEYSTORE="$RUNNER_TEMP/xat-release.jks"
           if [ -n "$XAT_KEYSTORE_BASE64" ] && [ -n "$XAT_KEYSTORE_PASSWORD" ] && [ -n "$XAT_KEY_ALIAS" ] && [ -n "$XAT_KEY_PASSWORD" ]; then
-            printf '%s' "$XAT_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/xat-release.jks"
-            test -s "$RUNNER_TEMP/xat-release.jks"
-            echo "XAT_KEYSTORE_PATH=$RUNNER_TEMP/xat-release.jks" >> "$GITHUB_ENV"
+            if printf '%s' "$XAT_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE" 2>/dev/null && test -s "$KEYSTORE"; then
+              if keytool -list -keystore "$KEYSTORE" -storepass "$XAT_KEYSTORE_PASSWORD" -alias "$XAT_KEY_ALIAS" >/dev/null 2>&1; then
+                if keytool -certreq -alias "$XAT_KEY_ALIAS" -keystore "$KEYSTORE" -storepass "$XAT_KEYSTORE_PASSWORD" -keypass "$XAT_KEY_PASSWORD" -file "$RUNNER_TEMP/xat-signing-probe.csr" >/dev/null 2>&1; then
+                  SIGNING_OK=true
+                fi
+              fi
+            fi
+          fi
+          if [ "$SIGNING_OK" = "true" ]; then
+            echo "XAT_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
             echo "XAT_STABLE_SIGNING=true" >> "$GITHUB_ENV"
-            echo "Stable XAT release signing is configured."
+            echo "Stable XAT release signing is valid."
           else
+            rm -f "$KEYSTORE" "$RUNNER_TEMP/xat-signing-probe.csr"
             echo "XAT_STABLE_SIGNING=false" >> "$GITHUB_ENV"
-            echo "Stable signing secrets are not configured; building a debug-only APK."
+            echo "::warning::Stable signing secrets are missing or invalid; this run will produce a debug-signed APK only."
           fi
 
       - name: Assemble XAT APK
