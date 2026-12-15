@@ -67,3 +67,8 @@ The current run evidence is summarized in [AGIX_LIVE_EVIDENCE_UPDATE_2026-12-15.
 - **Positive but bounded:** the 24-attempt follow-up recorded 23/24 full successes across four domains; one learning attempt exhausted its token budget.
 
 The main-branch clean-install and license blockers remain. No separate human or independent autonomous reviewer was available; this remains an internal second-pass review, not third-party verification. External submissions remain NOT CLEARED.
+
+
+## Target-policy inventory supersession — 2026-12-15
+
+The earlier note about two targets awaiting final format checks is superseded. The target inventory now contains 18 repositories. The two most relevant remain conditional, but both are deferred: korchasa has no CONTRIBUTING.md or structured entry source, and onishimura has no clearly defensible current section for AGI-XAT's bounded cross-domain catalogue. Additional lists with explicit star/adoption requirements were rejected or deferred. Current compliance-approved submissions: 0. No external PR has been prepared or submitted.
