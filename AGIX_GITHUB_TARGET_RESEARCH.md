@@ -101,3 +101,10 @@ Two further relevant lists were inspected after the initial 12-target round. The
 | https://github.com/backblaze-labs/awesome-agent-infrastructure | 20 stars, 79 forks, pushed 2026-12-01, CC0-1.0 | Requires an established tool (≥3 months public) plus an adoption signal of ≥100 stars, ≥1,000 monthly package downloads, or independent use/coverage. It also excludes research-only agents without usable code. AGI-X currently has no clean install on main and no independent adoption evidence. | REJECTED FOR CURRENT STATE — fails adoption/usable-tool bar. Reconsider only after those facts materially change. |
 
 The first-round top candidates remain korchasa/awesome-ai-agents (general project directory) and onishimura/awesome-ai-agent-evals (AGI-XAT benchmark-only). Neither is a blanket approval: destination-specific format, licensing, and reproducibility requirements still apply. The exact policy excerpts and current state are documented in the compliance report.
+
+
+## Final section-fit correction — 2026-12-15
+
+A deeper read of the onishimura README shows its benchmark list is organized into specialized sections (coding, web/browser, tool use, computer use/OS, and multi-agent/long-horizon). AGI-XAT's current one-task-per-domain development catalogue does not cleanly fit the multi-agent/long-horizon section. Do not shoehorn it into that category. Keep onishimura as DEFERRED until maintainers clarify an appropriate cross-domain section and the project has a usable, licensed reproduction package.
+
+korchasa remains a conditional discovery candidate, not a submission-ready destination: README says PRs are welcome, but no CONTRIBUTING.md or structured entry data was found in the repository root. Reconfirm exact entry format and maintainer expectations before drafting a PR. Main-branch package and license blockers still apply.
