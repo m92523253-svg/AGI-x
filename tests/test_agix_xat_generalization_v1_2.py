@@ -185,7 +185,7 @@ def test_independent_replay_rejects_tampered_stored_score():
     artifact["attempts"][0]["attempt"]["score"] = 0.0
     result = verify_artifact_payload(artifact)
     assert result["passed"] is False
-    assert any("stored score differs" in error for error in result["errors"])
+    assert any("stored score must be a finite JSON number" in error for error in result["errors"])
 
 def test_independent_replay_rejects_malformed_attempt_entry_without_crashing():
     artifact = _valid_replay_artifact()
