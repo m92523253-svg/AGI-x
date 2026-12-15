@@ -89,3 +89,15 @@ Before a submission:
 6. Submit only one focused PR per target, after independent review.
 
 No external repository has been modified and no PR has been submitted in this campaign.
+
+
+## Additional destinations inspected — 2026-12-15
+
+Two further relevant lists were inspected after the initial 12-target round. The current total is 14 destinations investigated.
+
+| Repository | Live metadata | Policy finding | Disposition |
+|---|---|---|---|
+| https://github.com/kaushikb11/awesome-llm-agents | 1,637 stars, 422 forks, pushed 2026-12-13, CC0-1.0 | Research & Experimental section is in scope, and self-submissions are allowed. However, new entries require at least 25 stars or publication by a recognized organization/research lab. AGI-X currently has 1 star and no verified recognized-lab qualification. | DEFERRED — hard eligibility threshold not met. Do not attempt to bypass it. |
+| https://github.com/backblaze-labs/awesome-agent-infrastructure | 20 stars, 79 forks, pushed 2026-12-01, CC0-1.0 | Requires an established tool (≥3 months public) plus an adoption signal of ≥100 stars, ≥1,000 monthly package downloads, or independent use/coverage. It also excludes research-only agents without usable code. AGI-X currently has no clean install on main and no independent adoption evidence. | REJECTED FOR CURRENT STATE — fails adoption/usable-tool bar. Reconsider only after those facts materially change. |
+
+The first-round top candidates remain korchasa/awesome-ai-agents (general project directory) and onishimura/awesome-ai-agent-evals (AGI-XAT benchmark-only). Neither is a blanket approval: destination-specific format, licensing, and reproducibility requirements still apply. The exact policy excerpts and current state are documented in the compliance report.
