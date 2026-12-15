@@ -137,6 +137,9 @@ jobs:
             --seeds 101,211,307 \
             --repetitions 2 \
             --output artifacts/polynomial-v1.2-live-baseline.json
+          python scripts/verify_polynomial_generalization_artifact.py \
+            artifacts/polynomial-v1.2-live-baseline.json \
+            --output artifacts/polynomial-v1.2-independent-replay.json
       - name: Upload raw attempts and provenance
         if: always()
         uses: actions/upload-artifact@v4
@@ -145,6 +148,7 @@ jobs:
           path: |
             artifacts/polynomial-v1.2-live-baseline.json
             artifacts/polynomial-v1.2-live-baseline.json.sha256
+            artifacts/polynomial-v1.2-independent-replay.json
             artifacts/polynomial-v1.2-runs.sqlite3
             /tmp/ollama-polynomial.log
           if-no-files-found: warn
