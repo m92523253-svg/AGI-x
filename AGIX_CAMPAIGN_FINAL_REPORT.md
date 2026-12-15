@@ -205,3 +205,16 @@ Final verification: [workflow run 49547823357](https://github.com/m92523253-svg/
 The legal grant does not cover HAGI as an AGI-X-owned component, the Grok-workspace skills attributed to `0x0funky`, third-party dependencies, generated data, datasets, model weights, historical ZIP archives as a whole, or unknown-provenance materials. Those exclusions remain explicit.
 
 External contribution patches remain prepared and context-validated. External PRs submitted: 0. The GitHub connection exposes no fork-creation action, and the connected tools do not have write access to the destination repositories; therefore no third-party repository was modified and no maintainer process was bypassed.
+
+
+## Final packaging and licensing resolution — 2026-12-15
+
+The project owner explicitly confirmed sole rights to original AGI-X work and authorized Apache-2.0. The scoped license and supporting notices are now on `main` through [PR #25](https://github.com/m92523253-svg/AGI-x/pull/25), merge commit `2d430dd0badf03ef96891286b13b9807bb34c577`. The scope is explicit: original AGI-X-authored source, tests, configuration, CI, documentation, and identifiable original AGI-X source in the Stage 8.14.4.7 cumulative distribution are covered. HAGI, Grok-workspace skills attributed to 0x0funky, nested archives, imported/third-party materials, data, generated outputs, and unknown-provenance files remain excluded. The original historical source archive was not modified.
+
+The archive-install workflow was extended to inject `LICENSE`, `LICENSE-SCOPE.md`, `NOTICE`, and `THIRD_PARTY_NOTICES.md` into a new self-contained distribution and set package metadata to reference the license. Final CI [run 49547823357](https://github.com/m92523253-svg/AGI-x/actions/runs/49547823357) passed: **263 tests passed, 1 warning**, compileall passed, `agix-peer --help` passed, package metadata validation passed, and the licensed ZIP was built and uploaded. Documentation quality passed in [run 49547823087](https://github.com/m92523253-svg/AGI-x/actions/runs/49547823087).
+
+The licensed source ZIP is 18,484,089 bytes (under the 25 MB project limit), with 755 entries. Independent inspection confirmed that it contains all four license/notice documents, a `pyproject.toml` whose project license field references `LICENSE`, and the `src/agix/` package tree. SHA-256: `4861016e02a036ea3a07b4080808a310b0627cd7f540e8b0f5376090d2f0abbd`.
+
+Two destination-specific patches remain prepared and context-verified: Git-Deoloper/Awesome-AI-Agents and korchasa/awesome-ai-agents. Both now disclose the scoped Apache license and avoid AGI claims. Neither was submitted: Git-Deoloper requires a fork and PR, but no fork-creation action is available through the connected GitHub tools; korchasa welcomes PRs but its exact submission contract remains unclear. No external repository was changed. Other targets retain explicit star, adoption, or category-fit blockers. External PRs submitted: 0; external posts: 0; no artificial engagement.
+
+The campaign is therefore no longer blocked by the main package quickstart or the absence of an AGI-X license. It has not yet achieved external acceptance, adoption, or independent recognition. No project website publication was made.
