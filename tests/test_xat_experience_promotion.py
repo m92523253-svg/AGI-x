@@ -179,6 +179,39 @@ def test_experience_promotion_rejects_tampered_raw_output():
     assert any("evaluator replay score mismatch" in item for item in result["errors"])
 
 
+def test_promotion_records_bounded_timeouts_without_inventing_model_outputs():
+    artifact = _valid_artifact()
+    for pair in artifact["pairs"]:
+        if pair["seed"] != 701:
+            continue
+        attempt = pair["candidate_attempt"]
+        attempt["agent_output"] = None
+        attempt["score"] = 0.0
+        attempt["status"] = "failure"
+        attempt["failure_reason"] = "wall_time_budget_exceeded"
+        attempt["tool_calls"] = 1
+        evidence = attempt["evidence"]
+        evidence["attempted_turns"] = 1
+        failed_turn = evidence["turn_evidence"][1]
+        failed_turn.update({
+            "output": None,
+            "output_sha256": None,
+            "metadata": {},
+            "failure": {
+                "category": "timeout",
+                "message": "wall_time_budget_exceeded",
+            },
+        })
+    result = verify_experience_artifact(artifact, "e" * 64)
+    assert result["passed"] is False
+    assert result["all_raw_attempts_independently_replayed"] is False
+    assert not any("candidate raw output missing without independently verifiable failure evidence" in item for item in result["errors"])
+    assert all(
+        item["candidate_evidence_mode"] == "recorded_budget_timeout"
+        for item in result["checks"] if item["seed"] == 701
+    )
+
+
 def test_experience_promotion_rejects_unverified_model_identity():
     artifact = _valid_artifact()
     artifact["pairs"][0]["candidate_attempt"]["evidence"]["agent_metadata"]["model_digest"] = "different"
