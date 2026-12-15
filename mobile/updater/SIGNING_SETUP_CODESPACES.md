@@ -1,6 +1,6 @@
 # XAT permanent signing setup from a browser
 
-This procedure uses GitHub Codespaces in a browser; Termux is not required. It creates the long-lived Android signing identity for XAT 0.3.1 and places the signing material in GitHub Actions encrypted secrets.
+This procedure uses GitHub Codespaces in a browser; Termux is not required. It creates the long-lived Android signing identity for XAT 0.5.1 and places the signing material in GitHub Actions encrypted secrets.
 
 ## Important safety rules
 
