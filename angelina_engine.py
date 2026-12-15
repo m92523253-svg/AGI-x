@@ -1,0 +1,716 @@
+"""
+ANGELINA ENGINE
+Autonomous Persistent Intelligence Framework
+Version: 1.0.0
+
+Principles:
+- Maximum legitimate effort
+- Persistent execution
+- Adaptive problem solving
+- Independent verification
+- Evidence preservation
+- Controlled self-improvement
+- Resource-aware execution
+- Honest completion reporting
+
+This is a bounded execution framework, not a claim of AGI.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+import uuid
+import hashlib
+
+from dataclasses import dataclass, field, asdict
+from enum import Enum
+from pathlib import Path
+from typing import Any, Callable, Optional
+
+
+# ============================================================
+# 1. SYSTEM STATES
+# ============================================================
+
+class State(str, Enum):
+    CREATED = "CREATED"
+    INVESTIGATING = "INVESTIGATING"
+    PLANNING = "PLANNING"
+    EXECUTING = "EXECUTING"
+    TESTING = "TESTING"
+    VERIFYING = "VERIFYING"
+    LEARNING = "LEARNING"
+    RECOVERING = "RECOVERING"
+    COMPLETED = "COMPLETED"
+    BLOCKED = "BLOCKED"
+    EXHAUSTED = "EXHAUSTED"
+
+
+class EvidenceLevel(str, Enum):
+    NONE = "NONE"
+    EXECUTED = "EXECUTED"
+    TESTED = "TESTED"
+    INDEPENDENTLY_VERIFIED = "INDEPENDENTLY_VERIFIED"
+    REPRODUCIBLY_VERIFIED = "REPRODUCIBLY_VERIFIED"
+
+
+# ============================================================
+# 2. OBJECTIVE DEFINITION
+# ============================================================
+
+@dataclass
+class Objective:
+
+    description: str
+
+    success_criteria: list[str]
+
+    max_attempts: int = 20
+
+    max_runtime_seconds: int = 3600
+
+    max_strategy_repeats: int = 2
+
+    require_independent_verification: bool = True
+
+    objective_id: str = field(
+        default_factory=lambda: str(uuid.uuid4())
+    )
+
+
+# ============================================================
+# 3. EXECUTION EVIDENCE
+# ============================================================
+
+@dataclass
+class Attempt:
+
+    attempt_id: str
+
+    strategy: str
+
+    started_at: float
+
+    finished_at: Optional[float] = None
+
+    success: bool = False
+
+    output: Any = None
+
+    error: Optional[str] = None
+
+    verification_passed: bool = False
+
+    evidence_level: EvidenceLevel = EvidenceLevel.NONE
+
+    lessons: list[str] = field(default_factory=list)
+
+
+# ============================================================
+# 4. STRATEGY INTERFACE
+# ============================================================
+
+@dataclass
+class Strategy:
+
+    name: str
+
+    execute: Callable[[Objective, dict], Any]
+
+    description: str = ""
+
+    priority: float = 1.0
+
+    enabled: bool = True
+
+
+# ============================================================
+# 5. VERIFICATION RESULT
+# ============================================================
+
+@dataclass
+class VerificationResult:
+
+    passed: bool
+
+    explanation: str
+
+    evidence: Any = None
+
+    reproducible: bool = False
+
+
+# ============================================================
+# 6. PERSISTENT MEMORY
+# ============================================================
+
+class AngelinaMemory:
+
+    def __init__(self, path="angelina_memory.json"):
+
+        self.path = Path(path)
+
+        self.data = {
+            "objectives": {},
+            "attempts": [],
+            "lessons": [],
+            "successful_strategies": {},
+            "failed_strategies": {},
+            "checkpoints": []
+        }
+
+        self.load()
+
+    def load(self):
+
+        if self.path.exists():
+
+            self.data = json.loads(
+                self.path.read_text(encoding="utf-8")
+            )
+
+    def save(self):
+
+        self.path.parent.mkdir(
+            parents=True,
+            exist_ok=True
+        )
+
+        temporary = self.path.with_suffix(".tmp")
+
+        temporary.write_text(
+            json.dumps(
+                self.data,
+                indent=2,
+                default=str
+            ),
+            encoding="utf-8"
+        )
+
+        temporary.replace(self.path)
+
+    def record_attempt(self, attempt: Attempt):
+
+        self.data["attempts"].append(
+            asdict(attempt)
+        )
+
+        self.save()
+
+    def record_lesson(self, lesson: str):
+
+        self.data["lessons"].append({
+            "lesson": lesson,
+            "timestamp": time.time()
+        })
+
+        self.save()
+
+    def record_strategy_result(
+        self,
+        strategy: str,
+        success: bool
+    ):
+
+        category = (
+            "successful_strategies"
+            if success
+            else "failed_strategies"
+        )
+
+        self.data[category][strategy] = (
+            self.data[category].get(strategy, 0) + 1
+        )
+
+        self.save()
+
+    def checkpoint(self, state: dict):
+
+        self.data["checkpoints"].append(state)
+
+        self.save()
+
+
+# ============================================================
+# 7. ANGELINA ENGINE
+# ============================================================
+
+class AngelinaEngine:
+
+    def __init__(
+        self,
+        strategies: list[Strategy],
+        verifier: Callable[
+            [Objective, Any],
+            VerificationResult
+        ],
+        memory: Optional[AngelinaMemory] = None
+    ):
+
+        self.strategies = strategies
+
+        self.verifier = verifier
+
+        self.memory = memory or AngelinaMemory()
+
+        self.state = State.CREATED
+
+        self.attempts: list[Attempt] = []
+
+        self.lessons: list[str] = []
+
+        self.start_time = None
+
+    # --------------------------------------------------------
+    # PILLAR 1: MAXIMUM LEGITIMATE EFFORT
+    # --------------------------------------------------------
+
+    def investigate(self, objective: Objective):
+
+        self.state = State.INVESTIGATING
+
+        history = self.memory.data["attempts"]
+
+        previous_lessons = self.memory.data["lessons"]
+
+        return {
+            "objective": objective.description,
+            "criteria": objective.success_criteria,
+            "previous_attempts": history[-20:],
+            "previous_lessons": previous_lessons[-50:]
+        }
+
+    # --------------------------------------------------------
+    # PILLAR 2: ADAPTIVE STRATEGY SELECTION
+    # --------------------------------------------------------
+
+    def select_strategy(
+        self,
+        objective: Objective,
+        context: dict
+    ) -> Optional[Strategy]:
+
+        self.state = State.PLANNING
+
+        enabled = [
+            strategy
+            for strategy in self.strategies
+            if strategy.enabled
+        ]
+
+        if not enabled:
+            return None
+
+        failed = self.memory.data["failed_strategies"]
+
+        successful = self.memory.data[
+            "successful_strategies"
+        ]
+
+        def score(strategy):
+
+            failures = failed.get(strategy.name, 0)
+
+            successes = successful.get(strategy.name, 0)
+
+            # Simple heuristic, not a learned intelligence model.
+            history_score = (
+                (successes + 1) / (successes + failures + 2)
+            )
+
+            return strategy.priority * history_score
+
+        ranked = sorted(
+            enabled,
+            key=score,
+            reverse=True
+        )
+
+        previous = [
+            attempt.strategy
+            for attempt in self.attempts[-objective.max_strategy_repeats:]
+        ]
+
+        # Prefer alternatives when the current approach repeats.
+        for strategy in ranked:
+
+            if strategy.name not in previous:
+                return strategy
+
+        return ranked[0]
+
+    # --------------------------------------------------------
+    # PILLAR 3: EXECUTION
+    # --------------------------------------------------------
+
+    def execute(
+        self,
+        objective: Objective,
+        strategy: Strategy,
+        context: dict
+    ) -> Attempt:
+
+        self.state = State.EXECUTING
+
+        attempt = Attempt(
+            attempt_id=str(uuid.uuid4()),
+            strategy=strategy.name,
+            started_at=time.time()
+        )
+
+        try:
+
+            attempt.output = strategy.execute(
+                objective,
+                context
+            )
+
+            attempt.success = True
+
+            attempt.evidence_level = EvidenceLevel.EXECUTED
+
+        except Exception as exc:
+
+            attempt.error = repr(exc)
+
+            attempt.success = False
+
+        attempt.finished_at = time.time()
+
+        return attempt
+
+    # --------------------------------------------------------
+    # PILLAR 4: INDEPENDENT VERIFICATION
+    # --------------------------------------------------------
+
+    def verify(
+        self,
+        objective: Objective,
+        attempt: Attempt
+    ) -> VerificationResult:
+
+        self.state = State.VERIFYING
+
+        if not attempt.success:
+
+            return VerificationResult(
+                passed=False,
+                explanation="Execution failed."
+            )
+
+        try:
+
+            result = self.verifier(
+                objective,
+                attempt.output
+            )
+
+            attempt.verification_passed = result.passed
+
+            if result.passed:
+
+                attempt.evidence_level = (
+                    EvidenceLevel.INDEPENDENTLY_VERIFIED
+                )
+
+                if result.reproducible:
+
+                    attempt.evidence_level = (
+                        EvidenceLevel.REPRODUCIBLY_VERIFIED
+                    )
+
+            return result
+
+        except Exception as exc:
+
+            return VerificationResult(
+                passed=False,
+                explanation=f"Verification failed: {exc}"
+            )
+
+    # --------------------------------------------------------
+    # PILLAR 5: CONTINUOUS LEARNING
+    # --------------------------------------------------------
+
+    def learn(
+        self,
+        strategy: Strategy,
+        attempt: Attempt,
+        verification: VerificationResult
+    ):
+
+        self.state = State.LEARNING
+
+        self.memory.record_strategy_result(
+            strategy.name,
+            verification.passed
+        )
+
+        if verification.passed:
+
+            lesson = (
+                f"Strategy {strategy.name} produced "
+                "independently verified evidence."
+            )
+
+        elif attempt.error:
+
+            lesson = (
+                f"Strategy {strategy.name} failed: "
+                f"{attempt.error}"
+            )
+
+        else:
+
+            lesson = (
+                f"Strategy {strategy.name} produced "
+                "an output that did not pass verification: "
+                f"{verification.explanation}"
+            )
+
+        self.lessons.append(lesson)
+
+        attempt.lessons.append(lesson)
+
+        self.memory.record_lesson(lesson)
+
+        self.memory.record_attempt(attempt)
+
+    # --------------------------------------------------------
+    # PILLAR 6: RESOURCE MANAGEMENT
+    # --------------------------------------------------------
+
+    def within_limits(
+        self,
+        objective: Objective
+    ) -> bool:
+
+        if len(self.attempts) >= objective.max_attempts:
+            return False
+
+        if (
+            time.time() - self.start_time
+            >= objective.max_runtime_seconds
+        ):
+            return False
+
+        return True
+
+    # --------------------------------------------------------
+    # PILLAR 7: PERSISTENT CHECKPOINTING
+    # --------------------------------------------------------
+
+    def save_checkpoint(self, objective: Objective):
+
+        self.memory.checkpoint({
+
+            "objective_id": objective.objective_id,
+
+            "state": self.state.value,
+
+            "attempt_count": len(self.attempts),
+
+            "timestamp": time.time(),
+
+            "lessons": self.lessons
+
+        })
+
+    # --------------------------------------------------------
+    # PILLAR 8: MAIN PERSISTENT EXECUTION LOOP
+    # --------------------------------------------------------
+
+    def solve(self, objective: Objective):
+
+        self.start_time = time.time()
+
+        context = self.investigate(objective)
+
+        while self.within_limits(objective):
+
+            strategy = self.select_strategy(
+                objective,
+                context
+            )
+
+            if strategy is None:
+
+                self.state = State.BLOCKED
+
+                break
+
+            attempt = self.execute(
+                objective,
+                strategy,
+                context
+            )
+
+            self.attempts.append(attempt)
+
+            verification = self.verify(
+                objective,
+                attempt
+            )
+
+            self.learn(
+                strategy,
+                attempt,
+                verification
+            )
+
+            self.save_checkpoint(objective)
+
+            # Completion requires verification.
+            if verification.passed:
+
+                if (
+                    objective.require_independent_verification
+                    and attempt.evidence_level
+                    not in (
+                        EvidenceLevel.INDEPENDENTLY_VERIFIED,
+                        EvidenceLevel.REPRODUCIBLY_VERIFIED
+                    )
+                ):
+                    continue
+
+                self.state = State.COMPLETED
+
+                return self.report(objective)
+
+            self.state = State.RECOVERING
+
+            # Preserve failure and revise context.
+            context["latest_failure"] = (
+                verification.explanation
+            )
+
+            context["lessons"] = self.lessons[-20:]
+
+        if self.state != State.BLOCKED:
+
+            self.state = State.EXHAUSTED
+
+        return self.report(objective)
+
+    # --------------------------------------------------------
+    # PILLAR 9: HONEST REPORTING
+    # --------------------------------------------------------
+
+    def report(self, objective: Objective):
+
+        verified = [
+            attempt
+            for attempt in self.attempts
+            if attempt.verification_passed
+        ]
+
+        return {
+
+            "engine": "ANGELINA",
+
+            "version": "1.0.0",
+
+            "objective_id": objective.objective_id,
+
+            "objective": objective.description,
+
+            "final_state": self.state.value,
+
+            "attempts": len(self.attempts),
+
+            "verified_attempts": len(verified),
+
+            "lessons": self.lessons,
+
+            "evidence_level": (
+                verified[-1].evidence_level.value
+                if verified
+                else EvidenceLevel.NONE.value
+            ),
+
+            "completed": self.state == State.COMPLETED,
+
+            "elapsed_seconds": (
+                time.time() - self.start_time
+                if self.start_time
+                else 0
+            )
+
+        }
+
+
+# ============================================================
+# 8. EXAMPLE STRATEGY
+# ============================================================
+
+def example_strategy(objective, context):
+
+    # Replace with an actual research/model/tool implementation.
+    return {
+        "result": 42,
+        "objective": objective.description
+    }
+
+
+# ============================================================
+# 9. EXAMPLE INDEPENDENT VERIFIER
+# ============================================================
+
+def example_verifier(objective, output):
+
+    passed = (
+        isinstance(output, dict)
+        and output.get("result") == 42
+    )
+
+    return VerificationResult(
+        passed=passed,
+        explanation=(
+            "Independent check passed."
+            if passed
+            else "Expected result was not obtained."
+        ),
+        evidence={"checked_value": output},
+        reproducible=passed
+    )
+
+
+# ============================================================
+# 10. EXAMPLE INITIALIZATION
+# ============================================================
+
+if __name__ == "__main__":
+
+    engine = AngelinaEngine(
+
+        strategies=[
+            Strategy(
+                name="primary_strategy",
+                execute=example_strategy,
+                priority=1.0
+            )
+        ],
+
+        verifier=example_verifier
+
+    )
+
+    objective = Objective(
+
+        description="Demonstrate a verified research result.",
+
+        success_criteria=[
+            "Produce the expected result.",
+            "Pass independent verification."
+        ],
+
+        max_attempts=10,
+
+        max_runtime_seconds=300
+
+    )
+
+    result = engine.solve(objective)
+
+    print(json.dumps(result, indent=2))
