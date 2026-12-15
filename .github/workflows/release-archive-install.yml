@@ -49,6 +49,7 @@ jobs:
       - name: Inventory archive license and provenance markers
         run: |
           python - <<'PY'
+          import os
           import re
           import zipfile
           archive = 'AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip'
@@ -88,7 +89,7 @@ jobs:
                       report += ['### ' + name, '', '```text', *data.splitlines()[:120], '```', '']
           with open('license-provenance-inventory.md', 'w', encoding='utf-8') as f:
               f.write('\n'.join(report) + '\n')
-          with open('$GITHUB_STEP_SUMMARY', 'a', encoding='utf-8') as f:
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as f:
               f.write('\n'.join(report) + '\n')
           PY
 
