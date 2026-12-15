@@ -373,7 +373,6 @@ class StrictAGIXPlanner:
         if duplicates and any(node.depends_on for node in plan.nodes):
             if any(dep in duplicates for node in plan.nodes for dep in node.depends_on):
                 raise ValueError("duplicate node IDs make dependency references ambiguous")
-        unique_original = set(original_ids) - duplicates
         id_map = {value: f"xat-step-{index + 1}" for index, value in enumerate(original_ids)
                   if value not in duplicates}
         for index, node in enumerate(plan.nodes):
