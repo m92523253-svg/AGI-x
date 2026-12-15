@@ -104,11 +104,11 @@ jobs:
           p = Path("mobile/XAT-Android/tools/validate_project.py")
           s = p.read_text(encoding="utf-8")
           s = s.replace("permissions=[x.tag for x in manifest if x.tag.endswith('uses-permission')]", "permissions=[x.attrib.get('{http://schemas.android.com/apk/res/android}name') for x in manifest if x.tag.endswith('uses-permission')]")
-          s = s.replace("assert not permissions, permissions", "assert set(permissions) == {'android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE', 'android.permission.REQUEST_INSTALL_PACKAGES'} and len(permissions) == 3, permissions")
+          s = s.replace("assert not permissions, permissions", "assert set(permissions) == {'android.permission.INTERNET', 'android.permission.REQUEST_INSTALL_PACKAGES'} and len(permissions) == 2, permissions")
           s = s.replace("assert 'versionCode = 2' in gradle and 'versionName = \"0.2.0\"' in gradle", "assert 'versionCode = 6' in gradle and 'versionName = \"0.5.1\"' in gradle")
-          s = s.replace("assert 'INTERNET' not in ''.join(permissions)", "assert set(permissions) == {'android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE', 'android.permission.REQUEST_INSTALL_PACKAGES'} and len(permissions) == 3, permissions")
+          s = s.replace("assert 'INTERNET' not in ''.join(permissions)", "assert set(permissions) == {'android.permission.INTERNET', 'android.permission.REQUEST_INSTALL_PACKAGES'} and len(permissions) == 2, permissions")
           s = s.replace("print('PASS: Android manifest parses; no app permissions requested')", "print('PASS: only the declared public-research, browser and user-approved updater permissions are requested')")
-          assert "assert set(permissions) == {'android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE', 'android.permission.REQUEST_INSTALL_PACKAGES'} and len(permissions) == 3, permissions" in s
+          assert "assert set(permissions) == {'android.permission.INTERNET', 'android.permission.REQUEST_INSTALL_PACKAGES'} and len(permissions) == 2, permissions" in s
           assert "versionCode = 6" in s
           p.write_text(s, encoding="utf-8")
           print("PASS: validator permits only the declared browser, public-research and user-approved updater permissions.")
