@@ -183,3 +183,37 @@ def test_independent_replay_rejects_tampered_stored_score():
     result = verify_artifact_payload(artifact)
     assert result["passed"] is False
     assert any("stored score differs" in error for error in result["errors"])
+
+def test_independent_replay_rejects_malformed_attempt_entry_without_crashing():
+    artifact = _valid_replay_artifact()
+    artifact["attempts"] = [None]
+    result = verify_artifact_payload(artifact)
+    assert result["passed"] is False
+    assert any("entry must be an object" in error for error in result["errors"])
+
+
+def test_independent_replay_rejects_tampered_aggregate_evidence():
+    artifact = _valid_replay_artifact()
+    artifact["attempts"][0]["attempt"]["evidence"]["training_matches"] = 0
+    result = verify_artifact_payload(artifact)
+    assert result["passed"] is False
+    assert any("training_matches differs" in error for error in result["errors"])
+
+
+def test_independent_replay_uses_replayed_scores_for_stability_and_handles_bad_stored_score():
+    import copy
+
+    artifact = _valid_replay_artifact()
+    artifact["repetitions"] = 2
+    second = copy.deepcopy(artifact["attempts"][0])
+    second["repetition"] = 2
+    second["attempt"]["score"] = "not-a-number"
+    artifact["attempts"].append(second)
+    artifact["attempt_count"] = 2
+    artifact["repeat_stability"] = True
+
+    result = verify_artifact_payload(artifact)
+    assert result["passed"] is False
+    assert result["repeat_stability"] is True
+    assert any("stored score differs" in error for error in result["errors"])
+
