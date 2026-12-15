@@ -186,3 +186,22 @@ The merged commit was verified as the current `main` HEAD. This resolves the dec
 ## External contribution submission status
 
 The Git-Deoloper/Awesome-AI-Agents target's current CONTRIBUTING.md explicitly requires forking, a feature branch, a concise table row, a PR title in the form `Add: ToolName to CategoryName`, and an accurate description of at most 150 characters. It also states contributions are licensed under that repository's Apache-2.0 license. The prepared AGI-X row was checked against the README insertion context. The available GitHub connector does not expose fork creation, and the user's TinyFish GitHub browser profile is not signed in; therefore no external fork or PR was created. The korchasa target remains deferred because its contribution workflow is not sufficiently explicit. External PRs submitted remain 0; no third-party repository has been modified.
+
+## Owner-authorized licensing and distribution completion — 2026-12-15
+
+The project owner explicitly confirmed sole ownership of the original AGI-X work and authorized Apache-2.0 for that work only. The licensing foundation was merged in [PR #22](https://github.com/m92523253-svg/AGI-x/pull/22). The distribution and metadata completion was merged in [PR #25](https://github.com/m92523253-svg/AGI-x/pull/25), merge commit [2d430dd](https://github.com/m92523253-svg/AGI-x/commit/2d430dd0badf03ef96891286b13b9807bb34c577).
+
+Main now contains:
+- canonical Apache License 2.0 text;
+- an explicit `LICENSE-SCOPE.md` that limits the grant to identifiable original AGI-X-authored work owned by the project owner;
+- `NOTICE` and `THIRD_PARTY_NOTICES.md` preserving the separate HAGI Apache-2.0 component and Grok-workspace MIT notices;
+- README disclosure without the former contradictory "no license" statement;
+- package metadata `license = { file = "LICENSE" }` and the Apache-2.0 classifier.
+
+The archive-install workflow now overlays LICENSE, NOTICE, LICENSE-SCOPE.md, and THIRD_PARTY_NOTICES.md into the extracted cumulative source, updates the extracted package metadata, validates installation/compile/tests/CLI, creates a new self-contained licensed ZIP, enforces the 25 MB limit, and uploads the ZIP as a GitHub Actions artifact. Historical ZIPs remain unchanged.
+
+Final verification: [workflow run 49547823357](https://github.com/m92523253-svg/AGI-x/actions/runs/49547823357) completed successfully. It reports **263 passed, 1 warning**, package installation passed, compilation passed, `agix-peer --help` passed, and the licensed archive was built at **18,484,089 bytes**. The artifact is `agix-stage8.14.4.7-apache2-source` (15,697,672 bytes compressed as the Actions artifact; SHA-256 digest `bcc267015ca686cc24fe1133c9da927f7ab6b380222b74204b7554d73657f51d`). It is available from the run's Artifacts section and expires 2027-03-15.
+
+The legal grant does not cover HAGI as an AGI-X-owned component, the Grok-workspace skills attributed to `0x0funky`, third-party dependencies, generated data, datasets, model weights, historical ZIP archives as a whole, or unknown-provenance materials. Those exclusions remain explicit.
+
+External contribution patches remain prepared and context-validated. External PRs submitted: 0. The GitHub connection exposes no fork-creation action, and the connected tools do not have write access to the destination repositories; therefore no third-party repository was modified and no maintainer process was bypassed.
