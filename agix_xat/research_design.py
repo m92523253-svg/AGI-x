@@ -70,10 +70,21 @@ class RouterResearchDesignProposer:
         max_input_tokens: int = 4096,
         max_output_tokens: int = 1600,
         fixed_seeds: list[int] | None = None,
+        allowed_task_ids: list[str] | None = None,
     ):
         self.router = router
         self.route = route
         self.allowed_tools = set(allowed_tools or {"echo", "arithmetic"})
+        self.allowed_task_ids = (
+            sorted(set(allowed_task_ids)) if allowed_task_ids is not None
+            else sorted(frozen_task_ids())
+        )
+        if (
+            not self.allowed_task_ids
+            or any(not isinstance(task_id, str) or not task_id.strip() for task_id in self.allowed_task_ids)
+            or len(self.allowed_task_ids) != len(set(self.allowed_task_ids))
+        ):
+            raise ValueError("allowed_task_ids must be a non-empty unique list of task IDs")
         self.max_input_tokens = max(256, min(int(max_input_tokens), 8192))
         self.max_output_tokens = max(256, min(int(max_output_tokens), 2400))
         self.fixed_seeds = list(fixed_seeds) if fixed_seeds is not None else None
@@ -88,7 +99,7 @@ class RouterResearchDesignProposer:
         question = str(research_question).strip()
         if not question or len(question) > 4000:
             raise ValueError("research_question must contain 1..4000 characters")
-        task_allowlist = sorted(frozen_task_ids())
+        task_allowlist = list(self.allowed_task_ids)
         tool_allowlist = sorted(self.allowed_tools)
         schema = {
             "type": "object",
@@ -139,7 +150,7 @@ class RouterResearchDesignProposer:
                     role="user",
                     content=json.dumps({
                         "research_question": question,
-                        "frozen_task_ids": task_allowlist,
+                        "allowed_task_ids": task_allowlist,
                         "registered_tool_allowlist": tool_allowlist,
                     }, sort_keys=True),
                 ),
@@ -162,7 +173,7 @@ class RouterResearchDesignProposer:
         if self.fixed_seeds is not None and proposal.seeds != self.fixed_seeds:
             raise ValueError("research design did not preserve the fixed preregistered seeds")
         if set(proposal.task_ids) - set(task_allowlist):
-            raise ValueError("research design references a task outside the frozen catalog")
+            raise ValueError("research design references a task outside the configured allowlist")
         if set(proposal.required_tools) - self.allowed_tools:
             raise ValueError("research design requests a tool outside the configured allowlist")
         if not proposal.evidence_requirements:
