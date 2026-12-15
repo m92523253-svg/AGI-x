@@ -63,6 +63,7 @@ jobs:
         run: |
           python -m unittest xat_tests.test_agix_xat -v
           mkdir -p /tmp/xat-v2-suite
+          cp __init__.py /tmp/xat-v2-suite/
           cp -R agix_xat /tmp/xat-v2-suite/
           cp tests/test_xat_*.py tests/test_agix_xat_generalization_v1_2.py /tmp/xat-v2-suite/
           cp -R scripts /tmp/xat-v2-suite/
