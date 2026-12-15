@@ -259,3 +259,29 @@ The following are now established:
 - A 7B learning-model experiment and a fresh current-head frozen-baseline comparison are in progress.
 
 **Stage 0 remains IN PROGRESS.** Do not proceed to claims of qualified learning, verified procedures, or cross-model transfer until the current-head experiments and independent evidence checks pass.
+
+
+### 8.5 Research-design proposer had a frozen-catalog-only schema
+
+The first corrected autonomous research run [49453772008](https://github.com/m92523253-svg/AGI-x/actions/runs/49453772008) failed closed before executing the experiment. The model repeatedly proposed the frozen task ID `XAT-02-FEEDBACK-001`, so the exact-task validator rejected the design. This was not just model stubbornness: inspection of `agix_xat/research_design.py` showed that `RouterResearchDesignProposer` hard-coded `frozen_task_ids()` into its JSON schema. The experimental holdout ID was therefore not an allowed value, even though the prompt explicitly requested it.
+
+Corrective implementation:
+- `4752f33805207e9bd4f562c82fcf912f81215659`: added an explicit, validated `allowed_task_ids` argument to the research-design proposer. The default remains the frozen task catalog.
+- `a9011a85dcefe3f578ade29aed2581b5215da1a4`: configured the paired autonomous research workflow to allow only `XAT-02-FEEDBACK-GENERALIZE-001`.
+- `50ccef436bf6bb6404a20cd1beaf3d5dbcb2c939`: reject empty/duplicate task allowlists and document that the generic campaign builder remains restricted to the frozen benchmark catalog.
+- `aeb0c5ba8c3a43ae35323280ede00140a747b7b2` and `2c746fdf1231c5e74586109ce5088b184a25dcce`: add tests for custom experimental task allowlists and invalid allowlist rejection.
+
+This preserves the historical benchmark boundary while allowing a separate experimental runner to preregister its own task. The latest autonomous research workflow [49454508663](https://github.com/m92523253-svg/AGI-x/actions/runs/49454508663) was triggered with this correction and is pending/in progress. No result is claimed yet.
+
+### 8.6 Promotion verification is now model-identity-driven
+
+The previous promotion verifier hard-coded qwen2.5:3b in its explicit runtime-failure check and pinned the prior failure artifact/lesson wording. That would reject a legitimate qwen2.5:7b learning attempt or the current worked-example lesson before evaluating its actual evidence.
+
+Corrective changes:
+- `35ae81d67cd13839024eba3d4f82cd458fdfb977`: promotion verifier now validates runtime-failure provenance against the model identity recorded in the paired artifact, and checks the latest failure run/artifact/hash and the full six-attempt failure observation.
+- `eee2cf738117e7e3e82eec00c6bb718066c91cdb`: the promoted procedure text is now the exact lesson that was presented to and independently evaluated on the candidate, rather than a separately hard-coded paraphrase.
+- `a85c6a77fd2561c2fc626bd507fc65bf62089a3d`: promotion tests use consistent qwen2.5:7b model identity across attempt and turn metadata.
+
+Task 003 CI on `a85c6a77fd2561c2fc626bd507fc65bf62089a3d` passed. The newest CI run for the subsequent research-design changes is still pending/in progress.
+
+**Current execution state:** the latest 7B learning/transfer run [49454334879](https://github.com/m92523253-svg/AGI-x/actions/runs/49454334879) is installing Ollama; the frozen-baseline comparison [49454010195](https://github.com/m92523253-svg/AGI-x/actions/runs/49454010195) is executing the immutable 0.2.1 baseline; the newly corrected autonomous research run [49454508663](https://github.com/m92523253-svg/AGI-x/actions/runs/49454508663) is pending. All three remain unqualified until their raw artifacts are inspected.
