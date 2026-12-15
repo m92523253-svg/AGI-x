@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build and verify XAT 0.5.1 browser and updater APK
+    name: Build and verify unified XAT 0.5.1 Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -68,6 +68,13 @@ jobs:
           grep -q 'FrameLayout.LayoutParams(-1, -2)' mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt
           echo 'PASS: modern XAT UI patch applied and layout params verified.'
 
+      - name: Apply XACB-001 local control bridge
+        run: |
+          python3 mobile/xacb/apply_xacb.py
+          grep -q 'Open XACB control bridge' mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt
+          grep -q 'routeXacbShare(intent)' mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt
+          grep -q 'XacbActivity' mobile/XAT-Android/app/src/main/AndroidManifest.xml
+
       - name: Integrate verified GitHub release updater
         run: |
           cp mobile/updater/XatUpdater.kt mobile/XAT-Android/app/src/main/java/com/xat/mobile/XatUpdater.kt
@@ -93,6 +100,9 @@ jobs:
           test -f mobile/XAT-Android/app/src/main/java/com/xat/mobile/ResearchSearch.kt
           test -f mobile/XAT-Android/app/src/main/java/com/xat/mobile/BrowserActivity.kt
           test -f mobile/XAT-Android/app/src/main/java/com/xat/mobile/XatUpdater.kt
+          test -f mobile/XAT-Android/app/src/main/java/com/xat/mobile/XacbActivity.kt
+          test -f mobile/XAT-Android/app/src/androidTest/java/com/xat/mobile/XacbAcceptanceTest.kt
+          test -f mobile/XAT-Android/app/src/androidTest/java/com/xat/mobile/XacbPersistenceTest.kt
           test -f mobile/XAT-Android/app/src/androidTest/java/com/xat/mobile/BrowserRecoveryTest.kt
           test -f mobile/XAT-Android/app/src/androidTest/java/com/xat/mobile/XatUpdaterSafetyTest.kt
           test -f mobile/XAT-Android/app/src/main/assets/agi_xat_vault.json
@@ -221,7 +231,7 @@ jobs:
             exit 1
           fi
 
-      - name: Run updater safety and browser renderer-recovery instrumentation tests
+      - name: Run XACB, updater safety and browser recovery instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -233,6 +243,15 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
           script: |
             set -eu
+            gradle -p mobile/XAT-Android --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.xat.mobile.XacbAcceptanceTest
+            mkdir -p artifacts/xacb-acceptance-report
+            cp -a mobile/XAT-Android/app/build/reports/androidTests/connected/debug/. artifacts/xacb-acceptance-report/
+            adb shell am force-stop com.xat.mobile
+            adb shell pm path com.xat.mobile | grep -q '^package:'
+            adb shell pm path com.xat.mobile.test | grep -q '^package:'
+            gradle -p mobile/XAT-Android --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.xat.mobile.XacbPersistenceTest
+            mkdir -p artifacts/xacb-persistence-report
+            cp -a mobile/XAT-Android/app/build/reports/androidTests/connected/debug/. artifacts/xacb-persistence-report/
             gradle -p mobile/XAT-Android --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.xat.mobile.XatUpdaterSafetyTest
             mkdir -p artifacts/updater-safety-report
             cp -a mobile/XAT-Android/app/build/reports/androidTests/connected/debug/. artifacts/updater-safety-report/
@@ -247,9 +266,11 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: XAT-browser-updater-instrumentation
+          name: XAT-unified-android-instrumentation
           path: |
             mobile/XAT-Android/app/build/reports/androidTests/
+            artifacts/xacb-acceptance-report/
+            artifacts/xacb-persistence-report/
             artifacts/updater-safety-report/
             artifacts/browser-recovery-report/
             browser-runtime-errors.txt
