@@ -172,7 +172,7 @@ class ExperienceRetrievalTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Check every supplied example before stating a rule", adapter.requests[0].prompt)
         self.assertIn("second differences", adapter.requests[0].prompt)
         self.assertIn("a=D/(2*h*h)", adapter.requests[0].prompt)
-        self.assertIn("Solve b and c", adapter.requests[0].prompt)
+        self.assertIn("solve b and c", adapter.requests[0].prompt)
         self.assertIn("Worked example using DIFFERENT data", adapter.requests[0].prompt)
         self.assertIn("recalculate every value from scratch", adapter.requests[0].prompt)
         self.assertIn("verification=unverified", adapter.requests[0].prompt)
