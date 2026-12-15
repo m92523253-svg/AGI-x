@@ -45,13 +45,10 @@ def test_task_identity_and_seeded_generation_are_stable():
 
 def test_exact_equivalent_polynomial_passes_training_and_hidden_holdouts():
     task = build_randomized_polynomial_task(307)
-    evidence = task.evaluate(
-        _format_rule(task.evaluate("x", {})[1]["expected_coefficients_for_audit"]),
-        {},
-    )[1]
     # Use the generator's private audit coefficients to create a mathematically
     # equivalent candidate; this tests the evaluator, not model capability.
-    candidate = _format_rule(evidence["expected_coefficients_for_audit"])
+    coefficients = task.evaluate("x", {})[1]["expected_coefficients_for_audit"]
+    candidate = _format_rule(coefficients)
     score, result = task.evaluate(candidate, {})
 
     assert score == 1.0
