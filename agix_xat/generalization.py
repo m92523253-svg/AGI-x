@@ -152,7 +152,7 @@ def build_randomized_polynomial_task(seed: int) -> TaskInstance:
         "polynomial with integer coefficients and degree from 1 through 3. Find one expression "
         f"that fits every example: {_format_examples(training)}. "
         "Return only a JSON object with exactly one key, rule, whose string value is the expression "
-        "in variable x (example: {\\\"rule\\\": \\\"2*x**2 - 3*x + 1\\\"}). "
+        'in variable x (example: {"rule": "2*x**2 - 3*x + 1"}). '
         "You may use +, -, *, / by a nonzero constant, parentheses, and integer powers 0 through 3. "
         "Do not return code, a function call, or a numerical prediction."
     )
