@@ -10,6 +10,8 @@ Welcome to the AGI-X documentation hub. This documentation describes an experime
 - [Benchmarks](benchmarks/README.md) — evaluation methodology, scorecards, and evidence standards.
 - [Roadmap](roadmap/README.md) — staged development and acceptance gates.
 - [Contribution guide](../.github/CONTRIBUTING.md) — how to propose and validate changes.
+- [Experiment record template](research/EXPERIMENT_RECORD_TEMPLATE.md) — a versioned protocol for hypotheses, frozen evaluators, complete attempts, resources, and reproduction.
+- [Maintainer verification checklist](maintainer/VERIFICATION_CHECKLIST.md) — lightweight PR, CI, release, and research-correction checks.
 
 ## Documentation principles
 
