@@ -58,3 +58,13 @@ The korchasa/awesome-ai-agents directory remains an exploratory candidate only: 
 | alexbevi/awesome-agent-frameworks | DEFERRED | Structured JSON/generated README process is clear, but the project is curated, less recently updated, and AGI-X lacks a usable main-branch package/license. |
 | kyrolabs/awesome-agents | REJECTED FOR CURRENT STATE | Requires open-source status, demonstrated traction, quality and maintenance; AGI-X has no declared license and no demonstrated external traction. |
 | uhub/awesome-agent | DEFERRED | No CONTRIBUTING.md or clear submission contract found; no declared repository license and low discovery value. |
+
+
+## Superseding readiness update — 2026-12-15
+
+The two former project-readiness blockers have now been addressed:
+
+1. **License:** scoped Apache-2.0 is present on `main`, merged through [PR #25](https://github.com/m92523253-svg/AGI-x/pull/25), commit `2d430dd0badf03ef96891286b13b9807bb34c577`. The grant covers enumerated original AGI-X-authored work and identifiable original AGI-X source within the Stage 8.14.4.7 cumulative source distribution. Third-party, separately licensed, nested archive, data, generated, and unknown-provenance materials are excluded. See `LICENSE-SCOPE.md` and `THIRD_PARTY_NOTICES.md`.
+2. **Packaging:** the main README now directs users to the validated cumulative source archive. The permanent archive-install workflow passes on Python 3.11: 263 passed, 1 warning; compileall, installed CLI, license metadata, and licensed archive creation all passed. Documentation quality also passed.
+
+This does **not** mean every external target is now eligible. Explicit star/adoption gates remain unmet; onishimura's benchmark category fit remains unproven; korchasa's contribution workflow remains unclear. Git-Deoloper's target guide requires a fork and PR. The connected GitHub tools expose no fork-creation action, so its context-verified patch remains prepared-not-submitted. No external repository was modified and no external PR was submitted.
