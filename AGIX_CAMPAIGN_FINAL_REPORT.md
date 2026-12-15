@@ -124,3 +124,12 @@ A detailed forensic report was added: [AGIX_MAIN_BRANCH_PACKAGING_LICENSE_FORENS
 Two destination-specific candidate patches were prepared and committed under `campaign/patches/` for Git-Deoloper/Awesome-AI-Agents and korchasa/awesome-ai-agents. They use each target's observed README structure and factual, non-AGI wording. Neither was submitted: Git-Deoloper requires a fork and the connected GitHub tools do not expose fork creation; korchasa has no contribution guide or structured data source, so its PR workflow is not confirmed. Both patches remain drafts, not approved submissions. External PRs submitted: 0; external repositories modified: 0.
 
 No code, release, baseline, or public website was modified. The campaign branch contains only campaign documentation and candidate patch artifacts. The package and license blockers remain unresolved; no successful clean install or wheel build is claimed.
+
+
+## Archive-backed packaging correction — 2026-12-15
+
+The packaging finding was refined after recovering the existing Stage 8.14.4.7 validation report. The validated 17,561,496-byte cumulative source ZIP is present in the repository. Its existing validation report records 262 passing tests and a successful wheel build from the extracted archive. The issue is that the GitHub `main` checkout does not unpack that source tree, while the former README quickstart instructed users to install directly from the checkout root. The release archive is not represented as broken; the repository-root quickstart was inaccurate.
+
+To correct the user path without altering the runtime archive or historical source, draft PR [#21](https://github.com/m92523253-svg/AGI-x/pull/21) was opened. It updates the README to install from the validated archive, discloses the unlicensed status, and adds an archive extraction/install/test/CLI CI workflow. Workflow [49543229424](https://github.com/m92523253-svg/AGI-x/actions/runs/49543229424) was observed queued and then in progress; its result remains pending and is not claimed as passing. The PR is draft, open, unmerged. Main remains unchanged.
+
+This does not resolve the license blocker. No license was added because rights and provenance for the historical archives and imported materials have not been established. The owner must choose a license and confirm the scope of material they have rights to license before a top-level license can be added.
