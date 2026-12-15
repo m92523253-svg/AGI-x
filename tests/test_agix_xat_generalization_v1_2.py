@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from agix_xat.generalization import (
@@ -97,5 +99,10 @@ def test_incorrect_candidate_cannot_pass():
 def test_holdout_inputs_are_not_included_in_the_model_prompt():
     task = build_randomized_polynomial_task(907)
     _, evidence = task.evaluate("x", {})
+    training_x = {
+        int(value)
+        for value in re.findall(r"(?<![\\d])(-?\\d+)->", task.prompt)
+    }
+    assert len(training_x) == 4
     for x_value, _ in evidence["holdout_examples_not_shown_to_model"]:
-        assert f"{x_value}->" not in task.prompt
+        assert x_value not in training_x
