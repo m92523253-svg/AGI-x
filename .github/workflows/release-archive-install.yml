@@ -46,6 +46,59 @@ jobs:
           echo "Archive size: $SIZE bytes"
           echo "Project root: $PROJECT_ROOT"
 
+      - name: Inventory archive license and provenance markers
+        run: |
+          python - <<'PY'
+          import re
+          import zipfile
+          archive = 'AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip'
+          report = ['# AGI-X archive license/provenance inventory', '', 'Archive: ' + archive, '']
+          names_re = re.compile(r'(^|/)(LICENSE|LICENCE|COPYING|NOTICE|AUTHORS?|COPYRIGHT|PATENTS?)(\.[^/]*)?($|/)', re.I)
+          marker_re = re.compile(r'SPDX-License-Identifier|Copyright\s+(?:\(c\)\s*)?\d{4}|Licensed under|All rights reserved', re.I)
+          with zipfile.ZipFile(archive) as z:
+              names = z.namelist()
+              report += ['Outer archive entries: ' + str(len(names)), '', '## License/provenance-named paths', '']
+              candidates = [n for n in names if names_re.search(n)]
+              report += ['- ' + n for n in candidates] or ['- No matching path names found.']
+              report += ['', '## Source-file header markers', '']
+              scanned, hits = 0, []
+              for name in names:
+                  if not name.endswith(('.py', '.toml', '.md', '.txt', '.yaml', '.yml')):
+                      continue
+                  if name.startswith(('src/agix/', 'agix/')) or name.endswith(('pyproject.toml', 'PKG-INFO')):
+                      scanned += 1
+                      try:
+                          data = z.read(name)[:12000].decode('utf-8', 'replace')
+                      except Exception:
+                          continue
+                      for number, line in enumerate(data.splitlines()[:40], 1):
+                          if marker_re.search(line):
+                              hits.append('- ' + name + ':' + str(number) + ': ' + line.strip()[:240])
+              report += ['Files scanned: ' + str(scanned), *hits] if hits else ['Files scanned: ' + str(scanned), '- No matching header markers found.']
+              report += ['', '## Nested archives', '']
+              nested = [n for n in names if n.lower().endswith(('.zip', '.whl', '.tar.gz', '.tgz'))]
+              report += ['- ' + n for n in nested] or ['- No nested archives found.']
+              report += ['', '## Package metadata', '']
+              for name in names:
+                  if name.endswith('pyproject.toml') or name.endswith('PKG-INFO'):
+                      try:
+                          data = z.read(name).decode('utf-8', 'replace')
+                      except Exception:
+                          continue
+                      report += ['### ' + name, '', '```text', *data.splitlines()[:120], '```', '']
+          with open('license-provenance-inventory.md', 'w', encoding='utf-8') as f:
+              f.write('\n'.join(report) + '\n')
+          with open('$GITHUB_STEP_SUMMARY', 'a', encoding='utf-8') as f:
+              f.write('\n'.join(report) + '\n')
+          PY
+
+      - name: Upload license/provenance inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: agix-license-provenance-inventory
+          path: license-provenance-inventory.md
+          if-no-files-found: error
+
       - name: Install package and development dependencies
         working-directory: ${{ env.PROJECT_ROOT }}
         run: python -m pip install -e ".[dev]"
