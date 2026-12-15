@@ -9,8 +9,8 @@ Score weights: technical relevance 25, audience relevance 20, contribution accep
 
 | Rank | Repository | Score | Observed activity / fit | Recommendation |
 |---:|---|---:|---|---|
-| 1 | https://github.com/korchasa/awesome-ai-agents | 84 | 49 stars, 43 forks, pushed 2026-12-14; automated categorized directory, README says project PRs welcome | INVESTIGATE FIRST; confirm exact data format and inclusion rules before preparing a PR |
-| 2 | https://github.com/onishimura/awesome-ai-agent-evals | 80 | 3 stars, 6 forks, pushed 2026-12-14; agent-evaluation-focused list; CC0 | APPROVED WITH REQUIREMENTS for AGI-XAT benchmark entry only, after validating the benchmark's reproducibility package |
+| 1 | https://github.com/korchasa/awesome-ai-agents | 84 | 49 stars, 43 forks, pushed 2026-12-14; categorized directory, README says project PRs welcome | DEFERRED; no CONTRIBUTING.md or structured source data found; resolve project readiness and confirm maintainer expectations |
+| 2 | https://github.com/onishimura/awesome-ai-agent-evals | 80 | 3 stars, 6 forks, pushed 2026-12-14; agent-evaluation-focused list; CC0 | DEFERRED; no defensible section fit for current cross-domain catalogue; seek maintainer clarification and resolve license/reproduction blockers |
 | 3 | https://github.com/jbogocz/awesome-automated-ai | 76 | 6 stars, 7 forks, pushed 2026-12-15; weekly-refreshed automated AI/ML catalog with ML/research agents category | INVESTIGATE; contribution and automated eligibility rules still need direct review |
 | 4 | https://github.com/genai-io/awesome-agent-evals | 71 | 3 stars, 13 forks, last pushed 2026-06-29; evaluation resources list; CC0 | DEFERRED until AGI-XAT has a reproducible benchmark release and current maintainer activity is reconfirmed |
 | 5 | https://github.com/aloth/awesome-ai-agents | 63 | 124 stars, 157 forks, pushed 2026-12-15; broad directory, CC0 | DEFERRED: explicit rule requires 100+ stars or an established organization for open-source projects; AGI-X currently has 1 star and no established-org qualification |
