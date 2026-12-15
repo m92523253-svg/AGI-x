@@ -9,6 +9,7 @@
 The Apache-2.0 grant in the repository-root `LICENSE` applies only to original AGI-X-authored source code, tests, project configuration, CI workflows, and project documentation in the following paths, to the extent those files are original work controlled by the AGI-X project owner:
 
 ### Runtime and test source
+
 - `RSI_ENGINE.py`
 - `agir_stage81446_local_pilot.py`
 - `angelina_engine.py`
@@ -22,12 +23,14 @@ The Apache-2.0 grant in the repository-root `LICENSE` applies only to original A
 - `requirements.txt`
 
 ### Project CI and contribution templates
+
 - `.github/CONTRIBUTING.md`
 - `.github/ISSUE_TEMPLATE/**`
 - `.github/PULL_REQUEST_TEMPLATE.md`
 - `.github/workflows/**`
 
 ### Project documentation
+
 - `README.md`
 - `README_MASTER.md`
 - `README_STAGE_8_13_2.md`
