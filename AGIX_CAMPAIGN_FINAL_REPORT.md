@@ -1,0 +1,91 @@
+# AGI-X global visibility campaign — interim execution report
+
+**Report date:** 2026-12-15 UTC  
+**Campaign branch:** campaign/global-visibility-2026-12  
+**Base commit:** ca6423ff13e5ac567b3147021a389890026cec49  
+**Status:** PHASE 0 COMPLETE; PHASE 1 AUDIT COMPLETE AS DOCUMENT REVIEW; PHASES 2-4 PREPARED; PHASES 5-8 NOT EXECUTED.
+
+## Executive summary
+
+The live repository was inspected. The current AGI-XAT research implementation was located on research branches rather than assumed to be on main. The campaign identified a serious main-branch packaging mismatch and the absence of an explicit repository license. Those are material barriers to legitimate open-source adoption and should be fixed before broad promotion.
+
+The AGI-XAT evidence is mixed. The frozen baseline remains intact. Some bounded task-specific regression results are positive, but current live paired learning results have not demonstrated improvement, cross-model transfer was skipped after the promotion verifier rejected the candidate, and the polynomial induction baseline had 0/6 strict successes. The in-repository replay verifier passed all six polynomial attempts; this is not third-party attestation.
+
+Twelve external GitHub destinations were investigated. Two are high-priority conditional candidates; other repositories were deferred or rejected based on explicit scope, activity, evidence or star-threshold rules. No external PR was submitted. Three community drafts were prepared but not published.
+
+## What was executed
+
+1. Inspected live repository metadata, main branch head, full branch list, commit history, pull requests, releases, workflows and tree structure.
+2. Identified the current Stage 3 AGI-XAT research head and the frozen 0.2.1 baseline branch.
+3. Inspected main README, package metadata, contribution guide, architecture, benchmark and research documentation, Angelina engine/test/workflow, and AGI-XAT reports/workflows/verifier.
+4. Inspected current Task 003 workflow runs and artifacts.
+5. Researched 12 external GitHub destinations and inspected several destination contribution policies.
+6. Prepared campaign audit, evidence matrix, demo draft, target research, compliance report, publication drafts and scorecards.
+7. Created this isolated campaign branch from main. No source code, historical baseline, release, or public project website was modified.
+
+## Principal findings
+
+### Blocker A — package layout
+
+Main README instructs users to install the package and run tests with PYTHONPATH=src. pyproject.toml discovers packages under src and declares agix CLI entry points. The inspected main tree has no src/ directory. A clean clone/install has not been verified and is likely blocked. Do not advertise a working quickstart until repaired and tested.
+
+### Blocker B — no license
+
+The repository has no LICENSE file and GitHub metadata reports license=null. A public repository is not automatically open-source licensed. The owner must select a license before external contribution invitations and open-source directory submissions.
+
+### AGI-XAT evidence boundary
+
+- Frozen 0.2.1 baseline: 60 attempts, 10 domains, 30/30 repeated task/seed scores stable in the inspected Stage 0 audit.
+- 42-attempt regression: 18 full, 12 partial, 12 failures.
+- Two 24-attempt retests: learning task 6/6 full; creativity, science and autonomy 0/6 full in both.
+- Stage 3 24-attempt domain regression: 23/24 full successes in four bounded domains.
+- Current live paired learning comparisons: baseline 0.0 and candidate 0.0; no strict improvement and no verified procedure promoted.
+- Polynomial induction v1.2.1: 0/6 strict successes; in-repository replay passed six attempts.
+- Phase 2 frozen M1-M6 acceptance remains NOT OPEN.
+
+### External target status
+
+Twelve targets were scored and dispositioned. Best current candidates:
+- korchasa/awesome-ai-agents — investigate exact automated-list submission format.
+- onishimura/awesome-ai-agent-evals — consider a benchmark-only entry after final reproducibility packaging.
+
+No external submission is ready to publish today. Some targets have hard exclusions or requirements the project does not meet.
+
+## Actions not executed
+
+- No external pull requests were created or submitted.
+- No community posts were published.
+- No stars, forks, users, endorsements or partnerships were manufactured.
+- No code was changed on main.
+- No historical benchmark or release was modified.
+- No update was published to the project's public website.
+- No independent human or separate autonomous reviewer was available; the quality review is a documented second-pass checklist, not a third-party audit.
+- No clean local clone/build/test was run in this session.
+
+## Current deliverables
+
+- AGIX_PROJECT_BASELINE.md
+- AGI-X_TECHNICAL_AUDIT.md
+- AGI_XAT_EVIDENCE_AUDIT.md
+- AGIX_THREE_MINUTE_DEMO.md
+- AGIX_GITHUB_TARGET_RESEARCH.md
+- AGIX_SUBMISSION_COMPLIANCE_REPORT.md
+- AGIX_PUBLICATION_ASSETS/
+- AGIX_CAMPAIGN_QUALITY_REVIEW.md
+- AGIX_EXTERNAL_SUBMISSIONS.csv
+- AGIX_COMMUNITY_ENGAGEMENT.md
+- AGIX_VISIBILITY_SCORECARD.md
+- AGIX_TECHNICAL_CREDIBILITY_SCORECARD.md
+
+## Recommended next execution gates
+
+1. Resolve the main package layout and add a project-owner-selected license.
+2. Run a clean checkout installation and deterministic quickstart; publish exact command/output.
+3. Retrieve and retain current raw AGI-XAT artifacts with hashes, including current paired comparisons and all failures.
+4. Complete the frozen M1-M6 acceptance criteria without changing the baseline.
+5. Inspect the exact submission format and automated gates for korchasa/awesome-ai-agents and onishimura/awesome-ai-agent-evals.
+6. Prepare one-entry PR patches and submit only after a fresh policy check and independent review.
+7. Publish one community introduction only after the reproducible demo is verified.
+8. Track actual accepted PRs, external discussions and independent reproductions; do not optimize for star count alone.
+
+The campaign has begun and produced inspectable research artifacts. It has not completed the external visibility phase, and no external recognition is claimed.
