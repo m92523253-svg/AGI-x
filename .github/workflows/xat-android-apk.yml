@@ -58,6 +58,16 @@ jobs:
           python3 -c "import base64,pathlib; p=pathlib.Path('mobile/research-access/apply_research_upgrade.py.b64'); pathlib.Path('mobile/research-access/apply_research_upgrade.py').write_bytes(base64.b64decode(p.read_text()))"
           python3 mobile/research-access/apply_research_upgrade.py
 
+      - name: Apply polished responsive XAT UI refresh
+        run: |
+          python3 -c "import base64,pathlib,zlib; p=pathlib.Path('mobile/ui-refresh/xat-ui.patch.zlib.b64'); pathlib.Path('mobile/ui-refresh/xat-ui.patch').write_bytes(zlib.decompress(base64.b64decode(p.read_text())))"
+          patch --batch --forward -p1 < mobile/ui-refresh/xat-ui.patch
+          python3 -c "from pathlib import Path; p=Path('mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt'); s=p.read_text(); old='ScrollView.LayoutParams(-1, -2)'; assert old in s; p.write_text(s.replace(old, 'FrameLayout.LayoutParams(-1, -2'))"
+          grep -q 'INTELLIGENCE WORKSPACE' mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt
+          grep -q '#69E0C2' mobile/XAT-Android/app/src/main/res/values/styles.xml
+          grep -q 'FrameLayout.LayoutParams(-1, -2)' mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt
+          echo 'PASS: modern XAT UI patch applied and layout params verified.'
+
       - name: Apply XACB-001 local control bridge
         run: python3 mobile/xacb/apply_xacb.py
 
