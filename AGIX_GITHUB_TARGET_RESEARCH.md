@@ -108,3 +108,17 @@ The first-round top candidates remain korchasa/awesome-ai-agents (general projec
 A deeper read of the onishimura README shows its benchmark list is organized into specialized sections (coding, web/browser, tool use, computer use/OS, and multi-agent/long-horizon). AGI-XAT's current one-task-per-domain development catalogue does not cleanly fit the multi-agent/long-horizon section. Do not shoehorn it into that category. Keep onishimura as DEFERRED until maintainers clarify an appropriate cross-domain section and the project has a usable, licensed reproduction package.
 
 korchasa remains a conditional discovery candidate, not a submission-ready destination: README says PRs are welcome, but no CONTRIBUTING.md or structured entry data was found in the repository root. Reconfirm exact entry format and maintainer expectations before drafting a PR. Main-branch package and license blockers still apply.
+
+
+## Additional lower-priority destinations inspected — 2026-12-15
+
+Four more repositories were inspected, bringing the total research inventory to 18. They are not immediate submission targets.
+
+| Repository | Live metadata | Contribution policy / fit | Disposition |
+|---|---|---|---|
+| https://github.com/Git-Deoloper/Awesome-AI-Agents | 1 star, 15 forks, 8 open issues, pushed 2026-11-26, Apache-2.0 | Has a detailed CONTRIBUTING guide, a Markdown table format, and welcomes agent-related entries. It requires an official working link, maintenance evidence, accurate description and correct category; no hard star threshold was found. | DEFERRED — AGI-X main currently has no explicit license and the documented install path is unverified; low discovery value. |
+| https://github.com/alexbevi/awesome-agent-frameworks | 7 stars, 13 forks, pushed 2026-07-03, NOASSERTION license | Curated list with structured `data/frameworks.json`; requires neutral factual description, star badge, correct category, sorted entry, regenerated README and validation scripts. | DEFERRED — main package/install and license blockers prevent a strong framework listing today; repository activity is less recent than top candidates. |
+| https://github.com/kyrolabs/awesome-agents | 3,049 stars, 1,120 forks, pushed 2026-12-09, no declared license | Contribution guide requires open-source projects with demonstrated traction, quality and maintenance; brand-new or low-traction projects are commonly auto-closed. | REJECTED FOR CURRENT STATE — AGI-X has no declared license and no demonstrated traction; star count of the destination does not waive its inclusion criteria. |
+| https://github.com/uhub/awesome-agent | 9 stars, 12 forks, pushed 2026-12-15, no declared license | Large broad directory; no CONTRIBUTING.md was found and no clear entry-validation process was established. | DEFERRED — unclear contribution contract, no license evidence and low discovery value. |
+
+These additions increase the candidate count, not the number of qualified submissions. The top two conditional candidates remain deferred as recorded above.
