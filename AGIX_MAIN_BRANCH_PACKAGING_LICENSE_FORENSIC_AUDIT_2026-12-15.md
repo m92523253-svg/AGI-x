@@ -128,3 +128,11 @@ The first unconstrained CI attempt exposed a compatibility failure: one legacy r
 ## Archive provenance scan
 
 The CI inventory artifact found no license-named paths in the outer archive, no matching license paths in the 23 nested release archives inspected one level deep, no SPDX/copyright/license markers in 171 package source/metadata files, and no license field/classifiers in `pyproject.toml`. The inventory report is committed separately as `AGIX_ARCHIVE_LICENSE_PROVENANCE_SCAN_2026-12-15.md`. This is a reproducible file inventory, not proof of ownership or a legal opinion.
+
+## Final licensing disposition — 2026-12-15
+
+The owner has explicitly authorized Apache-2.0 for original AGI-X work and confirmed sole ownership. PR #22 merged the canonical LICENSE, scope schedule, NOTICE, and third-party inventory. PR #25 merged the README correction, package metadata, and reproducible licensed-archive build pipeline as commit `2d430dd0badf03ef96891286b13b9807bb34c577`.
+
+The final CI run [49547823357](https://github.com/m92523253-svg/AGI-x/actions/runs/49547823357) passed: 263 tests, 1 warning; install, compile, CLI, license overlay, package metadata validation, archive contents, and size gate all passed. The generated self-contained source ZIP is 18,484,089 bytes and includes LICENSE, LICENSE-SCOPE.md, NOTICE, and THIRD_PARTY_NOTICES.md.
+
+The previous licensing blocker is resolved for original AGI-X-authored work. It remains deliberately unresolved for unknown-provenance and third-party material, which is excluded rather than blanket-licensed. Historical ZIPs were not modified.
