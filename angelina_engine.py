@@ -355,13 +355,14 @@ class AngelinaEngine:
             for attempt in self.attempts[-objective.max_strategy_repeats:]
         ]
 
-        # Prefer alternatives when the current approach repeats.
-        for strategy in ranked:
-
-            if strategy.name not in previous:
-                return strategy
-
-        return ranked[0]
+        # Enforce the configured repeat ceiling. If every enabled strategy
+        # has reached the ceiling within the recent window, stop rather than
+        # silently repeating the top-ranked strategy forever.
+        eligible = [
+            strategy for strategy in ranked
+            if previous.count(strategy.name) < objective.max_strategy_repeats
+        ]
+        return eligible[0] if eligible else None
 
     # --------------------------------------------------------
     # PILLAR 3: EXECUTION
