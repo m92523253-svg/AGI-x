@@ -49,10 +49,12 @@ jobs:
       - name: Inventory archive license and provenance markers
         run: |
           python - <<'PY'
+          import hashlib
           import io
           import os
           import re
           import zipfile
+          from pathlib import Path
           archive = 'AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip'
           report = ['# AGI-X archive license/provenance inventory', '', 'Archive: ' + archive, '']
           names_re = re.compile(r'(^|/)(LICENSE|LICENCE|COPYING|NOTICE|AUTHORS?|COPYRIGHT|PATENTS?)(\.[^/]*)?($|/)', re.I)
@@ -96,6 +98,44 @@ jobs:
                       except Exception:
                           continue
                       report += ['### ' + name, '', '```text', *data.splitlines()[:120], '```', '']
+          report += ['', '## Repository-root ZIP archive inventory', '']
+          root_archives = sorted(Path('.').glob('*.zip'))
+          report += ['ZIP files found: ' + str(len(root_archives))]
+          seen = {}
+          for path in root_archives:
+              digest = hashlib.sha256(path.read_bytes()).hexdigest()
+              if digest in seen:
+                  report += ['- ' + path.name + ': duplicate bytes of ' + seen[digest]]
+                  continue
+              seen[digest] = path.name
+              try:
+                  with zipfile.ZipFile(path) as az:
+                      inner_names = az.namelist()
+                      licenses = [n for n in inner_names if names_re.search(n)]
+                      nested_names = [n for n in inner_names if n.lower().endswith(('.zip', '.whl', '.tar.gz', '.tgz'))]
+                      report += ['- ' + path.name + ' (' + str(path.stat().st_size) + ' bytes): ' + str(len(inner_names)) + ' entries; license paths: ' + (', '.join(licenses[:15]) if licenses else 'none found') + '; nested archives: ' + str(len(nested_names))]
+                      for nested_name in nested_names:
+                          try:
+                              with zipfile.ZipFile(io.BytesIO(az.read(nested_name))) as nz:
+                                  nested_licenses = [n for n in nz.namelist() if names_re.search(n)]
+                                  if nested_licenses:
+                                      report += ['  - nested ' + nested_name + ': ' + ', '.join(nested_licenses[:15])]
+                          except Exception as exc:
+                              report += ['  - nested ' + nested_name + ': unable to inspect (' + type(exc).__name__ + ')']
+              except Exception as exc:
+                  report += ['- ' + path.name + ': unable to inspect (' + type(exc).__name__ + ')']
+          report += ['', '## Repository-root source/header markers', '']
+          root_source_files = [p for p in Path('.').rglob('*') if p.is_file() and p.suffix.lower() in ('.py', '.toml', '.md', '.txt', '.yaml', '.yml') and '.git' not in p.parts and not any(part.startswith('.') for part in p.parts)]
+          root_hits = []
+          for path in root_source_files:
+              try:
+                  lines = path.read_text(encoding='utf-8', errors='replace').splitlines()[:40]
+              except Exception:
+                  continue
+              for number, line in enumerate(lines, 1):
+                  if marker_re.search(line):
+                      root_hits.append('- ' + str(path) + ':' + str(number) + ': ' + line.strip()[:200])
+          report += ['Files scanned: ' + str(len(root_source_files)), *root_hits] if root_hits else ['Files scanned: ' + str(len(root_source_files)), '- No matching header markers found.']
           with open('license-provenance-inventory.md', 'w', encoding='utf-8') as f:
               f.write('\n'.join(report) + '\n')
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as f:
