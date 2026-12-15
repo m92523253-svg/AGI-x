@@ -101,7 +101,7 @@ def test_holdout_inputs_are_not_included_in_the_model_prompt():
     _, evidence = task.evaluate("x", {})
     training_x = {
         int(value)
-        for value in re.findall(r"(?<![\\d])(-?\\d+)->", task.prompt)
+        for value in re.findall(r"(?<![\d])(-?\d+)->", task.prompt)
     }
     assert len(training_x) == 4
     for x_value, _ in evidence["holdout_examples_not_shown_to_model"]:
