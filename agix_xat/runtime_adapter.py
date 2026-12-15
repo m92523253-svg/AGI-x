@@ -755,7 +755,6 @@ class AGIXRuntimeAdapter:
         if memory_namespace_scope == "shared" and memory_store is None:
             raise ValueError("shared memory scope requires an explicit durable MemoryStore")
         try:
-            from agix.core.runtime import AgentRuntime
             from agix.core.types import ResourceBudget, ToolSpec
             from agix.core.budget import BudgetLedger
             from agix.planning.dag import DAGExecutor

@@ -94,7 +94,7 @@ jobs:
         run: python -m compileall -q agix_xat scripts
       - name: Ruff static analysis on repaired Python modules
         run: |
-          python -m ruff check \
+          python -m ruff check --select E4,E7,E9,F \
             agix_xat/api.py agix_xat/experimental_tasks.py agix_xat/generalization.py \
             agix_xat/jobs.py agix_xat/runtime_adapter.py agix_xat/storage.py \
             agix_xat/v2/integrity.py agix_xat/v2/memory_lifecycle.py \
