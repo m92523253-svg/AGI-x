@@ -26,6 +26,7 @@ on:
       - "xat_tests_v2/**"
       - "app.py"
       - "pyproject.toml"
+      - "test_*.py"
       - ".github/workflows/task-003-agix-xat.yml"
 
 concurrency:
