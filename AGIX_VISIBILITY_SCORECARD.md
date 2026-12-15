@@ -53,3 +53,13 @@ The expanded license inventory found 65 root ZIP assets (60 unique), including s
 - Repository-wide license: **BLOCKED pending owner rights confirmation and authorization**; no blanket license added.
 - Third-party components identified: HAGI Apache-2.0; three Grok workspace MIT notices attributed to `0x0funky`.
 - External contribution patches prepared: 2; external PRs submitted: 0; no third-party repository changed.
+
+
+## Owner-authorized license and external submission update — 2026-12-15
+
+- Scoped Apache-2.0 license for enumerated original AGI-X work: **MERGED** in PR #22, commit `8c9224d`.
+- License CI: **PASS** — docs quality run 49546778237; archive install run 49546778537; 263 passed, 1 warning.
+- License exclusions: all ZIP archives, datasets, generated outputs, unknown-provenance and third-party materials; HAGI Apache-2.0 and Grok-workspace MIT notices retained separately.
+- Git-Deoloper/Awesome-AI-Agents: target rules verified; submission patch context checked; external fork/PR blocked because no GitHub browser sign-in profile is connected and GitHub connector has no fork operation.
+- korchasa/awesome-ai-agents: deferred; contribution process not sufficiently specified.
+- External PRs submitted: 0. No third-party repository changed.
