@@ -2,7 +2,7 @@
 
 **Short description**
 
-AGI-X is an experimental open-source research platform investigating autonomous-agent runtime design, persistent experience, reproducible experiments and verification-oriented evaluation.
+AGI-X is an experimental research platform investigating autonomous-agent runtime design, persistent experience, reproducible experiments and verification-oriented evaluation.
 
 **Extended description**
 
