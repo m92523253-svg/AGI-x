@@ -789,19 +789,24 @@ class XATStore:
             return cursor.rowcount == 1
 
     def release_campaign_lease(self, campaign_id: str, *, lease_token: str) -> bool:
+        """Expire a lease while retaining its fencing counter for the next owner."""
+        now = _now()
         with self._connect() as db:
             cursor = db.execute(
-                "DELETE FROM xat_campaign_leases WHERE campaign_id=? AND lease_token=?",
-                (campaign_id, lease_token),
+                """UPDATE xat_campaign_leases SET expires_at=?, updated_at=?
+                   WHERE campaign_id=? AND lease_token=?""",
+                (now, now, campaign_id, lease_token),
             )
             return cursor.rowcount == 1
 
     def revoke_campaign_lease(self, campaign_id: str) -> bool:
-        """Operator-only revocation; the next worker claim receives a higher fence."""
+        """Operator-only revocation that preserves the monotonic fencing counter."""
+        now = _now()
         with self._connect() as db:
             cursor = db.execute(
-                "DELETE FROM xat_campaign_leases WHERE campaign_id=?",
-                (campaign_id,),
+                """UPDATE xat_campaign_leases SET expires_at=?, updated_at=?
+                   WHERE campaign_id=?""",
+                (now, now, campaign_id),
             )
             return cursor.rowcount == 1
 
