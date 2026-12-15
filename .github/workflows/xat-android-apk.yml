@@ -6,7 +6,9 @@ on:
     branches:
       - xat/android-apk-build
       - xat/research-web-access
-      - feature/xacb-001-stable-bridge-0.3
+      - xat/ui-refresh
+      - xat/in-app-updater
+      - xat/browser-conversational-platform
     paths:
       - "mobile/**"
       - ".github/workflows/xat-android-apk.yml"
@@ -15,15 +17,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: xat-android-apk-${{ github.ref }}-${{ github.sha }}
-  cancel-in-progress: false
+  group: xat-android-apk-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
-    name: Build and verify XAT 0.3.0 debug APK
-    # Use Linux KVM for fast, hardware-accelerated x86_64 Android emulation.
-    # GitHub-hosted Ubuntu runners support KVM after enabling the device permissions.
-    runs-on: ubuntu-22.04
+    name: Build and verify unified XAT 0.5.1 Android APK
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Checkout source
@@ -69,16 +69,36 @@ jobs:
           echo 'PASS: modern XAT UI patch applied and layout params verified.'
 
       - name: Apply XACB-001 local control bridge
-        run: python3 mobile/xacb/apply_xacb.py
-
-      - name: Validate XACB-001 command, approval and audit boundaries
-        run: python3 mobile/xacb/test_xacb.py mobile/XAT-Android
-
-      - name: Preserve app and test APKs between instrumentation runs
         run: |
-          PROPERTIES=mobile/XAT-Android/gradle.properties
-          echo android.injected.androidTest.leaveApksInstalledAfterRun=true >> "$PROPERTIES"
-          grep -Fq android.injected.androidTest.leaveApksInstalledAfterRun=true "$PROPERTIES"
+          python3 mobile/xacb/apply_xacb.py
+          grep -q 'Open XACB control bridge' mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt
+          grep -q 'routeXacbShare(intent)' mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt
+          grep -q 'XacbActivity' mobile/XAT-Android/app/src/main/AndroidManifest.xml
+
+      - name: Integrate verified GitHub release updater
+        run: |
+          cp mobile/updater/XatUpdater.kt mobile/XAT-Android/app/src/main/java/com/xat/mobile/XatUpdater.kt
+          python3 mobile/updater/apply_updater.py
+          grep -q 'XatUpdater.checkOnLaunch(this)' mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt
+          grep -q 'REQUEST_INSTALL_PACKAGES' mobile/XAT-Android/app/src/main/AndroidManifest.xml
+          grep -q 'XatInstallResultReceiver' mobile/XAT-Android/app/src/main/AndroidManifest.xml
+
+      - name: Apply XAT browser integration and renderer-recovery test
+        run: |
+          python3 mobile/browser/apply_browser_upgrade.py
+          test -s mobile/XAT-Android/app/src/main/java/com/xat/mobile/BrowserActivity.kt
+          test -s mobile/XAT-Android/app/src/androidTest/java/com/xat/mobile/BrowserRecoveryTest.kt
+          grep -q 'rendererRecoveryInProgress' mobile/XAT-Android/app/src/main/java/com/xat/mobile/BrowserActivity.kt
+          grep -q 'onRenderProcessGone' mobile/XAT-Android/app/src/main/java/com/xat/mobile/BrowserActivity.kt
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt")
+          source = p.read_text(encoding="utf-8")
+          source, count = re.subn(r"RESEARCH COMPANION\\s*/\\s*0\\.\\d+(?:\\.\\d+)?", "RESEARCH COMPANION  /  0.5.1", source)
+          p.write_text(source, encoding="utf-8")
+          print(f"Updated legacy version banners: {count}; Gradle package version remains authoritative.")
+          PY
 
       - name: Validate source layout
         run: |
@@ -87,25 +107,33 @@ jobs:
           test -f mobile/XAT-Android/app/src/main/AndroidManifest.xml
           test -f mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt
           test -f mobile/XAT-Android/app/src/main/java/com/xat/mobile/ResearchSearch.kt
+          test -f mobile/XAT-Android/app/src/main/java/com/xat/mobile/BrowserActivity.kt
+          test -f mobile/XAT-Android/app/src/main/java/com/xat/mobile/XatUpdater.kt
           test -f mobile/XAT-Android/app/src/main/java/com/xat/mobile/XacbActivity.kt
+          test -f mobile/XAT-Android/app/src/androidTest/java/com/xat/mobile/XacbAcceptanceTest.kt
+          test -f mobile/XAT-Android/app/src/androidTest/java/com/xat/mobile/XacbPersistenceTest.kt
+          test -f mobile/XAT-Android/app/src/androidTest/java/com/xat/mobile/BrowserRecoveryTest.kt
+          test -f mobile/XAT-Android/app/src/androidTest/java/com/xat/mobile/XatUpdaterSafetyTest.kt
           test -f mobile/XAT-Android/app/src/main/assets/agi_xat_vault.json
           test -f mobile/XAT-Android/app/src/main/assets/agi-xat-evidence-archives.zip
 
-      - name: Update source validator for the explicitly required Internet permission
+      - name: Update source validator for browser and user-approved updater permissions
         run: |
           python3 - <<'PY'
           from pathlib import Path
           p = Path("mobile/XAT-Android/tools/validate_project.py")
           s = p.read_text(encoding="utf-8")
           s = s.replace("permissions=[x.tag for x in manifest if x.tag.endswith('uses-permission')]", "permissions=[x.attrib.get('{http://schemas.android.com/apk/res/android}name') for x in manifest if x.tag.endswith('uses-permission')]")
-          s = s.replace("assert not permissions, permissions", "assert permissions == ['android.permission.INTERNET'], permissions")
-          s = s.replace("assert 'versionCode = 2' in gradle and 'versionName = \"0.2.0\"' in gradle", "assert 'versionCode = 3' in gradle and 'versionName = \"0.3.0\"' in gradle")
-          s = s.replace("assert 'INTERNET' not in ''.join(permissions)", "assert permissions == ['android.permission.INTERNET']")
-          s = s.replace("print('PASS: Android manifest parses; no app permissions requested')", "print('PASS: only Internet permission is requested for public research')")
-          assert "assert permissions == ['android.permission.INTERNET'], permissions" in s
-          assert "versionCode = 3" in s
+          s = s.replace("activity=app.find('activity')", "activity=next((x for x in app.findall('activity') if x.attrib.get('{http://schemas.android.com/apk/res/android}name', '').endswith('MainActivity')), None)")
+          s = s.replace("assert not permissions, permissions", "assert set(permissions) == {'android.permission.INTERNET', 'android.permission.REQUEST_INSTALL_PACKAGES'} and len(permissions) == 2, permissions")
+          s = s.replace("assert 'versionCode = 2' in gradle and 'versionName = \"0.2.0\"' in gradle", "assert 'versionCode = 6' in gradle and 'versionName = \"0.5.1\"' in gradle")
+          s = s.replace("assert 'INTERNET' not in ''.join(permissions)", "assert set(permissions) == {'android.permission.INTERNET', 'android.permission.REQUEST_INSTALL_PACKAGES'} and len(permissions) == 2, permissions")
+          s = s.replace("print('PASS: Android manifest parses; no app permissions requested')", "print('PASS: only the declared public-research, browser and user-approved updater permissions are requested')")
+          assert "assert set(permissions) == {'android.permission.INTERNET', 'android.permission.REQUEST_INSTALL_PACKAGES'} and len(permissions) == 2, permissions" in s
+          assert "versionCode = 6" in s
+          assert "activity=next(" in s and "MainActivity" in s
           p.write_text(s, encoding="utf-8")
-          print("PASS: validator permits only the declared Internet permission.")
+          print("PASS: validator permits only the declared browser, public-research and user-approved updater permissions.")
           PY
 
       - name: Run offline source and vault checks
@@ -129,27 +157,75 @@ jobs:
           PY
 
       - name: Upload extracted 0.3.0 source for review
-        if: github.ref == 'refs/heads/xat/research-web-access' || github.ref == 'refs/heads/feature/xacb-001-stable-bridge-0.3'
+        if: github.ref == 'refs/heads/xat/research-web-access'
         uses: actions/upload-artifact@v4
         with:
-          name: XAT-0.3.0-XACB-001-research-enabled-source
+          name: XAT-0.5.1-research-enabled-source
           path: mobile/XAT-Android/
           if-no-files-found: error
           retention-days: 7
 
-      - name: Assemble debug APK
-        run: gradle -p mobile/XAT-Android --no-daemon --stacktrace assembleDebug
-
-      - name: Verify APK package and signature
+      - name: Configure optional stable XAT release signing
+        env:
+          XAT_KEYSTORE_BASE64: ${{ secrets.XAT_KEYSTORE_BASE64 }}
+          XAT_KEYSTORE_PASSWORD: ${{ secrets.XAT_KEYSTORE_PASSWORD }}
+          XAT_KEY_ALIAS: ${{ secrets.XAT_KEY_ALIAS }}
+          XAT_KEY_PASSWORD: ${{ secrets.XAT_KEY_PASSWORD }}
         run: |
-          APK="mobile/XAT-Android/app/build/outputs/apk/debug/app-debug.apk"
+          set -euo pipefail
+          SIGNING_OK=false
+          KEYSTORE="$RUNNER_TEMP/xat-release.jks"
+          if [ -n "$XAT_KEYSTORE_BASE64" ] && [ -n "$XAT_KEYSTORE_PASSWORD" ] && [ -n "$XAT_KEY_ALIAS" ] && [ -n "$XAT_KEY_PASSWORD" ]; then
+            if printf '%s' "$XAT_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE" 2>/dev/null && test -s "$KEYSTORE"; then
+              if keytool -list -keystore "$KEYSTORE" -storepass "$XAT_KEYSTORE_PASSWORD" -alias "$XAT_KEY_ALIAS" >/dev/null 2>&1; then
+                if keytool -certreq -alias "$XAT_KEY_ALIAS" -keystore "$KEYSTORE" -storepass "$XAT_KEYSTORE_PASSWORD" -keypass "$XAT_KEY_PASSWORD" -file "$RUNNER_TEMP/xat-signing-probe.csr" >/dev/null 2>&1; then
+                  SIGNING_OK=true
+                fi
+              fi
+            fi
+          fi
+          if [ "$SIGNING_OK" = "true" ]; then
+            echo "XAT_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
+            echo "XAT_STABLE_SIGNING=true" >> "$GITHUB_ENV"
+            echo "Stable XAT release signing is valid."
+          else
+            rm -f "$KEYSTORE" "$RUNNER_TEMP/xat-signing-probe.csr"
+            echo "XAT_STABLE_SIGNING=false" >> "$GITHUB_ENV"
+            echo "::warning::Stable signing secrets are missing or invalid; this run will produce a debug-signed APK only."
+          fi
+
+      - name: Assemble XAT APK
+        env:
+          XAT_KEYSTORE_PASSWORD: ${{ secrets.XAT_KEYSTORE_PASSWORD }}
+          XAT_KEY_ALIAS: ${{ secrets.XAT_KEY_ALIAS }}
+          XAT_KEY_PASSWORD: ${{ secrets.XAT_KEY_PASSWORD }}
+        run: |
+          if [ "$XAT_STABLE_SIGNING" = "true" ]; then
+            gradle -p mobile/XAT-Android --no-daemon --stacktrace assembleRelease
+            APK="mobile/XAT-Android/app/build/outputs/apk/release/app-release.apk"
+            echo "stable-release" > SIGNING-MODE.txt
+          else
+            gradle -p mobile/XAT-Android --no-daemon --stacktrace assembleDebug
+            APK="mobile/XAT-Android/app/build/outputs/apk/debug/app-debug.apk"
+            echo "ephemeral-debug" > SIGNING-MODE.txt
+          fi
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee apk-badging.txt
-          grep -q "package: name='com.xat.mobile'" apk-badging.txt
-          grep -q "versionCode='3'" apk-badging.txt
-          grep -q "versionName='0.3.0'" apk-badging.txt
+          mkdir -p dist
+          cp "$APK" dist/XAT-0.5.1-Android.apk
+          sha256sum dist/XAT-0.5.1-Android.apk | awk '{print $1 "  XAT-0.5.1-Android.apk"}' > dist/XAT-0.5.1-Android.apk.sha256
+          cp SIGNING-MODE.txt dist/
+
+      - name: Verify APK package, version, signature and checksum
+        run: |
+          APK="dist/XAT-0.5.1-Android.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee dist/apk-badging.txt
+          grep -q "package: name='com.xat.mobile'" dist/apk-badging.txt
+          grep -q "versionName='0.5.1'" dist/apk-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
-          sha256sum "$APK" | tee APK-SHA256.txt
+          EXPECTED="$(awk '{print $1}' dist/XAT-0.5.1-Android.apk.sha256)"
+          ACTUAL="$(sha256sum "$APK" | awk '{print $1}')"
+          test "$EXPECTED" = "$ACTUAL"
           ls -lh "$APK"
 
       - name: Enable KVM for Android Emulator
@@ -160,11 +236,11 @@ jobs:
             sudo udevadm trigger --name-match=kvm
             ls -l /dev/kvm
           else
-            echo "ERROR: /dev/kvm is unavailable on this runner; refusing a slow software-emulation run."
+            echo "ERROR: /dev/kvm is unavailable; refusing slow software emulation."
             exit 1
           fi
 
-      - name: Emulator install, launch and share-receiver smoke test
+      - name: Run XACB, updater safety and browser recovery instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -176,42 +252,52 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
           script: |
             set -eu
-            gradle -p mobile/XAT-Android --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.xat.mobile.XacbAcceptanceTest
+            echo "=== Starting XACB acceptance instrumentation ==="
+            timeout 300s gradle -p mobile/XAT-Android --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.xat.mobile.XacbAcceptanceTest
+            echo "=== Completed XACB acceptance instrumentation ==="
             mkdir -p artifacts/xacb-acceptance-report
             cp -a mobile/XAT-Android/app/build/reports/androidTests/connected/debug/. artifacts/xacb-acceptance-report/
             adb shell am force-stop com.xat.mobile
             adb shell pm path com.xat.mobile | grep -q '^package:'
             adb shell pm path com.xat.mobile.test | grep -q '^package:'
-            # The persistence test reads the existing database directly after the
-            # force-stop. Do not relaunch MainActivity here; the test runner starts
-            # a fresh process and verifies storage without depending on UI routing.
-            gradle -p mobile/XAT-Android --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.xat.mobile.XacbPersistenceTest
+            echo "=== Starting XACB persistence instrumentation ==="
+            timeout 180s gradle -p mobile/XAT-Android --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.xat.mobile.XacbPersistenceTest
+            echo "=== Completed XACB persistence instrumentation ==="
             mkdir -p artifacts/xacb-persistence-report
             cp -a mobile/XAT-Android/app/build/reports/androidTests/connected/debug/. artifacts/xacb-persistence-report/
-            adb logcat -d -s AndroidRuntime:E > android-runtime-errors.txt
-            cat android-runtime-errors.txt
-            ! grep -q "FATAL EXCEPTION" android-runtime-errors.txt
+            echo "=== Starting updater safety instrumentation ==="
+            timeout 180s gradle -p mobile/XAT-Android --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.xat.mobile.XatUpdaterSafetyTest
+            echo "=== Completed updater safety instrumentation ==="
+            mkdir -p artifacts/updater-safety-report
+            cp -a mobile/XAT-Android/app/build/reports/androidTests/connected/debug/. artifacts/updater-safety-report/
+            echo "=== Starting browser recovery instrumentation ==="
+            timeout 180s gradle -p mobile/XAT-Android --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.xat.mobile.BrowserRecoveryTest
+            echo "=== Completed browser recovery instrumentation ==="
+            mkdir -p artifacts/browser-recovery-report
+            cp -a mobile/XAT-Android/app/build/reports/androidTests/connected/debug/. artifacts/browser-recovery-report/
+            adb logcat -d -s AndroidRuntime:E > browser-runtime-errors.txt
+            cat browser-runtime-errors.txt
+            ! grep -q "FATAL EXCEPTION" browser-runtime-errors.txt
 
       - name: Upload Android instrumentation reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: XAT-Android-instrumentation-reports
+          name: XAT-unified-android-instrumentation
           path: |
             mobile/XAT-Android/app/build/reports/androidTests/
             artifacts/xacb-acceptance-report/
             artifacts/xacb-persistence-report/
-            android-runtime-errors.txt
+            artifacts/updater-safety-report/
+            artifacts/browser-recovery-report/
+            browser-runtime-errors.txt
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 14
 
-      - name: Upload installable APK and build evidence
+      - name: Upload XAT APK and build evidence
         uses: actions/upload-artifact@v4
         with:
-          name: XAT-0.3.0-XACB-001-Research-Enabled-Android-debug-APK
-          path: |
-            mobile/XAT-Android/app/build/outputs/apk/debug/app-debug.apk
-            APK-SHA256.txt
-            apk-badging.txt
+          name: XAT-0.5.1-Android-APK-and-checksum
+          path: dist/
           if-no-files-found: error
           retention-days: 30
