@@ -13,6 +13,14 @@ from agix_xat.ollama_adapter import OllamaFoundationModel
 from agix_xat.research_design import RouterResearchDesignProposer
 
 
+EXPERIMENT_TASK_ID = "XAT-02-FEEDBACK-GENERALIZE-001"
+EXPERIMENT_TASK_VERSION = "1.1.0"
+EXPERIMENT_EVALUATOR_ID = "feedback-generalization-protocol-v2"
+EXPERIMENT_SEEDS = [101, 211, 307]
+EXPERIMENT_REPETITIONS = 2
+REQUIRED_TOOLS = {"arithmetic", "echo"}
+
+
 def hypothesis_direction(statement: str) -> str:
     value = re.sub(r"[^a-z0-9 ]+", " ", str(statement).casefold())
     value = " ".join(value.split())
@@ -45,12 +53,14 @@ def classify_hypothesis_outcome(statement: str, *, valid_experiment: bool, stric
 
 
 def validate_research_proposal(proposal) -> None:
-    if proposal.task_ids != ["XAT-02-FEEDBACK-001"]:
-        raise ValueError("Designer changed the frozen task ID.")
-    if proposal.seeds != [101, 211, 307] or proposal.repetitions != 2:
+    if proposal.task_ids != [EXPERIMENT_TASK_ID]:
+        raise ValueError("Designer changed the preregistered experimental task ID.")
+    if proposal.seeds != EXPERIMENT_SEEDS or proposal.repetitions != EXPERIMENT_REPETITIONS:
         raise ValueError("Designer changed the preregistered six-pair design.")
-    if proposal.required_tools != ["arithmetic"] or not proposal.hypothesis.strip():
-        raise ValueError("Designer exceeded tool scope or omitted a hypothesis.")
+    if set(proposal.required_tools) != REQUIRED_TOOLS or len(proposal.required_tools) != len(REQUIRED_TOOLS):
+        raise ValueError("Designer changed the preregistered arithmetic/echo tool allowlist.")
+    if not proposal.hypothesis.strip():
+        raise ValueError("Designer omitted a hypothesis.")
     hypothesis_text = proposal.hypothesis.casefold()
     rule = proposal.decision_rule.casefold()
     if hypothesis_direction(proposal.hypothesis) != "improvement":
@@ -83,6 +93,69 @@ def validate_research_proposal(proposal) -> None:
     )
     if not has_pair_check or not has_repeat_check:
         raise ValueError("Research evidence requirements omit paired non-regression or repeat-stability checks.")
+
+
+def validate_paired_experiment(paired: dict) -> dict:
+    """Verify that executed raw pairs match the preregistered task and tool protocol."""
+    errors = []
+    if paired.get("task_id") != EXPERIMENT_TASK_ID:
+        errors.append("executed task ID does not match preregistered experimental task")
+    if paired.get("seeds") != EXPERIMENT_SEEDS:
+        errors.append("executed seeds do not match preregistered seeds")
+    if paired.get("repetitions") != EXPERIMENT_REPETITIONS:
+        errors.append("executed repetition count does not match preregistered repetitions")
+    pairs = paired.get("pairs")
+    if not isinstance(pairs, list) or len(pairs) != len(EXPERIMENT_SEEDS) * EXPERIMENT_REPETITIONS:
+        errors.append("executed pair count does not equal six")
+        pairs = pairs if isinstance(pairs, list) else []
+    expected_keys = {
+        (repetition, seed)
+        for repetition in range(1, EXPERIMENT_REPETITIONS + 1)
+        for seed in EXPERIMENT_SEEDS
+    }
+    observed_keys = []
+    for index, pair in enumerate(pairs):
+        prefix = f"pair[{index}]"
+        key = (pair.get("repetition"), pair.get("seed"))
+        observed_keys.append(key)
+        if key not in expected_keys:
+            errors.append(f"{prefix} has an unexpected repetition/seed key")
+        if pair.get("task_version") != EXPERIMENT_TASK_VERSION:
+            errors.append(f"{prefix} task version does not match preregistration")
+        if pair.get("evaluator_id") != EXPERIMENT_EVALUATOR_ID:
+            errors.append(f"{prefix} evaluator ID does not match preregistration")
+        if pair.get("pair_valid") is not True:
+            errors.append(f"{prefix} failed pair-integrity validation")
+        instance_hash = pair.get("instance_hash")
+        if not isinstance(instance_hash, str) or not instance_hash:
+            errors.append(f"{prefix} is missing its task-instance hash")
+        for arm in ("baseline_attempt", "candidate_attempt"):
+            attempt = pair.get(arm) or {}
+            if attempt.get("task_id") != EXPERIMENT_TASK_ID:
+                errors.append(f"{prefix} {arm} task ID mismatch")
+            if attempt.get("task_version") != EXPERIMENT_TASK_VERSION:
+                errors.append(f"{prefix} {arm} task version mismatch")
+            if attempt.get("evaluator_id") != EXPERIMENT_EVALUATOR_ID:
+                errors.append(f"{prefix} {arm} evaluator ID mismatch")
+            if attempt.get("seed") != pair.get("seed"):
+                errors.append(f"{prefix} {arm} seed mismatch")
+            evidence = attempt.get("evidence") or {}
+            if evidence.get("instance_hash") != instance_hash:
+                errors.append(f"{prefix} {arm} instance hash mismatch")
+            metadata = evidence.get("agent_metadata") or {}
+            if not all(metadata.get(field) for field in ("model_provider", "model", "model_digest")):
+                errors.append(f"{prefix} {arm} missing immutable model identity")
+        if pair.get("model_identity_baseline") != pair.get("model_identity_candidate"):
+            errors.append(f"{prefix} baseline and treatment model identities differ")
+        if pair.get("model_identity_baseline") != pair.get("expected_model_identity"):
+            errors.append(f"{prefix} model identity differs from pinned expected identity")
+        retrieval = pair.get("experience_retrieval") or {}
+        if retrieval.get("records_used") != 1:
+            errors.append(f"{prefix} treatment did not retrieve exactly one experience record")
+    if len(observed_keys) != len(set(observed_keys)) or set(observed_keys) != expected_keys:
+        errors.append("executed repetition/seed pairs are duplicated or incomplete")
+    return {"passed": not errors, "errors": errors, "expected_pairs": len(expected_keys),
+            "observed_pairs": len(pairs)}
 
 
 class OllamaResearchRouter:
@@ -126,20 +199,24 @@ async def main():
         fixed_seeds=[101, 211, 307],
     )
     question = (
-        "Propose a falsifiable positive directional hypothesis for frozen task XAT-02-FEEDBACK-001. "
-        "The hypothesis must predict that evaluator-grounded retrieved experience improves "
-        "unseen-task performance relative to no-memory control; do not state a null/no-effect "
-        "hypothesis. "
-        "Use a paired control/treatment design: control has no memory; treatment retrieves "
-        "the same historical failure lesson. The seeds field must be the exact JSON array "
-        "[101, 211, 307] with three separate integer elements (never concatenate digits). "
-        "Use exactly two repetitions, six matched pairs and twelve attempts. Hold model digest, task hashes, evaluator, "
-        "runtime and budgets constant; arithmetic is the only tool. The decision rule must require "
+        "Propose a falsifiable positive directional hypothesis for the experimental task "
+        "XAT-02-FEEDBACK-GENERALIZE-001, version 1.1.0, evaluator "
+        "feedback-generalization-protocol-v2. This is a separately versioned mechanism-level "
+        "holdout, not the frozen AGI-XAT 0.2.1 benchmark and not evidence of broad generalization. "
+        "Its first-turn mapping examples are fixed across seeds while the correction-turn input "
+        "is seed-varied; describe the hypothesis narrowly and do not call these six attempts six "
+        "different mapping problems. Predict that retrieving the same historical failure lesson "
+        "improves success on this fixed two-turn protocol relative to a no-memory control. "
+        "Use exactly task ID XAT-02-FEEDBACK-GENERALIZE-001, seeds [101, 211, 307], two "
+        "repetitions, six matched pairs, and twelve attempts. The required_tools field must "
+        "contain exactly [arithmetic, echo]: one echo action on the inference turn and one "
+        "arithmetic action on the correction turn. Hold task version, evaluator, model digest, "
+        "task-instance hashes, runtime and budgets constant. The decision rule must require "
         "treatment mean strictly greater than control, no paired treatment regression, and "
         "repeat stability for both arms. Evidence requirements must explicitly include paired "
-        "non-regression and repeat-stability checks; do not say these checks are unnecessary. "
-        "Falsifier: any failed integrity check, missing retrieval, regression, instability or "
-        "no strict improvement. Do not claim significance."
+        "non-regression and repeat-stability checks. Falsifier: any task/tool/provenance mismatch, "
+        "missing retrieval, regression, instability or no strict improvement. Do not claim "
+        "statistical significance or general intelligence."
     )
     out = Path(args.output)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -226,8 +303,10 @@ async def main():
         raise RuntimeError("Paired research execution failed; no claim permitted.\n" + result.stdout[-4000:] + result.stderr[-4000:])
     paired = json.loads(paired_path.read_text())
     acceptance = paired.get("acceptance", {})
+    paired_validation = validate_paired_experiment(paired)
     valid = (
-        acceptance.get("observed_pairs") == 6
+        paired_validation["passed"]
+        and acceptance.get("observed_pairs") == 6
         and acceptance.get("all_pairs_valid") is True
         and acceptance.get("all_candidate_attempts_retrieved_experience") is True
     )
@@ -249,12 +328,18 @@ async def main():
         "preregistered_protocol": {
             "control": "no memory store attached",
             "treatment": "historical evaluator-grounded failure lesson retrieved",
-            "task_id": "XAT-02-FEEDBACK-001", "seeds": [101, 211, 307],
-            "repetitions": 2, "expected_pairs": 6, "expected_attempts": 12,
-            "decision_rule": "strict treatment mean improvement, no paired regression, repeat stability, and all integrity/retrieval checks",
-            "falsifier": "any invalid pair, missing retrieval, identity/hash/evaluator mismatch, regression, instability, or no strict improvement",
-            "tool_allowlist": ["arithmetic"],
+            "task_id": EXPERIMENT_TASK_ID,
+            "task_version": EXPERIMENT_TASK_VERSION,
+            "evaluator_id": EXPERIMENT_EVALUATOR_ID,
+            "seeds": EXPERIMENT_SEEDS,
+            "repetitions": EXPERIMENT_REPETITIONS,
+            "expected_pairs": 6,
+            "expected_attempts": 12,
+            "decision_rule": "strict treatment mean improvement, no paired regression, repeat stability, and all task/tool/provenance/retrieval checks",
+            "falsifier": "any invalid pair, task/tool mismatch, missing retrieval, identity/hash/evaluator mismatch, regression, instability, or no strict improvement",
+            "tool_allowlist": sorted(REQUIRED_TOOLS),
         },
+        "preregistered_execution_validation": paired_validation,
         "paired_experiment": paired,
         "hypothesis_evaluation": {
             "model_generated_hypothesis": proposal.hypothesis,
@@ -263,7 +348,8 @@ async def main():
             "note": "A positive observed treatment effect falsifies a no-improvement hypothesis; it must never be labelled as support for that negative hypothesis.",
         },
         "acceptance": {
-            "all_six_pairs_valid": valid,
+            "all_six_pairs_valid": paired_validation["passed"],
+            "preregistered_task_matches_execution": paired_validation["passed"],
             "twelve_raw_attempts": len(paired.get("pairs", [])) == 6,
             "candidate_mean_higher": acceptance.get("candidate_mean_higher") is True,
             "strict_paired_improvement": improved,
@@ -277,7 +363,8 @@ async def main():
                 if hypothesis_outcome == "FALSIFIED" else
                 "positive directional hypothesis supported by the preregistered paired result"
                 if hypothesis_outcome == "SUPPORTED" else
-                "experiment completed but the model-generated hypothesis remains inconclusive"
+                "experiment completed but the model-generated hypothesis remains inconclusive" if valid else
+                "experiment did not match its preregistered task/tool/provenance contract; no scientific conclusion is permitted"
             ),
         },
         "execution_stdout": result.stdout[-3000:],
