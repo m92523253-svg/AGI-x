@@ -169,10 +169,12 @@ class ExperienceRetrievalTests(unittest.IsolatedAsyncioTestCase):
             run_id="experience-rule-validation-method",
         )
         self.assertEqual(len(adapter.requests), 2)
-        self.assertIn("test it against every example", adapter.requests[0].prompt)
+        self.assertIn("test every supplied example", adapter.requests[0].prompt)
         self.assertIn("second differences", adapter.requests[0].prompt)
-        self.assertIn("a equal to half the constant second difference", adapter.requests[0].prompt)
+        self.assertIn("a=D/(2*h*h)", adapter.requests[0].prompt)
         self.assertIn("Solve b and c", adapter.requests[0].prompt)
+        self.assertIn("Worked example using DIFFERENT data", adapter.requests[0].prompt)
+        self.assertIn("recalculate every value from scratch", adapter.requests[0].prompt)
         self.assertIn("verification=unverified", adapter.requests[0].prompt)
         self.assertNotIn("second differences", adapter.requests[1].prompt)
 
