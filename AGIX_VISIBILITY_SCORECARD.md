@@ -43,3 +43,13 @@ Two destination-specific candidate README patches were prepared and stored under
 The archive-backed installation PR #21 has passing CI on Python 3.11: 263 tests passed, 1 warning; compileall and `agix-peer --help` passed. The README now directs users to the validated source archive instead of attempting to install from the incomplete Git checkout root. PR #21 remains draft/open/unmerged.
 
 The expanded license inventory found 65 root ZIP assets (60 unique), including separate Apache-2.0 and MIT-licensed bundled components. No repository-wide license was added. Candidate third-party notices and an owner-approval license scope are drafted; legal clearance remains zero until the owner confirms rights and authorizes a license.
+
+
+## Final disposition — 2026-12-15
+
+- Main-branch user-facing install path: **RESOLVED** — PR #21 merged as `65f16b7`; main README directs installation to the validated Stage 8.14.4.7 source archive.
+- Archive install CI: **PASS** — 263 passed, 1 warning; compileall and `agix-peer --help` passed.
+- Documentation quality: **PASS**.
+- Repository-wide license: **BLOCKED pending owner rights confirmation and authorization**; no blanket license added.
+- Third-party components identified: HAGI Apache-2.0; three Grok workspace MIT notices attributed to `0x0funky`.
+- External contribution patches prepared: 2; external PRs submitted: 0; no third-party repository changed.
