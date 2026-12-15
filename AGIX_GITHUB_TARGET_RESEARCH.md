@@ -136,3 +136,15 @@ Patch files:
 - `campaign/patches/korchasa-awesome-ai-agents.patch`
 
 These are prepared patches, not submissions or maintainer-approved entries. The two destinations are not marked compliance-approved. The patches must not be represented as accepted or published. The repository remains public but unlicensed, and the documented main-branch install path remains broken/unverified.
+
+
+## Post-fix target readiness — 2026-12-15
+
+The former project-level licensing and install-path blockers have been resolved: scoped Apache-2.0 is merged on `main`, and the README quickstart points to a CI-verified self-contained source distribution (263 tests passed, 1 warning; compile and CLI passed). This removes those two project-readiness objections but does not change the destination-specific acceptance rules.
+
+- **Git-Deoloper/Awesome-AI-Agents:** its contribution instructions require a fork and pull request. The one-line patch has been refreshed with the scoped Apache-2.0 status and its insertion context rechecked. It remains prepared-not-submitted because the connected GitHub tool set does not expose fork creation; do not push directly to the target repository.
+- **korchasa/awesome-ai-agents:** the patch is refreshed and context-verified, but the README's invitation to submit PRs does not define enough detail about source format or review requirements. Defer pending maintainer clarification and a fork.
+- **onishimura/awesome-ai-agent-evals:** licensing is resolved, but the current benchmark does not defensibly fit the list's multi-agent/long-horizon category. Remain deferred.
+- **Threshold-gated lists:** star and independent-adoption requirements remain unmet. Do not submit through alternate routes to evade those rules.
+
+No external PR or community post has been submitted. External PRs submitted: 0.
