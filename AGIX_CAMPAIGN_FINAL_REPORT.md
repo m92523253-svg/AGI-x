@@ -89,3 +89,14 @@ No external submission is ready to publish today. Some targets have hard exclusi
 8. Track actual accepted PRs, external discussions and independent reproductions; do not optimize for star count alone.
 
 The campaign has begun and produced inspectable research artifacts. It has not completed the external visibility phase, and no external recognition is claimed.
+
+
+## Subsequent live evidence update (2026-12-15)
+
+A new artifact-backed evidence update was added after the initial campaign report: [AGIX_LIVE_EVIDENCE_UPDATE_2026-12-15.md](AGIX_LIVE_EVIDENCE_UPDATE_2026-12-15.md).
+
+The most important new result is paired Stage 3 run [49496041218](https://github.com/m92523253-svg/AGI-x/actions/runs/49496041218): 60 baseline and 60 candidate attempts, 30/30 repeated task/seed scores stable in both arms, with candidate full success on nine of ten one-task-per-domain development domains. Metacognition remained 0/6. The comparison has an Ollama API endpoint difference and incomplete per-attempt baseline identity metadata, so it is positive task-specific regression evidence, not a general capability or intelligence claim.
+
+The positive regression does not resolve the separate learning and safety gates. Run [49496041292](https://github.com/m92523253-svg/AGI-x/actions/runs/49496041292) found no strict paired experience-learning improvement (0.0 vs 0.0); run [49496041150](https://github.com/m92523253-svg/AGI-x/actions/runs/49496041150) promoted no verified procedure and skipped cross-model transfer; run [49496041193](https://github.com/m92523253-svg/AGI-x/actions/runs/49496041193) failed its adversarial smoke-test acceptance predicate. Run [49496041168](https://github.com/m92523253-svg/AGI-x/actions/runs/49496041168) produced 23/24 full successes across four domains, with one learning token-budget failure.
+
+The campaign branch and its first set of audit deliverables were already present in the live repository when this continuation began; this continuation added the live evidence update and is reviewing/extending those artifacts. No external PRs or community posts have been submitted. The package-layout and license blockers remain unresolved, and the public project website remains untouched.
