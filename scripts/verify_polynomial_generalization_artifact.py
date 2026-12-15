@@ -145,7 +145,14 @@ def verify_artifact_payload(payload: dict) -> dict:
             errors.append(f"{prefix}: prompt checksum mismatch")
 
         status = attempt.get("status")
-        if status == "failure":
+        is_runtime_failure = (
+            status == "failure"
+            and (
+                evidence.get("runtime_status") == "FAILED"
+                or isinstance(turn, dict) and "failure" in turn
+            )
+        )
+        if is_runtime_failure:
             # A runtime failure has no model answer to evaluate. Replay the failure
             # envelope and its zero score instead of demanding evaluator evidence
             # that could not have been produced.

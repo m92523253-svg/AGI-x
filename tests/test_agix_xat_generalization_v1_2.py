@@ -371,6 +371,7 @@ def test_independent_replay_rejects_fabricated_output_on_runtime_failure():
     attempt["status"] = "failure"
     attempt["agent_output"] = "fabricated"
     attempt["score"] = 0.0
+    attempt["evidence"]["runtime_status"] = "FAILED"
     result = verify_artifact_payload(artifact)
     assert result["passed"] is False
     assert any("failed runtime attempt must not claim a model output" in error for error in result["errors"])
