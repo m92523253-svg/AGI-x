@@ -74,6 +74,20 @@ class Objective:
 
     require_independent_verification: bool = True
 
+    def __post_init__(self):
+        if not isinstance(self.description, str) or not self.description.strip():
+            raise ValueError("Objective description must be a non-empty string.")
+        if not self.success_criteria or not all(
+            isinstance(item, str) and item.strip() for item in self.success_criteria
+        ):
+            raise ValueError("At least one non-empty success criterion is required.")
+        if self.max_attempts < 1:
+            raise ValueError("max_attempts must be at least 1.")
+        if self.max_runtime_seconds <= 0:
+            raise ValueError("max_runtime_seconds must be positive.")
+        if self.max_strategy_repeats < 1:
+            raise ValueError("max_strategy_repeats must be at least 1.")
+
     objective_id: str = field(
         default_factory=lambda: str(uuid.uuid4())
     )
@@ -165,10 +179,24 @@ class AngelinaMemory:
     def load(self):
 
         if self.path.exists():
-
-            self.data = json.loads(
-                self.path.read_text(encoding="utf-8")
-            )
+            loaded = json.loads(self.path.read_text(encoding="utf-8"))
+            required = {
+                "objectives": dict,
+                "attempts": list,
+                "lessons": list,
+                "successful_strategies": dict,
+                "failed_strategies": dict,
+                "checkpoints": list,
+            }
+            if not isinstance(loaded, dict) or any(
+                key not in loaded or not isinstance(loaded[key], kind)
+                for key, kind in required.items()
+            ):
+                raise ValueError(
+                    f"Memory file has an invalid schema: {self.path}. "
+                    "Back it up and repair it before running the engine."
+                )
+            self.data = loaded
 
     def save(self):
 
@@ -179,15 +207,10 @@ class AngelinaMemory:
 
         temporary = self.path.with_suffix(".tmp")
 
-        temporary.write_text(
-            json.dumps(
-                self.data,
-                indent=2,
-                default=str
-            ),
-            encoding="utf-8"
-        )
-
+        payload = json.dumps(self.data, indent=2, default=str)
+        with temporary.open("w", encoding="utf-8") as handle:
+            handle.write(payload)
+            handle.flush()
         temporary.replace(self.path)
 
     def record_attempt(self, attempt: Attempt):
@@ -401,12 +424,13 @@ class AngelinaEngine:
 
         try:
 
-            result = self.verifier(
-                objective,
-                attempt.output
-            )
+            result = self.verifier(objective, attempt.output)
+            if not isinstance(result, VerificationResult):
+                raise TypeError(
+                    "verifier must return a VerificationResult instance"
+                )
 
-            attempt.verification_passed = result.passed
+            attempt.verification_passed = bool(result.passed)
 
             if result.passed:
 
@@ -524,6 +548,8 @@ class AngelinaEngine:
     def solve(self, objective: Objective):
 
         self.start_time = time.time()
+        self.attempts = []
+        self.lessons = []
 
         context = self.investigate(objective)
 
