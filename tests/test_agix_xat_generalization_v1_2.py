@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import re
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -216,4 +219,19 @@ def test_independent_replay_uses_replayed_scores_for_stability_and_handles_bad_s
     assert result["passed"] is False
     assert result["repeat_stability"] is True
     assert any("stored score differs" in error for error in result["errors"])
+
+def test_repository_root_import_is_safe_when_optional_runtime_is_absent():
+    root = Path(__file__).resolve().parents[1]
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import __init__; assert isinstance(__init__.continuity_available, bool)",
+        ],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
 
