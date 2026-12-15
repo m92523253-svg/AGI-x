@@ -90,6 +90,15 @@ jobs:
           test -s mobile/XAT-Android/app/src/androidTest/java/com/xat/mobile/BrowserRecoveryTest.kt
           grep -q 'rendererRecoveryInProgress' mobile/XAT-Android/app/src/main/java/com/xat/mobile/BrowserActivity.kt
           grep -q 'onRenderProcessGone' mobile/XAT-Android/app/src/main/java/com/xat/mobile/BrowserActivity.kt
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt")
+          source = p.read_text(encoding="utf-8")
+          old_label = "RESEARCH COMPANION  /  0.3"
+          assert source.count(old_label) == 1
+          p.write_text(source.replace(old_label, "RESEARCH COMPANION  /  0.5.1", 1), encoding="utf-8")
+          PY
+          grep -q 'RESEARCH COMPANION  /  0.5.1' mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt
 
       - name: Validate source layout
         run: |
