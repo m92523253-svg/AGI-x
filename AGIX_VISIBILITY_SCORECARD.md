@@ -36,3 +36,10 @@ The target-research inventory has expanded from 12 to 18 repositories after six 
 A complete recursive `main` tree inspection found no `src/`, `agix/`, or `agix_xat/` package, although `pyproject.toml` declares package discovery under `src`, imports `agix.*` in the root module, and exposes `agix.*` CLI entry points. The root install instructions therefore remain unverified and the metadata references absent modules. The repository also has no LICENSE file. A forensic audit was committed to the campaign branch.
 
 Two destination-specific candidate README patches were prepared and stored under `campaign/patches/`: korchasa/awesome-ai-agents and Git-Deoloper/Awesome-AI-Agents. Both remain prepared-not-submitted. The Git-Deoloper guide requires a fork and PR; the GitHub connection exposes no fork-creation operation. The korchasa README welcomes PRs but exposes no contribution guide or structured data source; its submission workflow remains unclear. No external repository was changed.
+
+
+## Packaging and license audit result — 2026-12-15
+
+The archive-backed installation PR #21 has passing CI on Python 3.11: 263 tests passed, 1 warning; compileall and `agix-peer --help` passed. The README now directs users to the validated source archive instead of attempting to install from the incomplete Git checkout root. PR #21 remains draft/open/unmerged.
+
+The expanded license inventory found 65 root ZIP assets (60 unique), including separate Apache-2.0 and MIT-licensed bundled components. No repository-wide license was added. Candidate third-party notices and an owner-approval license scope are drafted; legal clearance remains zero until the owner confirms rights and authorizes a license.
