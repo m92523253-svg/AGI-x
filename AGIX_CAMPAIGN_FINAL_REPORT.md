@@ -11,7 +11,7 @@ The live repository was inspected. The current AGI-XAT research implementation w
 
 The AGI-XAT evidence is mixed. The frozen baseline remains intact. Some bounded task-specific regression results are positive, but current live paired learning results have not demonstrated improvement, cross-model transfer was skipped after the promotion verifier rejected the candidate, and the polynomial induction baseline had 0/6 strict successes. The in-repository replay verifier passed all six polynomial attempts; this is not third-party attestation.
 
-Fourteen external GitHub destinations have now been investigated. Two remain conditional research candidates, but both are deferred pending fit/readiness checks; the other repositories were deferred or rejected based on explicit scope, activity, evidence or star-threshold rules. No external PR was submitted. Three community drafts were prepared but not published.
+Eighteen external GitHub destinations have now been investigated. Two remain conditional research candidates, but both are deferred pending fit/readiness checks; the other repositories were deferred or rejected based on explicit scope, activity, evidence or star-threshold rules. No external PR was submitted. Three community drafts were prepared but not published.
 
 ## What was executed
 
