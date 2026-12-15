@@ -5,6 +5,11 @@ on:
     branches: [main]
     paths:
       - "README.md"
+      - "LICENSE"
+      - "LICENSE-SCOPE.md"
+      - "NOTICE"
+      - "THIRD_PARTY_NOTICES.md"
+      - "pyproject.toml"
       - "AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip"
       - ".github/workflows/release-archive-install.yml"
   workflow_dispatch:
@@ -42,6 +47,29 @@ jobs:
           PROJECT_ROOT="$(find "$RUNNER_TEMP/agix-source" -type f -name pyproject.toml -print -quit | xargs -r dirname)"
           test -n "$PROJECT_ROOT"
           test -d "$PROJECT_ROOT/src/agix"
+          cp "$GITHUB_WORKSPACE/LICENSE" "$PROJECT_ROOT/LICENSE"
+          cp "$GITHUB_WORKSPACE/LICENSE-SCOPE.md" "$PROJECT_ROOT/LICENSE-SCOPE.md"
+          cp "$GITHUB_WORKSPACE/NOTICE" "$PROJECT_ROOT/NOTICE"
+          cp "$GITHUB_WORKSPACE/THIRD_PARTY_NOTICES.md" "$PROJECT_ROOT/THIRD_PARTY_NOTICES.md"
+          python - "$PROJECT_ROOT/pyproject.toml" <<'PY'
+          import pathlib, re, sys, tomllib
+          path = pathlib.Path(sys.argv[1])
+          source = path.read_text(encoding="utf-8")
+          parsed = tomllib.loads(source)
+          project = parsed.get("project", {})
+          if "license" not in project:
+              pattern = r'(?m)^(description\s*=\s*[^\n]+)$'
+              source, count = re.subn(pattern, lambda match: match.group(1) + '\nlicense = { file = "LICENSE" }', source, count=1)
+              if count != 1:
+                  raise SystemExit("Could not insert license metadata into [project]")
+          elif project["license"] != {"file": "LICENSE"}:
+              raise SystemExit(f"Unexpected pre-existing license metadata: {project['license']!r}")
+          parsed = tomllib.loads(source)
+          if parsed["project"]["license"] != {"file": "LICENSE"}:
+              raise SystemExit("Package metadata does not resolve to LICENSE")
+          path.write_text(source, encoding="utf-8")
+          print("Archive package metadata now references LICENSE")
+          PY
           echo "PROJECT_ROOT=$PROJECT_ROOT" >> "$GITHUB_ENV"
           echo "Archive size: $SIZE bytes"
           echo "Project root: $PROJECT_ROOT"
@@ -177,3 +205,24 @@ jobs:
       - name: Verify installed peer CLI
         working-directory: ${{ env.PROJECT_ROOT }}
         run: agix-peer --help
+
+      - name: Build licensed cumulative source archive
+        working-directory: ${{ env.PROJECT_ROOT }}
+        shell: bash
+        run: |
+          OUTPUT="$GITHUB_WORKSPACE/AGI-X-Stage8.14.4.7-Cumulative-Source-20261215-Apache2.zip"
+          zip -qr "$OUTPUT" .
+          SIZE="$(stat -c %s "$OUTPUT")"
+          test "$SIZE" -lt 25000000
+          unzip -l "$OUTPUT" | grep -E '[[:space:]]LICENSE$'
+          unzip -l "$OUTPUT" | grep -E '[[:space:]]LICENSE-SCOPE.md$'
+          unzip -l "$OUTPUT" | grep -E '[[:space:]]NOTICE$'
+          unzip -l "$OUTPUT" | grep -E '[[:space:]]THIRD_PARTY_NOTICES.md$'
+          echo "Licensed archive size: $SIZE bytes"
+
+      - name: Upload licensed cumulative source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: agix-stage8.14.4.7-apache2-source
+          path: AGI-X-Stage8.14.4.7-Cumulative-Source-20261215-Apache2.zip
+          if-no-files-found: error

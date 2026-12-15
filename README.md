@@ -170,7 +170,7 @@ The Stage 8.14.4.7 archive validation record reports a successful wheel build an
 
 The full test suite currently needs the explicit FastAPI 0.115.x constraint above: one legacy route-registration test inspects FastAPI route object internals that changed in later releases. The package metadata still permits newer FastAPI versions; that test must be modernized before the test-suite constraint can safely be removed.
 
-The GitHub repository currently has no declared repository-wide license. It is public, but should not be treated as open-source licensed or redistributed under an assumed license. The bundled archive collection contains separate Apache-2.0 and MIT-licensed components; those notices apply to their own contents only and do not license AGI-X as a whole.
+Original AGI-X-authored work identified in [LICENSE-SCOPE.md](LICENSE-SCOPE.md) is licensed under the [Apache License 2.0](LICENSE). The grant is deliberately scoped: third-party components, nested archives, datasets, generated outputs, and files with separate or unknown provenance are excluded. See [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); preserve all component-specific license and attribution notices.
 
 For node provisioning and peer operations, begin with the [Stage 8.14.4.7 release notes](RELEASE_NOTES_STAGE_8_14_4_7.md) and the operational guide in the release archive.
 
@@ -187,6 +187,17 @@ For node provisioning and peer operations, begin with the [Stage 8.14.4.7 releas
 - [AGI-XAT 2.0 implementation](https://github.com/m92523253-svg/AGI-x/tree/research/agix-xat-2.0-stage3) — current Stage 3 research branch.
 - [AGI-XAT 2.0 release and acceptance report](https://github.com/m92523253-svg/AGI-x/blob/research/agix-xat-2.0-stage3/docs/task_003_agix_xat/AGI_XAT_2.0_STAGE3_RELEASE.md) — implementation scope and acceptance gates.
 - [42-attempt regression report](https://github.com/m92523253-svg/AGI-x/blob/research/agix-x-persistent-autonomy/docs/task_003_agix_xat/AGI_XAT_42_ATTEMPT_REGRESSION_RUN_48946205972.md) — inspected raw benchmark results and limitations.
+
+## License
+
+Original AGI-X-authored work in the scope defined by [LICENSE-SCOPE.md](LICENSE-SCOPE.md) is licensed under **Apache-2.0**.
+
+- [LICENSE](LICENSE) — full Apache License 2.0 text and scope notice.
+- [LICENSE-SCOPE.md](LICENSE-SCOPE.md) — exact covered work and exclusions.
+- [NOTICE](NOTICE) — copyright and attribution notices.
+- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) — separately licensed components identified in bundled archives.
+
+The root license does not relicense every repository file or ZIP archive. HAGI, the Grok-workspace skills, third-party code, datasets, generated outputs, and materials with unknown provenance remain under their own terms or excluded from the grant.
 
 ## Development
 
@@ -222,7 +233,3 @@ python angelina_engine.py
 ```
 
 **Important limitations:** the bundled example strategy and verifier are demonstrations, not a general research agent or an independent third-party verification system. A verifier must explicitly set `independent=True` before the engine will label a result independently verified; this remains an assertion by the verifier author, not external attestation. JSON memory stores attempt history and resumable objective checkpoints. To resume after a restart, construct the same objective with its original `objective_id`, use the same memory file, and call `solve(objective, resume=True)`. Resume is checkpoint-based and does not restore arbitrary in-memory objects or external side effects; strategy callbacks must be safe to retry. Strategy callbacks execute in-process and are not sandboxed or forcibly timed out, so the runtime limit is checked between attempts and cannot interrupt a blocked callback. The verifier is responsible for checking the objective's success criteria. Treat outputs and verification claims according to the actual verifier and evidence supplied by the caller.
-
-## License
-
-Original AGI-X source code and project documentation explicitly identified in [LICENSE-SCOPE.md](LICENSE-SCOPE.md) are released under the [Apache License 2.0](LICENSE). This is a **scoped grant**, not a blanket license for every file in this repository. Historical ZIP archives, financial datasets, generated artifacts, imported materials, and third-party components are excluded unless separately licensed. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and preserve the separate HAGI and Grok-workspace notices when redistributing those components.
