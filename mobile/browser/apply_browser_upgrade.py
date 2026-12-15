@@ -9,10 +9,14 @@ source = Path("mobile/browser/BrowserActivity.kt")
 destination = root/"app/src/main/java/com/xat/mobile/BrowserActivity.kt"
 engine_source = Path("mobile/browser/FilterListEngine.kt")
 engine_destination = root/"app/src/main/java/com/xat/mobile/FilterListEngine.kt"
-assert source.exists() and engine_source.exists(), "Browser source missing"
+test_source = Path("mobile/browser/BrowserRecoveryTest.kt")
+test_destination = root/"app/src/androidTest/java/com/xat/mobile/BrowserRecoveryTest.kt"
+assert source.exists() and engine_source.exists() and test_source.exists(), "Browser source or instrumentation test missing"
 destination.parent.mkdir(parents=True, exist_ok=True)
 shutil.copyfile(source, destination)
 shutil.copyfile(engine_source, engine_destination)
+test_destination.parent.mkdir(parents=True, exist_ok=True)
+shutil.copyfile(test_source, test_destination)
 s=main.read_text()
 nav='listOf("Home", "Research", "Evidence", "Memory", "Workspace", "Settings").forEach { name ->'
 if '"Browser"' not in s:
@@ -33,4 +37,19 @@ g=gradle.read_text()
 g=re.sub(r'versionCode\s*=\s*\d+','versionCode = 6',g)
 g=re.sub(r'versionName\s*=\s*"[^"]+"','versionName = "0.5.1"',g)
 gradle.write_text(g)
-print("PASS: browser and filter-list engines copied into app source, registered, navigation extended, network permissions and version set.")
+if "testInstrumentationRunner" not in g:
+    g = g.replace(
+        'versionName = "0.5.1"',
+        'versionName = "0.5.1"\n        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"',
+        1,
+    )
+if "androidTestImplementation" not in g:
+    g += """
+
+dependencies {
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+}
+"""
+gradle.write_text(g)
+print("PASS: browser sources, renderer-recovery instrumentation test, manifest, navigation and version applied.")
