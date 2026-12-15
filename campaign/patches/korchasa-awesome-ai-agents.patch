@@ -1,7 +1,7 @@
 diff --git a/README.md b/README.md
 --- a/README.md
 +++ b/README.md
-@@
+@@ -204,2 +204,3 @@
  - [MadsLorentzen/ai-job-search](https://github.com/MadsLorentzen/ai-job-search) (75877 TypeScript) - AI Job Search is a powerful, local AI application framework leveraging Claude Code to automate job application tasks, including evaluating postings, tailoring CVs and cover letters, and preparing f...
 +- [m92523253-svg/AGI-x](https://github.com/m92523253-svg/AGI-x/tree/research/agix-xat-2.0-stage3) (1 Python) - Experimental agent research platform; AGI-XAT reports task-specific evaluation results and does not claim achieved AGI.
  - [santifer/career-ops](https://github.com/santifer/career-ops) (88306 JavaScript) - Career-Ops is an AI-powered job search system that leverages large language models and automation to evaluate job offers, generate tailored resumes, and track applications.
