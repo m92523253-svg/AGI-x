@@ -17,6 +17,7 @@ from pathlib import Path
 
 from agix_xat.experimental_tasks import build_experimental_task
 from agix_xat.v2 import MemoryManager, SQLiteMemoryStore
+from scripts.run_live_experience_learning_pair import LESSON
 from agix_xat.v2.memory_lifecycle import (
     _PROCEDURE_PROMOTION_ISSUER,
     _PROCEDURE_PROMOTION_VERIFIER,
@@ -357,21 +358,7 @@ async def main() -> int:
             _issuer=_PROCEDURE_PROMOTION_ISSUER,
             record_id=f"procedure:verified-experience:{artifact_sha256[:20]}",
             name="two-turn corrective-feedback execution protocol",
-            strategy=(
-                "Respect the task's turn structure. For equally spaced numeric inputs, compute "
-                "first differences and then second differences. If second differences are constant, "
-                "fit a quadratic f(x)=a*x*x+b*x+c with a equal to half that constant; solve b and c "
-                "from the first two pairs. Substitute every original pair and reject any candidate "
-                "that fails one. On the inference turn, use exactly one dependency-free echo action "
-                "with arguments {value: <inferred rule>}; "
-                "do not call arithmetic. On the correction turn, "
-                "treat the explicit correction as authoritative, extract its exact operation "
-                "and constants, substitute the literal numeric input, and use exactly one "
-                "arithmetic action with arguments {expression: <numeric expression>} and an "
-                "empty depends_on list. Do not carry forward a contradicted provisional rule, "
-                "hard-code constants from an earlier task, or pass symbolic variables or "
-                "prior-turn plan IDs."
-            ),
+            strategy=LESSON,
             preconditions=[
                 f"source_task_id: {SOURCE_TASK_ID}",
                 f"validated_task_id: {TASK_ID}",
