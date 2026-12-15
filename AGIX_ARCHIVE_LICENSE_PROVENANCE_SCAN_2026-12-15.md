@@ -32,3 +32,36 @@ This is **not** proof that every file is original, third-party, or unlicensed. F
 Do not add a blanket MIT, Apache-2.0, GPL, or other license on the basis of this scan. No license was added. The correct current description remains **public repository, no declared license**. A top-level license requires owner confirmation of rights and the intended scope; third-party or unknown-provenance materials must be excluded or separately attributed/licensed.
 
 The scan artifact is retained by GitHub Actions run 49543718999. The campaign branch records this report as a reproducible inventory result, not a legal opinion.
+
+
+## Expanded repository-wide ZIP inventory
+
+A second CI scan covered every top-level ZIP asset in the GitHub `main` checkout:
+
+| Check | Result |
+|---|---:|
+| Root ZIP files found | 65 |
+| Duplicate byte-identical ZIP copies | 5 |
+| Unique root ZIP archives | 60 |
+| Root archives with license-named files | 2 |
+| Separate license files discovered | 4 |
+| Repository text/source files scanned for copyright/SPDX markers | 53 |
+| Matching root source/header markers | 0 |
+
+### Separate licenses discovered inside bundled archives
+
+1. **`HAGI.zip`** contains `HAGI/LICENSE`, whose text is Apache License 2.0. The scan did not establish the copyright owner or prove that this license applies outside the HAGI archive's own work.
+2. **`grok-workspace-1.zip`** contains three skill-specific `LICENSE` files:
+   - `.grok/skills/generate2dmap/LICENSE`
+   - `.grok/skills/generate2dsprite/LICENSE`
+   - `.grok/skills/video2dsprite/LICENSE`
+
+   Each is an MIT License notice with `Copyright (c) 2026 0x0funky`. These are separately attributed components. Their notices must be preserved; they must not be represented as AGI-X-authored code or silently relicensed under a new root license.
+
+The other root ZIP archives had no license-named paths detected by this scan. This does not prove that their contents are original or free of third-party rights. The scan also did not recursively inspect archives nested more than one level deep.
+
+## Licensing conclusion
+
+The repository is a mixed archive collection, not a single homogeneous codebase with established ownership. At minimum it contains a separately Apache-2.0 licensed HAGI bundle and MIT-licensed Grok-workspace skills bearing another copyright notice. The Stage 8.14.4.7 runtime archive itself has no visible license file or source-level license/copyright markers in the inspected paths.
+
+A blanket root LICENSE is therefore unsafe. A future project license should be scoped to clearly identified AGI-X-authored source and documentation only, with separate third-party notices and explicit exclusions for bundled archives and components whose provenance is unknown or governed by their own terms. The project owner must confirm rights to the AGI-X-authored subset and authorize the license before it is added.
