@@ -11,6 +11,7 @@ from agix_xat.generalization import (
     _expression_to_polynomial,
     build_randomized_polynomial_task,
 )
+from scripts.verify_polynomial_generalization_artifact import verify_artifact_payload
 
 
 def _format_rule(coefficients: list[int]) -> str:
@@ -106,3 +107,75 @@ def test_holdout_inputs_are_not_included_in_the_model_prompt():
     assert len(training_x) == 4
     for x_value, _ in evidence["holdout_examples_not_shown_to_model"]:
         assert x_value not in training_x
+
+
+
+def _valid_replay_artifact():
+    import hashlib
+
+    task = build_randomized_polynomial_task(101)
+    coefficients = task.evaluate("x", {})[1]["expected_coefficients_for_audit"]
+    output = '{"rule": "' + _format_rule(coefficients) + '"}'
+    score, evaluator_evidence = task.evaluate(output, {})
+    identity = {"provider": "ollama", "model": "qwen2.5:3b", "digest": "test-digest"}
+    metadata = {
+        "model_provider": identity["provider"],
+        "model": identity["model"],
+        "model_digest": identity["digest"],
+    }
+    turn = {
+        "prompt": task.prompt,
+        "prompt_sha256": hashlib.sha256(task.prompt.encode()).hexdigest(),
+        "output": output,
+        "output_sha256": hashlib.sha256(output.encode()).hexdigest(),
+    }
+    attempt = {
+        "task_id": task.task_id,
+        "task_version": task.version,
+        "evaluator_id": task.evaluator_id,
+        "seed": task.seed,
+        "score": score,
+        "agent_output": output,
+        "evidence": {
+            "instance_hash": task.instance_hash,
+            "agent_metadata": metadata,
+            "turn_evidence": [turn],
+            **evaluator_evidence,
+        },
+    }
+    return {
+        "schema": "agix-xat-polynomial-generalization-live-v1",
+        "task_id": TASK_ID,
+        "task_version": TASK_VERSION,
+        "evaluator_id": EVALUATOR_ID,
+        "model_identity": identity,
+        "seeds": [101],
+        "repetitions": 1,
+        "attempt_count": 1,
+        "attempts": [{
+            "repetition": 1,
+            "seed": 101,
+            "task_id": task.task_id,
+            "task_version": task.version,
+            "evaluator_id": task.evaluator_id,
+            "instance_hash": task.instance_hash,
+            "model_identity": identity,
+            "identity_and_pairing_valid": True,
+            "attempt": attempt,
+        }],
+    }
+
+
+def test_independent_replay_accepts_valid_raw_attempt_artifact():
+    result = verify_artifact_payload(_valid_replay_artifact())
+    assert result["passed"] is True
+    assert result["replayed_attempts"] == 1
+    assert result["replayed_strict_successes"] == 1
+
+
+def test_independent_replay_rejects_tampered_stored_score():
+    artifact = _valid_replay_artifact()
+    artifact["attempts"][0]["attempt"]["score"] = 0.0
+    result = verify_artifact_payload(artifact)
+    assert result["passed"] is False
+    assert any("stored score differs" in error for error in result["errors"])
