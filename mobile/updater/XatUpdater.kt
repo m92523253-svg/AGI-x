@@ -35,8 +35,8 @@ object XatUpdater {
         // Debug APKs are ephemeral-signed and cannot safely update to the stable
         // release certificate. Keep automatic release checks out of debug/test
         // sessions; pure validation helpers remain covered by instrumentation.
-        if (BuildConfig.DEBUG) {
-            Log.d("XATUpdater", "Skipping release check in debug-signed build")
+        if ((activity.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            android.util.Log.d("XATUpdater", "Skipping release check in debug-signed build")
             return
         }
         verifyPreviousInstall(activity)
