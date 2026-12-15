@@ -93,7 +93,7 @@ No external repository has been modified and no PR has been submitted in this ca
 
 ## Additional destinations inspected — 2026-12-15
 
-Two further relevant lists were inspected after the initial 12-target round. The current total is 14 destinations investigated.
+Two further relevant lists were inspected after the initial 12-target round. The current total is 18 destinations investigated.
 
 | Repository | Live metadata | Policy finding | Disposition |
 |---|---|---|---|
