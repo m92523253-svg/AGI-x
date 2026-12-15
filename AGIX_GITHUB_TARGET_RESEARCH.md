@@ -1,0 +1,91 @@
+# External GitHub target research
+
+**Evidence cut:** 2026-12-15 UTC  
+**Method:** Live GitHub repository metadata, README and contribution-policy inspection where accessible. Scores are an internal prioritization aid, not endorsement or predicted acceptance.
+
+## Ranked candidates
+
+Score weights: technical relevance 25, audience relevance 20, contribution acceptance 20, activity 15, evidence requirements 10, discovery value 10.
+
+| Rank | Repository | Score | Observed activity / fit | Recommendation |
+|---:|---|---:|---|---|
+| 1 | https://github.com/korchasa/awesome-ai-agents | 84 | 49 stars, 43 forks, pushed 2026-12-14; automated categorized directory, README says project PRs welcome | INVESTIGATE FIRST; confirm exact data format and inclusion rules before preparing a PR |
+| 2 | https://github.com/onishimura/awesome-ai-agent-evals | 80 | 3 stars, 6 forks, pushed 2026-12-14; agent-evaluation-focused list; CC0 | APPROVED WITH REQUIREMENTS for AGI-XAT benchmark entry only, after validating the benchmark's reproducibility package |
+| 3 | https://github.com/jbogocz/awesome-automated-ai | 76 | 6 stars, 7 forks, pushed 2026-12-15; weekly-refreshed automated AI/ML catalog with ML/research agents category | INVESTIGATE; contribution and automated eligibility rules still need direct review |
+| 4 | https://github.com/genai-io/awesome-agent-evals | 71 | 3 stars, 13 forks, last pushed 2026-06-29; evaluation resources list; CC0 | DEFERRED until AGI-XAT has a reproducible benchmark release and current maintainer activity is reconfirmed |
+| 5 | https://github.com/aloth/awesome-ai-agents | 63 | 124 stars, 157 forks, pushed 2026-12-15; broad directory, CC0 | DEFERRED: explicit rule requires 100+ stars or an established organization for open-source projects; AGI-X currently has 1 star and no established-org qualification |
+| 6 | https://github.com/benchflow-ai/awesome-evals | 58 | 1,072 stars, 187 forks, pushed 2026-12-09; curated evaluation resources | DEFERRED: contribution policy requires evidence of use outside the author's organization; project currently has no independently established external adoption evidence |
+| 7 | https://github.com/TeleAI-UAGI/Awesome-Agent-Memory | 52 | 757 stars, 218 forks, pushed 2026-12-15; highly active agent-memory catalog; Apache-2.0 | REJECT for current AGI-X description: policy excludes general agent frameworks where memory is a minor feature |
+| 8 | https://github.com/Amz34/awesome-agent-infrastructure | 45 | 1 star, 2 forks, pushed 2026-12-15; automated production infrastructure list | REJECT: its stated automated gate requires at least 800 stars; AGI-X is far below the threshold |
+| 9 | https://github.com/HaoyuanXu/awesome-multi-tool-agents | 42 | 5 stars, 1 fork, pushed 2026-12-06; literature/catalog for multi-tool-agent papers and benchmarks | DEFERRED: intended for papers, benchmarks and official implementations; AGI-X has no citable paper and is not a benchmark result to claim |
+| 10 | https://github.com/mnemoverse/awesome-agent-memory | 41 | 70 stars, 117 forks, pushed 2026-12-14; agent-memory systems and benchmarks; CC0 | REJECT for current project positioning: policy excludes general agent frameworks where memory is a minor feature |
+| 11 | https://github.com/Umar-444/Awesome-Artificial-Intelligence-Agents | 48 | 0 stars, 0 forks, last pushed 2025-01-03; broad list | REJECT for now: inactive for nearly two years and no dedicated CONTRIBUTING.md was found |
+| 12 | https://github.com/musichen/awesome-artificial-intelligence | 36 | 17 stars, 6 forks, pushed 2026-10-29; strict quality-gated AI resource list; MIT | DEFERRED/REJECT: hard evidence and distinctiveness bar; current AGI-X has no external-use evidence and the main clean-install path is unverified |
+
+## Policy details verified
+
+### onishimura/awesome-ai-agent-evals
+
+Contribution guide: https://github.com/onishimura/awesome-ai-agent-evals/blob/main/CONTRIBUTING.md
+
+- Entries must be agent-focused, maintained or citable, and linked to a primary source.
+- No paid/affiliate promotion; vendor-self-reported leaderboards are not accepted.
+- One sentence or two short sentences, no marketing language.
+- One entry per PR preferred; PR description should explain why it qualifies and give last activity date.
+- Link checker runs on every PR.
+- AGI-XAT may be a candidate benchmark entry only if the task catalog, evaluator, raw artifacts, replay instructions and limitations are directly inspectable. Do not present it as an independently validated leaderboard.
+
+### genai-io/awesome-agent-evals
+
+Contribution guide: https://github.com/genai-io/awesome-agent-evals/blob/main/CONTRIBUTING.md
+
+- Accepts tools, libraries, benchmarks and methodology specifically for evaluating agents.
+- Explicitly excludes agent frameworks, generic benchmarks without agent relevance, closed/private tools, preprints without code/reproducible artifacts, and marketing pages.
+- Requires a one-line, link-first, factual entry.
+- AGI-X platform alone is out of scope; AGI-XAT may fit only as a benchmark resource once its reproducible artifact package is stable.
+
+### aloth/awesome-ai-agents
+
+Contribution guide: https://github.com/aloth/awesome-ai-agents/blob/main/CONTRIBUTING.md
+
+- Open-source projects need commits within six months and 100+ stars or an established organization.
+- No promotional content or paid placements.
+- Suggestion issue first is available; PR requires fork and one-line README entry.
+- AGI-X currently does not meet the explicit 100-star condition and has no established-organization evidence. Do not submit now.
+
+### TeleAI-UAGI/Awesome-Agent-Memory
+
+Contribution guide: https://github.com/TeleAI-UAGI/Awesome-Agent-Memory/blob/main/CONTRIBUTING.md
+
+- Primary-purpose memory products, memory papers, benchmarks and substantial educational resources only.
+- General agent frameworks where memory is a minor feature are explicitly out of scope.
+- Open-source products under 100 stars go into an Emerging projects section; factual description up to 25 words.
+- AGI-X is not a dedicated memory system, so no submission is appropriate.
+
+### mnemoverse/awesome-agent-memory
+
+Contribution guide: https://github.com/mnemoverse/awesome-agent-memory/blob/main/CONTRIBUTING.md
+
+- Same primary-purpose memory scope; general agent frameworks where memory is a minor feature are out of scope.
+- One entry per PR, alphabetical, one factual sentence, no marketing copy.
+- AGI-X is not an appropriate entry in its current form.
+
+### benchflow-ai/awesome-evals
+
+Previously inspected repository guidance states that a new project needs evidence of external use (for example external issues/PRs, stars, or third-party write-up); projects without users outside the author's organization are deferred. Self-submission requires affiliation disclosure. AGI-X does not currently meet the external-use evidence bar.
+
+### musichen/awesome-artificial-intelligence
+
+Previously inspected curation policy uses a high quality threshold (80/100), practical value, evidence and distinctiveness; product homepages/marketing assets and unsupported adoption claims are rejected. AGI-X's current packaging and licensing blockers make a submission premature.
+
+## Next discovery round
+
+Before a submission:
+1. Recheck each target's current README and contribution guide on the day of submission.
+2. Inspect the actual destination section and duplicates.
+3. Confirm whether it accepts project repositories, benchmark suites, papers or only tools.
+4. Check exact formatting and automated tests.
+5. Disclose the author's affiliation.
+6. Submit only one focused PR per target, after independent review.
+
+No external repository has been modified and no PR has been submitted in this campaign.
