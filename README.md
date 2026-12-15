@@ -146,23 +146,33 @@ Important current evidence boundaries:
 
 Requirements: Python 3.11 or newer.
 
-```bash
-git clone https://github.com/m92523253-svg/AGI-x.git
-cd AGI-x
+**Important:** the GitHub `main` checkout is the project index and archive repository; it does not contain the unpacked `src/agix/` runtime tree. Do not run `pip install -e '.[dev]'` from the Git checkout root. The installable Stage 8.14.4.7 source is distributed in the validated source archive below.
 
+1. Download and extract [AGI-X Stage 8.14.4.7 cumulative source (under 25 MB)](https://github.com/m92523253-svg/AGI-x/raw/refs/heads/main/AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip).
+2. Open a terminal in the extracted directory containing `pyproject.toml` and `src/agix/`.
+3. Create and activate a virtual environment, then install and test:
+
+```bash
 python -m venv .venv
 
 # Linux/macOS
 source .venv/bin/activate
 
 # Windows PowerShell
-# .venv\Scripts\Activate.ps1
+# .venv\\Scripts\\Activate.ps1
 
-python -m pip install -e '.[dev]'
-PYTHONPATH=src pytest -q
+python -m pip install -e '.[dev]' 'fastapi>=0.115,<0.116'
+PYTHONPATH=src python -m pytest -q
+agix-peer --help
 ```
 
-For node provisioning and peer operations, begin with the [Stage 8.14.4.7 release notes](RELEASE_NOTES_STAGE_8_14_4_7.md) and the operational guide in the release branch.
+The Stage 8.14.4.7 archive validation record reports a successful wheel build and 262 passing tests. See the [implementation and validation report](STAGE_8_14_4_7_VALIDATION.md) for the exact evidence boundary: its two-node integration test is local loopback, not a real independently administered two-host deployment.
+
+The full test suite currently needs the explicit FastAPI 0.115.x constraint above: one legacy route-registration test inspects FastAPI route object internals that changed in later releases. The package metadata still permits newer FastAPI versions; that test must be modernized before the test-suite constraint can safely be removed.
+
+The GitHub repository currently has no declared repository-wide license. It is public, but should not be treated as open-source licensed or redistributed under an assumed license. The bundled archive collection contains separate Apache-2.0 and MIT-licensed components; those notices apply to their own contents only and do not license AGI-X as a whole.
+
+For node provisioning and peer operations, begin with the [Stage 8.14.4.7 release notes](RELEASE_NOTES_STAGE_8_14_4_7.md) and the operational guide in the release archive.
 
 ## Project documentation
 
