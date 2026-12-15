@@ -76,7 +76,7 @@ A safe repository repair can either restore the exact canonical runtime source t
 
 GitHub repository metadata and the tracked tree show no declared license file. A public repository is not automatically licensed for reuse or redistribution.
 
-The repository includes numerous ZIP archives and imported project materials. Before adding a top-level license, the repository owner needs to confirm:
+The release archive itself was scanned in CI: 322 entries; no LICENSE/LICENCE/COPYING/NOTICE/AUTHORS/COPYRIGHT/PATENTS path was found in the outer archive; 171 package-source/metadata files had no SPDX/copyright/license header marker; and 23 nested historical release ZIPs inspected one level deep had no matching license-named paths. The package metadata has no license field or license classifiers. This is not proof of authorship or third-party status, and the nested archives were not recursively unpacked beyond one level. Before adding a top-level license, the repository owner needs to confirm:
 1. Which files and directories are original work owned or controlled by the project owner.
 2. Which archives contain third-party code, assets, datasets, or license notices.
 3. Whether any files have incompatible, missing, or unknown licensing terms.
@@ -104,7 +104,8 @@ Until this inventory is complete and the owner explicitly selects the license, t
 | LICENSE file present | FAIL; absent |
 | Clean wheel build/install from main checkout root | NOT VALID; unpacked `src/agix` is absent |
 | Wheel build from extracted Stage 8.14.4.7 release archive | PASS in existing validation report; 262 tests passed |
-| New archive-install CI run on draft PR #21 | IN PROGRESS; no result claimed |
+| Reproduced archive install / compile / tests / CLI on Python 3.11 | PASS in draft PR #21 CI; 263 passed, 1 warning |
+| New archive-install CI run on draft PR #21 | PASS; run 49543718999; 263 passed, 1 warning; CLI help passed |
 | External PRs | 0 submitted |
 | Main branch modified | NO |
 
@@ -116,3 +117,14 @@ This audit records observed repository state; it does not claim the packaging or
 The source archive is present in the main repository as `AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip` (17,561,496 bytes). The main-branch report `STAGE_8_14_4_7_VALIDATION.md` records that the extracted release source passed 262 tests and built `agi_x-2.5.6-py3-none-any.whl`; it also verifies that `agix-peer` is included. Therefore, do not describe Stage 8.14.4.7 itself as unbuildable. The specific defect is the mismatch between the repository-root checkout (which omits the unpacked source tree) and the root README's previous clone-then-install instructions.
 
 Draft PR [#21](https://github.com/m92523253-svg/AGI-x/pull/21) now directs users to the validated source archive and adds a CI workflow to repeat extraction, install, compile, pytest, and CLI checks. Its run [49543229424](https://github.com/m92523253-svg/AGI-x/actions/runs/49543229424) was observed in progress; no result is claimed yet.
+
+
+## Reproduced archive install and test result
+
+Draft PR [#21](https://github.com/m92523253-svg/AGI-x/pull/21) now has a successful archive-install workflow: [run 49543718999](https://github.com/m92523253-svg/AGI-x/actions/runs/49543718999). On Python 3.11 it extracted the exact cumulative source archive, installed `.[dev]` with FastAPI constrained to 0.115.x, compiled `src/agix`, ran **263 tests successfully with 1 warning**, and verified `agix-peer --help`. The documentation-quality workflow also passed: [run 49543719015](https://github.com/m92523253-svg/AGI-x/actions/runs/49543719015).
+
+The first unconstrained CI attempt exposed a compatibility failure: one legacy route-registration test assumes every object in `app.routes` has a `.path` attribute; newer FastAPI 0.168.1 uses an internal `_IncludedRouter` object without that attribute. The PR now documents and tests with `fastapi>=0.115,<0.116`. The release archive's package metadata still allows later FastAPI versions; that legacy test should be modernized before removing the test-environment pin.
+
+## Archive provenance scan
+
+The CI inventory artifact found no license-named paths in the outer archive, no matching license paths in the 23 nested release archives inspected one level deep, no SPDX/copyright/license markers in 171 package source/metadata files, and no license field/classifiers in `pyproject.toml`. The inventory report is committed separately as `AGIX_ARCHIVE_LICENSE_PROVENANCE_SCAN_2026-12-15.md`. This is a reproducible file inventory, not proof of ownership or a legal opinion.
