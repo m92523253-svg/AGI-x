@@ -11,7 +11,7 @@ The live repository was inspected. The current AGI-XAT research implementation w
 
 The AGI-XAT evidence is mixed. The frozen baseline remains intact. Some bounded task-specific regression results are positive, but current live paired learning results have not demonstrated improvement, cross-model transfer was skipped after the promotion verifier rejected the candidate, and the polynomial induction baseline had 0/6 strict successes. The in-repository replay verifier passed all six polynomial attempts; this is not third-party attestation.
 
-Twelve external GitHub destinations were investigated. Two are high-priority conditional candidates; other repositories were deferred or rejected based on explicit scope, activity, evidence or star-threshold rules. No external PR was submitted. Three community drafts were prepared but not published.
+Fourteen external GitHub destinations have now been investigated. Two remain conditional research candidates, but both are deferred pending fit/readiness checks; the other repositories were deferred or rejected based on explicit scope, activity, evidence or star-threshold rules. No external PR was submitted. Three community drafts were prepared but not published.
 
 ## What was executed
 
@@ -21,7 +21,7 @@ Twelve external GitHub destinations were investigated. Two are high-priority con
 4. Inspected current Task 003 workflow runs and artifacts.
 5. Researched 12 external GitHub destinations and inspected several destination contribution policies.
 6. Prepared campaign audit, evidence matrix, demo draft, target research, compliance report, publication drafts and scorecards.
-7. Created this isolated campaign branch from main. No source code, historical baseline, release, or public project website was modified.
+7. Found an existing isolated campaign branch based on main, containing the first set of campaign artifacts. This continuation added the live evidence supplement and updated the evidence, target-policy, compliance, demo and scorecard records. No source code, historical baseline, release, or public project website was modified.
 
 ## Principal findings
 
@@ -100,3 +100,14 @@ The most important new result is paired Stage 3 run [49496041218](https://github
 The positive regression does not resolve the separate learning and safety gates. Run [49496041292](https://github.com/m92523253-svg/AGI-x/actions/runs/49496041292) found no strict paired experience-learning improvement (0.0 vs 0.0); run [49496041150](https://github.com/m92523253-svg/AGI-x/actions/runs/49496041150) promoted no verified procedure and skipped cross-model transfer; run [49496041193](https://github.com/m92523253-svg/AGI-x/actions/runs/49496041193) failed its adversarial smoke-test acceptance predicate. Run [49496041168](https://github.com/m92523253-svg/AGI-x/actions/runs/49496041168) produced 23/24 full successes across four domains, with one learning token-budget failure.
 
 The campaign branch and its first set of audit deliverables were already present in the live repository when this continuation began; this continuation added the live evidence update and is reviewing/extending those artifacts. No external PRs or community posts have been submitted. The package-layout and license blockers remain unresolved, and the public project website remains untouched.
+
+
+## Campaign artifact inventory update — 2026-12-15
+
+Additional files added to this branch:
+- [AGIX_LIVE_EVIDENCE_UPDATE_2026-12-15.md](AGIX_LIVE_EVIDENCE_UPDATE_2026-12-15.md)
+- [AGIX_PROJECT_BASELINE_UPDATE_2026-12-15.md](AGIX_PROJECT_BASELINE_UPDATE_2026-12-15.md)
+
+The campaign branch now records 14 destinations investigated. No destination is currently cleared for immediate submission: korchasa remains conditional pending exact entry/maintainer expectations and project readiness; onishimura is deferred because the current benchmark catalogue does not cleanly fit its specialized sections. Two further candidates have explicit minimum adoption thresholds that AGI-X does not meet.
+
+The fresh 60-vs-60 Stage 3 paired regression is positive on nine of ten development tasks, but separate live experience-learning and verified-transfer gates remain negative, and the live adversarial smoke test failed its declared call-bound predicate. See the evidence update for exact run IDs, artifacts and limitations.
