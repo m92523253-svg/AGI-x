@@ -2,11 +2,12 @@ name: Task 003 — AGI-XAT
 
 on:
   push:
-    branches: [feature/task-003-agix-awakening-test, research/agix-xat-persistent-autonomy, research/agix-xat-2.0-stage3]
+    branches: [feature/task-003-agix-awakening-test, research/agix-xat-persistent-autonomy, research/agix-xat-2.0-stage3, research/agix-xat-generalization-v1.2]
     paths:
       - "agix_xat/**"
       - "xat_tests/**"
       - "tests/test_xat_*.py"
+      - "tests/test_agix_xat_generalization_v1_2.py"
       - "scripts/**"
       - "xat_tests_v2/**"
       - "app.py"
@@ -63,7 +64,7 @@ jobs:
           python -m unittest xat_tests.test_agix_xat -v
           mkdir -p /tmp/xat-v2-suite
           cp -R agix_xat /tmp/xat-v2-suite/
-          cp tests/test_xat_*.py /tmp/xat-v2-suite/
+          cp tests/test_xat_*.py tests/test_agix_xat_generalization_v1_2.py /tmp/xat-v2-suite/
           cp -R scripts /tmp/xat-v2-suite/
           cd /tmp/xat-v2-suite
           python -m pytest -q
