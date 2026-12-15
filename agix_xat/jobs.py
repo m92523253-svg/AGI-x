@@ -130,11 +130,15 @@ class XATJobManager:
         # recovered by a second process while this worker is still executing.
         while self._worker_lease_token is not None:
             await asyncio.sleep(interval)
-            if not self.store.renew_job_worker_lease(
-                lease_token=self._worker_lease_token,
-                worker_name=self._worker_name,
-                lease_seconds=self._worker_lease_seconds,
-            ):
+            try:
+                renewed = self.store.renew_job_worker_lease(
+                    lease_token=self._worker_lease_token,
+                    worker_name=self._worker_name,
+                    lease_seconds=self._worker_lease_seconds,
+                )
+            except Exception:
+                renewed = False
+            if not renewed:
                 self._lease_lost = True
                 logger.error("AGI-XAT queue worker lease lost; stopping stale worker")
                 if self._wake_event is not None:
@@ -153,11 +157,18 @@ class XATJobManager:
 
     async def _worker_loop(self) -> None:
         while not self._stopping and not self._lease_lost:
-            if self._worker_lease_token is None or not self.store.renew_job_worker_lease(
-                lease_token=self._worker_lease_token,
-                worker_name=self._worker_name,
-                lease_seconds=self._worker_lease_seconds,
-            ):
+            try:
+                renewed = (
+                    self._worker_lease_token is not None
+                    and self.store.renew_job_worker_lease(
+                        lease_token=self._worker_lease_token,
+                        worker_name=self._worker_name,
+                        lease_seconds=self._worker_lease_seconds,
+                    )
+                )
+            except Exception:
+                renewed = False
+            if not renewed:
                 self._lease_lost = True
                 return
             job = self.store.claim_next_job(self.max_attempts)
