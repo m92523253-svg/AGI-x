@@ -124,11 +124,12 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Apply XAT browser integration
+      - name: Apply XAT browser integration and recovery test
         run: |
           set -euo pipefail
           python3 mobile/browser/apply_browser_upgrade.py
           test -s mobile/browser/BrowserActivity.kt
+          test -s mobile/XAT-Android/app/src/androidTest/java/com/xat/mobile/BrowserRecoveryTest.kt
           grep -q 'BrowserActivity' mobile/XAT-Android/app/src/main/AndroidManifest.xml
           grep -q 'BrowserActivity' mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt
           grep -q 'versionCode = 6' mobile/XAT-Android/app/build.gradle.kts
@@ -151,6 +152,46 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           sha256sum "$APK" | tee APK-SHA256.txt
           ls -lh "$APK"
+
+      - name: Enable KVM for Android Emulator
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+            ls -l /dev/kvm
+          else
+            echo "ERROR: /dev/kvm is unavailable; refusing slow software emulation."
+            exit 1
+          fi
+
+      - name: Run browser renderer-recovery instrumentation test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          disable-linux-hw-accel: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: |
+            set -eu
+            gradle -p mobile/XAT-Android --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.xat.mobile.BrowserRecoveryTest
+            adb logcat -d -s AndroidRuntime:E > browser-runtime-errors.txt
+            cat browser-runtime-errors.txt
+            ! grep -q "FATAL EXCEPTION" browser-runtime-errors.txt
+
+      - name: Upload Android instrumentation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: XAT-browser-recovery-instrumentation
+          path: |
+            mobile/XAT-Android/app/build/reports/androidTests/
+            browser-runtime-errors.txt
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Upload installable APK and build evidence
         uses: actions/upload-artifact@v4
