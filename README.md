@@ -170,7 +170,7 @@ The Stage 8.14.4.7 archive validation record reports a successful wheel build an
 
 The full test suite currently needs the explicit FastAPI 0.115.x constraint above: one legacy route-registration test inspects FastAPI route object internals that changed in later releases. The package metadata still permits newer FastAPI versions; that test must be modernized before the test-suite constraint can safely be removed.
 
-The GitHub repository currently has no declared license. It is public, but should not be treated as open-source licensed or redistributed under an assumed license.
+The GitHub repository currently has no declared repository-wide license. It is public, but should not be treated as open-source licensed or redistributed under an assumed license. The bundled archive collection contains separate Apache-2.0 and MIT-licensed components; those notices apply to their own contents only and do not license AGI-X as a whole.
 
 For node provisioning and peer operations, begin with the [Stage 8.14.4.7 release notes](RELEASE_NOTES_STAGE_8_14_4_7.md) and the operational guide in the release archive.
 
