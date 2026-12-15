@@ -176,3 +176,86 @@ On the newer research head `13316c4dbe28efcd92106659c936ae18a38d4a5a`, Task 003 
 8. Update the evidence ledger, checksums, and reproducibility instructions.
 
 **Stage 0 remains IN PROGRESS.** The evidence is sufficient to identify concrete engineering targets, but not to claim the candidate is repeat-stable, that general learning is established, or that cross-model memory transfer has been achieved.
+
+
+## 8. Addendum — further findings and corrective work (2026-12-15)
+
+### 8.1 Worked-example intervention did not improve the 3B result
+
+A follow-up live run tested the expanded memory lesson containing a separate worked finite-difference example:
+
+- Verified-learning/transfer run: [49453139882](https://github.com/m92523253-svg/AGI-x/actions/runs/49453139882).
+- Artifact: [16839915983](https://github.com/m92523253-svg/AGI-x/actions/runs/49453139882/artifacts/16839915983).
+- Artifact ZIP SHA-256: `18c981d79f99b64e4baa0149260a61c19c6f5b7eceb0ccf24878838b16ea0a67`.
+- Six valid pairs; control mean 0.000; treatment mean 0.000; both arms repeat-stable.
+- All six treatment attempts retrieved the worked-example lesson.
+- All six correction-turn outputs were correct for their seeded inputs.
+- All six first-turn mapping rules remained incorrect (the model produced variants such as `2x^2+x+1` and `2*x+1`).
+- Independent verifier rejected all six candidate attempts; zero procedures promoted; cross-model transfer was skipped.
+
+**Conclusion:** Adding a worked example did not resolve the qwen2.5:3b rule-inference failure. Do not continue expanding the prompt with more prose and call that learning. The next experiment separates model-capacity limits from retrieval effects.
+
+A new workflow configuration now uses qwen2.5:7b as the learning model, while retaining qwen2.5:3b and qwen2.5:1.5b as separate transfer targets. This is a diagnostic model-capacity experiment, not evidence of transfer:
+
+- Workflow run: [49453894999](https://github.com/m92523253-svg/AGI-x/actions/runs/49453894999).
+- Learning model: qwen2.5:7b.
+- Transfer targets: qwen2.5:3b and qwen2.5:1.5b.
+- The workflow is still running; no outcome is claimed.
+
+### 8.2 Autonomous research preregistration mismatch discovered
+
+Inspection of live autonomous research artifact [16766976533](https://github.com/m92523253-svg/AGI-x/actions/runs/49314066510/artifacts/16766976533) revealed a mismatch that the earlier design validator failed to detect:
+
+- Model-generated design proposal and preregistered protocol named task `XAT-02-FEEDBACK-001`.
+- The paired runner actually executed `XAT-02-FEEDBACK-GENERALIZE-001`, task version `1.1.0`, evaluator `feedback-generalization-protocol-v2`.
+- The proposal's required tool list was arithmetic-only.
+- The actual two-turn task requires echo on the inference turn and arithmetic on the correction turn.
+- The old acceptance logic checked pair count, pair validity, and experience retrieval, but did not prove that the executed task/version/evaluator/tool contract matched the preregistration.
+
+The earlier artifact's result must therefore be treated as an invalidly aligned research design, not as a fully qualified autonomous research experiment. Its numerical outcome was inconclusive, and no learning benefit was demonstrated.
+
+Corrective code has been committed to the research branch:
+
+- `d7980f3fb4f30654b85f35c7065c6e7c6f61e6ac`: align the proposal with the actual experimental task and add raw-pair preregistration validation.
+- `b4f88ce42e83f4abe19d3599a37d4526623ae251`: tests for task, tool, task-version, evaluator, model-digest, pair-completeness, and treatment-retrieval mismatches.
+- `1bf23648c764e891257c19b19322882023d7ef94`: make the research-design proposer tool allowlist include both arithmetic and echo.
+
+The validator now requires:
+- Exact task ID `XAT-02-FEEDBACK-GENERALIZE-001`.
+- Task version `1.1.0`.
+- Evaluator `feedback-generalization-protocol-v2`.
+- Exact seeds and repetition count.
+- Both arithmetic and echo in the proposal tool allowlist.
+- Six unique, complete repetition/seed pairs.
+- Matching task/evaluator/seed/instance hashes in both arms.
+- Attempt-level provider, model, and immutable digest.
+- Consistent baseline/candidate model identity.
+- Exactly one retrieved treatment experience per pair.
+
+The research question now explicitly labels this as a narrow mechanism-level fixed-mapping task with seed-varied correction input, not six different mapping problems or broad generalization.
+
+Task 003 CI on commit `1bf23648c764e891257c19b19322882023d7ef94` passed **151 tests**. A newer current-head run is still in progress.
+
+### 8.3 Current-head baseline comparison queued
+
+A fresh 60-versus-60 comparison was triggered after the Stage 0 changes:
+
+- Run: [49454010195](https://github.com/m92523253-svg/AGI-x/actions/runs/49454010195).
+- Candidate commit under test: `db69373b0dfcf3438bf7e8d8a73c287ffb0ce1c8`.
+- The workflow verifies the frozen baseline commit, task catalog blob, pinned runtime archive, and original raw evidence manifest before executing the comparison.
+- At this addendum's creation, the workflow is running; no candidate score or repeat-stability result is claimed.
+
+### 8.4 Current Stage 0 disposition
+
+The following are now established:
+
+- The original 0.2.1 baseline is preserved.
+- The 24/30 candidate repeat-stability result has six individually identified unstable task/seed pairs.
+- The 3B experience retrieval path works, but two successive lesson-prompt interventions did not produce a correct first-turn inference.
+- The independent promotion gate correctly refuses to promote the unverified procedure.
+- Cross-model transfer remains unproven because no procedure passed promotion.
+- Persistent SQLite/JSON store reopening is tested under a deterministic provider, but live-model recall is not qualified.
+- The autonomous research preregistration validator had a real task/tool mismatch and has now been tightened with regression tests.
+- A 7B learning-model experiment and a fresh current-head frozen-baseline comparison are in progress.
+
+**Stage 0 remains IN PROGRESS.** Do not proceed to claims of qualified learning, verified procedures, or cross-model transfer until the current-head experiments and independent evidence checks pass.
