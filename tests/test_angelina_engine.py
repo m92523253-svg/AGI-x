@@ -134,7 +134,7 @@ class AngelinaEngineTests(unittest.TestCase):
     def test_second_solve_starts_with_fresh_run_counters(self):
         strategy = Strategy("answer", lambda objective, context: {"answer": 42})
         verifier = lambda objective, output: VerificationResult(
-            passed=True, explanation="checked"
+            passed=True, explanation="checked", independent=True
         )
         engine = AngelinaEngine(
             [strategy], verifier, AngelinaMemory(self.memory_path)
