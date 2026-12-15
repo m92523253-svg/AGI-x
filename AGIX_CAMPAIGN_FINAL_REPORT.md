@@ -111,3 +111,16 @@ Additional files added to this branch:
 The campaign branch now records 18 destinations investigated. No destination is currently cleared for immediate submission: korchasa remains conditional pending exact entry/maintainer expectations and project readiness; onishimura is deferred because the current benchmark catalogue does not cleanly fit its specialized sections. Two further candidates have explicit minimum adoption thresholds that AGI-X does not meet.
 
 The fresh 60-vs-60 Stage 3 paired regression is positive on nine of ten development tasks, but separate live experience-learning and verified-transfer gates remain negative, and the live adversarial smoke test failed its declared call-bound predicate. See the evidence update for exact run IDs, artifacts and limitations.
+
+
+## Main-branch packaging and licensing forensic pass — 2026-12-15
+
+A complete recursive tree query of `main` at `ca6423ff13e5ac567b3147021a389890026cec49` returned 144 entries with no truncation. The tree has no `src/`, `agix/`, or `agix_xat/` package, but the main `pyproject.toml` discovers packages under `src`, declares four console entry points into absent `agix.*` modules, and the root `__init__.py` imports absent `agix.continuity`. The README install instructions are not supported by the tracked main tree. This is not safely repairable by changing the setuptools search path alone; doing so would leave absent imports and commands. The Stage 3 research branch has a separate `agix_xat/` tree, but does not contain the missing `agix/` modules and is intentionally not copied into main.
+
+The main tree has no `LICENSE`, `LICENCE`, or `COPYING` file. Because the repository contains numerous historical archives and imported materials, a blanket license cannot responsibly be added until provenance and redistribution rights are inventoried and the owner explicitly selects a license. The repository should currently be described as public but unlicensed, not as open source.
+
+A detailed forensic report was added: [AGIX_MAIN_BRANCH_PACKAGING_LICENSE_FORENSIC_AUDIT_2026-12-15.md](AGIX_MAIN_BRANCH_PACKAGING_LICENSE_FORENSIC_AUDIT_2026-12-15.md).
+
+Two destination-specific candidate patches were prepared and committed under `campaign/patches/` for Git-Deoloper/Awesome-AI-Agents and korchasa/awesome-ai-agents. They use each target's observed README structure and factual, non-AGI wording. Neither was submitted: Git-Deoloper requires a fork and the connected GitHub tools do not expose fork creation; korchasa has no contribution guide or structured data source, so its PR workflow is not confirmed. Both patches remain drafts, not approved submissions. External PRs submitted: 0; external repositories modified: 0.
+
+No code, release, baseline, or public website was modified. The campaign branch contains only campaign documentation and candidate patch artifacts. The package and license blockers remain unresolved; no successful clean install or wheel build is claimed.
