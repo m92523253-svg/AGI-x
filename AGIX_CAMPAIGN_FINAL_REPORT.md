@@ -108,6 +108,6 @@ Additional files added to this branch:
 - [AGIX_LIVE_EVIDENCE_UPDATE_2026-12-15.md](AGIX_LIVE_EVIDENCE_UPDATE_2026-12-15.md)
 - [AGIX_PROJECT_BASELINE_UPDATE_2026-12-15.md](AGIX_PROJECT_BASELINE_UPDATE_2026-12-15.md)
 
-The campaign branch now records 14 destinations investigated. No destination is currently cleared for immediate submission: korchasa remains conditional pending exact entry/maintainer expectations and project readiness; onishimura is deferred because the current benchmark catalogue does not cleanly fit its specialized sections. Two further candidates have explicit minimum adoption thresholds that AGI-X does not meet.
+The campaign branch now records 18 destinations investigated. No destination is currently cleared for immediate submission: korchasa remains conditional pending exact entry/maintainer expectations and project readiness; onishimura is deferred because the current benchmark catalogue does not cleanly fit its specialized sections. Two further candidates have explicit minimum adoption thresholds that AGI-X does not meet.
 
 The fresh 60-vs-60 Stage 3 paired regression is positive on nine of ten development tasks, but separate live experience-learning and verified-transfer gates remain negative, and the live adversarial smoke test failed its declared call-bound predicate. See the evidence update for exact run IDs, artifacts and limitations.
