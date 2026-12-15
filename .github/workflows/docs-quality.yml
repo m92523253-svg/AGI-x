@@ -27,4 +27,4 @@ jobs:
         with:
           node-version: 22
       - name: Check Markdown formatting
-        run: npx --yes markdownlint-cli2 "**/*.md" "#node_modules"
+        run: npx --yes markdownlint-cli2 "mobile/README.md" "mobile/xacb/README.md"

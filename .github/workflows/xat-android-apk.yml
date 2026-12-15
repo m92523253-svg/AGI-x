@@ -6,7 +6,7 @@ on:
     branches:
       - xat/android-apk-build
       - xat/research-web-access
-      - xat/ui-refresh
+      - feature/xacb-001-stable-bridge-0.3
     paths:
       - "mobile/**"
       - ".github/workflows/xat-android-apk.yml"
@@ -15,13 +15,15 @@ permissions:
   contents: read
 
 concurrency:
-  group: xat-android-apk-${{ github.ref }}
-  cancel-in-progress: true
+  group: xat-android-apk-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   build:
     name: Build and verify XAT 0.3.0 debug APK
-    runs-on: ubuntu-latest
+    # Use Linux KVM for fast, hardware-accelerated x86_64 Android emulation.
+    # GitHub-hosted Ubuntu runners support KVM after enabling the device permissions.
+    runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
       - name: Checkout source
@@ -66,6 +68,18 @@ jobs:
           grep -q 'FrameLayout.LayoutParams(-1, -2)' mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt
           echo 'PASS: modern XAT UI patch applied and layout params verified.'
 
+      - name: Apply XACB-001 local control bridge
+        run: python3 mobile/xacb/apply_xacb.py
+
+      - name: Validate XACB-001 command, approval and audit boundaries
+        run: python3 mobile/xacb/test_xacb.py mobile/XAT-Android
+
+      - name: Preserve app and test APKs between instrumentation runs
+        run: |
+          PROPERTIES=mobile/XAT-Android/gradle.properties
+          echo android.injected.androidTest.leaveApksInstalledAfterRun=true >> "$PROPERTIES"
+          grep -Fq android.injected.androidTest.leaveApksInstalledAfterRun=true "$PROPERTIES"
+
       - name: Validate source layout
         run: |
           test -f mobile/XAT-Android/settings.gradle.kts
@@ -73,6 +87,7 @@ jobs:
           test -f mobile/XAT-Android/app/src/main/AndroidManifest.xml
           test -f mobile/XAT-Android/app/src/main/java/com/xat/mobile/MainActivity.kt
           test -f mobile/XAT-Android/app/src/main/java/com/xat/mobile/ResearchSearch.kt
+          test -f mobile/XAT-Android/app/src/main/java/com/xat/mobile/XacbActivity.kt
           test -f mobile/XAT-Android/app/src/main/assets/agi_xat_vault.json
           test -f mobile/XAT-Android/app/src/main/assets/agi-xat-evidence-archives.zip
 
@@ -114,10 +129,10 @@ jobs:
           PY
 
       - name: Upload extracted 0.3.0 source for review
-        if: github.ref == 'refs/heads/xat/research-web-access'
+        if: github.ref == 'refs/heads/xat/research-web-access' || github.ref == 'refs/heads/feature/xacb-001-stable-bridge-0.3'
         uses: actions/upload-artifact@v4
         with:
-          name: XAT-0.3.0-research-enabled-source
+          name: XAT-0.3.0-XACB-001-research-enabled-source
           path: mobile/XAT-Android/
           if-no-files-found: error
           retention-days: 7
@@ -131,15 +146,69 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee apk-badging.txt
           grep -q "package: name='com.xat.mobile'" apk-badging.txt
+          grep -q "versionCode='3'" apk-badging.txt
           grep -q "versionName='0.3.0'" apk-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           sha256sum "$APK" | tee APK-SHA256.txt
           ls -lh "$APK"
 
+      - name: Enable KVM for Android Emulator
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+            ls -l /dev/kvm
+          else
+            echo "ERROR: /dev/kvm is unavailable on this runner; refusing a slow software-emulation run."
+            exit 1
+          fi
+
+      - name: Emulator install, launch and share-receiver smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          disable-linux-hw-accel: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: |
+            set -eu
+            gradle -p mobile/XAT-Android --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.xat.mobile.XacbAcceptanceTest
+            mkdir -p artifacts/xacb-acceptance-report
+            cp -a mobile/XAT-Android/app/build/reports/androidTests/connected/debug/. artifacts/xacb-acceptance-report/
+            adb shell am force-stop com.xat.mobile
+            adb shell pm path com.xat.mobile | grep -q '^package:'
+            adb shell pm path com.xat.mobile.test | grep -q '^package:'
+            # The persistence test reads the existing database directly after the
+            # force-stop. Do not relaunch MainActivity here; the test runner starts
+            # a fresh process and verifies storage without depending on UI routing.
+            gradle -p mobile/XAT-Android --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.xat.mobile.XacbPersistenceTest
+            mkdir -p artifacts/xacb-persistence-report
+            cp -a mobile/XAT-Android/app/build/reports/androidTests/connected/debug/. artifacts/xacb-persistence-report/
+            adb logcat -d -s AndroidRuntime:E > android-runtime-errors.txt
+            cat android-runtime-errors.txt
+            ! grep -q "FATAL EXCEPTION" android-runtime-errors.txt
+
+      - name: Upload Android instrumentation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: XAT-Android-instrumentation-reports
+          path: |
+            mobile/XAT-Android/app/build/reports/androidTests/
+            artifacts/xacb-acceptance-report/
+            artifacts/xacb-persistence-report/
+            android-runtime-errors.txt
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Upload installable APK and build evidence
         uses: actions/upload-artifact@v4
         with:
-          name: XAT-0.3.0-Research-Enabled-Android-debug-APK
+          name: XAT-0.3.0-XACB-001-Research-Enabled-Android-debug-APK
           path: |
             mobile/XAT-Android/app/build/outputs/apk/debug/app-debug.apk
             APK-SHA256.txt
