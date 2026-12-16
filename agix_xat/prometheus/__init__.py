@@ -44,6 +44,13 @@ from .mechanisms import (
     MechanismValidationError,
     program_sha256,
 )
+from .transfer import (
+    TransferAttempt,
+    TransferCondition,
+    TransferReport,
+    run_transfer_comparison,
+    verify_transfer_report,
+)
 from .swarm import (
     AgentRole,
     SQLiteSwarmLedger,
@@ -102,6 +109,9 @@ __all__ = [
     "SwarmTask",
     "TaskOutcome",
     "TaskState",
+    "TransferAttempt",
+    "TransferCondition",
+    "TransferReport",
     "TransferReceipt",
     "VerificationReceipt",
     "WorldBundle",
@@ -114,5 +124,7 @@ __all__ = [
     "evaluate_counterfactual_identifiability",
     "predict_hypothesis",
     "seed_default_prometheus_tasks",
+    "run_transfer_comparison",
+    "verify_transfer_report",
     "program_sha256",
 ]
