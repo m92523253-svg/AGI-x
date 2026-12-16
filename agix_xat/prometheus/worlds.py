@@ -453,12 +453,14 @@ def build_world(
     if world_kind is WorldKind.ARITHMETIC:
         operations = ("query",)
         schemas = {"query": ("x",)}
-        oracle = lambda action, step: _predict(world_kind, answer_key, action, step)
+        def oracle(action: Action, step: int) -> Mapping[str, int]:
+            return _predict(world_kind, answer_key, action, step)
         holdouts = [(Action("query", {"x": x}), i) for i, x in enumerate((17, -11, 23, 0, 31, 47))]
     elif world_kind is WorldKind.SEQUENCE:
         operations = ("query",)
         schemas = {"query": ("n",)}
-        oracle = lambda action, step: _predict(world_kind, answer_key, action, step)
+        def oracle(action: Action, step: int) -> Mapping[str, int]:
+            return _predict(world_kind, answer_key, action, step)
         holdouts = [(Action("query", {"n": n}), i) for i, n in enumerate((7, 11, 13, 17, 19, 23))]
     elif world_kind is WorldKind.CAUSAL:
         operations = ("observe", "intervene")
@@ -480,12 +482,14 @@ def build_world(
     elif world_kind is WorldKind.TOOL:
         operations = ("apply",)
         schemas = {"apply": ("value",)}
-        oracle = lambda action, step: _predict(world_kind, answer_key, action, step)
+        def oracle(action: Action, step: int) -> Mapping[str, int]:
+            return _predict(world_kind, answer_key, action, step)
         holdouts = [(Action("apply", {"value": x}), i) for i, x in enumerate((-23, 7, 34, 111, 5, 204))]
     else:
         operations = ("query",)
         schemas = {"query": ("x",)}
-        oracle = lambda action, step: _predict(world_kind, answer_key, action, step)
+        def oracle(action: Action, step: int) -> Mapping[str, int]:
+            return _predict(world_kind, answer_key, action, step)
         threshold = answer_key["change_after"]
         test_steps = (0, threshold, threshold + 1, threshold + 2, threshold + 5, threshold + 8)
         test_inputs = (3, -7, 11, 0, 19, -13)
