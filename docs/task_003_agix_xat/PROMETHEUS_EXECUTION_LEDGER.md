@@ -131,21 +131,21 @@ The Task 003 workflow was updated to run Ruff against the PROMETHEUS package and
 |---|---|---|---|
 | P0-01 Repository and branch audit | Lead | VERIFIED | GitHub repository, branch, PR and compare results |
 | P0-02 Frozen baseline integrity check | Lead | VERIFIED | Source-to-baseline comparison shows only two documentation additions |
-| P0-03 Stage 3 evidence audit | Lead | IMPLEMENTED | This ledger; artifact review remains outstanding |
-| P0-04 Transfer prompt-hash integrity repair | Lead | IMPLEMENTED | Code change and three regression tests; CI pending |
-| P1-01 Hidden-rule world contracts | Lead | IN_PROGRESS | Five worlds, deterministic replay, isolated evaluator |
-| P1-02 World-family implementation | Lead | NOT_STARTED | Tests and held-out evaluator results |
-| P2-01 Experimentalist | Agent 04 / Lead | NOT_STARTED | Hypothesis discrimination and prediction-before-feedback tests |
-| P3-01 Mechanism DSL/compiler | Agent 05 / Lead | NOT_STARTED | Type, contract and bounded-execution tests |
-| P4-01 Causal Skill Genome | Agent 06 / Lead | NOT_STARTED | Versioned persistence and provenance tests |
-| P5-01 Counterfactual falsifier | Agent 07 / Lead | NOT_STARTED | Counterexample and quarantine tests |
-| P6-01 Recombination | Agent 08 / Lead | NOT_STARTED | Novel composition benchmark |
+| P0-03 Stage 3 evidence audit | Lead | IMPLEMENTED | Historical runs and known failures recorded; artifact deep-inspection remains outstanding |
+| P0-04 Transfer prompt-hash integrity repair | Lead | TESTED | Hash-only and prompt-plus-hash tampering regressions passed in CI run 49739468900 |
+| P1-01 Hidden-rule world contracts | Lead | IMPLEMENTED | Five world families and bounded public session interface |
+| P1-02 World-family and identifiability implementation | Lead | IMPLEMENTED | Exact binary SCM equivalence fixtures and tests; expanded CI pending |
+| P2-01 Experimentalist | Lead | IMPLEMENTED | Prediction-first disagreement selector and misspecification handling; expanded CI pending |
+| P3-01 Mechanism DSL/compiler | Lead | IMPLEMENTED | Typed integer AST, bounded interpreter and semantic contracts; expanded CI pending |
+| P4-01 Causal Skill Genome | Lead | IMPLEMENTED | Append-only SQLite versions, provenance and evidence-gated transitions; expanded CI pending |
+| P5-01 Held-out falsifier | Lead | IMPLEMENTED | Counterexample extraction and sampled-test evidence; expanded CI pending |
+| P6-01 Recombination | Lead | IMPLEMENTED | Typed, dependency-ordered composition prototype; novel-task benchmark pending |
 | P7-01 Cross-model transfer | Agent 09 / Lead | NOT_STARTED | Fresh-session controlled transfer |
-| P8-01 Evolution | Agent 10 / Lead | NOT_STARTED | Lineage, regression and rollback tests |
-| P9-01 Metacognition | Agent 11 / Lead | NOT_STARTED | Persistent capability graph and restart tests |
-| P10-01 Independent evaluation | Agent 12 / Lead | NOT_STARTED | Frozen multi-seed ablations |
-| P11-01 Release | Agent 14 / Lead | NOT_STARTED | Reproducible release manifest and archive |
-
+| P8-01 Evolution | Agent 10 / Lead | DEFERRED | Begin only after CSG beats flat executable cache |
+| P9-01 Metacognition | Agent 11 / Lead | DEFERRED | Begin after persistence and transfer value are demonstrated |
+| P10-01 Independent evaluation | Agent 12 / Lead | IN_PROGRESS | Independent controls and red-team protocol designed; frozen multi-seed ablations pending |
+| P11-01 Persistent swarm scheduler | Lead | IMPLEMENTED | 15-role task graph, SQLite ledger, retries, restart recovery and separate review/acceptance; expanded CI pending |
+| P12-01 Experimental release | Agent 14 / Lead | NOT_STARTED | Reproducible release manifest and archive |
 ## 9. Immediate next actions
 
 1. Implement deterministic hidden-rule world contracts and five world families.
