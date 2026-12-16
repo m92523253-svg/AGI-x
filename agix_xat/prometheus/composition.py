@@ -7,7 +7,12 @@ import re
 from dataclasses import dataclass
 from typing import Mapping
 
-from .mechanisms import MechanismCompiler, MechanismProgram, program_sha256
+from .mechanisms import (
+    ExecutionBudget,
+    MechanismCompiler,
+    MechanismProgram,
+    program_sha256,
+)
 
 
 _IDENTIFIER = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
@@ -52,10 +57,25 @@ class CompositionValidation:
 
 
 @dataclass(frozen=True)
+class CompositionLimits:
+    max_steps: int = 32
+    max_total_nodes: int = 512
+
+    def __post_init__(self) -> None:
+        if (
+            isinstance(self.max_steps, bool) or not isinstance(self.max_steps, int)
+            or isinstance(self.max_total_nodes, bool) or not isinstance(self.max_total_nodes, int)
+            or self.max_steps < 1 or self.max_total_nodes < 1
+        ):
+            raise ValueError("composition limits must be positive integers")
+
+
+@dataclass(frozen=True)
 class CompositionResult:
     outputs: Mapping[str, int]
     step_outputs: Mapping[str, Mapping[str, int]]
     composition_sha256: str
+    fuel_used: int
 
 
 def _plan_payload(plan: CompositionPlan) -> dict:
@@ -100,8 +120,13 @@ def composition_sha256(plan: CompositionPlan) -> str:
 class CompositionCompiler:
     """Validate semantic port contracts before allowing a pure execution graph."""
 
-    def __init__(self, compiler: MechanismCompiler | None = None) -> None:
+    def __init__(
+        self,
+        compiler: MechanismCompiler | None = None,
+        limits: CompositionLimits | None = None,
+    ) -> None:
         self.compiler = compiler or MechanismCompiler()
+        self.limits = limits or CompositionLimits()
 
     def validate(self, plan: CompositionPlan) -> CompositionValidation:
         errors: list[str] = []
@@ -111,6 +136,10 @@ class CompositionCompiler:
             errors.append("composition context_id is required")
         if not plan.steps:
             errors.append("composition must contain at least one step")
+        if len(plan.steps) > self.limits.max_steps:
+            errors.append("composition exceeds maximum step count")
+        if not plan.outputs:
+            errors.append("composition must declare at least one output")
         if len({step.step_id for step in plan.steps}) != len(plan.steps):
             errors.append("composition step identifiers must be unique")
         if not plan.external_inputs:
@@ -122,10 +151,12 @@ class CompositionCompiler:
                 errors.append(f"external input {name} has no semantic type")
 
         available_steps: dict[str, MechanismProgram] = {}
+        total_nodes = 0
         for step in plan.steps:
             if not _IDENTIFIER.fullmatch(step.step_id):
                 errors.append(f"invalid step identifier: {step.step_id}")
             validation = self.compiler.validate(step.program)
+            total_nodes += validation.node_count
             if not validation.valid:
                 errors.extend(
                     f"step {step.step_id}: {error}" for error in validation.errors
@@ -172,6 +203,8 @@ class CompositionCompiler:
                         f"{source_type} != {target_type}"
                     )
             available_steps[step.step_id] = step.program
+        if total_nodes > self.limits.max_total_nodes:
+            errors.append("composition exceeds total AST node budget")
 
         if set(plan.outputs) != set(plan.output_types):
             errors.append("composition output names and output type declarations differ")
@@ -215,8 +248,11 @@ class CompositionCompiler:
         for value in external_values.values():
             if isinstance(value, bool) or not isinstance(value, int):
                 raise TypeError("composition inputs must be integers")
+            if abs(value) > self.compiler.limits.max_abs_input:
+                raise ValueError("composition input exceeds numeric limit")
 
         step_outputs: dict[str, Mapping[str, int]] = {}
+        shared_budget = ExecutionBudget(self.limits.max_total_nodes)
         for step in plan.steps:
             resolved: dict[str, int] = {}
             for target_name, source in step.bindings.items():
@@ -224,7 +260,9 @@ class CompositionCompiler:
                     resolved[target_name] = external_values[source.name]
                 else:
                     resolved[target_name] = step_outputs[source.name][source.output]
-            step_outputs[step.step_id] = self.compiler.execute(step.program, resolved)
+            step_outputs[step.step_id] = self.compiler.execute(
+                step.program, resolved, budget=shared_budget
+            )
 
         outputs: dict[str, int] = {}
         for output_name, source in plan.outputs.items():
@@ -237,4 +275,5 @@ class CompositionCompiler:
             outputs=outputs,
             step_outputs=step_outputs,
             composition_sha256=composition_sha256(plan),
+            fuel_used=self.limits.max_total_nodes - shared_budget.remaining_nodes,
         )
