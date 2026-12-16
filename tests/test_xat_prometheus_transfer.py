@@ -6,7 +6,7 @@ from dataclasses import replace
 import pytest
 
 from agix_xat.adapter import ExecutionContext
-from agix_xat.models import AgentResponse, Budget
+from agix_xat.models import AgentResponse
 from agix_xat.prometheus.genomes import (
     GenomeStatus,
     SQLiteGenomeRegistry,
