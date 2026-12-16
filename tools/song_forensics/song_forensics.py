@@ -172,7 +172,7 @@ def make_blueprint(report):
     common=Counter(x["chord_estimate"] for x in chords).most_common(8)
     vocal=report["stems"].get("vocals",{}).get("pitch_summary",{})
     notes=vocal.get("most_common_detected_notes",[])
-    return "\\n".join([
+    return "\n".join([
         "# Next-song composition blueprint","",
         "> Use this as an analytical reference for an original composition. Do not copy the source melody, lyrics, recording or samples.","",
         "## Measured reference profile",
