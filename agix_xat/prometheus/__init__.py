@@ -6,6 +6,7 @@ AGI-XAT 0.2.1 benchmark registry or evaluator.
 
 from .composition import (
     CompositionCompiler,
+    CompositionLimits,
     CompositionPlan,
     CompositionResult,
     CompositionStep,
@@ -34,6 +35,7 @@ from .identifiability import (
     evaluate_counterfactual_identifiability,
 )
 from .mechanisms import (
+    ExecutionBudget,
     ExecutionLimits,
     Expression,
     InputBound,
@@ -72,10 +74,12 @@ __all__ = [
     "CausalSkillGenome",
     "CounterfactualQuery",
     "CompositionCompiler",
+    "CompositionLimits",
     "CompositionPlan",
     "CompositionResult",
     "CompositionStep",
     "EvaluationReport",
+    "ExecutionBudget",
     "ExecutionLimits",
     "ExperimentProposal",
     "ExperimentRecord",
