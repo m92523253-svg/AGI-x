@@ -18,10 +18,9 @@ class CounterfactualQuery:
     intervention_x: int
 
     def __post_init__(self) -> None:
-        if any(value not in (0, 1) for value in (
-            self.factual_x, self.factual_y, self.intervention_x
-        )):
-            raise ValueError("binary SCM query values must be 0 or 1")
+        values = (self.factual_x, self.factual_y, self.intervention_x)
+        if any(isinstance(value, bool) or value not in (0, 1) for value in values):
+            raise ValueError("binary SCM query values must be integer 0 or 1")
 
 
 @dataclass(frozen=True)
@@ -115,7 +114,9 @@ def evaluate_counterfactual_identifiability(
     if len({model.model_id for model in models}) != len(models):
         raise ValueError("model identifiers must be unique")
     interventions = tuple(permitted_interventions)
-    if not interventions or any(value not in (0, 1) for value in interventions):
+    if not interventions or any(
+        isinstance(value, bool) or value not in (0, 1) for value in interventions
+    ):
         raise ValueError("permitted interventions must be a non-empty binary sequence")
 
     first = models[0]
@@ -135,6 +136,7 @@ def evaluate_counterfactual_identifiability(
     identified = (
         observationally_equivalent
         and interventionally_equivalent
+        and all(value is not None for value in values.values())
         and len(set(values.values())) == 1
     )
     return IdentificationReport(
