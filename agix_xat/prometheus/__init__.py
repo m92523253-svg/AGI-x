@@ -13,7 +13,15 @@ from .composition import (
     SourceRef,
     composition_sha256,
 )
-from .discovery import (\n    AgentWorldView,\n    DiscoveryOutcome,\n    DiscoveryTrace,\n    affine_hypothesis_prior,\n    compile_affine_hypothesis,\n    run_affine_discovery,\n)\nfrom .experimentalist import (
+from .discovery import (
+    AgentWorldView,
+    DiscoveryOutcome,
+    DiscoveryTrace,
+    affine_hypothesis_prior,
+    compile_affine_hypothesis,
+    run_affine_discovery,
+)
+from .experimentalist import (
     ActiveExperimentalist,
     ExperimentProposal,
     ExperimentRecord,
