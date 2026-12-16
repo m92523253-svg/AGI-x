@@ -10,6 +10,7 @@ from .experimentalist import (
     ExperimentRecord,
     PredictedOutcome,
 )
+from .falsifier import FalsificationReport, MechanismFalsifier
 from .genomes import (
     CausalSkillGenome,
     GenomeStatus,
@@ -47,10 +48,12 @@ __all__ = [
     "ExecutionLimits",
     "ExperimentProposal",
     "ExperimentRecord",
+    "FalsificationReport",
     "Expression",
     "GenomeStatus",
     "InputBound",
     "MechanismCompiler",
+    "MechanismFalsifier",
     "MechanismHypothesis",
     "MechanismProgram",
     "MechanismValidationError",
