@@ -1,19 +1,48 @@
 # PROMETHEUS Evidence Index
 
-| Evidence | Reference | What it establishes | Limitation |
-|---|---|---|---|
-| Baseline transfer harness CI | [Run #49741537616](https://github.com/m92523253-svg/AGI-x/actions/runs/49741537616) | Existing commit compiled and its configured test job passed | Does not establish live model transfer |
-| Corrected discovery implementation | [Commit 5fd7c3f](https://github.com/m92523253-svg/AGI-x/commit/5fd7c3fbf083f776173fd560abd9ce6c8d9cfd6a) | Seed-blind discovery code, tests, campaign runner and CI artifact step are present | Awaiting corrected CI and campaign artifact verification |
-| Intermediate failure | [Run #49758037789](https://github.com/m92523253-svg/AGI-x/actions/runs/49758037789) | Compile failure was observed and diagnosed | Not a passing validation |
-| Corrected validation | [Run #49758295008](https://github.com/m92523253-svg/AGI-x/actions/runs/49758295008) | Intended full validation of corrected revision | Outcome must be checked; artifact not yet verified |
+## Verified Unknown Universe campaign
 
-## Required evidence for the first Unknown Universe campaign
+- Workflow run: [#49759194981 — SUCCESS](https://github.com/m92523253-svg/AGI-x/actions/runs/49759194981)
+- Executed commit: `1cae0a0af16eaa72d17eabf85ab0ae5a5dafc664`
+- Evidence archive commit: [`da2a3f3`](https://github.com/m92523253-svg/AGI-x/commit/da2a3f3d132844cde074fa752830a01940eebaf7)
+- Archive path: `experiments/results/prometheus-unknown-universe-20261216.zip`
+- Sidecar path: `experiments/results/prometheus-unknown-universe-20261216.zip.sha256`
+- Archive SHA-256: `631de5574cdf40dffb21ff2a3677b8bd9ddc52be23979f00e884b543a3b6a1ea`
+- Inner JSON SHA-256: `87f7fb0870def2bf4a765828d5dd803fee8f7c93d82d0827a8c8c3252fb9c50f`
 
-The CI workflow is configured to upload:
+### Independently replayed results
 
-- `prometheus-unknown-universe-v1.json`
-- `prometheus-unknown-universe-v1.json.sha256`
+| Seed | Discovery | Queries | Holdout | Fresh session | CSG recovery |
+|---:|---|---:|---:|---:|---|
+| 431 | y = 4x − 9 | 2 | 6/6 | 4/4 | VERIFIED |
+| 503 | y = 3x − 5 | 2 | 6/6 | 4/4 | VERIFIED |
+| 719 | y = 4x − 6 | 2 | 6/6 | 4/4 | VERIFIED |
 
-The campaign is configured for seeds 431, 503 and 719. Each seed records the discovery trace, predictions, observations, selected mechanism, evaluator-only ground truth, holdout result, falsification result, CSG persistence recovery, fresh-session replay and no-genome rediscovery control.
+Independent artifact replay verified:
+- Artifact and internal JSON checksums.
+- Discovered parameters against evaluator-only ground truth.
+- All 6 discovery observations.
+- All 18 sealed holdout cases.
+- All 12 fresh-session replay cases.
+- Three verified genomes recovered after registry restart.
+- Three no-genome controls rediscovered the mechanism.
 
-Do not treat the campaign as demonstrated until the artifact is downloaded, its checksum is recomputed from the bytes, and the results are independently replayed.
+### CI validation
+
+- Compilation: passed.
+- Ruff: passed.
+- Full regression suite: 400 passed, 33 warnings.
+- Three-seed campaign: passed.
+- Artifact upload: passed.
+
+## Historical and failed runs
+
+- [#49741537616](https://github.com/m92523253-svg/AGI-x/actions/runs/49741537616): original audited transfer baseline CI passed.
+- [#49758037789](https://github.com/m92523253-svg/AGI-x/actions/runs/49758037789): malformed import syntax; preserved as failure evidence.
+- [#49758295008](https://github.com/m92523253-svg/AGI-x/actions/runs/49758295008): malformed package export list; preserved as failure evidence.
+- [#49758629026](https://github.com/m92523253-svg/AGI-x/actions/runs/49758629026): stale agent-view world identifier in genome provenance; 398 passed and 2 failed; corrected.
+- [#49758895250](https://github.com/m92523253-svg/AGI-x/actions/runs/49758895250): all 400 tests passed, but campaign runner lacked repository-root import bootstrap; corrected.
+
+## Interpretation boundary
+
+This is a deterministic algorithmic discovery pilot over a finite affine hypothesis class. It is not a live-model experiment, cross-model transfer, open-ended scientific discovery or evidence of AGI. The evaluator is separate from the discovery interface but not a hardened external service. Finite holdout survival is not proof of universal correctness.
