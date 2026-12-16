@@ -312,7 +312,7 @@ class SQLiteSwarmLedger:
                 dependencies=task.dependencies, payload=task.payload,
                 state=next_state, attempts=task.attempts,
                 max_attempts=task.max_attempts,
-                assigned_worker=None if next_state is not TaskState.RUNNING else task.assigned_worker,
+                assigned_worker=None if next_state is TaskState.PENDING else task.assigned_worker,
                 result=dict(outcome.result), evidence_refs=tuple(outcome.evidence_refs),
                 error=outcome.error,
             )
