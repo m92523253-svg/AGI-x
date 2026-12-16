@@ -198,6 +198,8 @@ def run_affine_discovery(
 ) -> DiscoveryOutcome:
     """Discover through the session first; evaluate/promote only afterward."""
     view = AgentWorldView.from_session(bundle.session)
+    if environment_seed != bundle.session.spec.seed:
+        raise ValueError("environment_seed does not match the orchestrator-owned world seed")
     trace = _discover_from_view(view)
     base = {
         "schema": "prometheus-discovery-report-v1",
