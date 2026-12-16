@@ -32,7 +32,7 @@ class BinarySCM:
     def __post_init__(self) -> None:
         if not self.model_id.strip():
             raise ValueError("model_id is required")
-        if self.family not in {"xor_coupling", "latent_confounding", "direct_cause"}:
+        if self.family not in {"xor_coupling", "latent_confounding", "direct_cause", "deterministic_cause"}:
             raise ValueError("unsupported binary SCM family")
         if self.family == "xor_coupling" and self.parameter not in (0, 1):
             raise ValueError("xor coupling parameter must be binary")
@@ -49,11 +49,14 @@ class BinarySCM:
                     x = u ^ noise
                     y = u
                     yield Fraction(1, 2) * probability, x, y, lambda target, u=u: u
-        else:
+        elif self.family == "direct_cause":
             for x in (0, 1):
                 for noise, probability in ((0, Fraction(4, 5)), (1, Fraction(1, 5))):
                     y = x ^ noise
                     yield Fraction(1, 2) * probability, x, y, lambda target, noise=noise: target ^ noise
+        else:
+            for x in (0, 1):
+                yield Fraction(1, 2), x, x, lambda target: target
 
     def observational_distribution(self) -> Mapping[tuple[int, int], Fraction]:
         distribution = {(x, y): Fraction(0, 1) for x in (0, 1) for y in (0, 1)}
@@ -72,9 +75,11 @@ class BinarySCM:
         elif self.family == "latent_confounding":
             distribution[0] = Fraction(1, 2)
             distribution[1] = Fraction(1, 2)
-        else:
+        elif self.family == "direct_cause":
             distribution[intervention_x] += Fraction(4, 5)
             distribution[1 - intervention_x] += Fraction(1, 5)
+        else:
+            distribution[intervention_x] = Fraction(1, 1)
         return distribution
 
     def counterfactual_probability(
