@@ -104,6 +104,8 @@ class ActiveExperimentalist:
         """
         if self.remaining_budget <= 0:
             raise RuntimeError("experimentalist budget exhausted")
+        if self._proposals:
+            raise RuntimeError("record the pending prediction before proposing another experiment")
         if not candidates:
             raise ValueError("at least one candidate action is required")
         if isinstance(step, bool) or not isinstance(step, int) or step < 0:
@@ -164,6 +166,14 @@ class ActiveExperimentalist:
         )
         self._proposals[proposal_id] = proposal
         return proposal
+
+    def replace_hypotheses(self, hypotheses: Sequence[MechanismHypothesis]) -> None:
+        """Install a revised candidate set after a misspecification finding."""
+        if self._proposals:
+            raise RuntimeError("cannot revise hypotheses while a proposal is pending")
+        if not hypotheses:
+            raise ValueError("revised hypothesis set cannot be empty")
+        self._hypotheses = list(hypotheses)
 
     def record_outcome(self, proposal_id: str, observation: Observation) -> ExperimentRecord:
         """Record a result only after a matching prediction has been created."""
