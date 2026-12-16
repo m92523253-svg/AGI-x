@@ -34,7 +34,6 @@ from .worlds import Action, MechanismHypothesis, WorldBundle, WorldKind, WorldSe
 class AgentWorldView:
     """Narrow agent capability; no seed, evaluator, or hidden-rule accessor."""
 
-    world_id: str
     kind: str
     description: str
     allowed_operations: tuple[str, ...]
@@ -46,7 +45,6 @@ class AgentWorldView:
     def from_session(cls, session: WorldSession) -> "AgentWorldView":
         state = session.public_state()
         return cls(
-            world_id=state["world_id"],
             kind=state["kind"],
             description=state["description"],
             allowed_operations=tuple(state["allowed_operations"]),
@@ -61,7 +59,12 @@ class AgentWorldView:
         return int(state["max_actions"]) - int(state["actions_used"])
 
     def public_state(self) -> dict:
-        return self._read_public_state()
+        state = dict(self._read_public_state())
+        # The current world_id is a truncated digest of the environment seed;
+        # do not expose it to the discovery process as a seed side channel.
+        state.pop("world_id", None)
+        state.pop("seed", None)
+        return state
 
     def perform(self, action: Action):
         if action.operation not in self.allowed_operations:
@@ -199,7 +202,7 @@ def run_affine_discovery(
     base = {
         "schema": "prometheus-discovery-report-v1",
         "experiment_id": f"PROMETHEUS-UNKNOWN-UNIVERSE-{bundle.session.spec.world_id}",
-        "world_id": view.world_id,
+        "world_id": bundle.session.spec.world_id,
         "environment_kind": view.kind,
         "environment_seed": environment_seed,
         "discovery_agent": "active-experimentalist-finite-hypothesis-elimination-v1",
@@ -274,7 +277,7 @@ def run_affine_discovery(
             genome_id,
             program,
             provenance={
-                "world_id": view.world_id,
+                "world_id": bundle.session.spec.world_id,
                 "environment_seed": str(environment_seed),
                 "discovery_method": "active_experimentalist_finite_hypothesis_elimination-v1",
                 "discovery_agent": "deterministic-algorithmic-agent",
