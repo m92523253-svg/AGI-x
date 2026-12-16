@@ -148,3 +148,12 @@ def test_adversarial_world_changes_rule_during_session():
     ]
     assert [item.step for item in observations] == list(range(8))
     assert len({item.output["y"] for item in observations}) >= 2
+
+
+def test_public_world_state_does_not_disclose_seed_or_answer_parameters():
+    session = build_world(WorldKind.ARITHMETIC, 314159).session
+    state = session.public_state()
+    assert "seed" not in state
+    assert "answer_key" not in state
+    assert "parameters" not in state
+    assert "314159" not in state["world_id"]
