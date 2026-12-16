@@ -195,7 +195,7 @@ def test_quarantine_and_retirement_require_reasons_and_are_irreversible(tmp_path
     registry.register(_candidate())
     with pytest.raises(ValueError, match="reason"):
         registry.quarantine("genome-affine-001", "")
-    quarantined = registry.quarantine("genome-affine-001", "counterexample found")
+    registry.quarantine("genome-affine-001", "counterexample found")
     retired = registry.retire("genome-affine-001", "superseded")
     assert retired.version == 3
     assert retired.verification_status is GenomeStatus.RETIRED
