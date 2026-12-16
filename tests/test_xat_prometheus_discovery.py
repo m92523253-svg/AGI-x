@@ -19,6 +19,7 @@ def test_seed_blind_agent_discovers_hidden_affine_rule(seed, tmp_path):
     assert not hasattr(view, "seed")
     assert not hasattr(view, "evaluator")
     assert "seed" not in view.public_state()
+    assert "world_id" not in view.public_state()
     trace = _discover_from_view(view)
     assert trace.status == "DISCOVERED"
     assert trace.hypothesis_count_initial == 132
