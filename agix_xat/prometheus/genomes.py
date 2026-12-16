@@ -38,7 +38,7 @@ class VerificationReceipt:
     evidence_digest: str
     heldout_cases: int
     passed_cases: int
-    counterfactual_cases: int
+    falsification_cases: int
     passed: bool
     independent: bool
     verified_at: str
@@ -120,7 +120,7 @@ def _receipt_dict(receipt):
             "evidence_digest": receipt.evidence_digest,
             "heldout_cases": receipt.heldout_cases,
             "passed_cases": receipt.passed_cases,
-            "counterfactual_cases": receipt.counterfactual_cases,
+            "falsification_cases": receipt.falsification_cases,
             "passed": receipt.passed,
             "independent": receipt.independent,
             "verified_at": receipt.verified_at,
@@ -327,7 +327,7 @@ class SQLiteGenomeRegistry:
             or not receipt.passed
             or receipt.heldout_cases < 1
             or receipt.passed_cases != receipt.heldout_cases
-            or receipt.counterfactual_cases < 1
+            or receipt.falsification_cases < 1
             or not re.fullmatch(r"[0-9a-f]{64}", receipt.evidence_digest)
         ):
             raise GenomePromotionError("verification receipt does not satisfy promotion gates")
