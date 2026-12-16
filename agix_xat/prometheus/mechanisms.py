@@ -68,6 +68,15 @@ class MechanismValidationError(ValueError):
     pass
 
 
+@dataclass
+class ExecutionBudget:
+    remaining_nodes: int
+
+    def __post_init__(self) -> None:
+        if isinstance(self.remaining_nodes, bool) or self.remaining_nodes < 1:
+            raise ValueError("execution budget must be positive")
+
+
 @dataclass(frozen=True)
 class ExecutionLimits:
     max_nodes: int = 128
@@ -205,7 +214,13 @@ class MechanismCompiler:
             max_depth=deepest,
         )
 
-    def execute(self, program: MechanismProgram, inputs: Mapping[str, int]) -> dict[str, int]:
+    def execute(
+        self,
+        program: MechanismProgram,
+        inputs: Mapping[str, int],
+        *,
+        budget: ExecutionBudget | None = None,
+    ) -> dict[str, int]:
         validation = self.validate(program)
         if not validation.valid:
             raise MechanismValidationError("; ".join(validation.errors))
@@ -227,12 +242,16 @@ class MechanismCompiler:
                 )
 
         visited = 0
+        shared_budget = budget or ExecutionBudget(self.limits.max_nodes)
 
         def evaluate(node: Expression, depth: int) -> int:
             nonlocal visited
             visited += 1
             if visited > self.limits.max_nodes or depth > self.limits.max_depth:
                 raise MechanismValidationError("execution budget exceeded")
+            if shared_budget.remaining_nodes <= 0:
+                raise MechanismValidationError("shared execution budget exhausted")
+            shared_budget.remaining_nodes -= 1
             if node.op == "const":
                 return int(node.value)
             if node.op == "input":
