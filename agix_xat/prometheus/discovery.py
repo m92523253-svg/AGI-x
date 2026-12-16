@@ -285,7 +285,7 @@ def run_affine_discovery(
                 "discovery_agent": "deterministic-algorithmic-agent",
             },
             evidence_refs=(
-                f"experiment://{view.world_id}/discovery",
+                f"experiment://{bundle.session.spec.world_id}/discovery",
                 f"evaluator://{falsification.evaluator_id}/{falsification.evidence_sha256}",
             ),
             invariants=("integer affine mapping within declared input bounds",),
