@@ -8,6 +8,7 @@ run the evaluator in a separate process or service.
 """
 from __future__ import annotations
 
+import hashlib
 import random
 from dataclasses import dataclass, field
 from enum import Enum
@@ -107,7 +108,6 @@ class WorldSession:
         return {
             "world_id": self.spec.world_id,
             "kind": self.spec.kind.value,
-            "seed": self.spec.seed,
             "description": self.spec.description,
             "allowed_operations": list(self.spec.allowed_operations),
             "max_actions": self.spec.max_actions,
@@ -447,7 +447,8 @@ def build_world(
 
     rng = random.Random(seed)
     answer_key = _build_parameters(world_kind, rng)
-    world_id = f"prometheus-{world_kind.value}-{seed}"
+    seed_digest = hashlib.sha256(f"{world_kind.value}:{seed}".encode("utf-8")).hexdigest()[:12]
+    world_id = f"prometheus-{world_kind.value}-{seed_digest}"
 
     if world_kind is WorldKind.ARITHMETIC:
         operations = ("query",)
