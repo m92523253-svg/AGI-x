@@ -89,20 +89,43 @@ Regression tests added:
 
 ## 6. Swarm workstreams
 
-The following independent workstreams have been initiated:
+Four independent research-agent runs have completed and their findings have been incorporated into the prior-art/red-team document and prototype design:
 
 | Workstream | Responsibility | Status |
 |---|---|---|
-| Lead orchestrator | Repository audit, interfaces, integration, implementation and evidence ledger | Active |
-| Research intelligence | Literature, closest prior art, implementable methods | Running |
-| Architecture red team | Falsify assumptions, identify risks and simplify the prototype | Running |
-| Independent evaluator | Frozen benchmark, controls, ablations and claim review | Planned |
-| Security reviewer | DSL, sandbox, resource limits and provenance | Planned |
-| Engineering modules | Hidden worlds, experimentalist, compiler, genomes and falsifier | Lead implementation underway |
+| Research intelligence | Prior art, methods, benchmarks and implementation options | COMPLETED |
+| Architecture red team | Falsify assumptions, identify risks and simplify the prototype | COMPLETED |
+| Causal identifiability reviewer | Exact SCM equivalence and counterfactual identification fixtures | COMPLETED |
+| DSL/security reviewer | AST, interpreter, SQLite, provenance, composition and evaluator threat model | COMPLETED |
+| Lead orchestrator | Repository audit, interfaces, integration, implementation and evidence ledger | ACTIVE |
+| Independent benchmark evaluator | Frozen benchmark, controls, ablations and claim review | NOT YET CONNECTED |
+| Specialist coding workers | Module implementation and pull-request patches | NOT YET CONNECTED |
 
-The available connected agent capability currently supports independent research runs, not autonomous GitHub coding agents. No specialist coding agent is claimed to have committed code. The lead orchestrator is implementing repository changes directly and will integrate any returned research findings.
+The connected environment supports independent research-agent runs but did not provide a live autonomous GitHub coding-agent workspace. No specialist coding agent is claimed to have committed code. A persistent 15-role swarm scheduler is now implemented in `agix_xat/prometheus/swarm.py`, with a SQLite task ledger, dependency gates, bounded retries, restart recovery, independent review and separate acceptance. Its model-backed worker adapters are not yet wired. The lead orchestrator implemented the current repository modules directly.
 
-## 7. Task ledger
+## 7. Current implementation and CI status
+
+The following modules and tests are now present on the PROMETHEUS branch:
+
+- `agix_xat/prometheus/worlds.py`: five deterministic hidden-rule families, bounded action budgets, hashed world identifiers, public-state filtering and evaluator-held answer keys.
+- `agix_xat/prometheus/experimentalist.py`: disagreement-based experiment selection, prediction-before-feedback records, candidate elimination and explicit misspecification.
+- `agix_xat/prometheus/mechanisms.py`: restricted integer AST, static validation, bounded interpreter, preconditions and semantic port/context declarations.
+- `agix_xat/prometheus/falsifier.py`: sealed held-out evaluation and reproducible counterexample extraction.
+- `agix_xat/prometheus/genomes.py`: append-only SQLite genome versions, hash chaining, evidence-gated verification/transfer and quarantine/retirement.
+- `agix_xat/prometheus/composition.py`: dependency-ordered pure composition with semantic type and context checks.
+- `agix_xat/prometheus/identifiability.py`: exact rational binary SCM examples for observational/interventional equivalence and counterfactual non-identifiability.
+- `agix_xat/prometheus/swarm.py`: persistent bounded role-based swarm scheduler and 15 default individual work packages.
+
+Regression suites were added for worlds, experiment selection, mechanism compilation, end-to-end mechanism evaluation, genome lifecycle, falsification, composition, identifiability and swarm persistence.
+
+**CI evidence:**
+- Run [49738588633](https://github.com/m92523253-svg/AGI-x/actions/runs/49738588633): passed the then-current suite (359 tests) before composition, identifiability and swarm modules were added.
+- Run [49739468900](https://github.com/m92523253-svg/AGI-x/actions/runs/49739468900): passed the suite and lint after the initial PROMETHEUS modules and prompt-integrity repair.
+- Run [49740463804](https://github.com/m92523253-svg/AGI-x/actions/runs/49740463804): pending at this evidence cut; intended to validate the expanded implementation. Do not treat the expanded code as CI-verified until this run completes successfully.
+
+The Task 003 workflow was updated to run Ruff against the PROMETHEUS package and its dedicated tests.
+
+## 8. Updated task ledger
 
 | Task | Owner | State | Acceptance evidence |
 |---|---|---|---|
@@ -123,7 +146,7 @@ The available connected agent capability currently supports independent research
 | P10-01 Independent evaluation | Agent 12 / Lead | NOT_STARTED | Frozen multi-seed ablations |
 | P11-01 Release | Agent 14 / Lead | NOT_STARTED | Reproducible release manifest and archive |
 
-## 8. Immediate next actions
+## 9. Immediate next actions
 
 1. Implement deterministic hidden-rule world contracts and five world families.
 2. Add tests proving that the agent-facing session does not expose evaluator answer keys.
@@ -132,7 +155,7 @@ The available connected agent capability currently supports independent research
 5. Inspect the existing frozen-baseline comparison artifact and adversarial run before designing replacement experiments.
 6. Incorporate independent literature and red-team findings before freezing the first PROMETHEUS experiment protocol.
 
-## 9. Completion semantics
+## 10. Completion semantics
 
 - **IMPLEMENTED:** code or documentation exists.
 - **TESTED:** named automated tests executed successfully.
