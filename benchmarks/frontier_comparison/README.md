@@ -74,6 +74,10 @@ Published scores are not our reproduced results. See `benchmark_registry/publish
 9. Independently re-run archived results and calculate checksums.
 10. Publish a report only with explicit NOT TESTED / NOT COMPARABLE / INCONCLUSIVE dispositions.
 
+## Initial execution report
+
+See [`reports/programme_execution_001.md`](reports/programme_execution_001.md) for the evidence-backed status of the first implementation and historical AGI-XAT artifact audit.
+
 ## Current status
 
 At initialization, no frontier API run has been performed by this programme. No GPT-6.3 Astra or Claude Fable 5.2 scores have been independently reproduced by AGI-XAT. Existing AGI-XAT experiments are historical evidence and must be imported with their original provenance, not silently represented as runs of this new programme.
