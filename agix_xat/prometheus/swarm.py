@@ -168,14 +168,20 @@ class SQLiteSwarmLedger:
             raise ValueError("task cannot depend on itself")
         payload = _task_payload(task)
         with self._lock:
+            self._db.execute("BEGIN IMMEDIATE")
             try:
                 self._db.execute(
                     "INSERT INTO swarm_tasks (task_id, payload) VALUES (?, ?)",
                     (task.task_id, payload),
                 )
                 self._event(task.task_id, None, TaskState.PENDING, None, "created")
+                self._db.execute("COMMIT")
             except sqlite3.IntegrityError as exc:
+                self._db.execute("ROLLBACK")
                 raise ValueError("task already exists") from exc
+            except Exception:
+                self._db.execute("ROLLBACK")
+                raise
 
     def get(self, task_id: str) -> SwarmTask | None:
         with self._lock:
@@ -247,6 +253,10 @@ class SQLiteSwarmLedger:
                 raise KeyError(task_id)
             if task.state is not TaskState.PENDING:
                 raise SwarmLedgerError("only pending tasks can be claimed")
+            for dependency_id in task.dependencies:
+                dependency = self.get(dependency_id)
+                if dependency is None or dependency.state is not TaskState.ACCEPTED:
+                    raise SwarmLedgerError("task dependencies are not independently accepted")
             if not worker_id.strip():
                 raise ValueError("worker_id is required")
             updated = SwarmTask(
@@ -268,13 +278,12 @@ class SQLiteSwarmLedger:
                 raise SwarmLedgerError("only running tasks can be settled")
             if task.assigned_worker != outcome.worker_id:
                 raise SwarmLedgerError("outcome worker does not own the task")
-            if outcome.state in {TaskState.PENDING, TaskState.RUNNING}:
-                raise ValueError("worker cannot return pending/running as an outcome")
-            if outcome.state in {TaskState.TESTED, TaskState.VERIFIED, TaskState.INTEGRATED, TaskState.ACCEPTED} and not outcome.evidence_refs:
-                raise ValueError("quality-gated outcomes require evidence references")
-            if outcome.state is TaskState.ACCEPTED:
-                if not outcome.reviewer_id or outcome.reviewer_id == outcome.worker_id:
-                    raise ValueError("acceptance requires a distinct independent reviewer")
+            if outcome.state not in {
+                TaskState.IMPLEMENTED, TaskState.TESTED, TaskState.BLOCKED, TaskState.FAILED
+            }:
+                raise ValueError("workers cannot self-verify, integrate or accept tasks")
+            if outcome.state is TaskState.TESTED and not outcome.evidence_refs:
+                raise ValueError("tested outcomes require evidence references")
             next_state = outcome.state
             if outcome.state is TaskState.FAILED and outcome.retryable and task.attempts < task.max_attempts:
                 next_state = TaskState.PENDING
@@ -290,6 +299,109 @@ class SQLiteSwarmLedger:
             self._save(updated, TaskState.RUNNING, outcome.worker_id, outcome.error or outcome.state.value)
             return updated
 
+    def verify(
+        self,
+        task_id: str,
+        *,
+        reviewer_id: str,
+        evidence_refs: Sequence[str],
+        passed: bool,
+        detail: str = "",
+    ) -> SwarmTask:
+        """Independent reviewer verifies or rejects a tested implementation."""
+        with self._lock:
+            task = self.get(task_id)
+            if task is None:
+                raise KeyError(task_id)
+            if task.state not in {TaskState.IMPLEMENTED, TaskState.TESTED}:
+                raise SwarmLedgerError("only implemented or tested tasks can be reviewed")
+            if not reviewer_id.strip() or reviewer_id == task.assigned_worker:
+                raise SwarmLedgerError("reviewer must be distinct from the implementing worker")
+            if not evidence_refs:
+                raise ValueError("independent review requires evidence references")
+            state = TaskState.VERIFIED if passed else TaskState.FAILED
+            result = dict(task.result)
+            result["independent_review"] = {
+                "reviewer_id": reviewer_id,
+                "passed": passed,
+                "detail": detail,
+            }
+            updated = SwarmTask(
+                task_id=task.task_id, role=task.role, objective=task.objective,
+                dependencies=task.dependencies, payload=task.payload,
+                state=state, attempts=task.attempts, max_attempts=task.max_attempts,
+                assigned_worker=task.assigned_worker, result=result,
+                evidence_refs=tuple(task.evidence_refs) + tuple(evidence_refs),
+                error=None if passed else (detail or "independent review rejected task"),
+            )
+            self._save(updated, task.state, reviewer_id, "independent review")
+            return updated
+
+    def mark_integrated(
+        self,
+        task_id: str,
+        *,
+        integrator_id: str,
+        evidence_refs: Sequence[str],
+    ) -> SwarmTask:
+        with self._lock:
+            task = self.get(task_id)
+            if task is None:
+                raise KeyError(task_id)
+            if task.state is not TaskState.VERIFIED:
+                raise SwarmLedgerError("only verified tasks can be integrated")
+            if not integrator_id.strip() or integrator_id == task.assigned_worker:
+                raise SwarmLedgerError("integrator must be distinct from implementing worker")
+            if not evidence_refs:
+                raise ValueError("integration requires evidence references")
+            result = dict(task.result)
+            result["integrator_id"] = integrator_id
+            updated = SwarmTask(
+                task_id=task.task_id, role=task.role, objective=task.objective,
+                dependencies=task.dependencies, payload=task.payload,
+                state=TaskState.INTEGRATED, attempts=task.attempts,
+                max_attempts=task.max_attempts, assigned_worker=task.assigned_worker,
+                result=result, evidence_refs=tuple(task.evidence_refs) + tuple(evidence_refs),
+                error=None,
+            )
+            self._save(updated, task.state, integrator_id, "integrated")
+            return updated
+
+    def accept(
+        self,
+        task_id: str,
+        *,
+        approver_id: str,
+        approval_ref: str,
+    ) -> SwarmTask:
+        """Accept only after independent review and a separate approval record."""
+        with self._lock:
+            task = self.get(task_id)
+            if task is None:
+                raise KeyError(task_id)
+            if task.state not in {TaskState.VERIFIED, TaskState.INTEGRATED}:
+                raise SwarmLedgerError("only independently verified tasks can be accepted")
+            review = task.result.get("independent_review", {})
+            reviewer_id = review.get("reviewer_id")
+            if not review.get("passed") or not reviewer_id:
+                raise SwarmLedgerError("independent review record is missing")
+            if not approver_id.strip() or approver_id in {task.assigned_worker, reviewer_id}:
+                raise SwarmLedgerError("approver must be independent of implementer and reviewer")
+            if not approval_ref.strip():
+                raise ValueError("approval_ref is required")
+            result = dict(task.result)
+            result["acceptance"] = {"approver_id": approver_id, "approval_ref": approval_ref}
+            updated = SwarmTask(
+                task_id=task.task_id, role=task.role, objective=task.objective,
+                dependencies=task.dependencies, payload=task.payload,
+                state=TaskState.ACCEPTED, attempts=task.attempts,
+                max_attempts=task.max_attempts, assigned_worker=task.assigned_worker,
+                result=result, evidence_refs=task.evidence_refs + (approval_ref,),
+                error=None,
+            )
+            self._save(updated, task.state, approver_id, "accepted")
+            return updated
+
     def _event(self, task_id, from_state, to_state, worker_id, detail) -> None:
         self._db.execute(
             "INSERT INTO swarm_events (task_id, from_state, to_state, worker_id, detail) VALUES (?, ?, ?, ?, ?)",
@@ -297,11 +409,17 @@ class SQLiteSwarmLedger:
         )
 
     def _save(self, task: SwarmTask, previous: TaskState | None, worker_id: str | None, detail: str) -> None:
-        self._db.execute(
-            "UPDATE swarm_tasks SET payload = ?, updated_at = CURRENT_TIMESTAMP WHERE task_id = ?",
-            (_task_payload(task), task.task_id),
-        )
-        self._event(task.task_id, previous, task.state, worker_id, detail)
+        self._db.execute("BEGIN IMMEDIATE")
+        try:
+            self._db.execute(
+                "UPDATE swarm_tasks SET payload = ?, updated_at = CURRENT_TIMESTAMP WHERE task_id = ?",
+                (_task_payload(task), task.task_id),
+            )
+            self._event(task.task_id, previous, task.state, worker_id, detail)
+            self._db.execute("COMMIT")
+        except Exception:
+            self._db.execute("ROLLBACK")
+            raise
 
 
 class SwarmOrchestrator:
