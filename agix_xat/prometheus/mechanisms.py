@@ -73,8 +73,12 @@ class ExecutionBudget:
     remaining_nodes: int
 
     def __post_init__(self) -> None:
-        if isinstance(self.remaining_nodes, bool) or self.remaining_nodes < 1:
-            raise ValueError("execution budget must be positive")
+        if (
+            isinstance(self.remaining_nodes, bool)
+            or not isinstance(self.remaining_nodes, int)
+            or self.remaining_nodes < 1
+        ):
+            raise ValueError("execution budget must be a positive integer")
 
 
 @dataclass(frozen=True)
