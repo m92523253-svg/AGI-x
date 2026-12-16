@@ -4,6 +4,14 @@ This package is an isolated research track. It does not alter the frozen
 AGI-XAT 0.2.1 benchmark registry or evaluator.
 """
 
+from .composition import (
+    CompositionCompiler,
+    CompositionPlan,
+    CompositionResult,
+    CompositionStep,
+    SourceRef,
+    composition_sha256,
+)
 from .experimentalist import (
     ActiveExperimentalist,
     ExperimentProposal,
@@ -44,6 +52,10 @@ __all__ = [
     "Action",
     "ActiveExperimentalist",
     "CausalSkillGenome",
+    "CompositionCompiler",
+    "CompositionPlan",
+    "CompositionResult",
+    "CompositionStep",
     "EvaluationReport",
     "ExecutionLimits",
     "ExperimentProposal",
@@ -60,12 +72,14 @@ __all__ = [
     "Observation",
     "PredictedOutcome",
     "SQLiteGenomeRegistry",
+    "SourceRef",
     "TransferReceipt",
     "VerificationReceipt",
     "WorldBundle",
     "WorldKind",
     "WorldSession",
     "build_world",
+    "composition_sha256",
     "create_candidate_genome",
     "predict_hypothesis",
     "program_sha256",
