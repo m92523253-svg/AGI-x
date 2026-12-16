@@ -239,3 +239,18 @@ async def test_transfer_rejects_unverified_genome_and_non_arithmetic_world(tmp_p
             seeds=(1, 2, 3),
         )
     registry.close()
+
+
+@pytest.mark.asyncio
+async def test_transfer_harness_rejects_non_arithmetic_evaluator(tmp_path):
+    world_seed = _true_world_seed()
+    registry, genome = _verified_genome(tmp_path, world_seed)
+    with pytest.raises(ValueError, match="arithmetic worlds"):
+        await run_transfer_comparison(
+            FakeTransferAdapter(),
+            genome,
+            _affine_program("sham_affine", 2, 1),
+            build_world(WorldKind.SEQUENCE, 9).evaluator,
+            seeds=(11, 23, 37),
+        )
+    registry.close()
