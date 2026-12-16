@@ -199,6 +199,25 @@ def _control_gain(means: Mapping[str, float]) -> float:
     )
 
 
+def _evidence_digest(attempts: Sequence[TransferAttempt]) -> str:
+    evidence = [
+        {
+            "condition": item.condition.value,
+            "seed": item.seed,
+            "repetition": item.repetition,
+            "prompt_sha256": item.prompt_sha256,
+            "raw_output": item.raw_output,
+            "score": item.score,
+            "model_id": item.model_id,
+            "model_digest": item.model_digest,
+        }
+        for item in attempts
+    ]
+    return hashlib.sha256(
+        json.dumps(evidence, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+
+
 def _report_passes(
     donor_model_id: str,
     receiver_model_id: str,
@@ -356,25 +375,7 @@ async def run_transfer_comparison(
     created_at = datetime.now(timezone.utc).isoformat()
     receipt = None
     if passed:
-        evidence_digest = hashlib.sha256(
-            json.dumps(
-                [
-                    {
-                        "condition": item.condition.value,
-                        "seed": item.seed,
-                        "repetition": item.repetition,
-                        "prompt_sha256": item.prompt_sha256,
-                        "raw_output": item.raw_output,
-                        "score": item.score,
-                        "model_id": item.model_id,
-                        "model_digest": item.model_digest,
-                    }
-                    for item in attempts
-                ],
-                sort_keys=True,
-                separators=(",", ":"),
-            ).encode("utf-8")
-        ).hexdigest()
+        evidence_digest = _evidence_digest(attempts)
         receipt = TransferReceipt(
             donor_model=donor_model_id,
             receiver_model=receiver_model_id,
@@ -501,6 +502,7 @@ def verify_transfer_report(
         {"name": "control_gain_matches", "passed": gain == report.control_gain},
         {"name": "report_status_matches", "passed": expected_pass == report.passed},
     ])
+    expected_digest = _evidence_digest(report.attempts)
     receipt_matches = (
         report.transfer_receipt is None and not report.passed
     ) or (
@@ -510,10 +512,17 @@ def verify_transfer_report(
         and report.transfer_receipt.receiver_model == report.receiver_model_id
         and report.transfer_receipt.fresh_session is True
         and report.transfer_receipt.control_gain == gain
+        and report.transfer_receipt.evidence_digest == expected_digest
     )
     checks.append({"name": "transfer_receipt_matches", "passed": receipt_matches})
+    all_checks_passed = all(
+        check.get("passed", all(
+            value for key, value in check.items() if key != "name"
+        ))
+        for check in checks
+    )
     return {
-        "passed": expected_pass and all_attempt_checks and receipt_matches,
+        "passed": expected_pass and all_checks_passed,
         "checks": checks,
         "mean_scores": means,
         "control_gain": gain,
