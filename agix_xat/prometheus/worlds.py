@@ -298,6 +298,31 @@ def _predict(
     raise ValueError(f"unsupported world kind: {kind}")
 
 
+def predict_hypothesis(
+    kind: WorldKind | str,
+    hypothesis: MechanismHypothesis,
+    action: Action,
+    step: int = 0,
+) -> Mapping[str, int]:
+    """Predict an outcome from an untrusted declarative hypothesis.
+
+    This function has no access to a world's hidden answer key. It evaluates
+    only the parameters supplied in the candidate hypothesis.
+    """
+    world_kind = WorldKind(kind)
+    if hypothesis.family != _HYPOTHESIS_FAMILIES[world_kind]:
+        raise ValueError("hypothesis family does not match the world")
+    parameters = dict(hypothesis.parameters)
+    if set(parameters) != set(_HYPOTHESIS_PARAMETERS[world_kind]):
+        raise ValueError("hypothesis parameters do not match the world contract")
+    if any(
+        isinstance(value, bool) or not isinstance(value, int)
+        for value in parameters.values()
+    ):
+        raise TypeError("hypothesis parameters must be integers")
+    return _predict(world_kind, parameters, action, step)
+
+
 def _build_parameters(kind: WorldKind, rng: random.Random) -> dict[str, int]:
     if kind is WorldKind.ARITHMETIC:
         return {"multiplier": rng.randint(2, 7), "offset": rng.randint(-9, 12)}
