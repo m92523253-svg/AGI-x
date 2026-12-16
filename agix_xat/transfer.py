@@ -409,9 +409,17 @@ async def verify_transfer_report(report: TransferReport, *, memory_manager=None)
         }:
             task = build_experimental_task(attempt.task_id, attempt.seed)
             expected_prompt = "\n\n---TURN---\n\n".join(task.steps)
-            prompt_hash_matches = prompt_hash == hashlib.sha256(expected_prompt.encode("utf-8")).hexdigest()
+            expected_prompt_hash = hashlib.sha256(expected_prompt.encode("utf-8")).hexdigest()
+            # Bind the raw prompt to both the frozen task instance and the
+            # hash recorded in the artifact. Checking only one side would let
+            # a hash-only or prompt-plus-hash tampering attack pass replay.
+            prompt_hash_matches = (
+                prompt_hash == expected_prompt_hash
+                and prompt_hash == attempt.prompt_sha256
+            )
             score, evidence = task.evaluate(attempt.output or "", attempt.evaluator_evidence)
             recorded_task_evidence = attempt.evaluator_evidence.get("task_evaluator")
+            recorded_evidence = recorded_task_evidence
             replay_matches = (
                 score == attempt.score
                 and evidence == recorded_task_evidence
@@ -424,7 +432,12 @@ async def verify_transfer_report(report: TransferReport, *, memory_manager=None)
             if case is None:
                 checks.append({"task_id": attempt.task_id, "seed": attempt.seed, "passed": False, "reason": "holdout_definition_unavailable"})
                 continue
-            prompt_hash_matches = prompt_hash == attempt.prompt_sha256
+            expected_prompt_hash = hashlib.sha256(case.prompt.encode("utf-8")).hexdigest()
+            prompt_hash_matches = (
+                prompt_hash == expected_prompt_hash
+                and prompt_hash == attempt.prompt_sha256
+            )
+            recorded_evidence = attempt.evaluator_evidence
             evaluator_id = case.evaluator_id
             if attempt.error is not None:
                 # A captured execution failure is valid raw evidence, but it is not
@@ -447,7 +460,7 @@ async def verify_transfer_report(report: TransferReport, *, memory_manager=None)
             "prompt_hash_matches": prompt_hash_matches,
             "evaluator_id_matches": evaluator_id == attempt.evaluator_id,
             "score_matches": replay_matches,
-            "evidence_matches": evidence == (recorded_task_evidence if attempt.task_id == "XAT-HOLDOUT-MEMORY-TRANSFER-001" else attempt.evaluator_evidence),
+            "evidence_matches": evidence == recorded_evidence,
             "passed": (
                 prompt_hash_matches
                 and evaluator_id == attempt.evaluator_id
