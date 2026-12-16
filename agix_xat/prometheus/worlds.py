@@ -226,6 +226,31 @@ class WorldEvaluator:
             results=tuple(results),
         )
 
+    def evaluate_prediction(
+        self,
+        action: Action,
+        predicted: Mapping[str, int],
+        *,
+        step: int = 0,
+    ) -> CaseResult:
+        """Score one agent output without exposing the hidden expected output."""
+        expected = _predict(self._kind, self._answer_key, action, step)
+        valid_prediction = isinstance(predicted, Mapping) and all(
+            isinstance(key, str)
+            and isinstance(value, int)
+            and not isinstance(value, bool)
+            for key, value in predicted.items()
+        )
+        normalized = dict(predicted) if valid_prediction else {}
+        return CaseResult(
+            case_index=step,
+            operation=action.operation,
+            inputs=dict(action.inputs),
+            expected=expected,
+            predicted=normalized,
+            passed=valid_prediction and expected == normalized,
+        )
+
     def evaluate_program(self, program: MechanismProgram) -> EvaluationReport:
         """Evaluate a typed executable mechanism on sealed holdout interventions.
 
