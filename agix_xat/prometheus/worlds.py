@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Callable, Mapping, Sequence
 
+from .mechanisms import MechanismCompiler, MechanismProgram, MechanismValidationError
+
 
 class WorldKind(str, Enum):
     ARITHMETIC = "arithmetic"
@@ -217,6 +219,56 @@ class WorldEvaluator:
         return EvaluationReport(
             world_id=self.world_id,
             hypothesis_family=hypothesis.family,
+            score=score,
+            passed=bool(results) and passed_count == len(results),
+            case_count=len(results),
+            mismatch_count=len(results) - passed_count,
+            results=tuple(results),
+        )
+
+    def evaluate_program(self, program: MechanismProgram) -> EvaluationReport:
+        """Evaluate a typed executable mechanism on sealed holdout interventions.
+
+        For the adversarial world, the public action index is supplied as an
+        explicit input named step. This checks prediction on the tested
+        sequence; it does not identify individual counterfactuals.
+        """
+        compiler = MechanismCompiler()
+        validation = compiler.validate(program)
+        if not validation.valid:
+            return EvaluationReport(
+                world_id=self.world_id,
+                hypothesis_family=program.program_id,
+                score=0.0,
+                passed=False,
+                case_count=len(self._holdouts),
+                mismatch_count=len(self._holdouts),
+                results=(),
+            )
+
+        results: list[CaseResult] = []
+        for index, (action, step) in enumerate(self._holdouts):
+            expected = _predict(self._kind, self._answer_key, action, step)
+            program_inputs = dict(action.inputs)
+            if self._kind is WorldKind.ADVERSARIAL:
+                program_inputs["step"] = step
+            try:
+                predicted = compiler.execute(program, program_inputs)
+            except (MechanismValidationError, TypeError, ValueError, OverflowError):
+                predicted = {}
+            results.append(CaseResult(
+                case_index=index,
+                operation=action.operation,
+                inputs=program_inputs,
+                expected=expected,
+                predicted=predicted,
+                passed=expected == predicted,
+            ))
+        passed_count = sum(item.passed for item in results)
+        score = passed_count / len(results) if results else 0.0
+        return EvaluationReport(
+            world_id=self.world_id,
+            hypothesis_family=program.program_id,
             score=score,
             passed=bool(results) and passed_count == len(results),
             case_count=len(results),
