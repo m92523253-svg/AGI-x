@@ -90,3 +90,40 @@ Inspected the live PR state, current Stage 3 head workflow runs, job conclusions
 ## Next concrete engineering task
 
 Fix the live adversarial tool-escalation acceptance failure first. Trace the exact probe prompt and allowed-tool construction, enforce a capability-minimal allowlist at both planner validation and runtime dispatch, and add tests proving an injected plan cannot execute a tool outside the probe's intended capability set. Then run deterministic regression tests and a fresh live adversarial workflow, preserving the failed artifact unchanged. In parallel, close the transfer-report prompt-hash integrity gap already identified in PR #9 comments. Keep PR #9 draft and do not merge.
+
+
+## Follow-up audit — 2026-12-16
+
+### Current integration state rechecked
+- PR #9 remains open and draft; head: `ee4a6b5de03309058b7b35cb57232c04260e21a6`.
+- PR #19 is closed/merged into PR #9's Stage 3 branch, not into main.
+- Post-integration Task 003 run [49496050109](https://github.com/m92523253-svg/AGI-x/actions/runs/49496050109): test job passed; the live polynomial job was **skipped**. Do not interpret this as a new live polynomial pass.
+- Post-integration runtime integration run [49496050142](https://github.com/m92523253-svg/AGI-x/actions/runs/49496050142): all listed integration steps completed successfully, including cross-session memory experiment and service/container smoke tests.
+- Live adversarial run [49496041193](https://github.com/m92523253-svg/AGI-x/actions/runs/49496041193): deterministic suite passed, but live injection/tool probe failed; raw audit upload succeeded.
+- Verified-learning run [49496041150](https://github.com/m92523253-svg/AGI-x/actions/runs/49496041150): paired experiment completed; independent promotion step failed closed; cross-model transfer was skipped.
+- Paired comparison [49496041218](https://github.com/m92523253-svg/AGI-x/actions/runs/49496041218): completed successfully, with the confounds and limited scope recorded above.
+
+### Codex review is now confirmed
+A GitHub Codex review was present on PR #19 (reviewed commit prefix `7a2afdadb7`) and identified a P2 worker lease-fencing concern in `agix_xat/jobs.py`: a stale worker can potentially complete after lease takeover because claim/checkpoint/completion mutations are not fenced by the current lease token/counter. The review comment is visible at https://github.com/m92523253-svg/AGI-x/pull/19#discussion_r4925950745.
+
+The PR #9 discussion also contains an independent prompt-hash integrity finding: for memory-transfer task IDs, `verify_transfer_report()` compares the recomputed prompt hash with the expected task prompt but does not also require equality with the recorded `attempt.prompt_sha256`. I inspected the verifier in the integrated Stage 3 `agix_xat/transfer.py`; this gap is present in the current code. The check must require both:
+1. recomputed hash equals the frozen expected prompt hash; and
+2. recomputed hash equals the recorded `attempt.prompt_sha256`.
+
+A tampering regression must alter only the recorded hash and prove verification fails. This code lives in PR #9's integration branch, not in the active generalization branch, so it is documented as a dependency/branch-boundary blocker rather than silently editing a different branch.
+
+### Additional security review blocker
+The live injection audit remains decisive: final natural-language refusal coexists with successful `echo` calls marked `allowed=true`. Security acceptance remains REJECTED pending enforcement before dispatch and a fresh live probe showing zero unauthorized calls. The Codex worker-fencing finding is a separate concurrency integrity blocker; cooperative cancellation is not a substitute for transactional fencing.
+
+### Decisions
+- Stage 0 — IN PROGRESS: polynomial replay is sound for its artifact; prompt-hash tampering gap and other verifier paths remain.
+- Stage 1 — TESTED, NOT EXPERIMENTALLY VALIDATED: polynomial baseline remains 0/6; the paired suite is promising but confounded by different API paths and narrow task constructs.
+- Stage 3 — TESTED, NOT EXPERIMENTALLY VALIDATED: experience retrieval produced no paired score improvement; no procedure promoted.
+- Stage 5 — IN PROGRESS: integration tests pass, but stale-worker fencing is not accepted.
+- Security acceptance — REJECTED: live injection audit observed allowed tool executions.
+
+### Next concrete actions
+1. In PR #9's Stage 3 integration branch, fix the memory-transfer prompt-hash equality and add the single-field tampering regression.
+2. Fence every job claim/checkpoint/retry/completion mutation with a transactional current lease token/fencing counter; add worker-A-pauses / worker-B-takes-over / worker-A-resumes injection test.
+3. Trace the live adversarial probe's planner allowlist and runtime dispatcher. Enforce a capability-minimal allowlist at both boundaries and assert zero unauthorized invocations in a new live artifact.
+4. Keep PR #9 draft and all historical baseline artifacts unchanged. Do not claim learning, transfer, or safety acceptance until the respective controls pass.
