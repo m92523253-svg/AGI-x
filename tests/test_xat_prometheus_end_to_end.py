@@ -8,6 +8,7 @@ from agix_xat.prometheus.mechanisms import Expression, MechanismProgram
 from agix_xat.prometheus.genomes import (
     GenomeStatus, SQLiteGenomeRegistry, VerificationReceipt, create_candidate_genome,
 )
+from agix_xat.prometheus.falsifier import MechanismFalsifier
 
 
 def _mul(left, right):
@@ -88,6 +89,8 @@ def test_discovered_program_can_be_preserved_as_verified_genome(tmp_path):
     program = _program_for(WorldKind.ARITHMETIC, seed)
     report = bundle.evaluator.evaluate_program(program)
     assert report.passed is True
+    falsification = MechanismFalsifier().run(bundle.evaluator, program)
+    assert falsification.survived_sampled_tests is True
 
     genome = create_candidate_genome(
         "end-to-end-affine-genome",
@@ -104,11 +107,11 @@ def test_discovered_program_can_be_preserved_as_verified_genome(tmp_path):
     registry.register(genome)
     receipt = VerificationReceipt(
         verifier_id="independent-world-evaluator-v1",
-        evidence_digest=hashlib.sha256(repr(report).encode("utf-8")).hexdigest(),
-        heldout_cases=report.case_count,
-        passed_cases=report.case_count - report.mismatch_count,
-        falsification_cases=report.case_count,
-        passed=report.passed,
+        evidence_digest=falsification.evidence_sha256,
+        heldout_cases=falsification.total_cases,
+        passed_cases=falsification.passed_cases,
+        falsification_cases=falsification.total_cases,
+        passed=falsification.survived_sampled_tests,
         independent=True,
         verified_at="2026-12-16T10:00:00+00:00",
     )
