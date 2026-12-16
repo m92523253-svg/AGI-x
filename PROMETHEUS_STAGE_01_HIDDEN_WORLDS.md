@@ -1,6 +1,6 @@
-# PROMETHEUS Stage 1 — Hidden Worlds
+# PROMETHEUS Stage 1 — Hidden Worlds and First Discovery Results
 
-## Existing environment families
+## Environment families implemented
 
 The current `agix_xat/prometheus/worlds.py` implements five deterministic families:
 
@@ -10,29 +10,37 @@ The current `agix_xat/prometheus/worlds.py` implements five deterministic famili
 4. Modular affine tool behaviour.
 5. Piecewise affine adversarial worlds with a change point.
 
-Each world provides an agent-facing bounded action interface and a separate evaluator with sealed holdout cases. The environment generator is deterministic from a seed.
+The world session exposes a bounded action interface and observations. The evaluator owns the hidden answer key and sealed holdouts. The new discovery view removes the environment seed and the seed-derived world identifier from agent-visible state.
 
-## New discovery interface
+## Completed arithmetic discovery campaign
 
-`agix_xat/prometheus/discovery.py` introduces an agent-facing capability view. It exposes the world family, task description, allowed operations, action budget, observations and action execution. It removes the seed and the seed-derived world identifier from the public state.
+The Unknown Universe campaign completed in [GitHub Actions run #49759194981](https://github.com/m92523253-svg/AGI-x/actions/runs/49759194981).
 
-The first discovery runner is deliberately restricted to arithmetic worlds. It uses a documented prior over multipliers 2–7 and offsets -9–12. This prior is independent of the world seed and is not the hidden answer. The active experimentalist chooses queries by predictive disagreement per unit cost.
+Three seeds (431, 503, 719) were tested. Each started with 132 candidate affine hypotheses from a documented prior independent of the environment seed. The active experimentalist selected informative queries, eliminated incompatible hypotheses and retained exactly one mechanism after two observations.
 
-The orchestrator retains the world seed and evaluator capability outside the discovery interface. The evaluator is first used after the discovery trace is complete.
+All three discovered mechanisms compiled and passed six sealed holdout cases. Each produced a verified CSG, survived the sampled falsification suite, was recovered after closing/reopening SQLite and replayed successfully on four new inputs in a fresh session.
 
-## Reproducibility and evaluation
+The no-genome control rediscovered each rule from scratch using two queries. The stored-genome condition reused the verified mechanism without repeating discovery queries.
 
-The campaign runner executes seeds 431, 503 and 719, compiles the discovered mechanism, evaluates sealed holdouts, runs falsification, stores a verified CSG in SQLite, closes and reopens the registry, and replays the mechanism in a fresh session on new query inputs. A no-genome control must rediscover from a fresh session.
+## Evidence and hashes
+
+The raw campaign archive is preserved in:
+- `experiments/results/prometheus-unknown-universe-20261216.zip`
+- `experiments/results/prometheus-unknown-universe-20261216.zip.sha256`
+
+Archive SHA-256: `631de5574cdf40dffb21ff2a3677b8bd9ddc52be23979f00e884b543a3b6a1ea`.
+
+Inner JSON SHA-256: `87f7fb0870def2bf4a765828d5dd803fee8f7c93d82d0827a8c8c3252fb9c50f`.
 
 ## Limitations
 
-- The initial experiment covers arithmetic affine worlds only.
-- The discovery process is a deterministic algorithmic experimentalist, not a live model.
-- The finite prior assumes the documented parameter family; out-of-prior worlds must fail rather than be forced into a false answer.
-- The evaluator and discovery interface are separate capabilities in one Python process, not hardened process isolation.
-- A finite holdout passing score is evidence for those tested cases, not universal proof.
-- Additional environment families, exceptions, drift and adversarial observations remain future experiments.
+- Only arithmetic affine worlds were used in the completed discovery campaign.
+- The discovery process is a deterministic algorithmic experimentalist, not a live language model.
+- The finite prior assumes the documented parameter family; out-of-prior worlds must fail rather than be forced into an answer.
+- The evaluator is a separate capability in the same Python process, not hardened process isolation.
+- The finite sealed holdout does not establish universal correctness.
+- Sequence, causal, tool and adversarial worlds still require their own autonomous discovery experiments.
 
 ## Acceptance status
 
-**IMPLEMENTED / VALIDATION_PENDING.** The implementation and tests are committed. The stage cannot be marked experimentally demonstrated until corrected CI completes and the campaign artifact is independently checked.
+**Stage 1: EXPERIMENTALLY_DEMONSTRATED for the arithmetic pilot only.** Broader hidden-world coverage and independent process isolation remain open.
