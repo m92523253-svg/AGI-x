@@ -42,6 +42,16 @@ from .mechanisms import (
     MechanismValidationError,
     program_sha256,
 )
+from .swarm import (
+    AgentRole,
+    SQLiteSwarmLedger,
+    SwarmOrchestrator,
+    SwarmTask,
+    TaskOutcome,
+    TaskState,
+    default_prometheus_tasks,
+    seed_default_prometheus_tasks,
+)
 from .worlds import (
     Action,
     EvaluationReport,
@@ -56,6 +66,7 @@ from .worlds import (
 
 __all__ = [
     "Action",
+    "AgentRole",
     "ActiveExperimentalist",
     "BinarySCM",
     "CausalSkillGenome",
@@ -81,7 +92,12 @@ __all__ = [
     "Observation",
     "PredictedOutcome",
     "SQLiteGenomeRegistry",
+    "SQLiteSwarmLedger",
     "SourceRef",
+    "SwarmOrchestrator",
+    "SwarmTask",
+    "TaskOutcome",
+    "TaskState",
     "TransferReceipt",
     "VerificationReceipt",
     "WorldBundle",
@@ -89,8 +105,10 @@ __all__ = [
     "WorldSession",
     "build_world",
     "composition_sha256",
+    "default_prometheus_tasks",
     "create_candidate_genome",
     "evaluate_counterfactual_identifiability",
     "predict_hypothesis",
+    "seed_default_prometheus_tasks",
     "program_sha256",
 ]
