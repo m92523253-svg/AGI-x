@@ -414,3 +414,82 @@ async def test_model_transfer_pairing_requires_immutable_distinct_digests():
     result = verify_model_transfer_pairing([reports[0], same_digest])
     assert result["passed"] is False
     assert result["distinct_model_digests"] is False
+
+
+@pytest.mark.asyncio
+async def test_transfer_replay_rejects_hash_only_tampering():
+    report = await run_transfer_suite(
+        HoldoutAdapter("model-a"), seeds=[101], repetitions=1
+    )
+    original = report.attempts[0]
+    tampered_attempts = [
+        item.model_copy(update={"prompt_sha256": "0" * 64})
+        if item is original else item
+        for item in report.attempts
+    ]
+    tampered = report.model_copy(update={"attempts": tampered_attempts})
+    verification = await verify_transfer_report(tampered)
+    assert verification["passed"] is False
+    failed = next(
+        item for item in verification["checks"]
+        if item["task_id"] == original.task_id and item["seed"] == original.seed
+    )
+    assert failed["prompt_hash_matches"] is False
+
+
+@pytest.mark.asyncio
+async def test_transfer_replay_rejects_prompt_and_matching_hash_tampering():
+    report = await run_transfer_suite(
+        HoldoutAdapter("model-a"), seeds=[101], repetitions=1
+    )
+    original = report.attempts[0]
+    altered_prompt = original.prompt + "\\nUNREGISTERED PROMPT TAMPERING"
+    altered_hash = hashlib.sha256(altered_prompt.encode("utf-8")).hexdigest()
+    tampered_attempts = [
+        item.model_copy(update={
+            "prompt": altered_prompt,
+            "prompt_sha256": altered_hash,
+        }) if item is original else item
+        for item in report.attempts
+    ]
+    tampered = report.model_copy(update={"attempts": tampered_attempts})
+    verification = await verify_transfer_report(tampered)
+    assert verification["passed"] is False
+    failed = next(
+        item for item in verification["checks"]
+        if item["task_id"] == original.task_id and item["seed"] == original.seed
+    )
+    assert failed["prompt_hash_matches"] is False
+
+
+@pytest.mark.asyncio
+async def test_memory_transfer_replay_rejects_recorded_prompt_hash_tampering(tmp_path):
+    memory = MemoryManager(
+        SQLiteMemoryStore(tmp_path / "prompt-hash-memory.sqlite3"),
+        namespace="prompt-hash-workspace",
+    )
+    verification, procedure = await _promote_test_procedure(tmp_path, memory)
+    assert verification["passed"] is True
+    assert procedure is not None
+
+    report = await run_transfer_suite(
+        HoldoutAdapter("model-a"), seeds=[101], repetitions=1,
+        memory_manager=memory,
+    )
+    original = next(
+        item for item in report.attempts
+        if item.task_id == "XAT-HOLDOUT-MEMORY-TRANSFER-001"
+    )
+    tampered_attempts = [
+        item.model_copy(update={"prompt_sha256": "f" * 64})
+        if item is original else item
+        for item in report.attempts
+    ]
+    tampered = report.model_copy(update={"attempts": tampered_attempts})
+    replay = await verify_transfer_report(tampered, memory_manager=memory)
+    assert replay["passed"] is False
+    failed = next(
+        item for item in replay["checks"]
+        if item["task_id"] == original.task_id
+    )
+    assert failed["prompt_hash_matches"] is False
