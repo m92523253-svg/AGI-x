@@ -13,7 +13,7 @@ from .composition import (
     SourceRef,
     composition_sha256,
 )
-from .experimentalist import (
+from .discovery import (\n    AgentWorldView,\n    DiscoveryOutcome,\n    DiscoveryTrace,\n    affine_hypothesis_prior,\n    compile_affine_hypothesis,\n    run_affine_discovery,\n)\nfrom .experimentalist import (
     ActiveExperimentalist,
     ExperimentProposal,
     ExperimentRecord,
@@ -74,7 +74,7 @@ from .worlds import (
 )
 
 __all__ = [
-    "Action",
+    "Action",\n    "AgentWorldView",\n    "DiscoveryOutcome",\n    "DiscoveryTrace",
     "AgentRole",
     "ActiveExperimentalist",
     "BinarySCM",
@@ -117,7 +117,7 @@ __all__ = [
     "WorldBundle",
     "WorldKind",
     "WorldSession",
-    "build_world",
+    "affine_hypothesis_prior",\n    "compile_affine_hypothesis",\n    "run_affine_discovery",\n    "build_world",
     "composition_sha256",
     "default_prometheus_tasks",
     "create_candidate_genome",
