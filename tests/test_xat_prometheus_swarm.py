@@ -1,4 +1,5 @@
 import asyncio
+import sqlite3
 
 import pytest
 
@@ -222,3 +223,16 @@ def test_swarm_ledger_rejects_invalid_task_attempt_budgets(tmp_path):
             max_attempts=0,
         ))
     ledger.close()
+
+
+def test_swarm_event_history_is_append_only(tmp_path):
+    database = tmp_path / "append-only-events.sqlite3"
+    ledger = SQLiteSwarmLedger(database)
+    ledger.add(_task())
+    ledger.close()
+    connection = sqlite3.connect(database)
+    with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+        connection.execute("UPDATE swarm_events SET detail = 'rewritten'")
+    with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+        connection.execute("DELETE FROM swarm_events")
+    connection.close()
