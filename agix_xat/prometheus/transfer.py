@@ -418,6 +418,12 @@ def verify_transfer_report(
         return {"passed": False, "checks": [{"name": "genome_artifact", "passed": False}]}
     if not _artifact_is_valid(report.sham_artifact):
         return {"passed": False, "checks": [{"name": "sham_artifact", "passed": False}]}
+    if report.genome_artifact.get("verification_status") not in {
+        GenomeStatus.VERIFIED.value, GenomeStatus.TRANSFERRED.value
+    }:
+        return {"passed": False, "checks": [{"name": "genome_verification_status", "passed": False}]}
+    if report.sham_artifact.get("verification_status") != "sham_control":
+        return {"passed": False, "checks": [{"name": "sham_status", "passed": False}]}
     if report.genome_artifact.get("mechanism_sha256") != report.genome_sha256:
         return {"passed": False, "checks": [{"name": "genome_hash", "passed": False}]}
     if (
