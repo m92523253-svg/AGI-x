@@ -1,9 +1,13 @@
+import hashlib
 import random
 
 import pytest
 
 from agix_xat.prometheus import WorldKind, build_world
 from agix_xat.prometheus.mechanisms import Expression, MechanismProgram
+from agix_xat.prometheus.genomes import (
+    GenomeStatus, SQLiteGenomeRegistry, VerificationReceipt, create_candidate_genome,
+)
 
 
 def _mul(left, right):
@@ -76,3 +80,40 @@ def test_typed_program_evaluation_rejects_wrong_mechanism():
     assert report.passed is False
     assert report.score < 1.0
     assert report.mismatch_count > 0
+
+
+def test_discovered_program_can_be_preserved_as_verified_genome(tmp_path):
+    seed = 431
+    bundle = build_world(WorldKind.ARITHMETIC, seed)
+    program = _program_for(WorldKind.ARITHMETIC, seed)
+    report = bundle.evaluator.evaluate_program(program)
+    assert report.passed is True
+
+    genome = create_candidate_genome(
+        "end-to-end-affine-genome",
+        program,
+        provenance={
+            "world_id": bundle.session.spec.world_id,
+            "discovery_method": "test-fixture-known-mechanism",
+        },
+        evidence_refs=("local-evaluator://sealed-holdout-report",),
+        invariants=("integer affine mapping",),
+        failure_boundaries=("only the declared integer input domain is tested",),
+    )
+    registry = SQLiteGenomeRegistry(tmp_path / "prometheus-genomes.sqlite3")
+    registry.register(genome)
+    receipt = VerificationReceipt(
+        verifier_id="independent-world-evaluator-v1",
+        evidence_digest=hashlib.sha256(repr(report).encode("utf-8")).hexdigest(),
+        heldout_cases=report.case_count,
+        passed_cases=report.case_count - report.mismatch_count,
+        falsification_cases=report.case_count,
+        passed=report.passed,
+        independent=True,
+        verified_at="2026-12-16T10:00:00+00:00",
+    )
+    verified = registry.verify(genome.genome_id, receipt)
+    assert verified.verification_status is GenomeStatus.VERIFIED
+    assert registry.get(genome.genome_id, 1).verification_status is GenomeStatus.CANDIDATE
+    assert registry.get(genome.genome_id).verification_receipt.evidence_digest == receipt.evidence_digest
+    registry.close()
