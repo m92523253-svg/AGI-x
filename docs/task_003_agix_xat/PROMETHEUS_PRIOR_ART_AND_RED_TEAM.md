@@ -57,7 +57,7 @@ This fixture checks that the learner does not infer causal direction from observ
 
 These are small exact counterexamples, not a comprehensive causal benchmark. They test the core epistemic distinction and provide a foundation for richer latent-variable, non-faithful, partial-observability and non-identifiability suites.
 
-## 5. Five critical conceptual distinctions
+## 4. Five critical conceptual distinctions
 
 ### 3.1 Prediction is not identification
 
