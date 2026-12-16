@@ -234,7 +234,12 @@ class SQLiteGenomeRegistry:
             self.database, check_same_thread=False, isolation_level=None
         )
         self._connection.row_factory = sqlite3.Row
+        self._connection.enable_load_extension(False)
         self._connection.execute("PRAGMA foreign_keys = ON")
+        self._connection.execute("PRAGMA trusted_schema = OFF")
+        self._connection.execute("PRAGMA synchronous = FULL")
+        if self.database != ":memory:":
+            self._connection.execute("PRAGMA journal_mode = WAL")
         self._connection.execute(
             """
             CREATE TABLE IF NOT EXISTS genome_versions (
@@ -245,6 +250,20 @@ class SQLiteGenomeRegistry:
                 created_at TEXT NOT NULL,
                 PRIMARY KEY (genome_id, version)
             )
+            """
+        )
+        self._connection.executescript(
+            """
+            CREATE TRIGGER IF NOT EXISTS genome_versions_no_update
+            BEFORE UPDATE ON genome_versions
+            BEGIN
+                SELECT RAISE(ABORT, 'genome_versions is append-only');
+            END;
+            CREATE TRIGGER IF NOT EXISTS genome_versions_no_delete
+            BEFORE DELETE ON genome_versions
+            BEGIN
+                SELECT RAISE(ABORT, 'genome_versions is append-only');
+            END;
             """
         )
 
