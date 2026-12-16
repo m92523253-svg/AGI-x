@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://example.invalid/agix-xat/frontier-run-record.schema.json",
+  "$id": "https://github.com/m92523253-svg/AGI-x/blob/research/frontier-benchmark-programme-2026-12/benchmarks/frontier_comparison/schemas/run_record.schema.json",
   "title": "AGI-XAT Frontier Benchmark Run Record",
   "type": "object",
   "required": [
