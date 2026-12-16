@@ -2,6 +2,7 @@ import argparse,hashlib,json,subprocess
 from pathlib import Path
 import numpy as np,soundfile as sf
 from scipy.signal import butter,sosfilt
+from scipy.ndimage import uniform_filter1d
 from reportlab.lib.pagesizes import letter
 from reportlab.platypus import SimpleDocTemplate,Paragraph,Spacer
 from reportlab.lib.styles import getSampleStyleSheet
@@ -54,7 +55,7 @@ def render(out):
  Dst=pan(sosfilt(butter(3,14000,fs=SR,output="sos"),D),-.08); Bst=pan(sosfilt(butter(3,220,fs=SR,output="sos"),B),0)
  Mst=pan(verb(M,.16),.12); Ast=pan(verb(A,.3),-.18); mix=Dst+Bst+Mst+Ast
  # Gentle kick-triggered ducking
- env=np.convolve(np.abs(D),np.ones(1600)/1600,mode="same"); gain=1-.12*np.clip(env*5,0,1); mix*=gain[:,None]
+ env=uniform_filter1d(np.abs(D),size=1600,mode="nearest"); gain=1-.12*np.clip(env*5,0,1); mix*=gain[:,None]
  def save(p,x):
   peak=np.max(np.abs(x)); x=x*(.94/peak) if peak>.94 else x; sf.write(str(p),x,SR,subtype="PCM_24")
  save(out/"rap_god_full_mix.wav",mix); save(out/"rap_god_instrumental.wav",mix)
