@@ -1,0 +1,64 @@
+{
+  "title": "NO CEILING",
+  "bpm": 148,
+  "key": "F# minor",
+  "meter": "4/4",
+  "bars": 112,
+  "sections": [
+    [
+      "intro",
+      1,
+      8
+    ],
+    [
+      "verse_1",
+      9,
+      24
+    ],
+    [
+      "pre_hook",
+      25,
+      28
+    ],
+    [
+      "hook_1",
+      29,
+      36
+    ],
+    [
+      "verse_2",
+      37,
+      52
+    ],
+    [
+      "hook_2",
+      53,
+      60
+    ],
+    [
+      "verse_3",
+      61,
+      76
+    ],
+    [
+      "beat_switch",
+      77,
+      84
+    ],
+    [
+      "final_verse",
+      85,
+      100
+    ],
+    [
+      "final_hook",
+      101,
+      108
+    ],
+    [
+      "outro",
+      109,
+      112
+    ]
+  ]
+}

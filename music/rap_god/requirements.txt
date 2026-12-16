@@ -1,0 +1,6 @@
+numpy>=1.26
+scipy>=1.11
+soundfile>=0.12
+pretty_midi>=0.2.10
+reportlab>=4.0
+pytest>=8.0
