@@ -51,6 +51,9 @@ class MechanismProgram:
     outputs: Mapping[str, Expression]
     preconditions: tuple[InputBound, ...] = ()
     version: int = 1
+    input_types: Mapping[str, str] = field(default_factory=dict)
+    output_types: Mapping[str, str] = field(default_factory=dict)
+    context_id: str = "unspecified"
 
 
 @dataclass(frozen=True)
@@ -99,6 +102,9 @@ def program_payload(program: MechanismProgram) -> dict:
             {"name": item.name, "minimum": item.minimum, "maximum": item.maximum}
             for item in program.preconditions
         ],
+        "input_types": dict(sorted(program.input_types.items())),
+        "output_types": dict(sorted(program.output_types.items())),
+        "context_id": program.context_id,
     }
 
 
@@ -129,6 +135,16 @@ class MechanismCompiler:
             errors.append("program must declare at least one output")
         if any(not isinstance(name, str) or not _IDENTIFIER.fullmatch(name) for name in program.outputs):
             errors.append("output names must be valid identifiers")
+        if set(program.input_types) - set(program.inputs):
+            errors.append("input type declarations reference unknown inputs")
+        if set(program.output_types) - set(program.outputs):
+            errors.append("output type declarations reference unknown outputs")
+        if any(not isinstance(value, str) or not value.strip() for value in program.input_types.values()):
+            errors.append("input type names must be non-empty strings")
+        if any(not isinstance(value, str) or not value.strip() for value in program.output_types.values()):
+            errors.append("output type names must be non-empty strings")
+        if not isinstance(program.context_id, str) or not program.context_id.strip():
+            errors.append("program context_id must be a non-empty string")
 
         input_names = set(program.inputs)
         precondition_names: set[str] = set()
