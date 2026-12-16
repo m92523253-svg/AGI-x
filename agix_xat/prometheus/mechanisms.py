@@ -72,6 +72,10 @@ class ExecutionLimits:
     max_abs_input: int = 1_000_000
     max_abs_output: int = 10**12
 
+    def __post_init__(self) -> None:
+        if min(self.max_nodes, self.max_depth, self.max_abs_input, self.max_abs_output) < 1:
+            raise ValueError("execution limits must be positive")
+
 
 def _expression_dict(expression: Expression) -> dict:
     return {
@@ -115,8 +119,8 @@ class MechanismCompiler:
         errors: list[str] = []
         if not isinstance(program.program_id, str) or not _IDENTIFIER.fullmatch(program.program_id):
             errors.append("program_id must be a valid identifier")
-        if program.version < 1:
-            errors.append("program version must be positive")
+        if isinstance(program.version, bool) or not isinstance(program.version, int) or program.version < 1:
+            errors.append("program version must be a positive integer")
         if not program.inputs or len(set(program.inputs)) != len(program.inputs):
             errors.append("input names must be non-empty and unique")
         if any(not isinstance(name, str) or not _IDENTIFIER.fullmatch(name) for name in program.inputs):
@@ -142,8 +146,8 @@ class MechanismCompiler:
 
         def visit(node: Expression | None, depth: int) -> None:
             nonlocal node_count, deepest
-            if node is None:
-                errors.append("expression node is missing")
+            if not isinstance(node, Expression):
+                errors.append("expression node has an invalid type")
                 return
             node_count += 1
             deepest = max(deepest, depth)
@@ -152,6 +156,9 @@ class MechanismCompiler:
                 return
             if depth > self.limits.max_depth:
                 errors.append("expression exceeds depth limit")
+                return
+            if not isinstance(node.op, str):
+                errors.append("expression operation must be a string")
                 return
             if node.op == "const":
                 if isinstance(node.value, bool) or not isinstance(node.value, int):
