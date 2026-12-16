@@ -1,4 +1,4 @@
-from agix_xat.prometheus import Action, WorldKind, build_world
+from agix_xat.prometheus import WorldKind, build_world
 from agix_xat.prometheus.falsifier import MechanismFalsifier
 from agix_xat.prometheus.mechanisms import Expression, MechanismProgram
 
