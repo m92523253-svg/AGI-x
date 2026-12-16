@@ -103,6 +103,7 @@ jobs:
             tests/test_agix_xat_generalization_v1_2.py \
             tests/test_xat_persistent_campaign_worker.py \
             tests/test_xat_v2_memory_lifecycle.py \
+            agix_xat/prometheus/*.py tests/test_xat_prometheus_*.py \
             xat_tests/test_agix_jobs.py xat_tests/test_agix_xat.py
       - name: Run AGI-XAT tests
         run: |
