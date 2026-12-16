@@ -61,7 +61,7 @@ def test_query_identification_is_relative_to_the_declared_model_class():
 
 
 def test_impossible_factual_event_is_not_reported_as_identified():
-    model = BinarySCM("only-model", "xor_coupling", parameter=0)
+    model = BinarySCM("only-model", "deterministic_cause")
     report = evaluate_counterfactual_identifiability(
         (model,),
         CounterfactualQuery(0, 1, 1),
