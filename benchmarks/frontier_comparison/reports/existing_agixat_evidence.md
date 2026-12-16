@@ -34,3 +34,32 @@ Artifact ZIP hashes above are the GitHub Actions artifact digests, not hashes of
 ## Required next evidence operation
 
 Download and inspect each retained artifact, verify its internal SHA-256 manifest, recover the per-attempt records, and map only compatible tasks into the new registry. Do not infer missing task-level data from aggregate summaries.
+
+## Forensic inspection of the verified-learning transfer artifact
+
+Downloaded artifact 16857728308 and independently checked its ZIP digest against GitHub's artifact metadata:
+- GitHub artifact digest: `3e96d549680e20c5d631c27cfc1a7cbed94ddb4ad7f3ed7f31a6eff24ab5a917`
+- Locally computed ZIP digest: identical.
+- Internal `experience-learning-pair.json.sha256`: verified successfully.
+- Internal `verified-experience-procedure.json.sha256`: verified successfully.
+
+The paired evidence identifies:
+- Task: `XAT-02-FEEDBACK-GENERALIZE-001`
+- Task version: `1.1.0`
+- Evaluator: `feedback-generalization-protocol-v2`
+- Model: `ollama/qwen2.5:7b`
+- Model digest: `845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e`
+- Seeds: 701, 809, 907
+- Repetitions: 2
+- Valid pairs: 6/6
+- Baseline mean: 0.0
+- Candidate mean: 0.0
+- Strict paired improvement: false
+
+The candidate retrieved an experience record in all six attempts, but every retrieved record was an episodic historical failure with `verification_status=unverified`. Five of six candidate attempts timed out; the remaining candidate attempt returned `59` but did not pass the frozen protocol. The independent verifier recorded zero verified procedures and refused promotion. This is a concrete negative learning result: retrieval occurred, but verified procedural learning was not demonstrated.
+
+The paired task uses a deliberately misleading first pattern and a subsequent corrective instruction. The successful numeric answer alone is insufficient: the protocol also checks the initial rule inference and the corrective response. This distinction is preserved in the raw attempt records.
+
+The SQLite files in the ZIP contain run/job/checkpoint, hypothesis/campaign, and memory tables. Their existence demonstrates durable records in this artifact, not by itself a successful learning transfer.
+
+No cross-model transfer artifact exists in this run; the transfer job was skipped after procedure promotion failed.
