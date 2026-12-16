@@ -11,7 +11,7 @@ import asyncio
 import json
 import sqlite3
 import threading
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 from typing import Mapping, Protocol, Sequence
@@ -439,6 +439,8 @@ class SwarmOrchestrator:
             raise ValueError("max_cycles must be between 1 and 256")
         self.ledger = ledger
         self.workers = dict(workers)
+        if any(worker.role is not role for role, worker in self.workers.items()):
+            raise ValueError("worker role does not match its swarm assignment")
         self.max_concurrency = max_concurrency
         self.max_cycles = max_cycles
 
