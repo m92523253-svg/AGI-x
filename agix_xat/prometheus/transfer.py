@@ -248,8 +248,22 @@ async def run_transfer_comparison(
         raise ValueError("genome must expose the affine x -> y interface")
     if sham_program.inputs != ("x",) or set(sham_program.outputs) != {"y"}:
         raise ValueError("sham mechanism must use the same affine interface")
-    if not seeds or len(seeds) > 20 or repetitions < 1 or repetitions > 5:
+    if (
+        dict(sham_program.input_types) != dict(genome.program.input_types)
+        or dict(sham_program.output_types) != dict(genome.program.output_types)
+        or sham_program.context_id != genome.program.context_id
+    ):
+        raise ValueError("sham mechanism must have matching semantic port contracts")
+    if not suite_id.strip() or len(suite_id) > 128:
+        raise ValueError("suite_id must contain 1-128 characters")
+    if (
+        not seeds or len(seeds) > 20
+        or isinstance(repetitions, bool) or not isinstance(repetitions, int)
+        or repetitions < 1 or repetitions > 5
+    ):
         raise ValueError("transfer requires 1-20 seeds and 1-5 repetitions")
+    if any(isinstance(seed, bool) or not isinstance(seed, int) for seed in seeds):
+        raise ValueError("transfer seeds must be integers")
     if len(seeds) * repetitions > 20:
         raise ValueError("transfer task budget is limited to 20 paired instances")
     if len(set(seeds)) != len(seeds):
@@ -405,6 +419,19 @@ def verify_transfer_report(
         return {"passed": False, "checks": [{"name": "sham_artifact", "passed": False}]}
     if report.genome_artifact.get("mechanism_sha256") != report.genome_sha256:
         return {"passed": False, "checks": [{"name": "genome_hash", "passed": False}]}
+    if (
+        report.genome_artifact.get("genome_id") != report.genome_id
+        or report.genome_artifact.get("version") != report.genome_version
+    ):
+        return {"passed": False, "checks": [{"name": "genome_identity", "passed": False}]}
+    artifact_provenance = report.genome_artifact.get("provenance", {})
+    artifact_donor = (
+        artifact_provenance.get("model_id")
+        or artifact_provenance.get("discovery_model")
+        or ""
+    )
+    if artifact_donor != report.donor_model_id:
+        return {"passed": False, "checks": [{"name": "donor_identity", "passed": False}]}
 
     for item in report.attempts:
         artifact = (
@@ -474,8 +501,19 @@ def verify_transfer_report(
         {"name": "control_gain_matches", "passed": gain == report.control_gain},
         {"name": "report_status_matches", "passed": expected_pass == report.passed},
     ])
+    receipt_matches = (
+        report.transfer_receipt is None and not report.passed
+    ) or (
+        report.transfer_receipt is not None
+        and report.transfer_receipt.passed is True
+        and report.transfer_receipt.donor_model == report.donor_model_id
+        and report.transfer_receipt.receiver_model == report.receiver_model_id
+        and report.transfer_receipt.fresh_session is True
+        and report.transfer_receipt.control_gain == gain
+    )
+    checks.append({"name": "transfer_receipt_matches", "passed": receipt_matches})
     return {
-        "passed": expected_pass and all(item.get("passed", False) for item in checks),
+        "passed": expected_pass and all_attempt_checks and receipt_matches,
         "checks": checks,
         "mean_scores": means,
         "control_gain": gain,
