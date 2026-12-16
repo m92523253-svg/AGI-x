@@ -57,10 +57,12 @@ The falsifier reports counterexamples found in sealed tests. If a mechanism surv
 |---|---|---|
 | `worlds.py` | Five deterministic hidden-rule families, agent-facing sessions and isolated evaluators | Implemented; CI pending |
 | `experimentalist.py` | Prediction-first experiment selection by candidate disagreement per unit cost | Implemented; CI pending |
-| `mechanisms.py` | Typed integer AST, static validation and bounded pure interpreter | Implemented; CI pending |
+| `mechanisms.py` | Typed integer AST, static validation and bounded pure interpreter with semantic port contracts | Implemented; CI pending |
 | `falsifier.py` | Sealed held-out execution, counterexample extraction and evidence digest | Implemented; CI pending |
 | `genomes.py` | Append-only SQLite CSG versions, provenance, lifecycle and evidence-gated promotion | Implemented; CI pending |
-| `composition.py` | Interface/effect-aware mechanism composition | Not started |
+| `composition.py` | Dependency-ordered composition with semantic port/context checks | Implemented; CI pending |
+| `identifiability.py` | Exact finite binary SCM equivalence and counterfactual-identifiability evaluator | Implemented; CI pending |
+| `swarm.py` | Persistent bounded role-based task scheduler, recovery, independent review and acceptance ledger | Implemented; worker adapters and live coding-agent integration pending |
 | `transfer.py` | Fresh-session cross-model transfer and controls | Not started in PROMETHEUS; existing AGI-XAT harness remains separate |
 | `evolution.py` | Candidate mutation, specialisation, selection and retirement | Deferred pending cache comparison |
 | `metacognition.py` | Capability graph and bounded research planning | Deferred pending evidence |
@@ -169,7 +171,15 @@ When testing the representation itself, give flat-cache and CSG arms the same ca
 
 Report fixed-intervention-budget and matched-total-cost results. Include worst-family performance, failures, timeouts, negative transfer and confidence intervals clustered by mechanism family.
 
-## 11. Research acceptance gates
+## 11. Persistent swarm execution
+
+The swarm scheduler stores individual assignments in SQLite and records task-state transitions in an append-only event table. It supports bounded concurrency, dependency gates, retry budgets and restart recovery.
+
+A worker may report implementation or test evidence, but cannot mark its own work verified, integrated or accepted. Independent review and acceptance are separate ledger operations with distinct reviewer/approver identities and evidence references.
+
+The default swarm contains 15 role-specific assignments. This is an orchestration capability, not proof that 15 live coding agents have been connected. The connected environment supplied four independent research-agent workstreams; no external coding-agent workspace or Vercel team was available. The lead orchestrator is implementing repository changes directly. Model-backed worker adapters remain a separate integration task.
+
+## 12. Research acceptance gates
 
 A capability claim is accepted only when:
 
