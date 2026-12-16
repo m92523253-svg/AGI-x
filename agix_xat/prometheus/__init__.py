@@ -5,6 +5,7 @@ AGI-XAT 0.2.1 benchmark registry or evaluator.
 """
 
 from .adversarial import run_rule_drift_falsification
+from .recombination_experiment import run_composition_campaign, run_composition_pair
 from .composition import (
     CompositionCompiler,
     CompositionLimits,
@@ -85,6 +86,8 @@ from .worlds import (
 __all__ = [
     "Action",
     "run_rule_drift_falsification",
+    "run_composition_campaign",
+    "run_composition_pair",
     "AgentWorldView",
     "DiscoveryOutcome",
     "DiscoveryTrace",
