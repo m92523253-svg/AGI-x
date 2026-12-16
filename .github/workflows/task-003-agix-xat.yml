@@ -116,6 +116,9 @@ jobs:
         run: |
           mkdir -p artifacts
           python scripts/run_prometheus_discovery.py --seeds 431,503,719 --output artifacts/prometheus-unknown-universe-v1.json
+      - name: Execute controlled PROMETHEUS rule-drift falsification campaign
+        run: |
+          python scripts/run_prometheus_counterfactual_campaign.py --seeds 431,503,719 --output artifacts/prometheus-rule-drift-v1.json
       - name: Upload PROMETHEUS discovery evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -124,6 +127,8 @@ jobs:
           path: |
             artifacts/prometheus-unknown-universe-v1.json
             artifacts/prometheus-unknown-universe-v1.json.sha256
+            artifacts/prometheus-rule-drift-v1.json
+            artifacts/prometheus-rule-drift-v1.json.sha256
           if-no-files-found: warn
           retention-days: 90
 
