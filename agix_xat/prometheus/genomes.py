@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
+import re
 import sqlite3
 import threading
 from dataclasses import dataclass, replace
@@ -195,8 +197,12 @@ def create_candidate_genome(
         raise ValueError("cannot create genome from invalid mechanism: " + "; ".join(validation.errors))
     if not genome_id or len(genome_id) > 128:
         raise ValueError("genome_id must contain 1-128 characters")
-    if not provenance or any(not str(key).strip() or not str(value).strip() for key, value in provenance.items()):
-        raise ValueError("genome provenance must contain non-empty key/value pairs")
+    if not provenance or any(
+        not isinstance(key, str) or not key.strip()
+        or not isinstance(value, str) or not value.strip()
+        for key, value in provenance.items()
+    ):
+        raise ValueError("genome provenance must contain non-empty string key/value pairs")
     return CausalSkillGenome(
         genome_id=genome_id,
         version=1,
@@ -276,11 +282,11 @@ class SQLiteGenomeRegistry:
             raise ValueError("new genome must begin at version 1")
         if genome.verification_status is not GenomeStatus.CANDIDATE:
             raise ValueError("new genomes must begin as candidates")
-        if program_sha256(genome.program) != genome.mechanism_sha256:
-            raise GenomeIntegrityError("mechanism checksum does not match program")
         validation = MechanismCompiler().validate(genome.program)
         if not validation.valid:
             raise ValueError("genome mechanism is invalid")
+        if program_sha256(genome.program) != genome.mechanism_sha256:
+            raise GenomeIntegrityError("mechanism checksum does not match program")
         payload = self._canonical_payload(genome)
         digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
         with self._lock:
@@ -322,7 +328,7 @@ class SQLiteGenomeRegistry:
             or receipt.heldout_cases < 1
             or receipt.passed_cases != receipt.heldout_cases
             or receipt.counterfactual_cases < 1
-            or len(receipt.evidence_digest) != 64
+            or not re.fullmatch(r"[0-9a-f]{64}", receipt.evidence_digest)
         ):
             raise GenomePromotionError("verification receipt does not satisfy promotion gates")
         return self._append_transition(
@@ -342,8 +348,9 @@ class SQLiteGenomeRegistry:
             or receipt.donor_model == receipt.receiver_model
             or not receipt.fresh_session
             or not receipt.passed
+            or not math.isfinite(receipt.control_gain)
             or receipt.control_gain <= 0
-            or len(receipt.evidence_digest) != 64
+            or not re.fullmatch(r"[0-9a-f]{64}", receipt.evidence_digest)
         ):
             raise GenomePromotionError("transfer receipt does not satisfy transfer gates")
         current = self.get(genome_id)
