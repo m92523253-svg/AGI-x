@@ -63,3 +63,37 @@ The paired task uses a deliberately misleading first pattern and a subsequent co
 The SQLite files in the ZIP contain run/job/checkpoint, hypothesis/campaign, and memory tables. Their existence demonstrates durable records in this artifact, not by itself a successful learning transfer.
 
 No cross-model transfer artifact exists in this run; the transfer job was skipped after procedure promotion failed.
+
+## Forensic inspection of the four-domain regression artifact
+
+Downloaded artifact 16859160738 and independently verified its ZIP SHA-256 against GitHub metadata:
+`b7f2bbdb34d443cadcb7445a44c88c598c630fb98b19871b94ec1e2959e88383`.
+
+The internal scorecard reports:
+- 24/24 expected attempts present; no missing or unexpected pairs.
+- Evidence integrity passed: evaluator IDs, task-instance hashes, and task versions matched.
+- Model: `ollama/qwen2.5:3b`.
+- Model digest: `357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b`.
+- Seeds: 11, 23, 37; repetitions: 2.
+- Learning task `XAT-02-FEEDBACK-001`: 5/6 full successes, mean 0.833333; repeat-stable on only 2/3 seed pairs.
+- Creativity `XAT-05-CREATIVE-001`: 6/6, mean 1.0, stable 3/3 seed pairs.
+- Scientific research `XAT-06-SCIENCE-001`: 6/6, mean 1.0, stable 3/3 seed pairs.
+- Autonomy `XAT-07-AUTONOMY-001`: 6/6, mean 1.0, stable 3/3 seed pairs.
+- One failure: runtime task failure caused by AGI-X token budget exhaustion.
+
+This run covers four of the ten historical domains only. The 23/24 result is a bounded regression scorecard, not a global AGI-XAT score and not a frontier benchmark reproduction.
+
+## Forensic inspection of the autonomous research-cycle artifact
+
+Downloaded artifact 16858156965 and independently verified its ZIP SHA-256 against GitHub metadata:
+`9dae62fa2e3d8a94af12d080b333a9e725987a3eaab0a8490dd4f44f886a9778`.
+
+Both internal JSON SHA-256 manifests were also verified successfully. The run contains a preregistered 12-attempt research cycle, but its hypothesis evaluation is INCONCLUSIVE:
+- Model: pinned Ollama `qwen2.5:3b`, digest `357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b`.
+- Task: `XAT-02-FEEDBACK-GENERALIZE-001`, version 1.1.0.
+- Six paired attempts, all structurally valid.
+- Baseline mean: 0.0; candidate mean: 0.0; strict paired improvement: false.
+- The planner emitted arithmetic expression `(x*3)+0`, which the numeric-only arithmetic tool rejected because the expression contained a denied syntax node.
+- The failure was correctly retained as a tool-contract / planner-expression failure. It is not evidence of a scientific discovery or successful autonomous learning.
+
+The artifact demonstrates a bounded preregistered design-and-execution loop and evidence capture. It does not demonstrate the hypothesis or a positive learning effect.
