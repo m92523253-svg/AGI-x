@@ -4,7 +4,8 @@ This package is an isolated research track. It does not alter the frozen
 AGI-XAT 0.2.1 benchmark registry or evaluator.
 """
 
-from .adversarial import run_rule_drift_falsification\nfrom .composition import (
+from .adversarial import run_rule_drift_falsification
+from .composition import (
     CompositionCompiler,
     CompositionLimits,
     CompositionPlan,
@@ -82,7 +83,8 @@ from .worlds import (
 )
 
 __all__ = [
-"Action",
+    "Action",
+    "run_rule_drift_falsification",
     "AgentWorldView",
     "DiscoveryOutcome",
     "DiscoveryTrace",
