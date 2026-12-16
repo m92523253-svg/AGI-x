@@ -26,8 +26,9 @@ Without source separation:
 
     python song_forensics.py "path/to/song.flac" --out analysis_output
 
-With Demucs:
+Install the optional source-separation package, then run:
 
+    pip install demucs
     python song_forensics.py "path/to/song.flac" --out analysis_output --separate
 
 ## Outputs
