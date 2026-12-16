@@ -5,7 +5,6 @@ import pytest
 
 from agix_xat.prometheus.genomes import (
     CausalSkillGenome,
-    GenomeIntegrityError,
     GenomePromotionError,
     GenomeStatus,
     SQLiteGenomeRegistry,
