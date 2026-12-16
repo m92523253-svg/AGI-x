@@ -15,7 +15,7 @@ def test_two_verified_genomes_compose_and_outperform_individual_controls(tmp_pat
         assert report["first_only_control_passes"] == 0
         assert report["second_only_control_passes"] == 0
         assert all(item["passed"] for item in report["cases"])
-        assert all(item["source_genome_status"] == "verified" for item in [])
+        assert all(item["status"] == "verified" for item in report["source_genomes"])
     finally:
         registry.close()
 
