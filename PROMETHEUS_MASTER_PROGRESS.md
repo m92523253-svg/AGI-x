@@ -3,54 +3,67 @@
 **Last updated:** 2026-12-16  
 **Repository:** `m92523253-svg/AGI-x`  
 **Branch:** `research/prometheus-csg`  
-**Latest implementation commit:** `5fd7c3fbf083f776173fd560abd9ce6c8d9cfd6a`  
+**Latest evidence commit:** `da2a3f3d132844cde074fa752830a01940eebaf7`  
+**Executed campaign commit:** `1cae0a0af16eaa72d17eabf85ab0ae5a5dafc664`  
 **Original benchmark:** AGI-XAT 0.2.1 (preservation required)
 
-## Current state
+## Verified milestone
 
-| Workstream | Status | Evidence / next gate |
+The first end-to-end Unknown Universe arithmetic discovery campaign completed successfully in GitHub Actions run #49759194981.
+
+- CI: SUCCESS.
+- Full repository regression suite: 400 passed, 33 warnings.
+- Python compilation: passed.
+- Ruff: passed.
+- Campaign seeds: 431, 503, 719.
+- Discovery: 3/3.
+- Hypothesis elimination: 132 to 1 per seed.
+- Discovery queries: 2 per seed.
+- Sealed holdout: 18/18.
+- Falsifier: 18/18 sampled cases survived; no counterexamples found.
+- Verified CSGs: 3/3.
+- SQLite close/reopen recovery: 3/3.
+- Fresh-session reuse: 12/12.
+- No-genome rediscovery control: 3/3 rediscovered with two queries each.
+- Artifact ZIP SHA-256: `631de5574cdf40dffb21ff2a3677b8bd9ddc52be23979f00e884b543a3b6a1ea`.
+- Inner JSON SHA-256: `87f7fb0870def2bf4a765828d5dd803fee8f7c93d82d0827a8c8c3252fb9c50f`.
+
+## Stage status
+
+| Stage | Status | Evidence / limitation |
 |---|---|---|
-| Stage 0 — Foundation | IN_PROGRESS | Audit report exists; baseline hash audit and recovery acceptance remain |
-| Stage 1 — Hidden worlds | IMPLEMENTED | Five world families exist; discovery view hides seed-derived identity |
-| Stage 2 — Experimentalist | IMPLEMENTED | Active information-gain selector exists; first end-to-end run awaiting CI |
-| Stage 3 — Mechanism compiler | IMPLEMENTED | Restricted typed integer expression interpreter exists |
-| Stage 4 — CSG | IMPLEMENTED | Versioned SQLite registry and verification-gated promotion exist |
-| Stage 5 — Falsification | IMPLEMENTED | Sealed holdout falsifier exists; broader boundary/drift testing remains |
-| Stage 6 — Recombination | IMPLEMENTED | Typed composition engine exists; autonomous composite discovery experiment remains |
-| Stage 7 — Cross-model transfer | IMPLEMENTED / EMPIRICAL_PENDING | Harness and fake-adapter tests exist; live distinct-model transfer is unproven |
-| Stage 8 — Persistence/evolution | IN_PROGRESS | Genome and swarm persistence exist; longitudinal capability improvement is unproven |
+| Stage 0 — Foundation | IN_PROGRESS | Repository isolation and campaign evidence are established; original benchmark hash audit and broader crash recovery audit remain |
+| Stage 1 — Hidden worlds | EXPERIMENTALLY_DEMONSTRATED (arithmetic pilot) | Five world families exist; only arithmetic used in the completed discovery campaign |
+| Stage 2 — Experimentalist | EXPERIMENTALLY_DEMONSTRATED (finite affine prior) | 3 seeds, 132 hypotheses per seed, two informative queries each; not live-model research |
+| Stage 3 — Mechanism compiler | EXPERIMENTALLY_DEMONSTRATED (affine pilot) | Typed restricted mechanism compiled and evaluated |
+| Stage 4 — CSG | INDEPENDENTLY_VERIFIED (three pilot genomes) | Verification-gated registry and provenance; evaluator is logically separate but same process |
+| Stage 5 — Falsification | TESTED | 18 sealed cases passed with no counterexamples; boundary, drift and exception campaigns remain |
+| Stage 6 — Recombination | IMPLEMENTED | Typed composition engine exists; autonomous compositional experiment remains |
+| Stage 7 — Cross-model transfer | IMPLEMENTED / EMPIRICAL_PENDING | Fake-adapter harness only; live distinct-model transfer remains untested |
+| Stage 8 — Persistence/evolution | EXPERIMENTALLY_DEMONSTRATED (controlled reuse pilot) | Three SQLite recovery and fresh-session reuse runs; long-horizon capability evolution unproven |
 | Stage 9 — Metacognition | NOT_STARTED | Requires calibrated capability prediction and research prioritisation |
-| Stage 10 — Ablation/evaluation | NOT_STARTED | Requires preregistration, multi-seed and independent replay |
-| Stage 11 — Release | NOT_STARTED | Release gates not yet met |
+| Stage 10 — Ablation/evaluation | IN_PROGRESS | First controlled multi-seed pilot completed; preregistered broad ablations remain |
+| Stage 11 — Release | NOT_STARTED | Release gates not met |
 
-## Latest verified repository state
+## Evidence archive
 
-- Starting commit audited: `e79eb6ec6fc9ae4c569bcdd1bd3aea5b2a64a65b`.
-- Latest implementation commit: `5fd7c3fbf083f776173fd560abd9ce6c8d9cfd6a`.
-- Original workflow run #49741537616 passed.
-- An intermediate compile failure was diagnosed and repaired; corrected CI run #49758295008 is the required validation gate.
-
-## New engineering work
-
-- Added seed-blind finite-hypothesis affine discovery.
-- Added agent-facing capability view that strips the seed and seed-derived world ID.
-- Added typed mechanism compilation from the surviving hypothesis.
-- Added independent sealed-holdout evaluation and falsification.
-- Added verification-gated CSG registration.
-- Added multi-seed campaign runner with registry restart and fresh-session replay.
-- Added no-genome rediscovery control.
-- Added CI artifact upload for the campaign.
+- [Successful workflow run #49759194981](https://github.com/m92523253-svg/AGI-x/actions/runs/49759194981)
+- [Evidence archive commit](https://github.com/m92523253-svg/AGI-x/commit/da2a3f3d132844cde074fa752830a01940eebaf7)
+- `experiments/results/prometheus-unknown-universe-20261216.zip`
+- `experiments/results/prometheus-unknown-universe-20261216.zip.sha256`
+- `PROMETHEUS_STAGE_02_AUTONOMOUS_EXPERIMENTATION.md`
 
 ## Next actions
 
-1. Inspect corrected CI run #49758295008.
-2. Download and independently hash/replay its campaign artifact.
-3. Repair any failures without weakening gates.
-4. Extend discovery beyond affine arithmetic only after the first workflow passes.
-5. Add boundary, rule-drift and contradictory-evidence experiments.
-6. Run true model transfer only with two separately identified live model providers.
-7. Add longitudinal evolution controls and preregistered ablations.
+1. Audit and expand falsification: boundary inputs, hidden exceptions, rule drift, contradictory observations and recovery.
+2. Add case-level holdout predictions and resource/runtime telemetry to the experiment manifest.
+3. Extend discovery to sequence and tool worlds with separate priors and independent holdouts.
+4. Execute a compositional discovery experiment against individual-mechanism controls.
+5. Strengthen persistence with process-termination recovery and cross-seed reuse tests.
+6. Execute live cross-model transfer only when genuinely distinct model identities and fresh sessions are available.
+7. Preregister broad multi-seed ablations and generalisation tests.
+8. Complete the original benchmark and historical artifact hash audit.
 
-## Reporting rule
+## Governance
 
-A stage status is not promoted based on documentation or interface existence. Only executed tests, experiments and evidence support advancement. No public website updates, protected-branch merges or PR #9 modifications are authorised by this ledger.
+The original benchmark and protected branches remain unchanged by this research work. Draft PR #9 remains untouched. No public project website updates, releases, deployments or merges were made.
