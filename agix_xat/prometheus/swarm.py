@@ -134,6 +134,12 @@ class SQLiteSwarmLedger:
             self.database, check_same_thread=False, isolation_level=None
         )
         self._db.row_factory = sqlite3.Row
+        self._db.enable_load_extension(False)
+        self._db.execute("PRAGMA foreign_keys = ON")
+        self._db.execute("PRAGMA trusted_schema = OFF")
+        self._db.execute("PRAGMA synchronous = FULL")
+        if self.database != ":memory:":
+            self._db.execute("PRAGMA journal_mode = WAL")
         self._db.execute(
             """CREATE TABLE IF NOT EXISTS swarm_tasks (
                 task_id TEXT PRIMARY KEY,
@@ -151,6 +157,20 @@ class SQLiteSwarmLedger:
                 detail TEXT NOT NULL,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )"""
+        )
+        self._db.executescript(
+            """
+            CREATE TRIGGER IF NOT EXISTS swarm_events_no_update
+            BEFORE UPDATE ON swarm_events
+            BEGIN
+                SELECT RAISE(ABORT, 'swarm_events is append-only');
+            END;
+            CREATE TRIGGER IF NOT EXISTS swarm_events_no_delete
+            BEFORE DELETE ON swarm_events
+            BEGIN
+                SELECT RAISE(ABORT, 'swarm_events is append-only');
+            END;
+            """
         )
 
     def close(self) -> None:
