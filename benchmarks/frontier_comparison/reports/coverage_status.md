@@ -5,19 +5,19 @@ Programme branch: `research/frontier-benchmark-programme-2026-12`
 
 ## Current denominator
 
-The current registry contains **52 entries**. It is an initial inventory, not yet a certified exhaustive list of every evaluation in every official technical report, system card, model announcement, and benchmark record. Source-by-source reconciliation remains open.
+The current registry contains **56 entries**. It is an initial inventory, not yet a certified exhaustive list of every evaluation in every official technical report, system card, model announcement, and benchmark record. Source-by-source reconciliation remains open.
 
 Initial access classifications:
 - REPRODUCIBLE: 1
-- PARTIALLY REPRODUCIBLE: 18
-- RESULTS-ONLY: 25
-- UNAVAILABLE: 8
+- PARTIALLY REPRODUCIBLE: 20
+- RESULTS-ONLY: 28
+- UNAVAILABLE: 7
 
 These classifications are provisional pending exact task, scoring, license, and scaffolding audits.
 
 ## Reproduction coverage
 
-**New frontier programme reproduced: 0 / 52 (0.0%) at initialization.**
+**New frontier programme reproduced: 0 / 56 (0.0%) at this snapshot.**
 
 This is not a score of zero for AGI-XAT. It means this new programme has not yet executed a registered benchmark end-to-end and preserved a reproducible run record.
 
