@@ -1,0 +1,236 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/agix-xat/frontier-run-record.schema.json",
+  "title": "AGI-XAT Frontier Benchmark Run Record",
+  "type": "object",
+  "required": [
+    "experiment_id",
+    "timestamp_utc",
+    "git_commit",
+    "branch",
+    "benchmark_id",
+    "task_manifest_version",
+    "evaluator_version",
+    "condition",
+    "system",
+    "seed",
+    "attempt_index",
+    "status",
+    "metrics",
+    "artifacts"
+  ],
+  "properties": {
+    "experiment_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timestamp_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "git_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{7,64}$"
+    },
+    "branch": {
+      "type": "string"
+    },
+    "benchmark_id": {
+      "type": "string"
+    },
+    "task_manifest_version": {
+      "type": "string"
+    },
+    "evaluator_version": {
+      "type": "string"
+    },
+    "condition": {
+      "type": "string"
+    },
+    "system": {
+      "type": "object",
+      "required": [
+        "system_name",
+        "model_provider",
+        "model_identifier"
+      ],
+      "properties": {
+        "system_name": {
+          "type": "string"
+        },
+        "model_provider": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model_identifier": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model_snapshot": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model_digest": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reasoning_effort": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "temperature": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sampling": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "context_window": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "system_prompt_sha256": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "developer_prompt_sha256": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "memory_mode": {
+          "type": "string"
+        },
+        "hardware": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "software_versions": {
+          "type": "object"
+        },
+        "budget": {
+          "type": "object"
+        }
+      }
+    },
+    "seed": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "attempt_index": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "status": {
+      "enum": [
+        "SUCCESS",
+        "FAILURE",
+        "TIMEOUT",
+        "INVALID",
+        "SKIPPED",
+        "NOT_TESTED"
+      ]
+    },
+    "failure_category": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "REASONING_FAILURE",
+        "TOOL_FAILURE",
+        "PLANNING_FAILURE",
+        "MEMORY_FAILURE",
+        "TRANSFER_FAILURE",
+        "VERIFICATION_FAILURE",
+        "PERMISSION_FAILURE",
+        "RESOURCE_FAILURE",
+        "ENVIRONMENT_FAILURE",
+        "EVALUATION_FAILURE",
+        "UNKNOWN",
+        null
+      ]
+    },
+    "failure_reason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "metrics": {
+      "type": "object"
+    },
+    "resources": {
+      "type": "object"
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "sha256"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "media_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "disposition": {
+      "enum": [
+        "INCLUDED",
+        "EXCLUDED_WITH_REASON",
+        "PENDING_VERIFICATION"
+      ]
+    },
+    "exclusion_reason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "additionalProperties": false
+}
