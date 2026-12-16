@@ -178,6 +178,26 @@ class WorldEvaluator:
     def kind(self) -> WorldKind:
         return self._kind
 
+    def audit_metadata(self) -> dict:
+        """Return evaluator-only ground truth for sealed experiment records.
+
+        Never expose this method through an agent adapter or discovery view.
+        It is an audit capability for the orchestrator after discovery ends.
+        """
+        return {
+            "world_id": self.world_id,
+            "kind": self._kind.value,
+            "answer_key": dict(self._answer_key),
+            "holdout_cases": [
+                {
+                    "operation": action.operation,
+                    "inputs": dict(action.inputs),
+                    "step": step,
+                }
+                for action, step in self._holdouts
+            ],
+        }
+
     def evaluate(self, hypothesis: MechanismHypothesis) -> EvaluationReport:
         required = _HYPOTHESIS_PARAMETERS[self._kind]
         expected_family = _HYPOTHESIS_FAMILIES[self._kind]
