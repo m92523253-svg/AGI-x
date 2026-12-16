@@ -6,7 +6,12 @@ import argparse
 import hashlib
 import json
 import tempfile
+import sys
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from agix_xat.prometheus.discovery import run_affine_discovery
 from agix_xat.prometheus.genomes import SQLiteGenomeRegistry
