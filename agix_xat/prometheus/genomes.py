@@ -108,6 +108,9 @@ def _program_from_payload(value: Mapping) -> MechanismProgram:
             )
             for item in value.get("preconditions", [])
         ),
+        input_types=dict(value.get("input_types", {})),
+        output_types=dict(value.get("output_types", {})),
+        context_id=value.get("context_id", "unspecified"),
     )
 
 
