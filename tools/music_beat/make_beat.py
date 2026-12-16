@@ -143,9 +143,10 @@ def add_reverb(track, amount=0.16):
 def midi_varlen(value):
     value=max(0,int(value)); buffer=value&0x7F
     out=[]
-    while (value>>=7):
+    while value >> 7:
         buffer <<= 8
-        buffer |= ((value&0x7F)|0x80)
+        buffer |= ((value & 0x7F) | 0x80)
+        value >>= 7
     while True:
         out.append(buffer&0xFF)
         if buffer&0x80: buffer >>= 8
