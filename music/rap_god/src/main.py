@@ -65,7 +65,7 @@ def render(out):
  except (FileNotFoundError,subprocess.CalledProcessError): pass
  try:
   import pretty_midi
-  pm=pretty_midi.PrettyMIDI(initial_tempo=BPM); inst=pretty_midi.Instrument(program=pretty_midi.instrument_name_to_program("Synthesizer"))
+  pm=pretty_midi.PrettyMIDI(initial_tempo=BPM); inst=pretty_midi.Instrument(program=80)
   for b in range(BARS):
    for bt in range(4):
     t=b*BAR+bt*BEAT; inst.notes.append(pretty_midi.Note(90,[42,38,40,37][(b//2)%4],t,t+.35))
