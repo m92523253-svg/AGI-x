@@ -27,6 +27,12 @@ from .genomes import (
     VerificationReceipt,
     create_candidate_genome,
 )
+from .identifiability import (
+    BinarySCM,
+    CounterfactualQuery,
+    IdentificationReport,
+    evaluate_counterfactual_identifiability,
+)
 from .mechanisms import (
     ExecutionLimits,
     Expression,
@@ -51,7 +57,9 @@ from .worlds import (
 __all__ = [
     "Action",
     "ActiveExperimentalist",
+    "BinarySCM",
     "CausalSkillGenome",
+    "CounterfactualQuery",
     "CompositionCompiler",
     "CompositionPlan",
     "CompositionResult",
@@ -63,6 +71,7 @@ __all__ = [
     "FalsificationReport",
     "Expression",
     "GenomeStatus",
+    "IdentificationReport",
     "InputBound",
     "MechanismCompiler",
     "MechanismFalsifier",
@@ -81,6 +90,7 @@ __all__ = [
     "build_world",
     "composition_sha256",
     "create_candidate_genome",
+    "evaluate_counterfactual_identifiability",
     "predict_hypothesis",
     "program_sha256",
 ]
