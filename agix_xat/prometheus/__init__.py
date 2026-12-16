@@ -82,7 +82,10 @@ from .worlds import (
 )
 
 __all__ = [
-    "Action",\n    "AgentWorldView",\n    "DiscoveryOutcome",\n    "DiscoveryTrace",
+"Action",
+    "AgentWorldView",
+    "DiscoveryOutcome",
+    "DiscoveryTrace",
     "AgentRole",
     "ActiveExperimentalist",
     "BinarySCM",
@@ -125,7 +128,10 @@ __all__ = [
     "WorldBundle",
     "WorldKind",
     "WorldSession",
-    "affine_hypothesis_prior",\n    "compile_affine_hypothesis",\n    "run_affine_discovery",\n    "build_world",
+    "affine_hypothesis_prior",
+    "compile_affine_hypothesis",
+    "run_affine_discovery",
+    "build_world",
     "composition_sha256",
     "default_prometheus_tasks",
     "create_candidate_genome",
