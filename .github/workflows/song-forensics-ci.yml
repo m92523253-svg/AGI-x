@@ -1,0 +1,26 @@
+name: Song Forensics Python CI
+on:
+  push:
+    branches:
+      - experiment/song-forensics-tool
+    paths:
+      - "tools/song_forensics/**"
+      - ".github/workflows/song-forensics-ci.yml"
+  workflow_dispatch:
+jobs:
+  syntax-and-import:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/song_forensics
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install analysis dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Compile Python source
+        run: python -m py_compile song_forensics.py
