@@ -1,0 +1,32 @@
+name: Render OBSIDIAN TRAP beat
+on:
+  push:
+    branches:
+      - music/modern-rap-beat-generator
+    paths:
+      - "tools/music_beat/**"
+      - ".github/workflows/render-obsidian-trap.yml"
+  workflow_dispatch:
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install audio dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r tools/music_beat/requirements.txt
+      - name: Render full beat, stems and MIDI
+        run: |
+          python tools/music_beat/make_beat.py --out render
+      - name: Upload rendered beat
+        uses: actions/upload-artifact@v4
+        with:
+          name: obsidian-trap-render
+          path: render/
+          if-no-files-found: error
+          retention-days: 30
