@@ -174,6 +174,10 @@ class WorldEvaluator:
         self._answer_key = dict(answer_key)
         self._holdouts = tuple(holdouts)
 
+    @property
+    def kind(self) -> WorldKind:
+        return self._kind
+
     def evaluate(self, hypothesis: MechanismHypothesis) -> EvaluationReport:
         required = _HYPOTHESIS_PARAMETERS[self._kind]
         expected_family = _HYPOTHESIS_FAMILIES[self._kind]
