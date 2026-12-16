@@ -1,0 +1,30 @@
+name: Frontier benchmark registry validation
+
+on:
+  push:
+    branches:
+      - research/frontier-benchmark-programme-2026-12
+    paths:
+      - "benchmarks/frontier_comparison/**"
+      - ".github/workflows/frontier-benchmark-validation.yml"
+  pull_request:
+    paths:
+      - "benchmarks/frontier_comparison/**"
+      - ".github/workflows/frontier-benchmark-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-registry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Validate benchmark registry
+        run: python benchmarks/frontier_comparison/scripts/validate_registry.py
+      - name: Run registry and schema tests
+        run: python -m unittest discover -s benchmarks/frontier_comparison/tests -v
