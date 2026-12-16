@@ -190,7 +190,7 @@ def render(args):
     chord_names=["Em","C","G","D"]
     chord_specs=[]
     for name,intervals,bass_midi in CHORDS:
-        chord_specs.append((name,[root+48+i for i in intervals],root+bass_midi-40))
+        chord_specs.append((name,[bass_midi+12+(root-4)+i for i in intervals],bass_midi+(root-4)))
     bar_index=0
     section_at={}
     for name,count in sections:
