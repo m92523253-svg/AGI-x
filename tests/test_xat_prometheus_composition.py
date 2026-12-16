@@ -2,6 +2,7 @@ import pytest
 
 from agix_xat.prometheus.composition import (
     CompositionCompiler,
+    CompositionLimits,
     CompositionPlan,
     CompositionStep,
     SourceRef,
@@ -74,6 +75,7 @@ def test_composition_executes_only_after_semantic_contract_validation():
     assert result.step_outputs["step_one"] == {"y": 14}
     assert result.step_outputs["step_two"] == {"result": 28}
     assert result.outputs == {"answer": 28}
+    assert result.fuel_used == 8
     assert len(result.composition_sha256) == 64
 
 
@@ -154,3 +156,46 @@ def test_composition_rejects_duplicate_step_identifiers():
     validation = CompositionCompiler().validate(duplicate)
     assert validation.valid is False
     assert any("unique" in error for error in validation.errors)
+
+
+def test_composition_enforces_total_ast_fuel_across_all_steps():
+    plan = _plan()
+    compiler = CompositionCompiler(limits=CompositionLimits(
+        max_steps=4, max_total_nodes=7
+    ))
+    validation = compiler.validate(plan)
+    assert validation.valid is False
+    assert any("total AST node budget" in error for error in validation.errors)
+
+
+def test_composition_enforces_maximum_step_count():
+    first = _first_program()
+    second = _second_program()
+    third = _second_program()
+    plan = CompositionPlan(
+        plan_id="three_steps",
+        context_id="integer-math",
+        external_inputs={"x": "integer:count"},
+        steps=(
+            CompositionStep("step_one", first, {"x": SourceRef.external("x")}),
+            CompositionStep("step_two", second, {"value": SourceRef.step_output("step_one", "y")}),
+            CompositionStep("step_three", third, {"value": SourceRef.step_output("step_two", "result")}),
+        ),
+        outputs={"answer": SourceRef.step_output("step_three", "result")},
+        output_types={"answer": "integer:count"},
+    )
+    compiler = CompositionCompiler(limits=CompositionLimits(max_steps=2, max_total_nodes=32))
+    validation = compiler.validate(plan)
+    assert validation.valid is False
+    assert any("maximum step count" in error for error in validation.errors)
+
+
+def test_composition_bounds_unused_external_inputs_too():
+    plan = _plan()
+    with pytest.raises(ValueError, match="numeric limit"):
+        CompositionCompiler().execute(plan, {"x": 10**9})
+
+
+def test_composition_limits_reject_non_positive_values():
+    with pytest.raises(ValueError, match="positive integers"):
+        CompositionLimits(max_steps=0)
