@@ -1,0 +1,5 @@
+numpy>=1.26
+librosa>=0.10.2
+soundfile>=0.12.1
+# Optional source separation
+demucs>=4.0.1
