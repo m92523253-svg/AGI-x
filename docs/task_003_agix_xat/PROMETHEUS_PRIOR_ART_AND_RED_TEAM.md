@@ -32,7 +32,32 @@ No reviewed paper establishes that the complete PROMETHEUS combination works. No
 | [Active Causal Discovery Benchmark](https://arxiv.org/abs/2609.31675) | Budgeted observation/intervention interface and classical active-design baselines | Classical PC plus greedy active orientation can outperform tested raw-active LLM conditions in its setup. Benchmark acquisition independently from inference. |
 | [Alchemy](https://arxiv.org/abs/2102.02926) and [code](https://github.com/google-deepmind/dm_alchemy) | Hidden-state experimentation and ideal-observer comparisons | Useful later external validation; not a replacement for a minimal controlled prototype. |
 
-## 3. Five critical conceptual distinctions
+## 3. Exact causal non-identifiability fixtures added to the prototype
+
+The independent causal reviewer supplied two exact finite SCM pairs. They are now represented in `agix_xat/prometheus/identifiability.py` and covered by `tests/test_xat_prometheus_identifiability.py`.
+
+### Pair A — indistinguishable under every permitted intervention, different individual counterfactual
+
+Let independent binary variables (X,U) be fair coins.
+
+- Model A: (Y=U).
+- Model B: (Y=U\oplus X).
+
+Both models have the same observational joint distribution and the same marginal distribution of (Y) under either hard intervention on (X). For the factual event (X=0,Y=0), however, the counterfactual under (do(X=1)) is 0 in Model A and 1 in Model B.
+
+The evaluator must therefore report that this individual counterfactual is **not identified within the compatible model class**, even though observational and interventional prediction are indistinguishable. The implementation uses exact rational enumeration, not Monte Carlo approximation.
+
+### Pair B — same observational data, different intervention response
+
+The latent-confounding model uses (U\sim Bernoulli(1/2)), (E\sim Bernoulli(1/5)), (X=U\oplus E), (Y=U). The direct-cause model uses (V\sim Bernoulli(1/2)), (N\sim Bernoulli(1/5)), (X=V), (Y=X\oplus N).
+
+Both have the same observational cells: 0.4 on each diagonal cell and 0.1 on each off-diagonal cell. But the intervention response differs: the confounded model has (P(Y=1\mid do(X=x))=0.5) for both values, while the direct-cause model has 0.2 for (x=0) and 0.8 for (x=1).
+
+This fixture checks that the learner does not infer causal direction from observational fit alone.
+
+These are small exact counterexamples, not a comprehensive causal benchmark. They test the core epistemic distinction and provide a foundation for richer latent-variable, non-faithful, partial-observability and non-identifiability suites.
+
+## 5. Five critical conceptual distinctions
 
 ### 3.1 Prediction is not identification
 
@@ -56,7 +81,7 @@ A benchmark is not held out if an adaptive component can write test feedback int
 
 Cross-model transfer must use fresh sessions, distinct immutable model identities, equal task instances, no-genome controls, sham/irrelevant-genome controls and independent evaluation. Executing a supplied program is not the same as learning to derive or adapt it.
 
-## 4. Ranked red-team risks
+## 5. Ranked red-team risks
 
 | Priority | Risk | Required control |
 |---|---|---|
@@ -73,7 +98,7 @@ Cross-model transfer must use fresh sessions, distinct immutable model identitie
 | High | Search and verification overhead erase gains | Cost ledger and quality-cost frontier |
 | Medium-high | Synthetic worlds omit confounding, drift or partial observability | Separate assumptions and realism tracks; do not average incompatible regimes |
 
-## 5. Recommended minimal decisive prototype
+## 6. Recommended minimal decisive prototype
 
 Build only:
 
@@ -89,7 +114,7 @@ Build only:
 
 Do not begin with unrestricted code evolution, a large agent swarm, model-weight updates, neural activation extraction or complex metacognition.
 
-## 6. First three decisive experiments
+## 7. First three decisive experiments
 
 ### Experiment 1 — Identification and oracle-leak audit
 
@@ -111,7 +136,7 @@ Compare the best simple system with one added component at a time: recombination
 
 Measure clean utility, attack success, unauthorized writes, descendant contamination, recovery delay, calibration and cost. Any sandbox escape or evaluator-state access is an immediate stop condition.
 
-## 7. Implementation decisions adopted for this branch
+## 8. Implementation decisions adopted for this branch
 
 - Use a pure typed interpreter; no arbitrary generated Python.
 - Treat the hidden evaluator as a separate capability and document that in-process object separation is not a hardened sandbox.
@@ -123,7 +148,7 @@ Measure clean utility, attack success, unauthorized writes, descendant contamina
 - Defer genome evolution and metacognition until the CSG arm beats a flat cache.
 - Make the independent evaluator and benchmark agent able to reject every capability claim.
 
-## 8. Sources
+## 9. Sources
 
 - HExA: https://arxiv.org/html/2606.29315
 - Latent Assembly: https://arxiv.org/abs/2611.39310
