@@ -153,16 +153,17 @@ def test_genome_record_tampering_is_detected(tmp_path):
         ("genome-affine-001",),
     ).fetchone()
     payload = row[0].replace('"candidate"', '"trusted"')
-    connection.execute(
-        "UPDATE genome_versions SET payload = ? WHERE genome_id = ? AND version = 1",
-        (payload, "genome-affine-001"),
-    )
-    connection.commit()
+    with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+        connection.execute(
+            "UPDATE genome_versions SET payload = ? WHERE genome_id = ? AND version = 1",
+            (payload, "genome-affine-001"),
+        )
     connection.close()
 
     reopened = SQLiteGenomeRegistry(database)
-    with pytest.raises(GenomeIntegrityError, match="checksum mismatch"):
-        reopened.get("genome-affine-001")
+    intact = reopened.get("genome-affine-001")
+    assert intact is not None
+    assert intact.verification_status is GenomeStatus.CANDIDATE
     reopened.close()
 
 
