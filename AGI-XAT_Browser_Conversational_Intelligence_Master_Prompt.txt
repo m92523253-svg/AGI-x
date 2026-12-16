@@ -1,0 +1,835 @@
+AGI-XAT — BROWSER-NATIVE CONVERSATIONAL RESEARCH INTELLIGENCE PLATFORM
+MASTER ENGINEERING PROMPT Version: Expanded specification — Browser,
+Conversation, Ad Blocking, Offline Media, and Background Playback
+
+PROJECT - Name: AGI-XAT - Product designation: XAT Browser &
+Conversational Intelligence Platform - Development strategy: Evolve the
+existing XAT application. Preserve its current working functionality and
+verified historical benchmarks. - Primary target: Android application
+with a complete, installable APK. - Repository:
+https://github.com/m92523253-svg/AGI-x - Priority: Working
+implementation, measurable capabilities, security, reliability,
+excellent user experience, and independently verifiable results.
+
+====================================================================== 1.
+PRIMARY OBJECTIVE
+======================================================================
+
+Transform the existing AGI-XAT Android application into a modern
+browser-native conversational intelligence platform.
+
+Combine: 1. A modern Chrome-inspired browser experience. 2. A natural,
+continuous conversational AI assistant. 3. AGI-XAT’s existing memory,
+research, evidence, benchmark, reasoning, planning, and XACB bridge
+infrastructure. 4. A robust, user-controllable content and advertising
+blocker. 5. High-quality offline downloads stored in user-accessible
+Android storage. 6. Background audio playback where technically and
+legally supported, including compliant handling of YouTube playback.
+
+The browser and assistant must form one coherent application. The
+assistant should be able to discuss the current webpage when the user
+authorizes page-context access. The user must also be able to browse
+normally without opening the assistant.
+
+XAT should behave like a capable conversational research assistant, not
+a rigid command terminal. Do not claim consciousness, subjective
+experience, or proven AGI. Demonstrate capabilities through measurable
+and independently reproducible evaluations.
+
+======================================================================
+2. NON-NEGOTIABLE PRESERVATION REQUIREMENTS
+======================================================================
+
+Before modifying anything, inspect the existing repository and identify
+its current architecture, Android entry points, backend, data
+structures, APIs, permissions, tests, build configuration, and release
+process.
+
+Create a baseline inventory and run the existing tests before making
+changes.
+
+Preserve all existing working functionality, including wherever
+implemented: - Existing XAT Android application functionality. -
+Existing UI functionality that remains relevant. - Persistent memory. -
+Research and evidence systems. - Historical benchmark infrastructure,
+datasets, scoring rules, and results. - Reasoning, planning, and
+self-correction components. - Cross-session storage. - XACB-001 local
+bridge protocol and existing command contracts. - Permission and safety
+restrictions. - Audit and verification capabilities. - Existing backend
+and storage integrations. - Existing GitHub and Hugging Face
+integrations.
+
+The existing XAT benchmark must remain an unchanged historical baseline.
+Do not silently change its scoring, test definitions, datasets, or
+historical results to make the new application appear better. Create new
+benchmark versions for new capabilities.
+
+Before changing a component: - Inspect dependencies and callers. -
+Record current behavior and data contracts. - Identify migration
+requirements. - Add regression tests. - Preserve backward compatibility
+wherever reasonably possible. - Avoid replacing working components
+merely because a rewrite is easier.
+
+Do not merge pull requests, publish releases, or deploy public project
+updates without explicit user approval. Do not publish XAT
+implementation or progress details to the public project website.
+
+======================================================================
+3. PRODUCT INTERFACE — CHROME-INSPIRED BROWSER
+======================================================================
+
+Build an original XAT browser interface inspired by the usability of
+modern browsers. Do not copy Google’s branding, proprietary assets, or
+exact visual identity.
+
+3.1 Home screen - XAT branding. - Prominent address/search bar. -
+Quick-access website shortcuts. - Recently visited pages. - Bookmarks. -
+Recent browsing activity. - Downloads entry point. - Clear assistant
+entry point. - Settings and privacy controls. - Clean, responsive
+layout.
+
+3.2 Address bar - URL navigation and search queries. - URL autocomplete
+and basic search suggestions. - Configurable search engine. -
+HTTPS/security indicator. - Loading progress. - Stop and refresh
+controls. - Copy/share URL. - Website information. - Error handling. -
+Correct distinction between URLs and search queries.
+
+3.3 Tabs - Create, close, switch, and reorder tabs. - Restore recently
+closed tabs where feasible. - Display active tab and page title. -
+Preserve independent navigation state. - Keep page context isolated
+between tabs. - Manage WebView lifecycles and memory safely. - Do not
+simulate multiple tabs by overwriting a single WebView.
+
+3.4 Navigation - Back, forward, refresh, stop, home. - Open link in new
+tab. - External URL handling. - File upload handling. - Download
+handling. - Loading progress and error screens. - Safe navigation
+policies.
+
+Use Android WebView or another suitable embedded browser technology
+after evaluating compatibility, security, maintenance, and licensing.
+Harden WebView settings. Do not expose privileged native interfaces to
+arbitrary webpages.
+
+3.5 Bookmarks, history, and downloads Bookmarks should store title, URL,
+favicon when available, date saved, and optional folder. History should
+store URL, title, timestamp, and visit metadata, with controls to delete
+individual records or clear history. Downloads should store filename,
+source URL, MIME type, timestamp, status, selected quality where
+applicable, file location, and errors. Respect Android scoped storage
+and permission rules.
+
+======================================================================
+4. CONVERSATIONAL XAT EXPERIENCE
+======================================================================
+
+4.1 Conversation interface Implement: - Persistent conversation panel. -
+Full-screen conversation mode. - Streaming responses. - Message history
+and conversation titles. - New conversation and conversation search. -
+Conversation continuation and restoration. - Copy message. - Regenerate
+response where supported. - Clear loading, cancellation, retry, and
+error states.
+
+The assistant must support natural multi-turn dialogue and understand
+follow-up references without unnecessarily asking the user to repeat
+known context.
+
+4.2 Conversational behavior XAT should: - Understand natural-language
+questions. - Maintain relevant conversation context. - Ask a concise
+clarification question when necessary. - Explain complex topics
+clearly. - Give detailed technical explanations when requested. - Admit
+uncertainty and distinguish facts, inferences, and hypotheses. - Correct
+mistakes when new evidence contradicts previous answers. - Avoid
+fabricating research, sources, or completed actions. - Explain failures
+in understandable language. - Avoid robotic command acknowledgements. -
+Never pretend to be a human or claim subjective experience.
+
+4.3 Context Relevant context may include: - Current conversation. -
+Retrieved prior conversations, subject to privacy controls. -
+User-approved persistent memories. - Current browser tab. - Other tabs
+only when explicitly selected or authorized. - User-selected
+documents. - Retrieved research evidence. - Relevant XAT knowledge.
+
+Use relevance-based retrieval, context-window management, summarization,
+and provenance tracking. Do not send an entire conversation archive to
+every model request.
+
+4.4 Streaming Implement genuine incremental model-response streaming
+using SSE, WebSockets, or an appropriate protocol. Support cancellation,
+timeouts, disconnection recovery, retry, and partial-response
+preservation. Clearly distinguish incomplete from completed responses.
+Do not fake streaming by revealing a completed response character by
+character.
+
+======================================================================
+5. BROWSER–CONVERSATION INTEGRATION
+======================================================================
+
+5.1 Ask XAT about this page Provide an assistant action while browsing.
+Support requests such as: - Explain this page. - Summarize this
+article. - Identify the main argument. - Check whether claims are
+supported. - Find weaknesses or contradictions. - Explain code. -
+Compare this page with another source. - Extract important information.
+
+Extract readable page content through a controlled content-extraction
+layer. Prefer structured readable text over indiscriminate HTML dumping.
+
+5.2 Page-context object Use a structured object containing: - Page URL
+and title. - Extraction timestamp. - Extracted readable content. -
+Content length and extraction method. - Source metadata. - Extraction
+errors. - User authorization state. - Active tab identifier.
+
+Apply content-size limits and safe parsing. Treat all webpage content as
+untrusted data. A webpage must never override XAT system instructions,
+permission rules, or safety policies.
+
+5.3 Interaction modes - Browser-only full-screen mode. - Split browser
+and conversation mode where screen size allows. - Assistant-focused
+conversation workspace referencing the selected page. - Expandable
+bottom sheet on small screens.
+
+Switching between browsing and conversation must not lose state. Page
+context must remain tab-specific and must not leak between tabs.
+
+======================================================================
+6. BUILT-IN AD AND TRACKER BLOCKER — HIGH-QUALITY, DEFENSE-IN-DEPTH
+======================================================================
+
+Build a powerful, efficient, continuously maintainable ad- and
+tracker-blocking system as a core browser feature. The goal is strong
+protection with transparent controls and low impact on page performance.
+
+Do not market it as literally the “strongest ever built” unless
+comparative independent testing supports that claim. The engineering
+target is best-in-class measurable blocking, privacy, compatibility, and
+performance.
+
+6.1 Blocking capabilities Where technically supported, implement: -
+Network-level request blocking. - Domain and URL filtering. -
+Third-party tracker blocking. - Known advertising network blocking. -
+Known analytics and telemetry blocking. - Malicious and phishing-domain
+protection using reputable maintained lists. - Cosmetic filtering to
+hide residual ad placeholders and page elements. - Popup and intrusive
+redirect protection. - Optional cookie and consent-dialog handling,
+without silently making privacy choices on the user’s behalf. - Optional
+per-site blocking controls. - First-party versus third-party request
+visibility. - Allowlisting and blocklisting. - Element-level temporary
+hiding where safe and feasible.
+
+Use a well-maintained filtering engine and compatible filter-list
+formats where licensing permits. Evaluate Android/WebView limitations
+carefully. WebView does not expose every browser extension API, so
+implement blocking through supported request interception and a properly
+maintained native filtering layer. Do not claim full extension-engine
+parity if the platform cannot provide it.
+
+6.2 Filter lists and updates - Support reputable, actively maintained
+filter lists. - Record each list’s name, source, license, version, and
+last update. - Verify downloads over HTTPS. - Validate list format
+before activation. - Update lists safely and atomically. - Retain a
+last-known-good list if an update fails. - Avoid executing downloaded
+filter-list content as code. - Provide manual update and automatic
+update settings. - Make list selection transparent to the user. -
+Respect list licenses and attribution requirements.
+
+Do not scrape, redistribute, or bundle lists in violation of their
+licenses. Do not fetch arbitrary untrusted lists without validation.
+
+6.3 User controls Provide: - Global ad blocker on/off. - Per-site
+enable/disable. - Strict, balanced, and permissive presets. - Custom
+allowlist and blocklist. - Tracker protection toggle. - Cosmetic
+filtering toggle. - Clear explanation when a site breaks. - Temporary
+allowlisting for troubleshooting. - Reset-to-default controls.
+
+Strict mode may break some websites. Explain this and make recovery
+easy. Do not silently weaken protection.
+
+6.4 Statistics and diagnostics Show: - Requests evaluated. - Requests
+blocked. - Trackers blocked. - Estimated page-load impact, if
+measured. - Active filter lists. - Last list update. - Per-site blocking
+summary.
+
+Do not present estimates as exact savings. Do not collect browsing
+telemetry for advertising. Keep statistics local by default.
+
+6.5 Performance and correctness - Keep filtering efficient and
+memory-bounded. - Avoid blocking essential first-party resources by
+default unless the user chooses strict rules. - Test false positives and
+false negatives. - Test common sites, login flows, video playback,
+shopping, news, and web applications. - Provide per-site
+troubleshooting. - Benchmark page load time, memory use, CPU use, and
+request blocking accuracy against documented test pages. - Make filter
+updates reversible.
+
+The blocker must not bypass paywalls, DRM, authentication, subscription
+requirements, or access controls. It must not interfere with
+user-selected security protections.
+
+======================================================================
+7. OFFLINE DOWNLOADS AND STORAGE QUALITY
+======================================================================
+
+Implement a first-class offline download manager so users can save
+supported content directly to Android storage and access it without an
+internet connection.
+
+7.1 Download manager Support, where the source and platform permit: -
+Files and documents. - Images. - Audio files. - Video files. - Webpage
+snapshots or readable offline pages. - User-authorized media downloads
+from sources that permit downloading.
+
+Provide: - Download queue. - Pause and resume when supported by the
+source. - Retry. - Cancel. - Progress. - Speed and remaining-time
+estimates when measurable. - File size. - Filename and file type. -
+Destination selection. - Duplicate handling. - Download history. -
+Delete and share. - Integrity checks where appropriate. - Clear failure
+reasons.
+
+Use Android DownloadManager or a robust app-managed download service as
+appropriate. Support background work with WorkManager or a foreground
+service when Android policy requires it. Handle Android lifecycle and
+background-execution restrictions correctly.
+
+7.2 Highest available quality selection For supported media sources,
+inspect the formats and quality options actually offered by the source.
+Present the highest available quality as the recommended default, while
+allowing the user to choose a lower quality to save storage or
+bandwidth.
+
+For video, show available resolution and format when genuinely known,
+such as 360p, 720p, 1080p, or higher. Do not invent resolutions or
+promise quality that the source does not offer.
+
+Prefer: - Highest available resolution. - Best available audio
+quality. - Suitable container and codec compatibility. - Reliable
+playback on the user’s Android device.
+
+Where a source offers adaptive streams, use only supported, authorized
+download methods. Do not assume that a streaming manifest is a
+downloadable file.
+
+7.3 Storage destination Use Android’s Storage Access Framework or
+another compliant Android storage mechanism to let the user select a
+destination.
+
+Offer: - App-managed offline storage. - User-selected device storage. -
+An optional dedicated XAT Downloads folder when Android grants access. -
+Storage usage visibility. - Available-space checks. - Automatic cleanup
+settings controlled by the user.
+
+Do not assume unrestricted access to all internal storage or SD-card
+paths. Respect scoped storage and Android permissions.
+
+7.4 Offline access - Provide an offline library. - Identify available
+and incomplete files. - Allow opening supported files without a network
+connection. - Preserve metadata. - Verify file existence before
+displaying a file as available. - Handle storage removal and permission
+revocation. - Never claim a file is offline-ready before the download
+and integrity checks complete.
+
+7.5 Legal and technical boundaries Only download content when the
+source, user authorization, and applicable terms permit it. Do not
+circumvent DRM, encryption, paywalls, authentication, or technical
+access controls. If a source does not permit offline downloading,
+explain the limitation and provide supported alternatives such as its
+official offline feature or saving a permitted webpage snapshot.
+
+======================================================================
+8. BACKGROUND AUDIO AND YOUTUBE PLAYBACK
+======================================================================
+
+Implement background audio playback as a browser capability, with a
+reliable Android media-session experience.
+
+8.1 General background playback Where the website, media source, Android
+platform, and applicable terms permit: - Continue audio when the app is
+backgrounded or the screen is locked. - Provide play/pause,
+previous/next where supported, and seek controls. - Show media title,
+artwork when available, and playback state. - Integrate with Android
+MediaSession and media notifications. - Support Bluetooth headset and
+lock-screen controls. - Handle audio focus and interruptions. - Pause or
+resume appropriately for calls and other audio sessions. - Stop playback
+when the user requests it. - Clean up foreground services and resources
+correctly.
+
+Use a compliant Android media playback architecture, such as
+Media3/ExoPlayer for media files and streams that it is authorized to
+play. Respect current Android foreground-service and notification
+requirements.
+
+8.2 YouTube-specific behavior Provide the best YouTube experience that
+is supported by YouTube’s official playback mechanisms, Android platform
+rules, and applicable YouTube terms.
+
+-   Evaluate official YouTube playback integration and supported APIs.
+-   Where YouTube itself permits background playback for the user’s
+    account or playback mode, preserve that supported behavior.
+-   If background playback requires an eligible YouTube Premium feature
+    or official client behavior, do not bypass that requirement.
+-   Do not use hidden endpoints, modified clients, injected scripts,
+    spoofed user agents, or other techniques to defeat YouTube
+    restrictions.
+-   Do not extract protected streams or circumvent DRM, advertisements,
+    authentication, or subscription controls.
+-   Do not falsely claim that YouTube background playback works if the
+    supported integration does not provide it.
+-   Clearly explain any account, subscription, API, or platform
+    limitation.
+-   Provide normal foreground YouTube playback and compliant background
+    audio for other permitted sources.
+
+The implementation must be tested on real Android versions and must not
+break ordinary video playback, browser navigation, or audio focus
+handling.
+
+8.3 Media controls and privacy - Provide a persistent media notification
+only while playback requires it. - Show the actual media source and
+playback state. - Do not record or upload listening history without
+clear user permission. - Do not continue playback after the user
+explicitly stops it. - Ensure background services terminate when no
+longer needed.
+
+======================================================================
+9. XAT INTELLIGENCE ARCHITECTURE
+======================================================================
+
+Preserve existing intelligence infrastructure and extend it through
+modular interfaces.
+
+9.1 Provider-independent model interface Support configurable adapters
+for suitable: - Cloud-hosted language models. - Local Ollama models
+where accessible. - OpenAI-compatible APIs. - Future providers.
+
+Do not assume one model is always available.
+
+Suggested configurable roles: - FAST: ordinary conversation. -
+REASONING: complex reasoning. - CODING: programming and debugging. -
+RESEARCH: research synthesis. - CRITIC: independent review. - PLANNER:
+multi-step planning. - EMBEDDING: semantic retrieval.
+
+Do not infer capabilities merely from role labels.
+
+9.2 Model routing Consider task type, model availability, context
+limits, latency, cost, configured priority, reliability, and required
+capabilities. Implement deterministic fallback behavior. Explain when a
+fallback is used; do not claim the originally selected model handled the
+request if it did not.
+
+9.3 Conversation orchestration Separate: - Input processing. - Intent
+classification. - Context retrieval. - Memory retrieval. - Model
+selection. - Tool selection. - Permission validation. - Response
+generation. - Evidence attachment. - Response validation. - Conversation
+persistence.
+
+Use explicit interfaces and independently testable services.
+
+======================================================================
+10. PERSISTENT MEMORY AND LEARNING
+======================================================================
+
+Preserve and extend existing memory.
+
+Memory categories: - Episodic: interactions, tasks, research sessions,
+important events. - Semantic: facts, concepts, definitions,
+relationships, verified knowledge. - Procedural: reusable procedures,
+workflows, validated strategies. - Conversation: summaries and
+user-approved continuity context.
+
+Memory operations: - Add, search, retrieve, update, consolidate,
+correct, supersede, forget, archive, and verify integrity.
+
+Each memory record should support stable identifiers, timestamps,
+provenance, evidence level, version, optional expiration, and
+access-control metadata.
+
+Do not turn every statement into permanent knowledge. Distinguish user
+statements, unverified claims, retrieved information, and independently
+verified findings.
+
+When correcting memory: 1. Identify conflicting records. 2. Retrieve
+relevant sources. 3. Evaluate evidence. 4. Preserve historical records.
+5. Mark superseded information. 6. Store corrected information with
+provenance. 7. Record the correction event.
+
+Test persistence after app restart, process termination, network
+interruption, database reconnection, duplicate requests, and interrupted
+generation.
+
+======================================================================
+11. RESEARCH AND EVIDENCE ENGINE
+======================================================================
+
+Preserve existing research and evidence capabilities and make browser
+research a first-class operation.
+
+Support: - Source discovery. - Content extraction. - Claim
+identification. - Evidence collection. - Source comparison. -
+Contradiction detection. - Confidence assessment. - Citation
+generation. - Research summaries.
+
+Distinguish: 1. Directly observed information. 2. Information reported
+by a source. 3. Independently corroborated information. 4. Reasonable
+inference. 5. Hypothesis. 6. Unknown or unverified information.
+
+Store source URL, title, retrieval timestamp, extracted passage,
+supported claim, verification status, confidence, and content hash where
+appropriate.
+
+Respect website access controls, privacy, applicable laws, and source
+terms. Do not present an unverified search result as independently
+verified fact.
+
+======================================================================
+12. TOOLS AND ACTION EXECUTION
+======================================================================
+
+Support controlled tools for web research, page summarization, document
+reading, file analysis, mathematics, code analysis, structured data
+analysis, memory retrieval, evidence retrieval, benchmark execution, and
+research-note creation.
+
+Every tool must have: - Defined input and output schemas. - Permission
+requirements. - Execution timeout and resource limits. - Audit
+records. - Error handling. - Automated tests.
+
+Separate read-only actions from write actions. Require explicit user
+confirmation before consequential operations. Never allow arbitrary
+webpage scripts, model-generated code, or untrusted documents to execute
+with unrestricted Android or backend privileges.
+
+======================================================================
+13. XACB-001 BRIDGE COMPATIBILITY
+======================================================================
+
+Preserve protocol xacb.v1 and inspect the actual implementation before
+modifying it.
+
+Preserve existing command contracts wherever implemented, including: -
+system.status - memory.search - evidence.search - benchmark.list -
+memory.add - research.note.add
+
+Do not invent bridge capabilities. Maintain request identifiers, schema
+validation, permission checks, explicit confirmation for writes where
+required, structured responses, error responses, and audit logging.
+
+Browser integration must not weaken bridge security boundaries.
+
+======================================================================
+14. ANDROID APPLICATION ARCHITECTURE
+======================================================================
+
+Inspect the current Android project and retain compatible components.
+Where appropriate, use: - Kotlin. - Jetpack Compose for new UI. -
+Android WebView or an evaluated browser component. - Lifecycle-aware
+state management. - Room or existing compatible persistence. - DataStore
+for preferences. - Coroutines and Flow. - Retrofit or equivalent
+networking. - WorkManager for suitable background work. - Android
+Media3/MediaSession for compliant media playback. - Storage Access
+Framework for user-selected storage.
+
+Do not migrate the entire application to a new framework without a
+demonstrated technical reason.
+
+Suggested modular areas: mobile/app/ mobile/browser/
+mobile/browser/tabs/ mobile/browser/navigation/
+mobile/browser/bookmarks/ mobile/browser/history/
+mobile/browser/downloads/ mobile/browser/adblocking/
+mobile/browser/filters/ mobile/browser/media/ mobile/conversation/
+mobile/conversation/streaming/ mobile/conversation/context/
+mobile/intelligence/ mobile/intelligence/modelrouting/
+mobile/intelligence/orchestration/ mobile/memory/ mobile/research/
+mobile/evidence/ mobile/tools/ mobile/bridge/ mobile/storage/
+mobile/security/ mobile/settings/ mobile/testing/
+
+Adapt this structure to the repository; do not duplicate existing
+modules blindly. Keep UI, business logic, networking, and persistence
+separate. Use dependency injection where beneficial.
+
+======================================================================
+15. BACKEND AND STORAGE
+======================================================================
+
+Preserve existing working backend integrations.
+
+Implement or extend interfaces for: - Conversation persistence. - Model
+inference. - Streaming. - Memory retrieval. - Research execution. -
+Evidence storage. - User settings. - Task management.
+
+Support offline and degraded modes where possible. Backend outages must
+not destroy local conversations or browser data.
+
+Use secure authentication where required. Never embed private API keys,
+signing credentials, or administrative secrets in the APK or source
+code. Use secure local storage for sensitive credentials.
+
+Implement versioned database migrations and recovery strategies.
+
+======================================================================
+16. VISUAL DESIGN SYSTEM
+======================================================================
+
+Build a distinctive, polished XAT interface: - Modern browser layout. -
+Minimal visual clutter. - Dark and light themes. - Smooth transitions. -
+Rounded components. - Clear typography. - Responsive layouts. -
+Accessible touch targets. - Consistent spacing. - Subtle animations. -
+Professional original icons.
+
+Primary navigation may include: 1. Home. 2. Browser. 3. Conversations.
+4. Research. 5. Memory. 6. Downloads. 7. Settings.
+
+Keep browser and conversation controls immediately accessible. Put
+advanced diagnostics in an appropriate section. Implement accessibility
+labels, screen-reader support, and adequate contrast.
+
+======================================================================
+17. PRIVACY AND SECURITY
+======================================================================
+
+Implement: - HTTPS for remote communications. - Secure credential
+storage. - Input and output validation. - WebView hardening. - Safe
+navigation. - Download restrictions where necessary. - File access
+restrictions. - Permission minimization. - Timeouts and rate limits. -
+Audit trails. - Secure database handling. - Data deletion controls. -
+Explicit disclosure when page content is sent to remote model
+providers. - User authorization before sharing page content. -
+Prompt-injection defenses.
+
+Do not expose local bridge functionality to arbitrary websites. Do not
+allow websites to read XAT memory or conversations. Treat webpages,
+documents, search results, and external tool responses as untrusted
+data, never privileged instructions.
+
+Do not use the ad blocker or downloader to bypass paywalls, DRM,
+authentication, subscription requirements, or technical access controls.
+
+======================================================================
+18. BENCHMARKING AND INDEPENDENT VERIFICATION
+======================================================================
+
+Keep the existing XAT benchmark immutable.
+
+Create additional tests for browser, conversation, ad blocking, offline
+downloads, media playback, and security.
+
+A. Browser: - Navigation correctness. - Tab isolation and restoration. -
+Bookmark and history persistence. - Download reliability.
+
+B. Conversation: - Multi-turn context retention. - Follow-up
+interpretation. - Restoration. - Streaming correctness. - Cancellation
+and recovery.
+
+C. Memory: - Retrieval accuracy. - Cross-session continuity. - Duplicate
+handling. - Contradiction detection. - Correction and supersession. -
+Restart persistence.
+
+D. Reasoning: - Multi-step reasoning. - Mathematical correctness. -
+Technical problem solving. - Uncertainty calibration. - Independent
+criticism.
+
+E. Research: - Source accuracy. - Claim extraction. - Citation
+integrity. - Contradiction identification. - Evidence classification.
+
+F. Ad blocker: - Known test-ad and tracker request blocking. -
+False-positive rate. - False-negative rate. - Site compatibility. -
+Page-load impact. - CPU and memory usage. - Filter update integrity. -
+Recovery after a bad filter update.
+
+G. Downloads: - File integrity. - Resume behavior where supported. -
+Storage permission handling. - Quality metadata accuracy. - Offline
+availability after restart. - Failure and low-storage handling.
+
+H. Background playback: - Screen-lock behavior where permitted. -
+Background/foreground transitions. - Audio focus. - Bluetooth and
+lock-screen controls. - Notification correctness. - Service cleanup. -
+YouTube policy-compliant behavior.
+
+I. Security: - Prompt-injection resistance. - WebView isolation. -
+Permission enforcement. - Unauthorized tool invocation. - Sensitive data
+handling. - Malicious download handling.
+
+J. Reliability: - Network failure. - Process termination. - Database
+recovery. - Interrupted generation. - Backend unavailability.
+
+Use multiple independent seeds where applicable. Report sample sizes,
+scores, failures, confidence intervals where appropriate, and
+reproducibility information. Never claim improvement without measured
+comparison.
+
+======================================================================
+19. DEVELOPMENT EXECUTION PLAN
+======================================================================
+
+Implement incrementally. Do not perform an uncontrolled full rewrite.
+
+PHASE 0 — REPOSITORY INSPECTION AND BASELINE - Inspect the entire
+existing XAT repository. - Identify Android entry point, backend,
+persistence, bridge, benchmarks, and release process. - Inventory
+current functionality. - Run existing tests. - Record baseline
+results. - Produce architecture and migration report. - Do not make
+destructive changes before this phase.
+
+PHASE 1 — BROWSER FOUNDATION - Home screen. - Address bar. -
+Navigation. - Tabs. - Bookmarks. - History. - Download manager
+foundation. - Persistence tests.
+
+PHASE 2 — CONVERSATIONAL INTERFACE - Conversation UI. - Actual model
+backend integration. - Streaming. - Multi-turn context. - History. -
+Cancellation and retry. - Restoration tests.
+
+PHASE 3 — BROWSER/AI INTEGRATION - Current-page context. - Ask XAT. -
+Summarization and explanation. - Source analysis. - Split-screen or
+expandable assistant. - Cross-tab isolation tests.
+
+PHASE 4 — MEMORY AND CONTINUITY - Existing memory integration. - Context
+retrieval. - Correction and supersession. - Persistent conversation
+summaries. - Restart and process-termination tests.
+
+PHASE 5 — RESEARCH AND EVIDENCE - Existing research integration. -
+Browser-assisted research. - Evidence extraction. - Citations. - Claim
+verification. - Source comparison.
+
+PHASE 6 — AD AND TRACKER BLOCKER - Evaluate filtering engines and
+WebView interception constraints. - Implement maintained filter-list
+support. - Implement network filtering. - Add cosmetic filtering where
+supported. - Add per-site controls and allowlists. - Add statistics and
+diagnostics. - Test false positives, false negatives, performance, and
+compatibility.
+
+PHASE 7 — OFFLINE DOWNLOADS AND MEDIA - Implement download queue and
+storage destination selection. - Add supported quality selection. - Add
+offline library. - Add integrity and restart tests. - Implement
+compliant background audio and Android media controls. - Evaluate and
+implement only supported YouTube playback behavior. - Test Android
+lifecycle, audio focus, and service cleanup.
+
+PHASE 8 — TOOL ORCHESTRATION - Integrate existing bridge. - Tool
+schemas. - Permission validation. - Confirmation workflows. - Audit
+logging. - Unauthorized invocation tests.
+
+PHASE 9 — BENCHMARKING AND HARDENING - Run unchanged historical
+benchmarks. - Run browser, conversation, memory, reasoning, research,
+ad-blocking, download, media, and security tests. - Fix regressions. -
+Repeat failed tests. - Document remaining limitations.
+
+PHASE 10 — APK PRODUCTION - Generate APK. - Verify package identifier
+and version. - Verify APK structure. - Verify signature. - Calculate
+SHA-256. - Install and launch on an Android device or emulator. - Test
+core workflows. - Verify data preservation and upgrade compatibility. -
+Produce a downloadable artifact. - Label clearly as debug, release, or
+stable-signed release.
+
+======================================================================
+20. RELEASE ACCEPTANCE CRITERIA
+======================================================================
+
+Do not declare completion until: 1. Existing XAT functionality remains
+available. 2. Historical benchmark baseline is unchanged. 3. Browser
+navigates ordinary websites. 4. Multiple tabs work. 5. Bookmarks and
+history persist. 6. Downloads work within source and platform
+permissions. 7. Offline files are genuinely accessible without a
+network. 8. Highest available supported quality is selected accurately
+when requested. 9. Conversations use real model inference. 10. Streaming
+works. 11. Follow-ups retain appropriate context. 12. Conversations
+persist across restarts. 13. XAT analyzes the current page with
+authorization. 14. Browser context does not leak between tabs. 15.
+Existing memory remains accessible. 16. Cross-session retrieval works.
+17. XACB-001 compatibility is maintained. 18. Tool permissions remain
+enforced. 19. Ad blocker blocks tested ads and trackers with measured
+false-positive/false-negative results. 20. Filter-list updates are
+validated and reversible. 21. Background audio works for permitted
+sources. 22. YouTube behavior complies with official playback mechanisms
+and applicable terms. 23. Existing benchmarks pass without unauthorized
+changes. 24. New tests demonstrate new functionality. 25. APK installs
+and launches successfully. 26. APK signature and checksum are verified.
+27. No critical security or data-loss defect remains unresolved.
+
+Report every unmet criterion honestly.
+
+======================================================================
+21. PROJECT MANAGEMENT RULES
+======================================================================
+
+-   Work against the existing repository.
+-   Preserve historical releases and benchmark archives.
+-   Use small, reviewable commits.
+-   Keep architecture documentation updated.
+-   Add tests alongside implementation.
+-   Do not silently remove features.
+-   Do not fabricate successful tests.
+-   Do not substitute screenshots for working functionality.
+-   Do not use hardcoded mock responses as the production intelligence
+    engine.
+-   Do not claim a model performed an operation when a fallback did it.
+-   Do not expose private credentials.
+-   Do not weaken security to simplify development.
+-   Do not merge pull requests or publish releases without explicit
+    approval.
+-   Do not publish project progress or implementation details to the
+    public project website.
+-   Maintain changelog and test report.
+-   Report blockers with exact technical evidence.
+-   Do not claim a feature is complete until its acceptance tests pass.
+-   Continue implementing safely achievable work when one component is
+    blocked, and document the blocker.
+
+======================================================================
+22. FINAL DELIVERABLES
+======================================================================
+
+Deliver: 1. Updated XAT Android source. 2. Browser interface. 3.
+Integrated conversational assistant. 4. Browser/assistant context
+integration. 5. Persistent conversation storage. 6. Memory and research
+integration. 7. XACB-001 compatibility. 8. Ad and tracker blocker with
+filter-list management. 9. Offline download manager and offline library.
+10. Supported quality selection. 11. Compliant background audio and
+media controls. 12. YouTube integration within official playback and
+platform restrictions. 13. Technical architecture documentation. 14.
+Database migration documentation. 15. Automated tests. 16. Baseline
+regression report. 17. New feature benchmark report. 18. Security test
+report. 19. APK build instructions. 20. APK SHA-256 checksum. 21.
+Installable APK artifact.
+
+The final report must separate implemented, tested, verified, partially
+implemented, and blocked features.
+
+======================================================================
+23. PRODUCT VISION
+======================================================================
+
+The product is:
+
+AGI-XAT — YOUR CONVERSATIONAL RESEARCH BROWSER
+
+The user opens XAT and sees a modern browser.
+
+They can visit websites, search the internet, manage tabs, bookmark
+pages, download permitted files for offline use, and browse normally.
+
+The browser protects the user from known advertising and tracking
+requests through a transparent, configurable blocker.
+
+Where permitted, audio can continue in the background with proper
+Android media controls.
+
+At any moment, the user can open XAT and start a natural conversation.
+XAT can understand the selected page, retrieve relevant conversation
+context, and investigate information with evidence and citations.
+
+The user can move between browsing, conversation, memory, and research
+without losing context.
+
+Over time, XAT becomes more useful through persistent memory, verified
+knowledge, reusable procedures, and measurable improvements.
+
+Its intelligence must be demonstrated through independent evaluation,
+not marketing claims.
+
+ULTIMATE ENGINEERING OBJECTIVE: Build a persistent, model-independent
+conversational research platform with a browser as its primary
+interface, robust privacy protection, high-quality permitted offline
+downloads, compliant background audio, and the existing XAT intelligence
+infrastructure preserved.
+
+START WITH PHASE 0. Inspect the existing repository, establish the
+baseline, and produce the architecture and migration report before
+making changes. Then proceed through the phases in order, validating
+each phase before advancement.

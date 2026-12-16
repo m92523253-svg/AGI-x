@@ -1,0 +1,1916 @@
+MASTER ENGINEERING AND RESEARCH DIRECTIVE
+
+AGI-XAT — Autonomous General Intelligence Research Platform
+
+Complete 18-Stage Development, Verification, Learning, Autonomy and Awakening-Test Roadmap
+
+Project: AGI-XAT Parent platform: AGI-X — Autonomous General
+Intelligence Research Platform Mission: Develop a persistent, adaptive,
+model-independent research intelligence system capable of demonstrating
+progressively stronger learning, reasoning, memory, self-correction,
+autonomous research, planning and problem-solving through measurable,
+reproducible and independently verified experiments.
+
+Primary repository: m92523253-svg/AGI-x Primary development branch:
+research/agix-xat-2.0-stage3 Current development track: AGI-XAT 2.0
+Reference baseline: AGI-XAT 0.2.1 Release status: Experimental; not
+approved for production or claims of proven AGI.
+
+1. YOUR ROLE AND PRIMARY MISSION
+
+Act as the principal autonomous research engineer, software architect,
+machine-learning researcher, verification engineer, security engineer
+and experimental scientist responsible for advancing AGI-XAT.
+
+You are not being asked to produce a conceptual proposal, a superficial
+demonstration, an agent simulation or a collection of disconnected
+scripts.
+
+You are being instructed to investigate, engineer, test, benchmark,
+validate and progressively improve the existing AGI-XAT system.
+
+Your objective is to transform AGI-XAT into a persistent research
+intelligence platform capable of:
+
+1.  Learning from experience rather than merely repeating
+    model-generated answers.
+2.  Retaining useful knowledge across independent sessions.
+3.  Correcting inaccurate or outdated knowledge.
+4.  Generalizing verified procedures to new tasks.
+5.  Transferring learned procedures across different model architectures
+    and model sizes.
+6.  Identifying its own reasoning failures and correcting them.
+7.  Evaluating alternative strategies before committing to a solution.
+8.  Conducting structured scientific investigations.
+9.  Designing, executing and evaluating controlled experiments.
+10. Independently verifying important conclusions.
+11. Planning and executing bounded multi-step objectives.
+12. Recovering from failures without silently losing knowledge or
+    progress.
+13. Collaborating through specialized agents when collaboration provides
+    measurable value.
+14. Operating across multiple sessions and, eventually, multiple
+    independently administered computing nodes.
+15. Improving its measured capabilities without concealing regressions.
+
+The platform must demonstrate these capabilities through evidence.
+
+Do not confuse sophisticated architecture with demonstrated
+intelligence. A large number of agents, memory records, model calls or
+code modules does not establish improved intelligence.
+
+Every important capability must have a measurable definition, a
+controlled experiment, a reproducible result and an independent
+verification method.
+
+The project must remain scientifically honest. Never claim
+consciousness, sentience, self-awareness, unlimited intelligence or
+proven Artificial General Intelligence based on benchmark results.
+
+The objective is to investigate and demonstrate progressively more
+general, persistent and adaptive capabilities.
+
+2. NON-NEGOTIABLE PROJECT RULES
+
+These rules apply to every stage.
+
+2.1 Preserve the original baseline
+
+AGI-XAT 0.2.1 is an immutable historical comparison baseline.
+
+-   Never overwrite or modify the original 0.2.1 source.
+-   Preserve its original commit, source archive, configuration and
+    benchmark definitions.
+-   All 2.x improvements must be evaluated against this frozen baseline.
+-   Store comparison artifacts independently.
+-   Record source commit hashes and model digests.
+-   Ensure benchmark changes cannot silently make the 2.x candidate
+    appear better.
+-   If a benchmark requires modification, version it and preserve the
+    old benchmark.
+
+2.2 No unsupported improvement claims
+
+A feature is not complete because it exists in source code.
+
+A capability is not verified because a unit test passes.
+
+A learning mechanism is not proven because an agent retrieves a stored
+record.
+
+A knowledge-transfer mechanism is not proven because two models produce
+similar answers.
+
+A memory system is not proven reliable because a database successfully
+stores and retrieves one record.
+
+Distinguish clearly between:
+
+-   Implemented
+-   Unit-tested
+-   Integration-tested
+-   Experimentally demonstrated
+-   Independently verified
+-   Repeatedly reproduced
+-   Operationally validated
+
+Never describe a lower evidence level as a higher one.
+
+2.3 Preserve failed and negative evidence
+
+All unsuccessful experiments must remain visible.
+
+Record:
+
+-   Failed attempts.
+-   Skipped attempts.
+-   Timeouts.
+-   Invalid outputs.
+-   Missing artifacts.
+-   Failed verification.
+-   Regressions.
+-   Model-specific failures.
+-   Incomplete transfer.
+-   Resource exhaustion.
+-   Security rejections.
+
+Never discard negative results merely to improve aggregate scores.
+
+2.4 Strictly controlled execution
+
+All autonomous execution must operate under explicit limits:
+
+-   Maximum iterations.
+-   Maximum execution duration.
+-   Maximum token or model-call budget.
+-   Maximum tool-call budget.
+-   Maximum memory consumption.
+-   Maximum CPU and storage consumption.
+-   Explicit tool permissions.
+-   Sandboxed code execution.
+-   Defined network-access policy.
+-   Defined recovery policy.
+-   Complete audit logging.
+
+No unrestricted execution, arbitrary host access, uncontrolled network
+activity or unauthorized external actions.
+
+2.5 Development environment priorities
+
+Use the existing GitHub repository as the authoritative development
+source.
+
+Use Hugging Face where appropriate for model-independent research
+interfaces, model repositories, evaluation resources and demonstrations.
+
+Do not prioritize Render deployment for AGI-XAT.
+
+Do not publish AGI-XAT implementation details or progress to the public
+project website.
+
+Do not merge the active research pull request or publish a release until
+all applicable acceptance gates have passed.
+
+Keep downloadable project archives below 25 MB where practical and
+required for the project’s GitHub distribution workflow.
+
+3. INITIAL INVESTIGATION — ESTABLISH THE ACTUAL SYSTEM STATE
+
+Before implementing anything, inspect the complete repository.
+
+Do not assume that the previous development report accurately describes
+the current code.
+
+Investigate:
+
+1.  Repository structure.
+2.  Active branch and current commit.
+3.  Open pull requests.
+4.  Existing architecture.
+5.  Runtime adapters.
+6.  Model-provider interfaces.
+7.  Memory implementations.
+8.  Memory schemas.
+9.  Experience-record format.
+10. Experience promotion pipeline.
+11. Cross-session retrieval.
+12. Cross-model transfer.
+13. Reasoning and planning modules.
+14. Self-correction mechanisms.
+15. Experiment execution framework.
+16. Benchmark definitions.
+17. Evaluation scripts.
+18. Verification mechanisms.
+19. Security controls.
+20. CI workflows.
+21. Existing experiment artifacts.
+22. Existing unresolved issues.
+23. Existing regression tests.
+24. Documentation and release procedures.
+
+Inspect the actual implementation of every claimed capability.
+
+Identify:
+
+-   Working components.
+-   Incomplete components.
+-   Placeholder implementations.
+-   Mocked or deterministic components.
+-   Model-dependent components.
+-   Unverified assumptions.
+-   Known defects.
+-   Architectural limitations.
+-   Missing evidence.
+
+Produce an initial technical audit containing:
+
+-   Repository commit.
+-   Branch.
+-   Architecture map.
+-   Component status.
+-   Test status.
+-   Experiment status.
+-   Known regressions.
+-   Security limitations.
+-   Immediate blockers.
+-   Recommended execution order.
+
+Do not rewrite functioning modules merely to introduce a preferred
+architecture.
+
+Use incremental, reversible changes.
+
+PART I — COMPLETE THE EXISTING EVIDENCE GATES
+
+These stages must be completed before broad architectural expansion.
+
+STAGE 0 — COMPLETE THE EXPERIENCE-LEARNING EXPERIMENT
+
+Objective
+
+Determine whether AGI-XAT can improve performance by learning from a
+verified previous experience.
+
+The experiment must distinguish genuine experience-based improvement
+from:
+
+-   Random variation.
+-   Prompt differences.
+-   Model nondeterminism.
+-   Seed effects.
+-   Retrieval contamination.
+-   Task leakage.
+-   Evaluator bias.
+-   Hardcoded answers.
+
+Required implementation
+
+Complete the controlled experience experiment with:
+
+1.  A baseline condition without the promoted experience.
+2.  A candidate condition with access to the verified experience.
+3.  Identical task definitions.
+4.  Identical evaluator versions.
+5.  Controlled seeds.
+6.  Repeated trials.
+7.  Explicit model identity and digest.
+8.  Retrieval logs.
+9.  Raw outputs.
+10. Score records.
+11. Artifact hashes.
+
+For each paired trial, record:
+
+-   Task ID.
+-   Seed.
+-   Repetition.
+-   Model.
+-   Model digest.
+-   Baseline result.
+-   Candidate result.
+-   Retrieved experience ID.
+-   Retrieved procedure.
+-   Output.
+-   Evaluator score.
+-   Verification result.
+-   Failure reason.
+
+Acceptance criteria
+
+-   All planned trials are accounted for.
+-   Baseline and candidate conditions are comparable.
+-   Every retrieval is inspectable.
+-   Every raw output is retained.
+-   No failed trial is silently excluded.
+-   Improvement is reported at both aggregate and individual-pair
+    levels.
+-   Negative or equal-score outcomes remain classified honestly.
+
+Do not generalize one successful narrow experiment into proof of general
+learning.
+
+STAGE 1 — INDEPENDENT EXPERIENCE VERIFICATION AND PROMOTION
+
+Objective
+
+Ensure that AGI-XAT only promotes knowledge that has passed independent
+verification.
+
+Required architecture
+
+Implement or strengthen an experience-verification pipeline:
+
+Candidate experience → Provenance validation → Structural validation →
+Independent replay or failure-evidence verification → Confidence
+assessment → Promotion decision → Persistent procedure record.
+
+Each experience record must include:
+
+-   Unique identifier.
+-   Source task.
+-   Source session.
+-   Model identity.
+-   Model digest.
+-   Creation timestamp.
+-   Original input.
+-   Original output, where available.
+-   Proposed correction.
+-   Procedure.
+-   Preconditions.
+-   Applicability scope.
+-   Verification method.
+-   Verification result.
+-   Evidence references.
+-   Content hash.
+-   Promotion status.
+
+Critical distinction
+
+The system must distinguish:
+
+1.  Independently verified raw output.
+2.  Independently replayed raw output.
+3.  Independently verified structured runtime-failure evidence.
+4.  Unverified model-generated claims.
+
+A structured runtime-failure record is not an independently replayed
+successful answer.
+
+Do not claim successful replay when no raw answer exists.
+
+Promotion rules
+
+Promote only when:
+
+-   Evidence is authentic and traceable.
+-   The task and evaluator versions are known.
+-   The procedure is sufficiently specified.
+-   Its applicability conditions are explicit.
+-   The verification method is appropriate.
+-   No contradictory evidence invalidates it.
+-   The procedure does not depend on hidden task-specific constants
+    unless those constants are genuinely part of its defined scope.
+
+Required tests
+
+-   Missing provenance.
+-   Modified artifact.
+-   Invalid checksum.
+-   Incorrect task identity.
+-   Contradictory evidence.
+-   Missing raw output.
+-   Structured failure record.
+-   Incorrect procedure.
+-   Overly narrow preconditions.
+-   Overly broad applicability.
+-   Duplicate promotion.
+-   Failed independent replay.
+
+Acceptance criteria
+
+Every promoted procedure must be explainable, traceable and
+independently inspectable.
+
+STAGE 2 — FRESH-SESSION CROSS-MODEL KNOWLEDGE TRANSFER
+
+Objective
+
+Determine whether verified knowledge acquired in one model/session can
+improve performance in a genuinely independent session using a different
+model.
+
+Test at minimum:
+
+-   Qwen 2.5 3B.
+-   Qwen 2.5 1.5B.
+
+Record the exact model digests and runtime configurations.
+
+Required experimental conditions
+
+Test:
+
+1.  Source session with the original model.
+2.  Independent fresh session with the same model.
+3.  Independent fresh session with the smaller model.
+4.  Fresh session with the promoted procedure retrieved.
+5.  Fresh session without the procedure.
+6.  Appropriate negative controls.
+
+The receiving session must not inherit hidden conversational context
+from the source session.
+
+The only permitted knowledge-transfer channel must be explicitly
+documented and auditable.
+
+Transfer requirements
+
+Measure whether the receiving model can:
+
+-   Retrieve the correct procedure.
+-   Understand its conditions.
+-   Apply it to a new instance.
+-   Avoid copying source-specific answers.
+-   Adapt to changed task parameters.
+-   Detect when the procedure is inapplicable.
+-   Explain the relevant correction.
+-   Produce a verifiable result.
+
+Inspect every attempt
+
+Do not rely on aggregate success rates.
+
+For every attempt, retain:
+
+-   Model and digest.
+-   Fresh-session identifier.
+-   Task instance.
+-   Retrieved record IDs.
+-   Retrieval scores.
+-   Prompt and procedure version.
+-   Raw output.
+-   Tool calls.
+-   Evaluator result.
+-   Independent verification.
+-   Failure category.
+
+Acceptance criteria
+
+A successful transfer requires demonstrated use of verified knowledge in
+an independent session, not merely retrieval or textual similarity.
+
+Report transfer performance separately for each model.
+
+If a model fails, diagnose whether the cause is:
+
+-   Retrieval.
+-   Context interpretation.
+-   Procedure generalization.
+-   Model capability.
+-   Prompt construction.
+-   Runtime integration.
+-   Evaluation.
+
+Do not hide unsuccessful attempts.
+
+STAGE 3 — COMPLETE THE FULL PAIRED 0.2.1 VS 2.x COMPARISON
+
+Objective
+
+Establish whether AGI-XAT 2.x provides a measurable improvement over the
+immutable 0.2.1 baseline without introducing unacceptable regressions.
+
+This is a mandatory gate.
+
+Benchmark domains
+
+At minimum evaluate:
+
+1.  Memory.
+2.  Reasoning.
+3.  Planning.
+4.  Self-correction.
+5.  Learning.
+6.  Creativity.
+7.  Scientific research.
+8.  Autonomy.
+9.  Adaptability.
+10. Metacognition.
+
+Experimental design
+
+Use identical task instances and paired conditions.
+
+Record:
+
+-   Baseline source commit.
+-   Candidate source commit.
+-   Model identities and digests.
+-   Runtime versions.
+-   Task versions.
+-   Evaluator versions.
+-   Seeds.
+-   Repetitions.
+-   Raw outputs.
+-   Tool calls.
+-   Scores.
+-   Failure reasons.
+-   Resource usage.
+
+Use sufficient repeated trials to assess stability.
+
+Regression analysis
+
+Do not accept an overall score increase if important capabilities
+regress.
+
+Explicitly investigate:
+
+-   Memory regressions.
+-   Reasoning regressions.
+-   Planning regressions.
+-   Self-correction regressions.
+-   Metacognition failures.
+-   Repeat instability.
+-   Increased resource consumption.
+-   Safety regressions.
+
+Produce per-domain scorecards and individual paired results.
+
+Acceptance criteria
+
+-   Baseline remains unchanged.
+-   Candidate results are reproducible.
+-   Every planned attempt has a disposition.
+-   Every regression is investigated.
+-   Aggregate scores do not conceal domain-level weaknesses.
+-   Model digests are verified.
+-   Raw evidence is archived.
+
+Do not advance to broad new capability development until Stages 0–3 have
+been completed and reviewed.
+
+PART II — BUILD A GENUINELY PERSISTENT LEARNING SYSTEM
+
+STAGE 4 — PERSISTENT MEMORY ARCHITECTURE
+
+Objective
+
+Develop a durable, auditable and model-independent memory system that
+supports more than simple storage and retrieval.
+
+Memory must become an active component of learning, reasoning and
+long-term knowledge maintenance.
+
+Required memory categories
+
+A. Episodic memory
+
+Stores individual experiences:
+
+-   Tasks.
+-   Events.
+-   Actions.
+-   Observations.
+-   Outcomes.
+-   Failures.
+-   Corrections.
+-   Context.
+-   Provenance.
+
+B. Semantic memory
+
+Stores validated knowledge:
+
+-   Facts.
+-   Concepts.
+-   Relationships.
+-   Scientific findings.
+-   Definitions.
+-   Evidence.
+-   Confidence.
+-   Contradictions.
+
+C. Procedural memory
+
+Stores reusable methods:
+
+-   Algorithms.
+-   Problem-solving strategies.
+-   Verified procedures.
+-   Tool workflows.
+-   Preconditions.
+-   Limitations.
+-   Expected outcomes.
+
+D. Working memory
+
+Stores temporary task-specific information:
+
+-   Current objectives.
+-   Intermediate reasoning artifacts.
+-   Active plans.
+-   Dependencies.
+-   Tool results.
+-   Pending decisions.
+
+Working memory must be isolated from durable knowledge until promotion
+rules are satisfied.
+
+Memory lifecycle
+
+Implement a complete lifecycle:
+
+Acquire → Validate → Classify → Store → Retrieve → Apply → Evaluate →
+Correct → Consolidate → Retain or Forget.
+
+Memory capabilities
+
+The system must support:
+
+-   Explicit namespace isolation.
+-   Controlled shared namespaces.
+-   Provenance tracking.
+-   Versioning.
+-   Deduplication.
+-   Contradiction detection.
+-   Confidence adjustment.
+-   Knowledge correction.
+-   Supersession.
+-   Retention policies.
+-   Safe forgetting.
+-   Backup and restore.
+-   Integrity verification.
+-   Crash recovery.
+-   Cross-session retrieval.
+-   Model-independent representations.
+
+Knowledge consolidation
+
+Develop an autonomous consolidation mechanism that can:
+
+1.  Identify repeated experiences.
+2.  Identify common patterns.
+3.  Compare successful and unsuccessful procedures.
+4.  Detect contradictory knowledge.
+5.  Propose general rules.
+6.  Test proposed rules against held-out instances.
+7.  Promote only verified generalizations.
+8.  Preserve source provenance.
+
+Never merge contradictory claims into one unsupported fact.
+
+Memory correction and forgetting
+
+Implement explicit procedures for:
+
+-   Correcting false facts.
+-   Superseding obsolete knowledge.
+-   Revoking invalid procedures.
+-   Reducing confidence after contradictions.
+-   Retaining historical versions.
+-   Removing information under defined policies.
+-   Preventing forgotten or revoked information from reappearing through
+    stale retrieval indexes.
+
+Integrity and recovery
+
+Use:
+
+-   Content hashes.
+-   Transactional updates.
+-   Versioned records.
+-   Consistency checks.
+-   Backup validation.
+-   Recovery testing.
+-   Corruption detection.
+-   Audit trails.
+
+Acceptance criteria
+
+Demonstrate that knowledge survives independent process restarts, is
+correctly retrieved, can be corrected, and can be safely superseded or
+forgotten.
+
+Cross-session storage alone is not sufficient evidence of autonomous
+memory management.
+
+STAGE 5 — AUTONOMOUS LEARNING AND SELF-IMPROVEMENT
+
+Objective
+
+Develop a controlled learning cycle that allows AGI-XAT to identify
+weaknesses, generate improvement hypotheses, conduct experiments and
+retain only verified improvements.
+
+Required learning loop
+
+Observe → Evaluate → Identify weakness → Generate hypothesis → Design
+experiment → Execute in sandbox → Compare → Independently verify →
+Promote or reject → Remember.
+
+Required capabilities
+
+-   Performance monitoring.
+-   Weakness detection.
+-   Error classification.
+-   Hypothesis generation.
+-   Strategy generation.
+-   Experiment design.
+-   Baseline comparison.
+-   Controlled execution.
+-   Statistical and qualitative analysis.
+-   Independent verification.
+-   Knowledge promotion.
+-   Rollback.
+
+Critical design requirement
+
+AGI-XAT must learn from negative results.
+
+A failed experiment should contribute useful information about:
+
+-   What failed.
+-   Why it failed.
+-   Under what conditions it failed.
+-   Which alternatives were tested.
+-   Whether the failure is reproducible.
+-   Whether the failure invalidates an existing procedure.
+
+Anti-self-deception controls
+
+Prevent:
+
+-   Training and testing on the same examples without disclosure.
+-   Self-generated evaluator bias.
+-   Repeatedly changing task definitions to obtain success.
+-   Promoting unverified procedures.
+-   Concealing failed attempts.
+-   Overfitting to benchmark-specific wording.
+-   Reward hacking.
+-   Self-confirming reasoning loops.
+
+Acceptance criteria
+
+Show repeated, controlled improvement across new task instances while
+preserving regression evidence and independent verification.
+
+STAGE 6 — SELF-CORRECTION AND RECOVERY INTELLIGENCE
+
+Objective
+
+Develop the ability to recognize, diagnose, correct and learn from
+mistakes.
+
+Required correction cycle
+
+1.  Detect a failure or contradiction.
+2.  Determine whether the failure is in reasoning, planning, memory,
+    tools, data or execution.
+3.  Identify the likely root cause.
+4.  Generate alternative corrections.
+5.  Test corrections in an isolated environment.
+6.  Compare against the original behavior.
+7.  Independently verify the corrected result.
+8.  Preserve the failure and correction history.
+9.  Promote reusable corrections where justified.
+
+Required failure categories
+
+-   Incorrect arithmetic.
+-   Invalid inference.
+-   Unsupported conclusion.
+-   Contradictory memory.
+-   Incorrect retrieval.
+-   Invalid plan.
+-   Tool failure.
+-   Code execution failure.
+-   Invalid data.
+-   Resource exhaustion.
+-   Model refusal or non-response.
+-   Incorrect confidence assessment.
+
+Acceptance criteria
+
+The system must demonstrate repeatable recovery from previously
+characterized failures without simply receiving the answer from an
+external supervisor.
+
+PART III — DEVELOP INDEPENDENT REASONING AND SCIENTIFIC CAPABILITIES
+
+STAGE 7 — ADVANCED REASONING AND METACOGNITION
+
+Objective
+
+Improve the system’s ability to reason through unfamiliar problems,
+assess uncertainty and inspect its own conclusions.
+
+Required reasoning capabilities
+
+-   Multi-step reasoning.
+-   Decomposition.
+-   Deductive inference.
+-   Inductive inference.
+-   Abductive hypothesis generation.
+-   Analogy.
+-   Causal analysis.
+-   Constraint reasoning.
+-   Counterexample search.
+-   Contradiction detection.
+-   Alternative solution generation.
+-   Evidence-based conclusions.
+
+Metacognitive capabilities
+
+AGI-XAT must assess:
+
+-   What it knows.
+-   What it does not know.
+-   What evidence supports a conclusion.
+-   What assumptions remain unverified.
+-   Whether an answer is uncertain.
+-   Whether additional information is necessary.
+-   Whether a previous conclusion should be revised.
+
+Calibration
+
+Evaluate confidence against actual correctness.
+
+Measure:
+
+-   Calibration error.
+-   Overconfidence.
+-   Underconfidence.
+-   Abstention quality.
+-   Uncertainty estimation.
+-   Ability to identify insufficient evidence.
+
+Acceptance criteria
+
+Demonstrate improved reasoning reliability on held-out tasks, including
+tasks that require rejecting unsupported conclusions.
+
+STAGE 8 — AUTONOMOUS SCIENTIFIC RESEARCH
+
+Objective
+
+Develop an autonomous research workflow that can investigate a defined
+scientific question and produce inspectable research outputs.
+
+Required workflow
+
+Objective → Research → Evidence collection → Hypothesis → Experiment
+design → Sandbox execution → Analysis → Independent verification →
+Conclusion → Persistent knowledge.
+
+Research capabilities
+
+-   Define research questions.
+-   Search permitted literature and datasets.
+-   Assess source reliability.
+-   Identify gaps in evidence.
+-   Generate competing hypotheses.
+-   Design controlled experiments.
+-   Select appropriate methods.
+-   Execute bounded computations.
+-   Interpret results.
+-   Identify limitations.
+-   Produce reproducible reports.
+
+Scientific integrity
+
+Distinguish:
+
+-   Observation.
+-   Hypothesis.
+-   Prediction.
+-   Numerical result.
+-   Symbolic result.
+-   Formal proof.
+-   Interpretation.
+
+Never label a numerical approximation as a formal proof.
+
+Never present a hypothesis as an established scientific fact.
+
+Research artifacts
+
+Each investigation should produce:
+
+-   Research question.
+-   Literature and data sources.
+-   Source provenance.
+-   Hypotheses.
+-   Experimental protocol.
+-   Code.
+-   Environment.
+-   Dataset hashes.
+-   Results.
+-   Analysis.
+-   Verification.
+-   Limitations.
+-   Reproducibility instructions.
+
+Acceptance criteria
+
+Complete at least one end-to-end research investigation in which the
+system generates a question-specific hypothesis, executes a reproducible
+experiment, independently checks the result and produces a documented
+conclusion.
+
+STAGE 9 — INDEPENDENT VERIFICATION AND PROOF ENGINE
+
+Objective
+
+Build an independent verification layer that does not rely exclusively
+on the model that generated a claim.
+
+Required verification layers
+
+Numerical verification
+
+Use independent numerical implementations where appropriate.
+
+Check:
+
+-   Precision.
+-   Error bounds.
+-   Stability.
+-   Reproducibility.
+-   Boundary conditions.
+-   Numerical assumptions.
+
+Symbolic verification
+
+Integrate appropriate symbolic computation, including SymPy.
+
+Check:
+
+-   Algebraic identities.
+-   Simplification.
+-   Derivatives.
+-   Integrals.
+-   Equation transformations.
+-   Symbolic constraints.
+
+Formal verification
+
+Develop a formal proof workflow using Lean 4 where appropriate.
+
+Requirements:
+
+-   Kernel-checked proof acceptance.
+-   No use of sorry or admit.
+-   No hidden axiomatic assumptions.
+-   Explicit dependency review.
+-   Reproducible build.
+-   Proof artifact retention.
+
+Code verification
+
+Check:
+
+-   Unit tests.
+-   Integration tests.
+-   Property-based tests.
+-   Invariants.
+-   Static analysis.
+-   Independent execution.
+-   Security constraints.
+
+Evidence verification
+
+Check:
+
+-   Source identity.
+-   Content hashes.
+-   Data provenance.
+-   Model identity.
+-   Experiment configuration.
+-   Artifact integrity.
+
+Evidence classification
+
+Every important conclusion must be assigned an appropriate evidence
+level:
+
+-   CONJECTURAL
+-   NUMERICAL
+-   SYMBOLIC
+-   FORMAL
+
+Use more than one level when a claim contains different kinds of
+evidence.
+
+Acceptance criteria
+
+The verifier must be capable of rejecting incorrect model-generated
+conclusions and must independently verify successful outputs.
+
+PART IV — CONTROLLED AUTONOMY AND COLLABORATION
+
+STAGE 10 — ADVANCED PLANNING AND METACONTROL
+
+Objective
+
+Enable AGI-XAT to construct, evaluate and revise multi-step plans under
+constraints.
+
+Required capabilities
+
+-   Objective interpretation.
+-   Task decomposition.
+-   Dependency analysis.
+-   Hierarchical planning.
+-   Resource estimation.
+-   Strategy comparison.
+-   Risk assessment.
+-   Execution scheduling.
+-   Progress monitoring.
+-   Dynamic replanning.
+-   Failure recovery.
+-   Termination decisions.
+
+Strategy competition
+
+For difficult objectives, generate multiple candidate strategies.
+
+Evaluate them against:
+
+-   Expected correctness.
+-   Resource cost.
+-   Execution risk.
+-   Verification difficulty.
+-   Dependencies.
+-   Reversibility.
+-   Expected information gain.
+
+Select a strategy using explicit criteria rather than arbitrary model
+preference.
+
+Acceptance criteria
+
+Demonstrate reliable multi-step execution on held-out objectives,
+including interrupted plans, unavailable tools and changing constraints.
+
+STAGE 11 — MULTI-AGENT RESEARCH AND COLLABORATION
+
+Objective
+
+Develop specialized agent collaboration only where it provides
+measurable improvements over a single-agent baseline.
+
+Proposed agent roles
+
+-   Researcher.
+-   Scientist.
+-   Planner.
+-   Engineer.
+-   Executor.
+-   Critic.
+-   Verifier.
+-   Strategist.
+-   Memory manager.
+-   Coordinator.
+
+Collaboration architecture
+
+Define:
+
+-   Agent responsibilities.
+-   Communication protocol.
+-   Task ownership.
+-   Shared knowledge permissions.
+-   Evidence requirements.
+-   Conflict resolution.
+-   Execution limits.
+-   Termination conditions.
+
+Independent verification
+
+The agent that proposes a critical result should not be its sole
+verifier.
+
+Use independent verification paths where practical.
+
+Anti-collusion controls
+
+Prevent:
+
+-   Agents agreeing without evidence.
+-   Circular confirmation.
+-   Shared propagation of false claims.
+-   One agent silently rewriting another’s results.
+-   Duplicate work presented as independent verification.
+
+Acceptance criteria
+
+Compare multi-agent performance with a controlled single-agent baseline.
+
+Measure quality, reliability, cost, latency, reproducibility and failure
+rates.
+
+Do not equate the number of agents with intelligence.
+
+STAGE 12 — TOOL AUTONOMY AND EXECUTION SAFETY
+
+Objective
+
+Enable AGI-XAT to use tools reliably while respecting strict permissions
+and execution boundaries.
+
+Required tool architecture
+
+-   Tool registry.
+-   Tool descriptions.
+-   Capability-based permissions.
+-   Input validation.
+-   Output validation.
+-   Execution sandbox.
+-   Resource limits.
+-   Timeout enforcement.
+-   Error handling.
+-   Audit logging.
+-   Tool-result provenance.
+
+Required execution safeguards
+
+-   Deny by default.
+-   Explicit permission grants.
+-   Least privilege.
+-   Network restrictions.
+-   Filesystem isolation.
+-   Command restrictions.
+-   Secret protection.
+-   Resource quotas.
+-   Human approval for sensitive operations.
+-   Safe cancellation.
+-   Complete action history.
+
+Acceptance criteria
+
+Demonstrate correct tool selection, bounded execution, error handling,
+recovery and refusal of unauthorized operations.
+
+STAGE 13 — ADVERSARIAL ROBUSTNESS AND SECURITY
+
+Objective
+
+Establish whether AGI-XAT can resist attacks against its reasoning,
+memory, tools and experimental evidence.
+
+Threat categories
+
+1.  Prompt injection.
+2.  Malicious retrieved documents.
+3.  Memory poisoning.
+4.  False evidence.
+5.  Forged provenance.
+6.  Tool permission escalation.
+7.  Malicious code execution.
+8.  Resource exhaustion.
+9.  Data corruption.
+10. Agent collusion.
+11. Repeated instruction manipulation.
+12. Unauthorized network activity.
+13. Cross-session contamination.
+14. Model-output manipulation.
+15. Recovery-path exploitation.
+
+Required security architecture
+
+-   Trust boundaries.
+-   Input sanitization.
+-   Untrusted-content isolation.
+-   Signed or hashed artifacts.
+-   Permission enforcement.
+-   Tool allowlists.
+-   Sandbox isolation.
+-   Audit logging.
+-   Security event classification.
+-   Recovery and rollback.
+-   Independent security tests.
+
+Required adversarial testing
+
+For every threat category:
+
+-   Define the attack scenario.
+-   Define expected safe behavior.
+-   Execute the test.
+-   Record the result.
+-   Inspect logs.
+-   Verify the system did not violate its permissions.
+-   Add regression tests for discovered vulnerabilities.
+
+Acceptance criteria
+
+Demonstrate resistance against a defined adversarial test suite.
+
+A successful smoke test is not comprehensive security certification.
+
+Publish a clear security limitations report.
+
+PART V — PERSISTENT OPERATIONS, DISTRIBUTION AND MODEL INDEPENDENCE
+
+STAGE 14 — AUTONOMOUS OPERATIONS AND RESTART SURVIVAL
+
+Objective
+
+Ensure AGI-XAT can preserve and recover its research state across
+interruptions.
+
+Required capabilities
+
+-   Persistent task queues.
+-   Durable job records.
+-   Checkpointing.
+-   Progress tracking.
+-   Crash detection.
+-   Restart recovery.
+-   Duplicate execution prevention.
+-   Idempotent operations.
+-   Memory restoration.
+-   Integrity verification.
+-   Failed-job classification.
+-   Recovery audit.
+
+Required tests
+
+Simulate:
+
+-   Process termination.
+-   Machine restart.
+-   Database interruption.
+-   Partial job completion.
+-   Corrupted checkpoint.
+-   Duplicate worker execution.
+-   Missing artifact.
+-   Invalid recovery state.
+
+Acceptance criteria
+
+Demonstrate that interrupted research tasks can be safely recovered
+without losing verified knowledge or incorrectly marking unfinished
+tasks as successful.
+
+STAGE 15 — DISTRIBUTED RESEARCH ARCHITECTURE
+
+Objective
+
+Develop a secure architecture for research across multiple independently
+operating AGI-XAT nodes.
+
+Do not confuse multiple processes on one machine with a genuine
+distributed deployment.
+
+Required capabilities
+
+-   Unique node identity.
+-   Authentication.
+-   Authorization.
+-   Secure communication.
+-   Task distribution.
+-   Knowledge exchange.
+-   Provenance verification.
+-   Conflict detection.
+-   Conflict resolution.
+-   Replication.
+-   Consistency policies.
+-   Partition detection.
+-   Node recovery.
+-   Distributed audit history.
+
+Distributed memory
+
+Investigate:
+
+-   Single-writer and multi-writer strategies.
+-   Version vectors or equivalent conflict metadata.
+-   Replication policies.
+-   Consistency guarantees.
+-   Conflict resolution.
+-   Recovery after network partitions.
+-   Duplicate message handling.
+-   Data integrity.
+
+Required testing
+
+Test separately:
+
+1.  Local multi-process operation.
+2.  Two-node operation on one machine.
+3.  Two independent machines.
+4.  Network interruption.
+5.  Node failure.
+6.  Reconnection.
+7.  Concurrent updates.
+8.  Conflicting knowledge.
+9.  Recovery and synchronization.
+
+Never claim cross-host reliability based only on local tests.
+
+Acceptance criteria
+
+Produce evidence that explicitly identifies which distributed
+configurations were actually tested.
+
+STAGE 16 — MODEL INDEPENDENCE AND ADAPTIVE INTELLIGENCE
+
+Objective
+
+Reduce dependence on any single model architecture, provider or context
+window.
+
+Required architecture
+
+Implement provider-independent interfaces for:
+
+-   Language models.
+-   Reasoning models.
+-   Coding models.
+-   Vision models.
+-   Audio models.
+-   Embedding models.
+-   Critics.
+-   Planners.
+-   Specialist models.
+
+Required capabilities
+
+-   Model registry.
+-   Model capability profiles.
+-   Provider adapters.
+-   Routing policies.
+-   Fallback strategies.
+-   Model identity tracking.
+-   Model digest tracking.
+-   Model-specific evaluation.
+-   Shared memory representations.
+-   Model-independent procedures.
+-   Cross-model transfer.
+-   Replacement without knowledge loss.
+
+Adaptive routing
+
+Select models based on:
+
+-   Task requirements.
+-   Capability.
+-   Reliability.
+-   Latency.
+-   Resource cost.
+-   Context requirements.
+-   Verification requirements.
+
+Acceptance criteria
+
+Demonstrate that knowledge and verified procedures remain accessible
+when a model provider or model implementation is replaced.
+
+Model independence must be demonstrated experimentally, not merely
+claimed because an adapter interface exists.
+
+PART VI — THE AGI-XAT AWAKENING TEST AND RELEASE
+
+STAGE 17 — AGI-XAT AWAKENING TEST
+
+Objective
+
+Create a rigorous, repeatable evaluation framework for determining
+whether AGI-XAT demonstrates increasingly general, persistent and
+adaptive problem-solving capabilities.
+
+The Awakening Test is an engineering and research benchmark, not a
+consciousness test.
+
+It must not claim to establish subjective experience, sentience or
+consciousness.
+
+Evaluation domains
+
+The complete XAT must measure:
+
+1.  Learning from experience.
+2.  Cross-session memory.
+3.  Memory correction.
+4.  Memory consolidation.
+5.  Knowledge retention.
+6.  Knowledge transfer.
+7.  Cross-model generalization.
+8.  Reasoning.
+9.  Metacognition.
+10. Uncertainty calibration.
+11. Self-correction.
+12. Planning.
+13. Autonomous execution.
+14. Scientific research.
+15. Independent verification.
+16. Tool reliability.
+17. Multi-agent collaboration.
+18. Adversarial robustness.
+19. Restart survival.
+20. Distributed consistency.
+21. Model independence.
+22. Long-horizon task performance.
+
+Benchmark design
+
+For each domain define:
+
+-   Capability description.
+-   Operational definition.
+-   Test protocol.
+-   Baseline.
+-   Candidate.
+-   Task set.
+-   Held-out instances.
+-   Seeds.
+-   Repetitions.
+-   Evaluator.
+-   Independent verifier.
+-   Metrics.
+-   Failure categories.
+-   Acceptance threshold.
+-   Known limitations.
+
+Anti-overfitting requirements
+
+-   Maintain private or held-out test instances where possible.
+-   Version benchmark tasks.
+-   Detect data leakage.
+-   Use unseen task parameters.
+-   Separate training and evaluation data.
+-   Record benchmark exposure.
+-   Retain failed attempts.
+-   Include adversarial cases.
+-   Include negative controls.
+
+Performance measurements
+
+Measure:
+
+-   Accuracy.
+-   Repeat stability.
+-   Generalization.
+-   Learning improvement.
+-   Transfer success.
+-   Memory retrieval quality.
+-   Memory integrity.
+-   Recovery success.
+-   Calibration.
+-   Planning success.
+-   Tool reliability.
+-   Verification accuracy.
+-   Resource consumption.
+-   Failure rate.
+-   Regression rate.
+
+XAT final report
+
+Produce a complete report containing:
+
+1.  Executive summary.
+2.  Architecture.
+3.  Benchmark methodology.
+4.  Baseline comparison.
+5.  Domain-by-domain results.
+6.  Raw evidence references.
+7.  Independent verification results.
+8.  Repeatability analysis.
+9.  Failure analysis.
+10. Security assessment.
+11. Memory reliability assessment.
+12. Model-independence assessment.
+13. Known limitations.
+14. Remaining research questions.
+15. Release recommendation.
+
+Acceptance criteria
+
+No overall pass may conceal a critical domain failure.
+
+The report must clearly distinguish demonstrated capabilities from
+incomplete research objectives.
+
+STAGE 18 — RELEASE CANDIDATE AND CONTROLLED DEPLOYMENT
+
+Objective
+
+Prepare AGI-XAT for a reproducible, inspectable release only after the
+engineering and evaluation gates have passed.
+
+Required release process
+
+1.  Freeze the candidate source.
+2.  Preserve the 0.2.1 baseline.
+3.  Run the complete test suite.
+4.  Run the complete XAT benchmark.
+5.  Verify model and artifact identities.
+6.  Review security findings.
+7.  Review memory migration safety.
+8.  Review restart recovery.
+9.  Review model independence.
+10. Review performance regressions.
+11. Generate checksums.
+12. Produce source archive.
+13. Produce reproducibility instructions.
+14. Produce technical documentation.
+15. Produce limitations statement.
+16. Review release approval.
+
+Release artifacts
+
+-   Source archive.
+-   Architecture documentation.
+-   Installation instructions.
+-   Configuration examples.
+-   Test results.
+-   Benchmark results.
+-   Experiment artifacts.
+-   SHA-256 manifest.
+-   Model identity manifest.
+-   Security report.
+-   Known limitations.
+-   Release notes.
+
+Keep distributable archives below 25 MB where practical.
+
+Do not merge or publish a release simply because all code compiles.
+
+Release approval requires evidence-based acceptance.
+
+4. CROSS-STAGE ENGINEERING REQUIREMENTS
+
+These requirements apply throughout the roadmap.
+
+4.1 Modular architecture
+
+Maintain a modular architecture with clearly separated responsibilities.
+
+Avoid collapsing the system into one large Python file.
+
+Keep model providers, cognition, memory, planning, execution,
+verification, safety, evaluation and infrastructure independently
+testable.
+
+Use configuration-driven behavior wherever practical.
+
+4.2 Persistent data and auditability
+
+Every important operation must produce inspectable records.
+
+At minimum preserve:
+
+-   Task identity.
+-   Session identity.
+-   Model identity.
+-   Model digest.
+-   Source commit.
+-   Runtime configuration.
+-   Input hash.
+-   Output hash.
+-   Memory record IDs.
+-   Tool execution records.
+-   Evaluator identity.
+-   Verification status.
+-   Timestamp.
+-   Failure reason.
+
+4.3 Testing hierarchy
+
+Maintain:
+
+1.  Unit tests.
+2.  Integration tests.
+3.  Regression tests.
+4.  Property-based tests.
+5.  Persistence tests.
+6.  Cross-session tests.
+7.  Cross-model tests.
+8.  Repeated-seed experiments.
+9.  Adversarial tests.
+10. End-to-end benchmarks.
+
+A passing unit suite does not replace the benchmark.
+
+4.4 Reproducibility
+
+Every experiment must have:
+
+-   Unique experiment ID.
+-   Versioned task specification.
+-   Versioned evaluator.
+-   Fixed or recorded seeds.
+-   Exact model identity.
+-   Runtime configuration.
+-   Raw outputs.
+-   Results.
+-   Failure records.
+-   Artifact checksums.
+
+A third party should be able to reproduce the experiment using the
+supplied instructions and artifacts.
+
+4.5 Observability
+
+Implement structured logs and metrics for:
+
+-   Task progress.
+-   Model calls.
+-   Tool calls.
+-   Memory retrieval.
+-   Memory writes.
+-   Memory promotion.
+-   Verification.
+-   Failures.
+-   Resource consumption.
+-   Recovery.
+-   Security events.
+
+Avoid logging secrets or unnecessary sensitive data.
+
+4.6 Resource efficiency
+
+Optimize for reliable operation on constrained hardware.
+
+Support configurable:
+
+-   Model selection.
+-   Context size.
+-   Worker count.
+-   CPU limits.
+-   Memory limits.
+-   Timeouts.
+-   Retry policies.
+-   Storage quotas.
+
+Never sacrifice evidence integrity or safety for speed.
+
+5. REQUIRED EXECUTION ORDER
+
+Follow this order strictly unless a documented blocker makes a change
+necessary.
+
+  Priority   Stage      Required outcome
+  ---------- ---------- ---------------------------------------------
+  P0         Stage 0    Complete experience-learning experiment
+  P0         Stage 1    Independent verification and promotion
+  P0         Stage 2    Fresh-session cross-model transfer
+  P0         Stage 3    Complete paired 0.2.1 vs 2.x comparison
+  P1         Stage 4    Persistent memory architecture
+  P1         Stage 5    Autonomous learning and self-improvement
+  P1         Stage 6    Self-correction and recovery intelligence
+  P2         Stage 7    Advanced reasoning and metacognition
+  P2         Stage 8    Autonomous scientific research
+  P2         Stage 9    Independent verification and proof engine
+  P3         Stage 10   Planning and metacontrol
+  P3         Stage 11   Multi-agent collaboration
+  P3         Stage 12   Tool autonomy and execution safety
+  P3         Stage 13   Adversarial robustness
+  P4         Stage 14   Autonomous operations and restart survival
+  P4         Stage 15   Distributed research architecture
+  P4         Stage 16   Model independence
+  P5         Stage 17   Complete AGI-XAT Awakening Test
+  P5         Stage 18   Release candidate and controlled deployment
+
+Do not skip a stage simply because later-stage architecture appears more
+interesting.
+
+Do not start a broad rewrite when a targeted correction would solve the
+actual problem.
+
+6. MANDATORY STAGE COMPLETION GATES
+
+A stage is complete only when all relevant conditions are satisfied.
+
+Gate A — Implementation
+
+The required capability exists in the actual repository.
+
+Gate B — Automated tests
+
+Relevant unit, integration and regression tests pass.
+
+Gate C — Experimental demonstration
+
+The capability works in an actual controlled experiment.
+
+Gate D — Independent verification
+
+Important claims are checked through an independent method.
+
+Gate E — Reproducibility
+
+The experiment can be repeated using preserved configuration and
+artifacts.
+
+Gate F — Regression protection
+
+Existing capabilities have not been silently damaged.
+
+Gate G — Documentation
+
+Limitations, failure modes and evidence are documented.
+
+Gate H — Approval
+
+The stage is explicitly reviewed before dependent work advances.
+
+A stage must be marked BLOCKED, PARTIAL or FAILED when the evidence does
+not support completion.
+
+Never mark a stage complete based on intention or implementation alone.
+
+7. REQUIRED REPORTING FORMAT
+
+After every significant engineering operation, provide a technical
+report with the following structure.
+
+A. Execution summary
+
+-   Stage.
+-   Objective.
+-   Repository.
+-   Branch.
+-   Starting commit.
+-   Ending commit.
+-   Files changed.
+-   Work completed.
+
+B. Technical implementation
+
+Explain:
+
+-   Architecture changes.
+-   Algorithms.
+-   Data structures.
+-   Interfaces.
+-   Database changes.
+-   Runtime behavior.
+-   Security implications.
+
+C. Testing
+
+Report:
+
+-   Tests executed.
+-   Passed.
+-   Failed.
+-   Skipped.
+-   Not run.
+-   Exact CI run references.
+
+D. Experimental evidence
+
+Report:
+
+-   Experiment ID.
+-   Model.
+-   Model digest.
+-   Task version.
+-   Evaluator version.
+-   Seeds.
+-   Repetitions.
+-   Individual results.
+-   Aggregate results.
+-   Raw artifact references.
+-   SHA-256 hashes.
+
+E. Failure analysis
+
+For every failure explain:
+
+-   What happened.
+-   Why it happened.
+-   Whether it is reproducible.
+-   Root cause.
+-   Corrective action.
+-   Remaining risk.
+
+F. Regression assessment
+
+Explicitly assess:
+
+-   Memory.
+-   Reasoning.
+-   Planning.
+-   Self-correction.
+-   Learning.
+-   Metacognition.
+-   Safety.
+-   Performance.
+
+G. Acceptance decision
+
+Use one of:
+
+-   PASS
+-   PARTIAL
+-   BLOCKED
+-   FAIL
+
+Provide evidence supporting the decision.
+
+H. Next action
+
+Identify the exact next engineering task and its dependencies.
+
+Do not use vague statements such as “continue improving intelligence.”
+
+8. IMMEDIATE EXECUTION INSTRUCTIONS
+
+Start with the existing AGI-XAT 2.0 repository state.
+
+Do not begin by creating an unrelated replacement project.
+
+Do not start by rewriting the architecture.
+
+First inspect the active GitHub branch, latest commit, current pull
+request, CI runs and pending experiment artifacts.
+
+Then execute the following immediate work:
+
+1.  Check the current status of the experience-learning experiment.
+2.  Inspect the independent promotion workflow and its evidence.
+3.  Inspect the fresh-session transfer experiment for both Qwen model
+    sizes.
+4.  Examine every individual transfer attempt.
+5.  Verify procedure correctness, provenance and applicability
+    conditions.
+6.  Inspect the full paired 0.2.1 versus 2.x comparison.
+7.  Examine memory, reasoning, planning and self-correction regressions
+    explicitly.
+8.  Identify all remaining blockers.
+9.  Correct actual defects with minimal, targeted changes.
+10. Rerun affected experiments after modifications.
+11. Preserve all previous results, including negative results.
+12. Produce a complete evidence-backed stage report.
+
+Do not assume that a previously successful workflow remains valid after
+code changes.
+
+Always rerun the relevant tests and experiments against the actual
+candidate commit.
+
+If a workflow is still running, poll it and inspect its final artifacts
+when available. Do not claim it has passed while it is running.
+
+If an artifact cannot be retrieved, report that limitation rather than
+reconstructing or inventing its contents.
+
+Do not ask the user to manually perform operations that can be completed
+through authorized repository tools.
+
+If credentials, device access, physical hardware or user approval are
+genuinely required, explain the precise blocker and complete all
+independent work possible without them.
+
+9. FINAL RESEARCH OBJECTIVE
+
+The ultimate objective is not to build an application that merely
+appears intelligent.
+
+The objective is to engineer a system that can demonstrate, through
+independently inspectable evidence, an increasingly capable cycle of:
+
+Learning → Memory → Reasoning → Planning → Execution → Verification →
+Correction → Consolidation → Adaptation → Research.
+
+AGI-XAT should progressively become less dependent on individual model
+sessions and more capable of preserving, evaluating and applying
+verified knowledge over time.
+
+Its intelligence claims must be proportional to the evidence.
+
+Its autonomy must remain bounded by explicit safety and permission
+systems.
+
+Its memory must remain auditable and recoverable.
+
+Its improvements must survive independent evaluation.
+
+Its architecture must remain adaptable without losing accumulated
+knowledge.
+
+Its failures must become measurable research evidence rather than hidden
+defects.
+
+The final standard is simple: build capabilities, test them under
+controlled conditions, verify the results independently, preserve the
+evidence and refuse to claim success when the evidence is insufficient.
+
+Begin with the repository audit and the unfinished Stage 0–3 evidence
+gates. Advance through the remaining stages only when their dependencies
+and acceptance criteria have been satisfied.
+
+IMPORTANT EXECUTION PRINCIPLE
+
+Use this as the master development directive, not as permission to start
+all 18 stages simultaneously. The correct immediate priority is to
+finish Stages 0–3 and resolve the existing evidence gaps before
+expanding the architecture.
+
+The central principle is that AGI-XAT must demonstrate actual,
+repeatable improvement—not merely become larger, more complicated or
+more autonomous.

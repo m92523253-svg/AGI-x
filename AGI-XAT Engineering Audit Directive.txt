@@ -1,0 +1,895 @@
+AGI-XAT — MASTER FULL-REPOSITORY ENGINEERING AUDIT, REPAIR, VALIDATION AND HARDENING DIRECTIVE
+
+MISSION
+
+Project: AGI-XAT — AGI-X Awakening Test
+Parent platform: AGI-X — Autonomous General Intelligence Research Platform
+Repository: "m92523253-svg/AGI-x"
+Primary objective: Conduct a complete, repository-wide engineering audit, identify and repair all reproducible defects, validate the entire system, and deliver a stable, reproducible, independently inspectable result.
+
+You are authorized to perform the engineering work described in this directive directly in the connected GitHub repository and working environment.
+
+This is a complete engineering assignment, not a request for a preliminary review, a list of suggestions, or a sequence of partial assessments.
+
+Execute the entire assignment in one continuous operation. Do not stop after producing findings. Do not ask me to approve ordinary bug fixes, create another prompt, or authorize another stage. Continue through investigation, repair, testing, and final reporting.
+
+If a particular operation is genuinely blocked by missing credentials, unavailable infrastructure, permissions, or external dependencies, complete every independent task that remains possible and document the exact blocker.
+
+---
+
+1. NON-NEGOTIABLE PROJECT PRINCIPLES
+
+AGI-XAT is an experimental autonomous research intelligence platform.
+
+It is not to be described as proven Artificial General Intelligence.
+
+Its development must be based on:
+
+- Measurable capabilities.
+- Reproducible experiments.
+- Persistent and auditable research records.
+- Independent verification.
+- Reliable execution.
+- Evidence-backed learning.
+- Model independence.
+- Controlled adaptation and self-improvement.
+- Explicit safety and permission boundaries.
+
+Never confuse a successful software test with evidence of intelligence, generalization, learning, or AGI.
+
+Maintain strict distinctions between:
+
+1. Software correctness.
+2. Deterministic benchmark performance.
+3. Numerical experimental performance.
+4. Model-dependent performance.
+5. Independent reproduction.
+6. Verified learning across experiences.
+7. Cross-model transfer.
+8. Autonomous research capability.
+9. General intelligence claims.
+
+Every conclusion must be supported by actual evidence.
+
+2. PRESERVE EXISTING PROJECT HISTORY AND BASELINES
+
+Before modifying anything:
+
+1. Inspect the complete Git repository.
+2. Identify the active branch, HEAD commit, remote branches, open pull requests, and working-tree state.
+3. Identify all existing AGI-XAT baselines, benchmark definitions, benchmark datasets, experiment configurations, historical artifacts, and reference results.
+4. Locate the frozen AGI-XAT 0.2.1 baseline, including "baseline/agix-xat-0.2.1-live", and verify its contents and Git history.
+5. Identify the existing AGI-XAT 2.0 development architecture and its current implementation status.
+
+Critical preservation requirements:
+
+- Do not modify the frozen AGI-XAT 0.2.1 baseline.
+- Do not rewrite historical benchmark results.
+- Do not silently replace historical experiment data.
+- Do not alter the meaning of existing benchmark metrics.
+- Do not erase failed experiments or unsuccessful results.
+- Do not remove functionality simply to make tests pass.
+- Do not disguise missing functionality with placeholder implementations.
+- Do not fabricate successful results.
+- Preserve backward compatibility wherever reasonably possible.
+
+If a historical baseline contains a genuine defect, document it separately. Do not silently repair or redefine the historical reference implementation.
+
+All new changes must remain traceable through Git commits.
+
+3. COMPLETE REPOSITORY INVENTORY
+
+Inspect the entire repository, not merely the files included in an existing pull request.
+
+Examine every relevant:
+
+- Python source file.
+- Package and module.
+- API endpoint.
+- Command-line entry point.
+- Runtime component.
+- Agent implementation.
+- Model adapter.
+- Provider integration.
+- Memory subsystem.
+- Database adapter.
+- Knowledge representation.
+- Planning and reasoning component.
+- Experiment runner.
+- Benchmark implementation.
+- Evaluator.
+- Verification engine.
+- Artifact serializer and loader.
+- Configuration file.
+- Dependency manifest.
+- Test file.
+- CI/CD workflow.
+- Dockerfile and container configuration.
+- Shell script.
+- Documentation file.
+- Installation instruction.
+- Deployment configuration.
+- Example implementation.
+
+Also inspect:
+
+- Imports and dependency relationships.
+- Circular dependencies.
+- Module initialization.
+- Optional dependencies.
+- Dynamic imports.
+- Environment-variable handling.
+- Configuration precedence.
+- Package installation.
+- Build and distribution configuration.
+- Test discovery.
+- Test fixtures.
+- Runtime initialization.
+- Logging and telemetry.
+- Error handling.
+- File-system operations.
+- Database migrations.
+- Background workers.
+- Task queues.
+- Persistent state.
+- Recovery and restart behavior.
+
+Produce an internal repository dependency map and identify broken, incomplete, duplicated, disconnected, or unreachable code paths.
+
+Do not assume that code is functional merely because it exists.
+
+4. FULL CODE QUALITY AND DEFECT AUDIT
+
+Perform a systematic inspection for:
+
+A. Python correctness
+
+- Syntax errors.
+- Undefined names.
+- Incorrect imports.
+- Incorrect types.
+- Invalid function signatures.
+- Incorrect return values.
+- Incorrect argument handling.
+- Mutable default arguments.
+- Unhandled exceptions.
+- Incorrect exception propagation.
+- Incorrect asynchronous code.
+- Incorrect use of "await".
+- Event-loop conflicts.
+- Resource leaks.
+- Deadlocks.
+- Race conditions.
+- Unbounded recursion.
+- Incorrect serialization.
+- Incorrect deserialization.
+
+B. Architecture
+
+- Broken module boundaries.
+- Circular dependencies.
+- Duplicated implementations.
+- Conflicting interfaces.
+- Stale implementations.
+- Dead code.
+- Unreachable code.
+- Incorrect dependency injection.
+- Inconsistent configuration.
+- Hard-coded assumptions.
+- Hidden coupling.
+- Incomplete abstractions.
+- Incorrect lifecycle management.
+
+C. Reliability
+
+- Silent failures.
+- Swallowed exceptions.
+- Lost task results.
+- Corrupted persistent state.
+- Incomplete writes.
+- Partial updates.
+- Incorrect retry behavior.
+- Missing timeouts.
+- Missing cleanup.
+- Uncontrolled background processes.
+- Restart failures.
+- Incorrect recovery behavior.
+
+Repair confirmed defects with focused, maintainable changes.
+
+Do not perform unnecessary architectural rewrites.
+
+5. AUDIT EVERY EXECUTION CHAIN
+
+This section is critical.
+
+Trace the complete lifecycle of the system, starting from user input and ending with verified, persistent results.
+
+Inspect the following execution chain:
+
+USER INPUT
+→ ENTRY POINT
+→ CONFIGURATION
+→ INITIALIZATION
+→ TASK CREATION
+→ OBJECTIVE INTERPRETATION
+→ RESEARCH
+→ REASONING
+→ PLANNING
+→ STRATEGY SELECTION
+→ MODEL SELECTION
+→ PROVIDER ADAPTER
+→ TOOL EXECUTION
+→ RESULT COLLECTION
+→ EVALUATION
+→ INDEPENDENT VERIFICATION
+→ MEMORY UPDATE
+→ KNOWLEDGE STORAGE
+→ EXPERIMENT RECORD
+→ ARTIFACT GENERATION
+→ REPLAY
+→ REPORTING.
+
+For every transition, verify:
+
+1. The upstream component actually invokes the downstream component.
+2. The expected arguments are passed.
+3. The receiving component accepts those arguments.
+4. Return values follow the expected contract.
+5. Errors propagate correctly.
+6. Timeouts and resource limits are respected.
+7. Results are not silently discarded.
+8. Persistent data is correctly stored.
+9. The operation can be independently reproduced where applicable.
+
+Identify broken links between components.
+
+Check for functions that appear implemented but are never called.
+
+Check for commands that exist but cannot execute successfully.
+
+Check for workflows that report success even when an underlying operation fails.
+
+Check for interfaces whose outputs are incompatible with their consumers.
+
+Check for incorrect default configurations that make an otherwise functional component unusable.
+
+Repair all confirmed issues.
+
+6. MODEL INDEPENDENCE AND PROVIDER RELIABILITY
+
+Audit all model-provider integrations.
+
+The architecture must not be dependent on a single neural model, provider, or model-specific response format.
+
+Inspect:
+
+- Provider interfaces.
+- Model adapters.
+- Model registration.
+- Provider selection.
+- Model capability declarations.
+- Context limits.
+- Token limits.
+- Timeout behavior.
+- Retry policies.
+- Structured outputs.
+- Response parsing.
+- Model errors.
+- Provider unavailability.
+- Model identity and version tracking.
+- Model digest or fingerprint tracking.
+- Model switching.
+- Fallback mechanisms.
+
+Verify that different supported providers can use the same task interface without breaking the rest of the architecture.
+
+Verify that provider failures do not silently become successful research results.
+
+Implement or repair deterministic fallback behavior where appropriate.
+
+Do not claim cross-model transfer merely because the application can call multiple models.
+
+Actual cross-model transfer must be measured using an experiment that tests whether knowledge or capabilities acquired in one model or execution context transfer to another.
+
+Record the model identity and provenance of every model-dependent experiment.
+
+Do not invent model fingerprints or claim reproducibility when the underlying model cannot be identified.
+
+7. MEMORY, PERSISTENCE AND CONTINUITY
+
+Perform a complete audit of the memory architecture.
+
+Inspect:
+
+- Episodic memory.
+- Semantic memory.
+- Working memory.
+- Persistent memory.
+- Knowledge graphs.
+- Belief storage.
+- Strategy storage.
+- Experiment history.
+- Checkpoints.
+- Task state.
+- Model-generated knowledge.
+- Verification records.
+- Database persistence.
+- Storage adapters.
+
+Determine whether memory is genuinely persistent or merely held in process memory.
+
+Test whether:
+
+1. Information survives process termination.
+2. Information survives application restart.
+3. Stored records can be retrieved accurately.
+4. Historical records remain unchanged.
+5. Duplicate records are handled correctly.
+6. Corrupted records are detected.
+7. Incomplete writes can be recovered safely.
+8. Concurrent operations are handled correctly.
+9. Memory updates preserve provenance.
+10. Failed experiments remain available for later inspection.
+
+Verify that the system distinguishes:
+
+- Unverified model output.
+- Candidate knowledge.
+- Experimentally supported knowledge.
+- Independently verified knowledge.
+- Rejected hypotheses.
+- Superseded hypotheses.
+
+Never promote an unverified model-generated statement directly into established knowledge.
+
+Repair the persistence and recovery mechanisms where feasible.
+
+8. LEARNING AND SELF-IMPROVEMENT INTEGRITY
+
+Audit every component claiming to implement learning, adaptation, strategy improvement, or recursive self-improvement.
+
+Determine whether the system actually:
+
+- Stores experience.
+- Retrieves relevant experience.
+- Uses past outcomes in later decisions.
+- Compares alternative strategies.
+- Measures performance changes.
+- Detects regressions.
+- Validates improvements.
+- Rejects harmful modifications.
+- Preserves previous versions.
+- Reproduces claimed improvements.
+
+Investigate whether the current implementation is merely generating new prompts or changing configuration values while describing that behavior as learning.
+
+Implement measurable learning evaluation where feasible.
+
+A valid improvement must be demonstrated against an unchanged reference.
+
+At minimum, the evaluation should distinguish:
+
+1. Baseline performance.
+2. Performance after learning or adaptation.
+3. Performance on previously encountered tasks.
+4. Performance on unseen holdout tasks.
+5. Regression or degradation.
+6. Reproducibility across independent runs.
+
+Prevent circular self-evaluation.
+
+The component proposing a change must not be the sole authority validating its own success.
+
+Use an independent evaluator wherever feasible.
+
+Self-modification must be controlled:
+
+- No unrestricted modification of production code.
+- No automatic promotion of unverified changes.
+- No automatic deletion of historical checkpoints.
+- No uncontrolled recursive execution.
+- No unlimited self-improvement loops.
+
+9. BENCHMARK AND EXPERIMENT INTEGRITY
+
+Audit every benchmark and experiment implementation.
+
+For AGI-XAT's polynomial generalization benchmark and other existing experiments, inspect:
+
+- Task generation.
+- Random seed handling.
+- Dataset construction.
+- Training examples.
+- Hidden holdout construction.
+- Leakage prevention.
+- Evaluation logic.
+- Score computation.
+- Attempt aggregation.
+- Statistical reporting.
+- Artifact generation.
+- Replay verification.
+
+Verify that:
+
+- Identical seeds produce identical deterministic tasks.
+- Different seeds produce appropriately different tasks.
+- Hidden holdout information is not leaked into model prompts.
+- The evaluator independently recomputes expected answers.
+- Scores cannot be manipulated by malformed output.
+- Missing attempts are not counted as successful.
+- Invalid outputs are handled consistently.
+- Aggregated metrics are computed correctly.
+- Model-generated explanations do not substitute for correct answers.
+
+Add or repair tests for adversarial cases.
+
+Include malformed JSON, missing fields, incorrect types, non-finite values, oversized outputs, duplicate attempts, missing attempts, tampered scores, modified task definitions, invalid seed values, and corrupted artifact files.
+
+Check whether the replay verifier independently reconstructs the original task and recalculates the result.
+
+A replay verifier must not simply trust the score contained in the artifact it is supposed to verify.
+
+Preserve raw experiment evidence and source provenance.
+
+Do not alter historical scores to improve the appearance of performance.
+
+10. SECURITY AND SAFETY AUDIT
+
+Inspect the entire repository for security and execution risks.
+
+Audit:
+
+- Prompt injection.
+- Untrusted model outputs.
+- Tool permissions.
+- Shell command execution.
+- Arbitrary code execution.
+- Path traversal.
+- Unsafe file operations.
+- Deserialization vulnerabilities.
+- Secret exposure.
+- Credential handling.
+- Environment variables.
+- API authentication.
+- Database access.
+- Network access.
+- Dependency vulnerabilities.
+- Resource exhaustion.
+- Infinite loops.
+- Recursive execution.
+- Excessive context or output sizes.
+- Unrestricted filesystem access.
+- Unrestricted model-generated tool calls.
+
+Ensure that untrusted model outputs cannot silently authorize privileged operations.
+
+Use explicit permission checks and bounded execution.
+
+Enforce appropriate:
+
+- Execution timeouts.
+- Iteration limits.
+- Memory limits.
+- Output limits.
+- Tool-call limits.
+- Retry limits.
+- Concurrency limits.
+- Network restrictions.
+- Filesystem boundaries.
+
+Default to read-only research behavior unless a specific operation has been explicitly authorized.
+
+Do not introduce live financial transactions, unauthorized access, uncontrolled external actions, or unrestricted autonomous execution.
+
+11. COMMANDS, INSTALLATION AND WORKFLOWS
+
+Audit whether the project can actually be installed, configured, started, tested, and operated from a clean checkout.
+
+Inspect:
+
+- README installation instructions.
+- Requirements files.
+- pyproject.toml.
+- setup configuration.
+- Lockfiles.
+- Package imports.
+- CLI commands.
+- API startup.
+- Benchmark commands.
+- Experiment launchers.
+- Docker commands.
+- GitHub Actions.
+- CI permissions.
+- Artifact paths.
+- Environment-variable names.
+- Test discovery.
+- Optional dependencies.
+
+Verify that documented commands match the actual implementation.
+
+Where feasible, perform a clean environment installation.
+
+Check that imports work from the repository root and from the installed package.
+
+Verify that optional dependencies do not break unrelated functionality.
+
+Repair incorrect commands, broken entry points, missing dependencies, invalid workflow configuration, and inconsistent documentation.
+
+Pin dependencies where appropriate and avoid unnecessary dependency additions.
+
+Do not introduce a dependency merely to conceal a simple implementation defect.
+
+12. API, WORKERS AND BACKGROUND EXECUTION
+
+If the repository implements an API or asynchronous execution system, inspect its complete lifecycle.
+
+Verify:
+
+- API initialization.
+- Endpoint contracts.
+- Request validation.
+- Response schemas.
+- Authentication boundaries.
+- Task creation.
+- Job identifiers.
+- Worker initialization.
+- Queue behavior.
+- Concurrency.
+- Timeouts.
+- Cancellation.
+- Failure reporting.
+- Result retrieval.
+- Persistence.
+- Recovery after restart.
+
+A job must not be reported as successful until its actual operation has completed successfully.
+
+If a job fails, its failure state and diagnostic information must remain inspectable.
+
+Ensure that background workers cannot create unbounded resource consumption.
+
+Repair all reproducible defects.
+
+Do not make Render deployment a prerequisite for validating independent repository functionality.
+
+13. TESTING AND VERIFICATION
+
+Run the strongest available validation suite.
+
+Do not stop after running a single test file.
+
+Perform:
+
+Level 1 — Static validation
+
+- Syntax compilation.
+- Import checks.
+- Type checks where configured.
+- Linting where configured.
+- Formatting checks where configured.
+- Dependency and configuration validation.
+
+Level 2 — Unit tests
+
+Test individual functions and modules.
+
+Level 3 — Integration tests
+
+Test communication between modules, providers, storage adapters, evaluators, and other components.
+
+Level 4 — End-to-end tests
+
+Test the complete supported user-to-result execution chain.
+
+Level 5 — Persistence and recovery tests
+
+Verify storage, restart survival, checkpoint recovery, and artifact integrity.
+
+Level 6 — Benchmark and replay tests
+
+Reproduce benchmark tasks, independently recompute scores, and verify artifacts.
+
+Level 7 — Adversarial tests
+
+Test malformed inputs, corrupted records, malicious model outputs, invalid configuration, resource exhaustion, and tampered artifacts.
+
+Level 8 — Regression tests
+
+Ensure that repairs do not break existing functionality or historical baseline compatibility.
+
+Run the tests in the most complete environment actually available.
+
+If external infrastructure or model providers are unavailable, distinguish the tests that could be run from those that could not.
+
+Never substitute mocked tests for real integration tests without clearly identifying the substitution.
+
+Never claim a live model benchmark was completed if only a deterministic mock was used.
+
+14. REPAIR POLICY
+
+You are expected to fix the defects you discover, not merely describe them.
+
+For each confirmed defect:
+
+1. Identify the exact file and affected function.
+2. Establish a reproducible failure.
+3. Determine the root cause.
+4. Implement the smallest reliable repair.
+5. Add a regression test.
+6. Execute the relevant tests.
+7. Check for unintended side effects.
+8. Record the resulting commit.
+
+Prioritize:
+
+- Critical runtime failures.
+- Broken execution chains.
+- Data corruption.
+- Security defects.
+- Incorrect evaluation.
+- Persistence failures.
+- Benchmark integrity defects.
+- Provider incompatibilities.
+- Packaging and installation failures.
+- Other functional defects.
+- Maintainability improvements.
+
+Do not make speculative changes that cannot be validated.
+
+If a defect cannot be repaired safely, document it as unresolved with a precise explanation.
+
+If an existing component is only partially implemented, do not invent a fake implementation to make the feature appear complete.
+
+15. PERFORMANCE AND RESOURCE EFFICIENCY
+
+Inspect for unnecessary resource consumption.
+
+Evaluate:
+
+- CPU usage.
+- Memory growth.
+- Repeated model calls.
+- Duplicate computations.
+- Inefficient database queries.
+- Excessive serialization.
+- Unbounded queues.
+- Unbounded logs.
+- Unbounded artifact generation.
+- Long-running tasks.
+- Retry storms.
+- Inefficient loops.
+
+Make evidence-based optimizations only when they preserve correctness.
+
+Do not optimize by weakening verification, reducing benchmark rigor, deleting evidence, or silently skipping work.
+
+16. DOCUMENTATION AND ENGINEERING CONSISTENCY
+
+After repairs, update documentation that is demonstrably incorrect or incomplete.
+
+Ensure the documentation accurately describes:
+
+- Implemented capabilities.
+- Partially implemented capabilities.
+- Unsupported capabilities.
+- Required dependencies.
+- Installation.
+- Configuration.
+- Commands.
+- Test procedures.
+- Benchmark execution.
+- Artifact locations.
+- Verification procedures.
+- Known limitations.
+- Security boundaries.
+
+Do not advertise experimental capabilities as completed features.
+
+Do not claim autonomous learning, persistent intelligence, cross-model transfer, or AGI unless the corresponding capabilities have been demonstrated through appropriate experiments.
+
+17. GIT AND CHANGE MANAGEMENT
+
+Work within the existing AGI-XAT research development branch and the connected PR workflow.
+
+Preserve the existing PR history.
+
+If working on PR #19, use its current head branch:
+
+"research/agix-xat-generalization-v1.2"
+
+Current known PR head at the time this directive was prepared:
+
+"bdd434a39817b7e4c34f534e473d4dac87b13bd8"
+
+First verify that this is still the correct branch and commit. Do not blindly overwrite newer work.
+
+If the connected environment is already on the correct branch, continue there.
+
+If not, identify the appropriate existing research branch and preserve all uncommitted work.
+
+Make focused, meaningful commits with descriptive messages.
+
+Do not squash or rewrite historical commits.
+
+Do not commit secrets, credentials, temporary files, caches, local databases, or large generated artifacts.
+
+Do not modify the frozen baseline.
+
+Do not push to "main".
+
+Do not merge the pull request.
+
+Do not create a release.
+
+Do not deploy to Render or another production environment.
+
+Do not upload or publish to Hugging Face.
+
+Do not publish AGI-XAT progress or implementation details to the public project website.
+
+Push validated repairs to the existing authorized research branch if repository permissions permit.
+
+If pushing is unavailable, preserve the completed changes in the working environment and provide the exact commit and patch status.
+
+18. SINGLE-OPERATION EXECUTION REQUIREMENT
+
+Complete the entire assignment in one continuous operation.
+
+Follow this execution sequence internally:
+
+A. Inspect repository and Git state.
+
+B. Map the complete architecture and execution chains.
+
+C. Audit every relevant source, test, configuration, workflow, and dependency.
+
+D. Identify confirmed defects and rank their severity.
+
+E. Repair all safely repairable defects.
+
+F. Add regression and integration tests.
+
+G. Execute the complete available validation suite.
+
+H. Perform end-to-end checks.
+
+I. Review all modifications for regressions and unintended changes.
+
+J. Verify the frozen baseline remains unchanged.
+
+K. Commit the completed work to the authorized research branch.
+
+L. Push the validated branch if authorized and technically possible.
+
+M. Update the existing pull request with a detailed summary and test evidence.
+
+N. Produce the final engineering report.
+
+Do not stop after steps B, C, or D.
+
+Do not return only an audit checklist.
+
+Do not ask me to initiate another prompt for ordinary repairs.
+
+If time, environment, permissions, or infrastructure impose a genuine limitation, maximize completed work and explicitly identify what remains blocked.
+
+19. REQUIRED FINAL REPORT
+
+At completion, provide a comprehensive report containing:
+
+A. Repository status
+
+- Repository name.
+- Branch.
+- Starting commit.
+- Final commit.
+- Working-tree status.
+- Pull request status.
+
+B. Audit coverage
+
+- Number of files inspected.
+- Main modules inspected.
+- Execution chains traced.
+- Workflows inspected.
+- Tests inspected.
+
+Use actual counts, not estimates presented as exact figures.
+
+C. Defects discovered
+
+For each defect:
+
+- Severity.
+- File and function.
+- Root cause.
+- Impact.
+- Repair implemented.
+- Regression test added.
+
+D. Repairs completed
+
+List all modified files and explain the purpose of each significant change.
+
+E. Validation results
+
+Report:
+
+- Exact commands executed.
+- Unit-test results.
+- Integration-test results.
+- End-to-end results.
+- Static validation results.
+- Benchmark and replay results.
+- Persistence and recovery results.
+- Security checks.
+- Failed or skipped tests.
+
+Provide links to GitHub Actions runs and artifacts where available.
+
+F. Research integrity
+
+Explicitly state whether:
+
+- Seed reproducibility was verified.
+- Holdout isolation was verified.
+- Independent evaluation was verified.
+- Artifact replay was verified.
+- Persistent learning was demonstrated.
+- Cross-model transfer was demonstrated.
+- Self-improvement was demonstrated.
+
+Use one of these statuses for each:
+
+VERIFIED
+PARTIALLY VERIFIED
+NOT VERIFIED
+NOT IMPLEMENTED
+BLOCKED
+
+Do not use a single overall success label to hide limitations.
+
+G. Remaining defects
+
+List every known unresolved issue, its severity, its impact, and the reason it remains unresolved.
+
+H. Baseline preservation
+
+Provide evidence that the frozen AGI-XAT 0.2.1 baseline was not modified.
+
+I. GitHub delivery
+
+Provide:
+
+- Final commit SHA.
+- Commit links.
+- Updated pull request link.
+- CI run links.
+- Relevant artifact links.
+
+J. Final engineering assessment
+
+Give an honest assessment of the repository's condition after the work.
+
+Distinguish:
+
+- Software stability.
+- Functional completeness.
+- Research reliability.
+- Experimental evidence.
+- Actual demonstrated learning capability.
+
+Do not declare AGI-XAT complete or AGI merely because the tests pass.
+
+---
+
+20. FINAL AUTHORIZATION
+
+You are authorized to inspect, modify, repair, test, document, and commit code within the existing AGI-XAT research development branch, subject to the preservation and safety restrictions above.
+
+You are expected to exercise engineering judgment and complete all independent work without unnecessary interruptions.
+
+The objective is not to make the repository look successful. The objective is to make it genuinely more correct, reliable, reproducible, secure, testable, and scientifically defensible.
+
+Start now. Inspect the connected repository, execute the full audit, repair the confirmed defects, validate the complete system, and deliver the final evidence-backed report in this operation.

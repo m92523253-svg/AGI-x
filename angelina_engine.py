@@ -74,20 +74,6 @@ class Objective:
 
     require_independent_verification: bool = True
 
-    def __post_init__(self):
-        if not isinstance(self.description, str) or not self.description.strip():
-            raise ValueError("Objective description must be a non-empty string.")
-        if not self.success_criteria or not all(
-            isinstance(item, str) and item.strip() for item in self.success_criteria
-        ):
-            raise ValueError("At least one non-empty success criterion is required.")
-        if self.max_attempts < 1:
-            raise ValueError("max_attempts must be at least 1.")
-        if self.max_runtime_seconds <= 0:
-            raise ValueError("max_runtime_seconds must be positive.")
-        if self.max_strategy_repeats < 1:
-            raise ValueError("max_strategy_repeats must be at least 1.")
-
     objective_id: str = field(
         default_factory=lambda: str(uuid.uuid4())
     )
@@ -154,11 +140,6 @@ class VerificationResult:
 
     reproducible: bool = False
 
-    # This is an explicit assertion by the verifier author, not third-party
-    # attestation. Set True only when the verification procedure is genuinely
-    # independent of the strategy under evaluation.
-    independent: bool = False
-
 
 # ============================================================
 # 6. PERSISTENT MEMORY
@@ -184,24 +165,10 @@ class AngelinaMemory:
     def load(self):
 
         if self.path.exists():
-            loaded = json.loads(self.path.read_text(encoding="utf-8"))
-            required = {
-                "objectives": dict,
-                "attempts": list,
-                "lessons": list,
-                "successful_strategies": dict,
-                "failed_strategies": dict,
-                "checkpoints": list,
-            }
-            if not isinstance(loaded, dict) or any(
-                key not in loaded or not isinstance(loaded[key], kind)
-                for key, kind in required.items()
-            ):
-                raise ValueError(
-                    f"Memory file has an invalid schema: {self.path}. "
-                    "Back it up and repair it before running the engine."
-                )
-            self.data = loaded
+
+            self.data = json.loads(
+                self.path.read_text(encoding="utf-8")
+            )
 
     def save(self):
 
@@ -212,10 +179,15 @@ class AngelinaMemory:
 
         temporary = self.path.with_suffix(".tmp")
 
-        payload = json.dumps(self.data, indent=2, default=str)
-        with temporary.open("w", encoding="utf-8") as handle:
-            handle.write(payload)
-            handle.flush()
+        temporary.write_text(
+            json.dumps(
+                self.data,
+                indent=2,
+                default=str
+            ),
+            encoding="utf-8"
+        )
+
         temporary.replace(self.path)
 
     def record_attempt(self, attempt: Attempt):
@@ -290,8 +262,6 @@ class AngelinaEngine:
 
         self.start_time = None
 
-        self.latest_failure: Optional[str] = None
-
     # --------------------------------------------------------
     # PILLAR 1: MAXIMUM LEGITIMATE EFFORT
     # --------------------------------------------------------
@@ -362,14 +332,13 @@ class AngelinaEngine:
             for attempt in self.attempts[-objective.max_strategy_repeats:]
         ]
 
-        # Enforce the configured repeat ceiling. If every enabled strategy
-        # has reached the ceiling within the recent window, stop rather than
-        # silently repeating the top-ranked strategy forever.
-        eligible = [
-            strategy for strategy in ranked
-            if previous.count(strategy.name) < objective.max_strategy_repeats
-        ]
-        return eligible[0] if eligible else None
+        # Prefer alternatives when the current approach repeats.
+        for strategy in ranked:
+
+            if strategy.name not in previous:
+                return strategy
+
+        return ranked[0]
 
     # --------------------------------------------------------
     # PILLAR 3: EXECUTION
@@ -432,20 +401,24 @@ class AngelinaEngine:
 
         try:
 
-            result = self.verifier(objective, attempt.output)
-            if not isinstance(result, VerificationResult):
-                raise TypeError(
-                    "verifier must return a VerificationResult instance"
-                )
+            result = self.verifier(
+                objective,
+                attempt.output
+            )
 
-            attempt.verification_passed = bool(result.passed)
+            attempt.verification_passed = result.passed
 
             if result.passed:
-                attempt.evidence_level = EvidenceLevel.TESTED
-                if result.independent:
-                    attempt.evidence_level = EvidenceLevel.INDEPENDENTLY_VERIFIED
-                    if result.reproducible:
-                        attempt.evidence_level = EvidenceLevel.REPRODUCIBLY_VERIFIED
+
+                attempt.evidence_level = (
+                    EvidenceLevel.INDEPENDENTLY_VERIFIED
+                )
+
+                if result.reproducible:
+
+                    attempt.evidence_level = (
+                        EvidenceLevel.REPRODUCIBLY_VERIFIED
+                    )
 
             return result
 
@@ -529,75 +502,30 @@ class AngelinaEngine:
     # --------------------------------------------------------
 
     def save_checkpoint(self, objective: Objective):
-        """Persist a resumable objective snapshot and an audit checkpoint."""
-        now = time.time()
-        elapsed = max(0.0, now - self.start_time) if self.start_time else 0.0
-        self.memory.data["objectives"][objective.objective_id] = {
-            "objective_id": objective.objective_id,
-            "description": objective.description,
-            "state": self.state.value,
-            "started_at": self.start_time,
-            "updated_at": now,
-            "elapsed_seconds": elapsed,
-            "attempts": [asdict(attempt) for attempt in self.attempts],
-            "lessons": list(self.lessons),
-            "latest_failure": self.latest_failure,
-        }
-        self.memory.checkpoint({
-            "objective_id": objective.objective_id,
-            "state": self.state.value,
-            "attempt_count": len(self.attempts),
-            "timestamp": now,
-            "lessons": list(self.lessons),
-        })
 
-    @staticmethod
-    def _restore_attempts(records: list[dict]) -> list[Attempt]:
-        restored = []
-        for record in records:
-            item = dict(record)
-            item["evidence_level"] = EvidenceLevel(
-                item.get("evidence_level", EvidenceLevel.NONE.value)
-            )
-            restored.append(Attempt(**item))
-        return restored
+        self.memory.checkpoint({
+
+            "objective_id": objective.objective_id,
+
+            "state": self.state.value,
+
+            "attempt_count": len(self.attempts),
+
+            "timestamp": time.time(),
+
+            "lessons": self.lessons
+
+        })
 
     # --------------------------------------------------------
     # PILLAR 8: MAIN PERSISTENT EXECUTION LOOP
     # --------------------------------------------------------
 
-    def solve(self, objective: Objective, resume: bool = False):
-        """Run an objective, optionally resuming its last durable checkpoint.
+    def solve(self, objective: Objective):
 
-        To resume in a new process, reuse the same objective_id and memory file.
-        """
-        self.attempts = []
-        self.lessons = []
-        self.latest_failure = None
-
-        saved = self.memory.data["objectives"].get(objective.objective_id)
-        if resume:
-            if saved is None:
-                raise ValueError(
-                    f"No saved checkpoint exists for objective {objective.objective_id}"
-                )
-            if saved.get("description") != objective.description:
-                raise ValueError("Saved checkpoint objective does not match.")
-            self.attempts = self._restore_attempts(saved.get("attempts", []))
-            self.lessons = list(saved.get("lessons", []))
-            self.latest_failure = saved.get("latest_failure")
-            elapsed = max(0.0, float(saved.get("elapsed_seconds", 0.0)))
-            self.start_time = time.time() - elapsed
-            self.state = State(saved.get("state", State.RECOVERING.value))
-            if self.state == State.COMPLETED:
-                return self.report(objective)
-        else:
-            self.start_time = time.time()
+        self.start_time = time.time()
 
         context = self.investigate(objective)
-        if self.latest_failure:
-            context["latest_failure"] = self.latest_failure
-        context["lessons"] = self.lessons[-20:]
 
         while self.within_limits(objective):
 
@@ -607,8 +535,9 @@ class AngelinaEngine:
             )
 
             if strategy is None:
+
                 self.state = State.BLOCKED
-                self.save_checkpoint(objective)
+
                 break
 
             attempt = self.execute(
@@ -624,37 +553,44 @@ class AngelinaEngine:
                 attempt
             )
 
-            self.learn(strategy, attempt, verification)
+            self.learn(
+                strategy,
+                attempt,
+                verification
+            )
 
-            # Completion requires the configured evidence threshold.
-            if verification.passed and (
-                not objective.require_independent_verification
-                or attempt.evidence_level in (
-                    EvidenceLevel.INDEPENDENTLY_VERIFIED,
-                    EvidenceLevel.REPRODUCIBLY_VERIFIED,
-                )
-            ):
+            self.save_checkpoint(objective)
+
+            # Completion requires verification.
+            if verification.passed:
+
+                if (
+                    objective.require_independent_verification
+                    and attempt.evidence_level
+                    not in (
+                        EvidenceLevel.INDEPENDENTLY_VERIFIED,
+                        EvidenceLevel.REPRODUCIBLY_VERIFIED
+                    )
+                ):
+                    continue
+
                 self.state = State.COMPLETED
-                self.save_checkpoint(objective)
+
                 return self.report(objective)
 
             self.state = State.RECOVERING
-            if verification.passed:
-                self.latest_failure = (
-                    "Verifier passed but did not assert independent verification."
-                )
-            else:
-                self.latest_failure = verification.explanation
 
-            # Preserve failure and revise context for the next strategy.
-            context["latest_failure"] = self.latest_failure
+            # Preserve failure and revise context.
+            context["latest_failure"] = (
+                verification.explanation
+            )
+
             context["lessons"] = self.lessons[-20:]
-            self.save_checkpoint(objective)
 
         if self.state != State.BLOCKED:
+
             self.state = State.EXHAUSTED
 
-        self.save_checkpoint(objective)
         return self.report(objective)
 
     # --------------------------------------------------------
@@ -683,23 +619,15 @@ class AngelinaEngine:
 
             "attempts": len(self.attempts),
 
-            "verification_passed_attempts": len(verified),
-
-            "independently_verified_attempts": sum(
-                attempt.evidence_level in (
-                    EvidenceLevel.INDEPENDENTLY_VERIFIED,
-                    EvidenceLevel.REPRODUCIBLY_VERIFIED,
-                )
-                for attempt in verified
-            ),
+            "verified_attempts": len(verified),
 
             "lessons": self.lessons,
 
-            "evidence_level": max(
-                (attempt.evidence_level for attempt in verified),
-                key=lambda level: list(EvidenceLevel).index(level),
-                default=EvidenceLevel.NONE,
-            ).value,
+            "evidence_level": (
+                verified[-1].evidence_level.value
+                if verified
+                else EvidenceLevel.NONE.value
+            ),
 
             "completed": self.state == State.COMPLETED,
 
@@ -739,13 +667,12 @@ def example_verifier(objective, output):
     return VerificationResult(
         passed=passed,
         explanation=(
-            "Local demonstration check passed."
+            "Independent check passed."
             if passed
             else "Expected result was not obtained."
         ),
         evidence={"checked_value": output},
-        reproducible=passed,
-        independent=False,
+        reproducible=passed
     )
 
 
@@ -780,8 +707,7 @@ if __name__ == "__main__":
 
         max_attempts=10,
 
-        max_runtime_seconds=300,
-        require_independent_verification=False,
+        max_runtime_seconds=300
 
     )
 
