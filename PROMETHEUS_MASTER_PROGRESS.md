@@ -3,48 +3,54 @@
 **Last updated:** 2026-12-16  
 **Repository:** `m92523253-svg/AGI-x`  
 **Branch:** `research/prometheus-csg`  
-**Latest evidence commit:** `1436fc4decba9c0a5ab6b673545360720d38d21d`  
+**Latest evidence commit:** `2c7a3b249420eb2ae4a18ba26a54d1903c543269`  
 **Original benchmark:** AGI-XAT 0.2.1 (preservation required)
 
 ## Verified milestones
 
-### Unknown Universe — successful
+### Unknown Universe discovery
 
-Workflow run [#49759194981](https://github.com/m92523253-svg/AGI-x/actions/runs/49759194981):
-- CI success; 400 repository tests passed, 33 warnings.
-- Compilation and Ruff passed.
-- Seeds 431, 503, 719: 3/3 discoveries.
+[Workflow #49759194981 — SUCCESS](https://github.com/m92523253-svg/AGI-x/actions/runs/49759194981)
+- Three seeds; 3/3 discoveries.
 - 132 hypotheses reduced to one in two queries per seed.
-- Sealed holdout: 18/18.
-- Three CSGs verified, persisted, recovered after SQLite restart.
-- Fresh-session replay: 12/12.
-- No-genome controls rediscovered in two queries each.
-- Artifact archive independently hashed and replayed.
+- Sealed holdout 18/18.
+- Three CSGs verified, recovered after SQLite restart.
+- Fresh-session replay 12/12.
+- Evidence independently replayed and archived.
 
-### Rule-drift falsification — successful
+### Rule-drift falsification
 
-Workflow run [#49760548882](https://github.com/m92523253-svg/AGI-x/actions/runs/49760548882):
-- Compilation, Ruff and full regression suite passed.
-- Three controlled drift seeds.
-- Nine post-change counterexamples found across 18 evaluator cases.
-- All three previously verified genomes were quarantined.
-- Artifact archive independently hashed and replayed.
+[Workflow #49760548882 — SUCCESS](https://github.com/m92523253-svg/AGI-x/actions/runs/49760548882)
+- Three controlled drift environments.
+- Nine post-change counterexamples.
+- Three stale verified genomes quarantined.
+- Evidence independently replayed and archived.
+
+### Knowledge recombination
+
+[Workflow #49761837716 — SUCCESS](https://github.com/m92523253-svg/AGI-x/actions/runs/49761837716)
+- Three two-genome composition plans.
+- Six source genomes verified.
+- Composite tasks passed 18/18.
+- First-only and second-only controls each passed 0/18.
+- Evidence independently replayed and archived.
+- Full repository regression suite: 404 passed, 33 warnings.
 
 ## Stage status
 
 | Stage | Status | Evidence / limitation |
 |---|---|---|
-| Stage 0 — Foundation | IN_PROGRESS | Repository isolation and evidence archives established; original benchmark hash audit and broader crash recovery audit remain |
+| Stage 0 — Foundation | IN_PROGRESS | Branch isolation and three evidence archives established; historical benchmark hash audit and broad crash recovery remain |
 | Stage 1 — Hidden worlds | EXPERIMENTALLY_DEMONSTRATED (arithmetic pilot) | Five families exist; only arithmetic discovery campaign completed |
-| Stage 2 — Experimentalist | EXPERIMENTALLY_DEMONSTRATED (finite affine prior) | 3 seeds, 132 hypotheses per seed, two queries each; algorithmic agent, not live model |
-| Stage 3 — Mechanism compiler | EXPERIMENTALLY_DEMONSTRATED (affine pilot) | Typed restricted mechanism compilation and heldout execution passed |
-| Stage 4 — CSG | INDEPENDENTLY_VERIFIED (three pilot genomes) | Verified provenance, SQLite persistence and fresh-session reuse |
-| Stage 5 — Counterfactual destruction | EXPERIMENTALLY_DEMONSTRATED (controlled drift pilot) | Nine counterexamples across three drift worlds; three genomes quarantined; wider adversarial search remains |
-| Stage 6 — Recombination | IMPLEMENTED | Typed composition engine exists; autonomous compositional discovery experiment remains |
+| Stage 2 — Experimentalist | EXPERIMENTALLY_DEMONSTRATED (finite affine prior) | 3 seeds, 132 hypotheses each, two queries; deterministic algorithmic agent, not live model |
+| Stage 3 — Mechanism compiler | EXPERIMENTALLY_DEMONSTRATED (affine pilot) | Typed restricted mechanisms compiled and evaluated |
+| Stage 4 — CSG | INDEPENDENTLY_VERIFIED (pilot genomes) | Provenance, verification gating, SQLite recovery and fresh-session reuse |
+| Stage 5 — Counterfactual destruction | EXPERIMENTALLY_DEMONSTRATED (controlled drift pilot) | Nine counterexamples, three genomes quarantined; broader adversarial search remains |
+| Stage 6 — Recombination | EXPERIMENTALLY_DEMONSTRATED (two-genome affine composition) | 18/18 composites; individual controls 0/18; autonomous composition planning remains |
 | Stage 7 — Cross-model transfer | IMPLEMENTED / EMPIRICAL_PENDING | Fake-adapter harness only; live distinct-model transfer remains untested |
-| Stage 8 — Persistence/evolution | EXPERIMENTALLY_DEMONSTRATED (controlled reuse pilot) | SQLite recovery and fresh-session reuse; long-horizon capability evolution unproven |
+| Stage 8 — Persistence/evolution | EXPERIMENTALLY_DEMONSTRATED (controlled reuse pilot) | SQLite restart and fresh-session reuse; long-horizon capability evolution unproven |
 | Stage 9 — Metacognition | NOT_STARTED | Calibrated capability prediction and research prioritisation remain |
-| Stage 10 — Ablation/evaluation | IN_PROGRESS | Two controlled pilots completed; preregistered broad ablations remain |
+| Stage 10 — Ablation/evaluation | IN_PROGRESS | Three controlled pilots completed; preregistered broad ablations remain |
 | Stage 11 — Release | NOT_STARTED | Release gates not met |
 
 ## Evidence archives
@@ -53,16 +59,18 @@ Workflow run [#49760548882](https://github.com/m92523253-svg/AGI-x/actions/runs/
    - SHA-256: `631de5574cdf40dffb21ff2a3677b8bd9ddc52be23979f00e884b543a3b6a1ea`
 2. `experiments/results/prometheus-counterfactual-20261216.zip`
    - SHA-256: `bb4f952d1620efa141acee1831cf411d36dd9d8fa3d0b6d0145d5b49fc7c6b5c`
+3. `experiments/results/prometheus-full-campaign-20261216.zip`
+   - SHA-256: `a155d47b367fbce8956293a0c41dc173c3c1deec11d8b6cec2fff6b4014270d7`
 
 ## Next actions
 
 1. Add explicit runtime/resource telemetry and case-level evaluator records to manifests.
 2. Expand falsification to hidden exceptions, boundary search and contradictory observations.
 3. Extend discovery to sequence, causal and tool worlds.
-4. Execute compositional discovery and compare against individual-genome controls.
+4. Add autonomous task-to-genome selection and incompatible-genome composition tests.
 5. Strengthen process-termination recovery and cross-seed persistence.
 6. Run genuine cross-model transfer only with independently identified live models.
-7. Preregister broader multi-seed ablations and generalisation tests.
+7. Preregister broad multi-seed ablations and generalisation tests.
 8. Complete historical benchmark and artifact hash audit.
 
 ## Governance
