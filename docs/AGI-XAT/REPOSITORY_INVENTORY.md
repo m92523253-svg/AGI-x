@@ -35,14 +35,14 @@ These are distinct XAT application tracks. They are indexed here, not merged who
 
 | Branch | Head at inventory | Workstream |
 |---|---|---|
-| `feature/xat-autonomous-control-bridge` | `96e284f4b1bd6b559241e6bd90e5ba0673eaabdc` | Earlier local-first XACB bridge track |
-| `xat/android-apk-build` | `1e9e90fc81841be3cf16c2cb1faf0f2dab588668` | Android packaging/build track |
-| `xat/research-web-access` | `f67141b364b18e2ea8e9e91b908f4fb0906933cd` | XAT 0.3.0 research access and integrated XACB source |
+| `feature/xat-autonomous-control-bridge` | `d7516a643aa86f499387c18be3a97587c9dff4e9` | Earlier local-first XACB bridge track |
+| `xat/android-apk-build` | `23b4a085980ec95b8b4d3ed7ea0238bccb40d559` | Android packaging/build track |
+| `xat/research-web-access` | `9c07d0827db7de1d01c78a59af70427149fedc45` | XAT 0.3.0 research access and integrated XACB source |
 | `xat/ui-refresh` | `e380146b0506ea40768af8ac5e367680f319342b` | Android UI refresh |
-| `xat/browser-conversational-platform` | `63b5accbf19e64e690b6766fca7496ffdee0d32c` | Browser/conversation platform |
-| `xat/browser-crash-hardening` | `4bc93ec619e9a251f46d72d7886c52d9716e0a24` | Browser crash and recovery hardening |
-| `xat/in-app-updater` | `5c9e2d5572e48c29d2e2c49eb3cd2b9f452cfe48` | XAT 0.5.1 updater and APK track |
-| `xat/offline-audio-0.6` | `12582ec7328de8bc5c65b70afe499e489cb5669c` | Offline audio work |
+| `xat/browser-conversational-platform` | `cb8c30125bf1e99fa1fe8260cac04b16b2d465a2` | Browser/conversation platform |
+| `xat/browser-crash-hardening` | `88fc03691cf1e1a8bcc2813ddfa37d7c873ddefb` | Browser crash and recovery hardening |
+| `xat/in-app-updater` | `92718ce2733b47e18f022fadeaba41e646892f32` | XAT 0.5.1 updater and APK track |
+| `xat/offline-audio-0.6` | `34a5ccbe2247367228c08fe873c1705fae336f5c` | Offline audio work |
 
 ## Other repository branches
 
@@ -60,3 +60,8 @@ These are distinct XAT application tracks. They are indexed here, not merged who
 ## Current branch inventory caveat
 
 The branch heads above are the repository state observed during this inventory. They are provenance pointers, not a statement that every product branch has passed physical-device or release acceptance. Check each branch's own Actions run and validation report before treating an APK or feature as release-ready.
+
+
+## Documentation coverage follow-up
+
+The XAT Android/browser branches received README-only commits for previously undocumented workflow and source-overlay directories. The branch-head SHAs in the tables above reflect those README commits where applicable. The application code and runtime behavior were not changed by these updates. The `xat/ui-refresh` branch remains a separate historical UI track and was not rewritten.
