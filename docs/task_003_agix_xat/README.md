@@ -189,3 +189,22 @@ Tool-failure attempts retain the runtime failure detail, bounded resource counte
 
 The full baseline workflow now has a 90-minute ceiling, does not cancel an in-progress run when another commit arrives, and archives reproducibility analysis plus the four separate core-domain scorecards alongside raw per-seed/per-repeat JSON exports. A live-model run is considered complete only when the workflow finishes successfully and its artifact contains all requested repetitions and seeds. A cancelled or partial workflow is not a completed benchmark.
 
+
+
+---
+
+## Current repository integration (2026-12-17)
+
+This README retains the Task 003 protocol and design history. For the latest implementation/evidence snapshot, use the [AGI-XAT repository hub](../AGI-XAT/README.md).
+
+- [Current research and engineering status](../AGI-XAT/RESEARCH_STATUS_2026-12-17.md)
+- [Repository/branch inventory and protected baseline](../AGI-XAT/REPOSITORY_INVENTORY.md)
+- [GitHub Actions raw artifact index](../AGI-XAT/ACTIONS_ARTIFACT_INDEX.md)
+- [Runtime package guide](../../agix_xat/README.md)
+- [Script guide](../../scripts/README.md)
+- [Regression-test guide](../../tests/README.md)
+- [Security verification scope](../security/README.md)
+
+The current Stage 3 research branch is `research/agix-xat-2.0-stage3` and remains in draft PR #9. PR #19's polynomial generalization/replay-hardening extension is integrated into that branch. The frozen 0.2.1 baseline is preserved separately.
+
+Current evidence is mixed and must remain so in reporting: the fresh paired comparison and bounded domain regression produced positive results on their named task sets; experience-learning and transfer gates did not demonstrate improvement; polynomial generalization replay confirmed repeatable failure; the autonomous research cycle was inconclusive; and the live adversarial acceptance probe failed. See the status document for exact run IDs, outcomes, and limitations.

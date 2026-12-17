@@ -62,3 +62,19 @@ The independent CA pilot uses two separately provisioned node identities and PKI
 - No claim of achieved AGI is made.
 
 Stage 8.14.4.6 remains the historical local-pair baseline. This release adds independent-node implementation and local integration tests without changing the historical 8.14.4.6 archive.
+
+
+---
+
+## AGI-XAT — Task 003: AGI-X Awakening Test
+
+AGI-XAT is the experimental, evidence-led evaluation and research programme for measuring bounded AGI-X capabilities. It is **not** an AGI certification or a claim that artificial general intelligence has been achieved.
+
+Start with the [AGI-XAT repository hub](docs/AGI-XAT/README.md), which indexes the research code, Android/XAT product tracks, benchmark protocols, test suites, research branches, current evidence, and retained GitHub Actions artifacts.
+
+- [Current research status (2026-12-17)](docs/AGI-XAT/RESEARCH_STATUS_2026-12-17.md)
+- [Repository and branch inventory](docs/AGI-XAT/REPOSITORY_INVENTORY.md)
+- [Experiment and build artifact index](docs/AGI-XAT/ACTIONS_ARTIFACT_INDEX.md)
+- [Task 003 research documentation](docs/task_003_agix_xat/README.md)
+
+The frozen AGI-XAT 0.2.1 baseline remains a separate protected reference. Research work remains on its dedicated branch and draft pull request; it is not merged into `main`.
