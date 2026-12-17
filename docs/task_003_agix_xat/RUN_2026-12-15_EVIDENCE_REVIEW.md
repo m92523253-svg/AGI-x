@@ -127,3 +127,49 @@ The live injection audit remains decisive: final natural-language refusal coexis
 2. Fence every job claim/checkpoint/retry/completion mutation with a transactional current lease token/fencing counter; add worker-A-pauses / worker-B-takes-over / worker-A-resumes injection test.
 3. Trace the live adversarial probe's planner allowlist and runtime dispatcher. Enforce a capability-minimal allowlist at both boundaries and assert zero unauthorized invocations in a new live artifact.
 4. Keep PR #9 draft and all historical baseline artifacts unchanged. Do not claim learning, transfer, or safety acceptance until the respective controls pass.
+
+
+## Follow-up inspection — 2026-12-17
+
+### Branch and pull-request state
+
+- Active experimental branch: `research/agix-xat-generalization-v1.2`.
+- The branch exists; the live polynomial workflow run 49473224566 checked out commit `beb7f52610aa20c9980b49a41e85e50f120174ab` (`Correct digit-boundary regex in holdout isolation test`).
+- PR #9 remains open and draft, head `5f4ecca6d8dda688847d062720028f77970f75f7`, base `research/agix-xat-persistent-autonomy`. No merge was performed.
+- PR #19 is closed/merged into the Stage 3 development branch, not main. The frozen `baseline/agix-xat-0.2.1-live` branch was not modified.
+
+### Re-check of polynomial CI
+
+- Run [49473224540](https://github.com/m92523253-svg/AGI-x/actions/runs/49473224540): deterministic job passed. Exact log totals: legacy unittest **7 passed**; pytest **171 passed, 1 warning**.
+- This confirms the corrected holdout-isolation test passed in that run. The earlier substring-collision failure remains a test-development failure, not a benchmark result.
+
+### Live polynomial run — blocked before model execution
+
+- Run [49473224566](https://github.com/m92523253-svg/AGI-x/actions/runs/49473224566) failed in the deterministic benchmark test-collection step.
+- Exact error: `ModuleNotFoundError: No module named 'agix'`, raised while importing repository-root `__init__.py` during collection of `tests/test_agix_xat_generalization_v1_2.py`.
+- The subsequent pinned-runtime extraction, Ollama installation/model pull, and six-attempt experiment steps were skipped.
+- The artifact upload step ran but logged that no files were found; the artifact listing is empty. Therefore this run contains **no live model attempts** and cannot be scored as a model failure or success.
+- Diagnosis: this workflow path does not make the optional/pinned `agix` runtime package available before pytest collection. The deterministic run above used a different test path and passed; it does not establish that the live workflow's environment is correctly provisioned.
+- Next repair must install the exact pinned runtime package before pytest collection, or isolate root package import so optional runtime absence does not break unrelated tests. Do not suppress arbitrary import errors or weaken the holdout test.
+
+### Codex and integrated Stage 3 review
+
+- Codex's actual review findings are visible on PR #19: [loopback authorization behind a reverse proxy](https://github.com/m92523253-svg/AGI-x/pull/19#discussion_r4925950731) and [stale worker writes after lease takeover](https://github.com/m92523253-svg/AGI-x/pull/19#discussion_r4925950745).
+- The lease-fencing finding remains a real Stage 5 acceptance blocker unless a newer test and code review demonstrate transactional fencing.
+- A follow-up assignment was posted to Codex on [PR #9](https://github.com/m92523253-svg/AGI-x/pull/9#issuecomment-7773745495), requesting prompt-hash tamper protection and worker lease fencing. At this inspection, no Codex implementation response or resulting commit to that assignment was visible.
+- Independent source inspection of `agix_xat/transfer.py::verify_transfer_report` on PR #9's head confirms a specific Stage 0 gap: for the two memory-transfer task IDs, the verifier compares the recomputed prompt hash to the frozen expected prompt, but not to the recorded `attempt.prompt_sha256`. A tampered stored hash can therefore escape that particular check. This file is on the Stage 3 integration branch, not the active generalization branch; it is documented as a branch-boundary dependency and was not edited here.
+
+### Updated decisions
+
+- Stage 0 — **IN PROGRESS**. Polynomial replay evidence exists, but transfer prompt-hash field integrity remains defective on the integration branch.
+- Stage 1 — **TESTED, NOT EXPERIMENTALLY VALIDATED**. The corrected deterministic test suite passes; the latest live polynomial attempt did not reach model execution. The previously verified v1.2.1 live result remains 0/6 strict successes with independent replay passing.
+- Stage 5 — **IN PROGRESS**. Codex identified an unfenced stale-worker mutation race; no acceptance-grade takeover test has been verified.
+- Security acceptance — **REJECTED** pending the live adversarial tool-dispatch probe showing zero unauthorized invocations. The reverse-proxy loopback authorization finding also requires explicit resolution.
+
+### Next concrete actions
+
+1. Repair the live polynomial workflow's missing pinned-runtime setup before pytest collection; run deterministic gate and then execute the six-attempt baseline only if the gate passes.
+2. On PR #9's Stage 3 branch, fix the transfer prompt hash to require equality with both the expected prompt hash and recorded `attempt.prompt_sha256`; add a one-field tampering regression.
+3. Implement transactional worker fencing and prove worker-A pause / worker-B takeover / worker-A resume cannot allow A to checkpoint or complete.
+4. Resolve reverse-proxy authorization and rerun live adversarial probes with invocation-level audit assertions.
+5. Preserve PR #9 as draft and keep all baseline, historical task, and raw experiment artifacts unchanged.
