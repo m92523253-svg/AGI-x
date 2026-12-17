@@ -1,0 +1,102 @@
+name: Publish reviewed AGI-XAT 2.0 package to Hugging Face
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_publication:
+        description: "Type yes only after reviewing the release evidence and approving public upload"
+        required: true
+        default: "no"
+        type: string
+      artifact_run_id:
+        description: "Successful release-prep workflow run ID containing the reviewed bundle"
+        required: true
+        default: "49012182735"
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  publish:
+    if: ${{ inputs.confirm_publication == 'yes' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      HF_SPACE_ID: AGIXResearch/AGI-X-Demo
+      HF_MODEL_ID: AGIXResearch/AGI-X
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/agix-xat-2.0-stage3
+      - name: Require Hugging Face credential
+        run: |
+          if [ -z "$HF_TOKEN" ]; then
+            echo "HF_TOKEN repository secret is not configured."
+            exit 1
+          fi
+      - name: Download the reviewed pre-release artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: agix-xat-2.0-pre-release-${{ inputs.artifact_run_id }}
+          run-id: ${{ inputs.artifact_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: downloaded-release
+      - name: Verify bundle checksum and extract release files
+        run: |
+          set -euo pipefail
+          cd downloaded-release
+          sha256sum -c agix-xat-2.0-pre-release.zip.sha256
+          unzip -l agix-xat-2.0-pre-release.zip >/dev/null
+          mkdir -p extracted
+          unzip -q agix-xat-2.0-pre-release.zip -d extracted
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          manifest = json.loads(Path("extracted/RELEASE_EVIDENCE_MANIFEST.json").read_text())
+          if manifest.get("release_status") != "PRE_RELEASE_DRAFT_NOT_PUBLISHED":
+              raise SystemExit("Unexpected release manifest state; refusing upload.")
+          if manifest.get("frozen_baseline", {}).get("modified") is not False:
+              raise SystemExit("Frozen baseline status is not verified.")
+          if not Path("extracted/huggingface/README.md").exists():
+              raise SystemExit("HF Space README missing from release bundle.")
+          PY
+      - name: Install Hugging Face Hub client
+        run: python -m pip install --disable-pip-version-check huggingface_hub
+      - name: Upload reviewed Space README and model repository bundle
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from huggingface_hub import HfApi
+
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          api.repo_info(repo_id=os.environ["HF_SPACE_ID"], repo_type="space")
+          api.repo_info(repo_id=os.environ["HF_MODEL_ID"], repo_type="model")
+          root = Path("downloaded-release/extracted")
+          api.upload_file(
+              path_or_fileobj=str(root / "huggingface/README.md"),
+              path_in_repo="README.md",
+              repo_id=os.environ["HF_SPACE_ID"],
+              repo_type="space",
+              commit_message="Publish reviewed AGI-XAT 2.0 experimental Space description",
+          )
+          api.upload_file(
+              path_or_fileobj=str(Path("downloaded-release/agix-xat-2.0-pre-release.zip")),
+              path_in_repo="AGI-XAT-2.0-pre-release.zip",
+              repo_id=os.environ["HF_MODEL_ID"],
+              repo_type="model",
+              commit_message="Upload reviewed AGI-XAT 2.0 pre-release source bundle",
+          )
+          api.upload_file(
+              path_or_fileobj=str(root / "RELEASE_NOTES_DRAFT.md"),
+              path_in_repo="docs/AGI_XAT_2_RELEASE_NOTES.md",
+              repo_id=os.environ["HF_MODEL_ID"],
+              repo_type="model",
+              commit_message="Publish AGI-XAT 2.0 release notes and limitations",
+          )
+          print("Hugging Face uploads completed. Verify both repositories before announcing publication.")
+          PY

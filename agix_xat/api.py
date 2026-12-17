@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 import hmac
+import ipaddress
 import logging
 import os
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from .jobs import XATJobManager
@@ -97,16 +98,23 @@ class UpdateHypothesisRequest(BaseModel):
 
 
 
-def _authorize_api_request(provided_key: str | None) -> None:
+def _authorize_api_request(provided_key: str | None, client_host: str | None = None) -> None:
     expected_key = os.getenv("AGIX_XAT_API_KEY", "")
     allow_local = os.getenv("AGIX_XAT_ALLOW_UNAUTHENTICATED", "false").strip().lower() == "true"
     if expected_key:
         if not provided_key or not hmac.compare_digest(provided_key, expected_key):
             raise HTTPException(status_code=401, detail="A valid X-AGIX-XAT-Key header is required")
-    elif not allow_local:
+        return
+    is_loopback = False
+    if allow_local and client_host:
+        try:
+            is_loopback = ipaddress.ip_address(client_host).is_loopback
+        except ValueError:
+            is_loopback = False
+    if not is_loopback:
         raise HTTPException(
             status_code=503,
-            detail="Configure AGIX_XAT_API_KEY or explicitly enable loopback-only unauthenticated mode.",
+            detail="Configure AGIX_XAT_API_KEY; unauthenticated access is permitted only from loopback clients.",
         )
 
 
@@ -284,14 +292,14 @@ def get_runtime_status():
 
 
 @router.get("/memory/search")
-async def search_memory(
+async def search_memory(http_request: Request, 
     q: str = "",
     kind: str | None = None,
     verification: str | None = None,
     limit: int = 20,
     x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
 ):
-    _authorize_api_request(x_agix_xat_key)
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     if _memory_manager is None:
         raise HTTPException(status_code=503, detail="Persistent memory is not configured")
     from .v2 import MemoryKind, VerificationStatus
@@ -319,11 +327,11 @@ async def search_memory(
 
 
 @router.post("/memory/facts", status_code=201)
-async def create_memory_fact(
+async def create_memory_fact(http_request: Request, 
     request: MemoryFactRequest,
     x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
 ):
-    _authorize_api_request(x_agix_xat_key)
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     if _memory_manager is None:
         raise HTTPException(status_code=503, detail="Persistent memory is not configured")
     try:
@@ -334,12 +342,12 @@ async def create_memory_fact(
 
 
 @router.post("/memory/facts/{record_id}/verify")
-async def verify_memory_fact(
+async def verify_memory_fact(http_request: Request, 
     record_id: str,
     request: MemoryVerificationRequest,
     x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
 ):
-    _authorize_api_request(x_agix_xat_key)
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     if _memory_manager is None:
         raise HTTPException(status_code=503, detail="Persistent memory is not configured")
     try:
@@ -356,11 +364,11 @@ async def verify_memory_fact(
 
 
 @router.post("/memory/conflicts/resolve")
-async def resolve_memory_conflict(
+async def resolve_memory_conflict(http_request: Request, 
     request: MemoryConflictResolutionRequest,
     x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
 ):
-    _authorize_api_request(x_agix_xat_key)
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     if _memory_manager is None:
         raise HTTPException(status_code=503, detail="Persistent memory is not configured")
     try:
@@ -376,11 +384,11 @@ async def resolve_memory_conflict(
 
 
 @router.post("/memory/procedures", status_code=201)
-async def create_memory_procedure(
+async def create_memory_procedure(http_request: Request, 
     request: MemoryProcedureRequest,
     x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
 ):
-    _authorize_api_request(x_agix_xat_key)
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     if _memory_manager is None:
         raise HTTPException(status_code=503, detail="Persistent memory is not configured")
     try:
@@ -396,13 +404,13 @@ async def create_memory_procedure(
 
 
 @router.get("/research/hypotheses")
-def list_research_hypotheses(
+def list_research_hypotheses(http_request: Request, 
     workspace: str,
     status: str | None = None,
     limit: int = 100,
     x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
 ):
-    _authorize_api_request(x_agix_xat_key)
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     try:
         statuses = [HypothesisStatus(status)] if status else None
     except ValueError as exc:
@@ -416,11 +424,11 @@ def list_research_hypotheses(
 
 
 @router.post("/research/hypotheses", status_code=201)
-def create_research_hypothesis(
+def create_research_hypothesis(http_request: Request, 
     request: CreateHypothesisRequest,
     x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
 ):
-    _authorize_api_request(x_agix_xat_key)
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     hypothesis = ResearchHypothesis(**request.model_dump())
     try:
         created = _store.create_hypothesis(hypothesis, actor="api", note="created_via_api")
@@ -430,12 +438,12 @@ def create_research_hypothesis(
 
 
 @router.get("/research/hypotheses/{hypothesis_id}")
-def get_research_hypothesis(
+def get_research_hypothesis(http_request: Request, 
     hypothesis_id: str,
     workspace: str,
     x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
 ):
-    _authorize_api_request(x_agix_xat_key)
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     record = _store.get_hypothesis(hypothesis_id, workspace=workspace)
     if record is None:
         raise HTTPException(status_code=404, detail="Research hypothesis not found")
@@ -443,12 +451,12 @@ def get_research_hypothesis(
 
 
 @router.patch("/research/hypotheses/{hypothesis_id}")
-def update_research_hypothesis(
+def update_research_hypothesis(http_request: Request, 
     hypothesis_id: str,
     request: UpdateHypothesisRequest,
     x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
 ):
-    _authorize_api_request(x_agix_xat_key)
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     values = request.model_dump()
     workspace = values.pop("workspace")
     try:
@@ -463,12 +471,12 @@ def update_research_hypothesis(
 
 
 @router.get("/research/hypotheses/{hypothesis_id}/events")
-def get_research_hypothesis_events(
+def get_research_hypothesis_events(http_request: Request, 
     hypothesis_id: str,
     workspace: str,
     x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
 ):
-    _authorize_api_request(x_agix_xat_key)
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     if _store.get_hypothesis(hypothesis_id, workspace=workspace) is None:
         raise HTTPException(status_code=404, detail="Research hypothesis not found")
     return {
@@ -479,20 +487,20 @@ def get_research_hypothesis_events(
 
 
 @router.get("/learning/experiments")
-def list_learning_experiments(
+def list_learning_experiments(http_request: Request, 
     limit: int = 50,
     x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
 ):
-    _authorize_api_request(x_agix_xat_key)
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     return {"experiments": _store.list_improvement_experiments(limit=limit)}
 
 
 @router.get("/learning/experiments/{experiment_id}")
-def get_learning_experiment(
+def get_learning_experiment(http_request: Request, 
     experiment_id: str,
     x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
 ):
-    _authorize_api_request(x_agix_xat_key)
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     result = _store.get_improvement_experiment(experiment_id)
     if result is None:
         raise HTTPException(status_code=404, detail="Learning experiment not found")
@@ -501,11 +509,11 @@ def get_learning_experiment(
 
 
 @router.get("/metacognition/runs/{run_id}")
-def get_metacognitive_report(
+def get_metacognitive_report(http_request: Request, 
     run_id: str,
     x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
 ):
-    _authorize_api_request(x_agix_xat_key)
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     result = _store.get_metacognitive_report(run_id)
     if result is None:
         raise HTTPException(status_code=404, detail="Metacognitive report not found")
@@ -514,11 +522,11 @@ def get_metacognitive_report(
 
 
 @router.post("/research/campaigns", status_code=201)
-def create_research_campaign(
+def create_research_campaign(http_request: Request, 
     request: ResearchCampaignSpec,
     x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
 ):
-    _authorize_api_request(x_agix_xat_key)
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     coordinator = ResearchCoordinator(
         _store, CognitiveKernel(_store, memory_manager=_memory_manager)
     )
@@ -530,12 +538,12 @@ def create_research_campaign(
 
 
 @router.get("/research/campaigns")
-def list_research_campaigns(
+def list_research_campaigns(http_request: Request, 
     workspace: str,
     limit: int = 50,
     x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
 ):
-    _authorize_api_request(x_agix_xat_key)
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     coordinator = ResearchCoordinator(
         _store, CognitiveKernel(_store, memory_manager=_memory_manager)
     )
@@ -549,12 +557,12 @@ def list_research_campaigns(
 
 
 @router.post("/research/campaigns/{campaign_id}/activate")
-def activate_research_campaign(
+def activate_research_campaign(http_request: Request, 
     campaign_id: str,
     workspace: str,
     x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
 ):
-    _authorize_api_request(x_agix_xat_key)
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     coordinator = ResearchCoordinator(
         _store, CognitiveKernel(_store, memory_manager=_memory_manager)
     )
@@ -568,12 +576,12 @@ def activate_research_campaign(
 
 
 @router.get("/research/campaigns/{campaign_id}/activities")
-def get_research_campaign_activities(
+def get_research_campaign_activities(http_request: Request, 
     campaign_id: str,
     workspace: str,
     x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
 ):
-    _authorize_api_request(x_agix_xat_key)
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     if _store.get_campaign(campaign_id, workspace=workspace) is None:
         raise HTTPException(status_code=404, detail="Research campaign not found")
     return {
@@ -583,12 +591,12 @@ def get_research_campaign_activities(
 
 
 @router.get("/research/campaigns/{campaign_id}")
-def get_research_campaign(
+def get_research_campaign(http_request: Request, 
     campaign_id: str,
     workspace: str,
     x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
 ):
-    _authorize_api_request(x_agix_xat_key)
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     coordinator = ResearchCoordinator(
         _store, CognitiveKernel(_store, memory_manager=_memory_manager)
     )
@@ -599,12 +607,12 @@ def get_research_campaign(
 
 
 @router.post("/research/campaigns/{campaign_id}/advance")
-async def advance_research_campaign(
+async def advance_research_campaign(http_request: Request, 
     campaign_id: str,
     workspace: str,
     x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
 ):
-    _authorize_api_request(x_agix_xat_key)
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     adapter = get_adapter()
     if adapter is None:
         raise HTTPException(status_code=503, detail="No model provider is configured")
@@ -623,12 +631,12 @@ async def advance_research_campaign(
 
 
 @router.post("/research/campaigns/{campaign_id}/pause")
-def pause_research_campaign(
+def pause_research_campaign(http_request: Request, 
     campaign_id: str,
     workspace: str,
     x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
 ):
-    _authorize_api_request(x_agix_xat_key)
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     coordinator = ResearchCoordinator(
         _store, CognitiveKernel(_store, memory_manager=_memory_manager)
     )
@@ -642,12 +650,12 @@ def pause_research_campaign(
 
 
 @router.post("/research/campaigns/{campaign_id}/resume")
-def resume_research_campaign(
+def resume_research_campaign(http_request: Request, 
     campaign_id: str,
     workspace: str,
     x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
 ):
-    _authorize_api_request(x_agix_xat_key)
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     coordinator = ResearchCoordinator(
         _store, CognitiveKernel(_store, memory_manager=_memory_manager)
     )
@@ -661,12 +669,12 @@ def resume_research_campaign(
 
 
 @router.get("/research/campaigns/{campaign_id}/events")
-def get_research_campaign_events(
+def get_research_campaign_events(http_request: Request, 
     campaign_id: str,
     workspace: str,
     x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
 ):
-    _authorize_api_request(x_agix_xat_key)
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     if _store.get_campaign(campaign_id, workspace=workspace) is None:
         raise HTTPException(status_code=404, detail="Research campaign not found")
     return {
@@ -682,7 +690,7 @@ def get_tasks():
 
 
 @router.post("/runs", status_code=202)
-async def create_run(
+async def create_run(http_request: Request, 
     request: XATRunRequest,
     x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key"),
 ):
@@ -691,7 +699,7 @@ async def create_run(
             status_code=503,
             detail="No AGI-XAT runtime adapter is configured; no capability test has been run.",
         )
-    _authorize_api_request(x_agix_xat_key)
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     try:
         job_id = await _job_manager.submit(request)
         return {
@@ -707,15 +715,15 @@ async def create_run(
 
 
 @router.get("/jobs")
-def list_jobs(limit: int = 50, x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key")):
-    _authorize_api_request(x_agix_xat_key)
+def list_jobs(http_request: Request, limit: int = 50, x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key")):
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     _store.initialize()
     return {"jobs": _job_manager.list(limit=limit)}
 
 
 @router.get("/jobs/{job_id}")
-def get_job(job_id: str, x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key")):
-    _authorize_api_request(x_agix_xat_key)
+def get_job(http_request: Request, job_id: str, x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key")):
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     job = _job_manager.get(job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="AGI-XAT job not found")
@@ -723,8 +731,8 @@ def get_job(job_id: str, x_agix_xat_key: str | None = Header(default=None, alias
 
 
 @router.get("/jobs/{job_id}/result")
-def get_job_result(job_id: str, x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key")):
-    _authorize_api_request(x_agix_xat_key)
+def get_job_result(http_request: Request, job_id: str, x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key")):
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     job = _job_manager.get(job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="AGI-XAT job not found")
@@ -741,15 +749,15 @@ def get_job_result(job_id: str, x_agix_xat_key: str | None = Header(default=None
 
 
 @router.get("/runs")
-def list_runs(limit: int = 50, x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key")):
-    _authorize_api_request(x_agix_xat_key)
+def list_runs(http_request: Request, limit: int = 50, x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key")):
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     _store.initialize()
     return {"runs": _store.list(limit=limit)}
 
 
 @router.get("/runs/{run_id}")
-def get_run(run_id: str, x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key")):
-    _authorize_api_request(x_agix_xat_key)
+def get_run(http_request: Request, run_id: str, x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key")):
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     record = _store.get(run_id)
     if record is None:
         raise HTTPException(status_code=404, detail="AGI-XAT run not found")
@@ -757,8 +765,8 @@ def get_run(run_id: str, x_agix_xat_key: str | None = Header(default=None, alias
 
 
 @router.get("/runs/{run_id}/report")
-def get_run_report(run_id: str, x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key")):
-    _authorize_api_request(x_agix_xat_key)
+def get_run_report(http_request: Request, run_id: str, x_agix_xat_key: str | None = Header(default=None, alias="X-AGIX-XAT-Key")):
+    _authorize_api_request(x_agix_xat_key, http_request.client.host if http_request.client else None)
     record = _store.get(run_id)
     if record is None:
         raise HTTPException(status_code=404, detail="AGI-XAT run not found")

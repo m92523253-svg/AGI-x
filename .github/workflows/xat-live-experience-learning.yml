@@ -1,0 +1,107 @@
+name: AGI-XAT — paired live experience-learning holdout
+
+on:
+  push:
+    branches: [research/agix-xat-2.0-stage3]
+    paths:
+      - "agix_xat/runtime_adapter.py"
+      - "xat_tests/test_agix_runtime_adapter.py"
+      - "agix_xat/runner.py"
+      - "agix_xat/learning.py"
+      - "agix_xat/v2/memory_lifecycle.py"
+      - "tests/test_xat_paired_memory_isolation.py"
+      - "scripts/run_live_experience_learning_pair.py"
+      - "tests/test_xat_experience_retrieval.py"
+      - ".github/workflows/xat-live-experience-learning.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agix-xat-live-experience-learning-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  experience-learning:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      OLLAMA_BASE_URL: http://127.0.0.1:11434
+      AGIX_XAT_MODEL_TIMEOUT: "120"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install AGI-XAT and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Extract and install the pinned AGI-X cognitive runtime
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          archive = Path("AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip")
+          target = Path(".xat-runtime")
+          with ZipFile(archive) as z:
+              if z.testzip():
+                  raise SystemExit("Pinned runtime archive CRC failure")
+              root = "AGI-X-Stage8.14.4.7-Independent-Host-Deployment/"
+              for item in z.infolist():
+                  if not item.filename.startswith(root):
+                      continue
+                  relative = item.filename[len(root):]
+                  if not relative:
+                      continue
+                  dest = (target / relative).resolve()
+                  if target.resolve() not in dest.parents and dest != target.resolve():
+                      raise SystemExit("Unsafe archive path")
+                  if item.is_dir():
+                      dest.mkdir(parents=True, exist_ok=True)
+                  else:
+                      dest.parent.mkdir(parents=True, exist_ok=True)
+                      dest.write_bytes(z.read(item))
+          PY
+          python -m pip install -e .xat-runtime
+      - name: Install and start Ollama
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve > /tmp/ollama-experience-learning.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:11434/api/tags >/dev/null && break
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
+      - name: Pull and pin model identity
+        run: |
+          ollama pull qwen2.5:3b
+          MODEL_DIGEST="$(curl -fsS http://127.0.0.1:11434/api/tags | python -c 'import json,sys; print(next((m.get("digest", "") for m in json.load(sys.stdin).get("models", []) if m.get("name") == "qwen2.5:3b"), ""))')"
+          test -n "$MODEL_DIGEST"
+          echo "AGIX_XAT_MODEL_DIGEST=$MODEL_DIGEST" >> "$GITHUB_ENV"
+      - name: Run paired no-experience versus retrieved-experience holdout
+        run: |
+          mkdir -p artifacts
+          python scripts/run_live_experience_learning_pair.py \
+            --model qwen2.5:3b \
+            --seeds 701,809,907 \
+            --repetitions 2 \
+            --memory-db artifacts/experience-pair-memory.sqlite3 \
+            --runs-db artifacts/experience-pair-runs.sqlite3 \
+            --output artifacts/experience-learning-pair.json
+          sha256sum artifacts/experience-learning-pair.json artifacts/experience-learning-pair.json.sha256
+      - name: Upload paired attempts, memory and evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agix-xat-live-experience-learning-${{ github.run_id }}
+          path: |
+            artifacts/experience-learning-pair.json
+            artifacts/experience-learning-pair.json.sha256
+            artifacts/experience-pair-memory.sqlite3
+            artifacts/experience-pair-runs.sqlite3
+            /tmp/ollama-experience-learning.log
+          if-no-files-found: warn
+          retention-days: 90
+
+# 2026-12-13 evidence refresh: rerun live research gates; no workflow behavior changed.

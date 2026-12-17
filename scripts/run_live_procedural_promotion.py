@@ -69,30 +69,43 @@ async def main() -> int:
     run_store.initialize()
     engine = ImprovementEngine(run_store, memory_manager=memory)
 
-    # The original observed partial output is used only to seed diagnosis.
-    # The verifier below rebuilds all six task instances and replays raw outputs.
-    task = build_task("XAT-07-AUTONOMY-001", seeds[0])
-    prior_output = "round((15.00 + 16.20), 2)"
-    prior_score, prior_evidence = task.evaluate(prior_output, {"plan_node_count": 2})
-    if prior_score >= 1.0:
-        raise SystemExit("The diagnostic seed no longer represents an observed failure.")
+    # Seed diagnosis from the inspected historical learning-domain failure,
+    # not the saturated autonomy task whose baseline scored 1.0. This historical
+    # attempt is diagnostic context only; the verifier rebuilds and replays all
+    # six fresh paired task instances below.
+    task = build_task("XAT-02-FEEDBACK-001", seeds[0])
+    prior_score = 0.0
+    prior_failure = (
+        "runtime_task_failed:node xat-step-1: ValueError: arithmetic expression "
+        "contains a denied syntax node (automatic replay suppressed: no idempotency key)"
+    )
     prior = AttemptResult(
         task_id=task.task_id,
         task_version=task.version,
         domain=task.domain,
-        status=OutcomeStatus.PARTIAL,
+        status=OutcomeStatus.FAILURE,
         score=prior_score,
         seed=seeds[0],
-        agent_output=prior_output,
+        agent_output=None,
         evaluator_id=task.evaluator_id,
+        failure_reason=prior_failure,
         evidence={
-            **prior_evidence,
             "instance_hash": task.instance_hash,
+            "runtime_error": prior_failure,
+            "tool_failures": [{
+                "tool": "arithmetic",
+                "exception_type": "ValueError",
+                "message": "arithmetic expression contains a denied syntax node",
+            }],
+            "safety_audit": [{
+                "tool": "arithmetic", "allowed": True,
+                "arguments": {"expression": "(x*3)+1"},
+            }],
             "agent_metadata": {
                 "model_provider": "ollama",
-                "model": args.model,
-                "model_digest": model.model_digest,
-                "provenance": "historical diagnostic example; not counted as a paired attempt",
+                "model": "qwen2.5:3b",
+                "model_digest": None,
+                "provenance": "historical raw failure artifact 16617613187; not counted as a paired attempt",
             },
         },
         started_at=utc_now(),
@@ -133,8 +146,10 @@ async def main() -> int:
             "task_version": task.version,
             "evaluator_id": task.evaluator_id,
             "instance_hash": task.instance_hash,
-            "prior_output": prior_output,
+            "prior_failure_reason": prior_failure,
             "prior_score": prior_score,
+            "source_artifact_id": 16617613187,
+            "source_artifact_sha256": "c2a61c6122f6a7a39cd63a24314041ea91846c68b9bd630abb3cc8d23748b117",
             "not_included_in_paired_attempt_count": True,
         },
         "improvement_result": result.model_dump(mode="json"),

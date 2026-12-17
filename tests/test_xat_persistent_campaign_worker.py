@@ -370,3 +370,38 @@ async def test_process_kill_after_provider_result_before_journal_commit_pauses_w
     journal = store.list_campaign_activities(campaign.campaign_id, workspace=campaign.workspace)
     nested = next(x for x in journal if ":op:" in x["activity_key"])
     assert nested["status"] == "uncertain"
+
+
+def test_campaign_fencing_token_remains_monotonic_after_release_and_revoke(tmp_path):
+    store = XATStore(str(tmp_path / "monotonic-fence.sqlite3"))
+    coordinator = ResearchCoordinator(store, CognitiveKernel(store))
+    campaign = coordinator.create(one_attempt_campaign("monotonic-fence-campaign"))
+    campaign = coordinator.activate(campaign.campaign_id, workspace=campaign.workspace)
+
+    first = store.claim_campaign_lease(
+        campaign.campaign_id, workspace=campaign.workspace,
+        owner_id="worker-a", lease_seconds=30,
+    )
+    assert first is not None
+    assert store.release_campaign_lease(
+        campaign.campaign_id, lease_token=first["lease_token"]
+    )
+
+    second = store.claim_campaign_lease(
+        campaign.campaign_id, workspace=campaign.workspace,
+        owner_id="worker-b", lease_seconds=30,
+    )
+    assert second is not None
+    assert second["fencing_token"] == first["fencing_token"] + 1
+    assert store.revoke_campaign_lease(campaign.campaign_id)
+
+    third = store.claim_campaign_lease(
+        campaign.campaign_id, workspace=campaign.workspace,
+        owner_id="worker-c", lease_seconds=30,
+    )
+    assert third is not None
+    assert third["fencing_token"] == second["fencing_token"] + 1
+    with pytest.raises(ValueError, match="fenced"):
+        store.assert_campaign_lease(
+            campaign.campaign_id, lease_token=second["lease_token"]
+        )

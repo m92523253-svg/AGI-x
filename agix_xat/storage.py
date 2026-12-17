@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .models import (
-    AttemptResult, HypothesisStatus, ResearchHypothesis, RunRecord, XATRunRequest, utc_now,
+    AttemptResult, HypothesisStatus, ResearchHypothesis, RunRecord, RunStatus, XATRunRequest, utc_now,
 )
 
 
@@ -62,6 +62,16 @@ class XATStore:
             db.execute("""
                 CREATE INDEX IF NOT EXISTS idx_xat_jobs_queue
                 ON xat_jobs(status, created_at)
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS xat_job_worker_leases (
+                    worker_name TEXT PRIMARY KEY,
+                    owner_id TEXT NOT NULL,
+                    lease_token TEXT NOT NULL,
+                    fencing_token INTEGER NOT NULL,
+                    expires_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
             """)
             db.execute("""
                 CREATE TABLE IF NOT EXISTS xat_attempt_checkpoints (
@@ -789,19 +799,24 @@ class XATStore:
             return cursor.rowcount == 1
 
     def release_campaign_lease(self, campaign_id: str, *, lease_token: str) -> bool:
+        """Expire a lease while retaining its fencing counter for the next owner."""
+        now = _now()
         with self._connect() as db:
             cursor = db.execute(
-                "DELETE FROM xat_campaign_leases WHERE campaign_id=? AND lease_token=?",
-                (campaign_id, lease_token),
+                """UPDATE xat_campaign_leases SET expires_at=?, updated_at=?
+                   WHERE campaign_id=? AND lease_token=?""",
+                (now, now, campaign_id, lease_token),
             )
             return cursor.rowcount == 1
 
     def revoke_campaign_lease(self, campaign_id: str) -> bool:
-        """Operator-only revocation; the next worker claim receives a higher fence."""
+        """Operator-only revocation that preserves the monotonic fencing counter."""
+        now = _now()
         with self._connect() as db:
             cursor = db.execute(
-                "DELETE FROM xat_campaign_leases WHERE campaign_id=?",
-                (campaign_id,),
+                """UPDATE xat_campaign_leases SET expires_at=?, updated_at=?
+                   WHERE campaign_id=?""",
+                (now, now, campaign_id),
             )
             return cursor.rowcount == 1
 
@@ -886,6 +901,73 @@ class XATStore:
             result.append(item)
         return result
 
+    def claim_job_worker_lease(
+        self, *, owner_id: str, worker_name: str = "default", lease_seconds: int = 60,
+    ) -> dict[str, Any] | None:
+        """Acquire the single active queue-worker lease across API processes."""
+        import uuid
+        if not owner_id.strip() or not worker_name.strip():
+            raise ValueError("worker owner and name must be non-empty")
+        lease_seconds = max(10, min(int(lease_seconds), 300))
+        now_dt = datetime.now(timezone.utc)
+        now = now_dt.isoformat()
+        expires = (now_dt + __import__("datetime").timedelta(seconds=lease_seconds)).isoformat()
+        token = str(uuid.uuid4())
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            current = db.execute(
+                "SELECT owner_id, lease_token, fencing_token, expires_at "
+                "FROM xat_job_worker_leases WHERE worker_name=?",
+                (worker_name,),
+            ).fetchone()
+            if current and current["expires_at"] > now:
+                db.execute("ROLLBACK")
+                return None
+            fence = int(current["fencing_token"]) + 1 if current else 1
+            db.execute(
+                """INSERT INTO xat_job_worker_leases
+                   (worker_name, owner_id, lease_token, fencing_token, expires_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(worker_name) DO UPDATE SET
+                   owner_id=excluded.owner_id, lease_token=excluded.lease_token,
+                   fencing_token=excluded.fencing_token, expires_at=excluded.expires_at,
+                   updated_at=excluded.updated_at""",
+                (worker_name, owner_id, token, fence, expires, now),
+            )
+            db.execute("COMMIT")
+        return {
+            "worker_name": worker_name, "owner_id": owner_id,
+            "lease_token": token, "fencing_token": fence, "expires_at": expires,
+        }
+
+    def renew_job_worker_lease(
+        self, *, lease_token: str, worker_name: str = "default", lease_seconds: int = 60,
+    ) -> bool:
+        lease_seconds = max(10, min(int(lease_seconds), 300))
+        now_dt = datetime.now(timezone.utc)
+        now = now_dt.isoformat()
+        expires = (now_dt + __import__("datetime").timedelta(seconds=lease_seconds)).isoformat()
+        with self._connect() as db:
+            cursor = db.execute(
+                """UPDATE xat_job_worker_leases SET expires_at=?, updated_at=?
+                   WHERE worker_name=? AND lease_token=? AND expires_at>?""",
+                (expires, now, worker_name, lease_token, now),
+            )
+            return cursor.rowcount == 1
+
+    def release_job_worker_lease(
+        self, *, lease_token: str, worker_name: str = "default",
+    ) -> bool:
+        """Expire the lease without deleting its monotonic fencing counter."""
+        now = _now()
+        with self._connect() as db:
+            cursor = db.execute(
+                """UPDATE xat_job_worker_leases SET expires_at=?, updated_at=?
+                   WHERE worker_name=? AND lease_token=?""",
+                (now, now, worker_name, lease_token),
+            )
+            return cursor.rowcount == 1
+
     def enqueue_job(self, job_id: str, request: XATRunRequest, max_pending: int = 20) -> None:
         now = _now()
         with self._connect() as db:
@@ -941,12 +1023,41 @@ class XATStore:
         return {"requeued": requeued, "failed": failed}
 
     def complete_job(self, job_id: str, run_id: str) -> None:
+        run = self.get(run_id)
+        if run is None:
+            raise ValueError("cannot complete a job without a persisted run")
+        if run.status != RunStatus.COMPLETED:
+            raise ValueError(f"cannot complete a job for run status {run.status.value}")
         with self._connect() as db:
-            db.execute(
+            cursor = db.execute(
                 "UPDATE xat_jobs SET status='completed', run_id=?, error=NULL, updated_at=? "
-                "WHERE job_id=?",
+                "WHERE job_id=? AND status='running'",
                 (run_id, _now(), job_id),
             )
+            if cursor.rowcount != 1:
+                raise ValueError("job is missing or no longer in the running state")
+
+    def retry_job(self, job_id: str, error: str, *, max_attempts: int = 2) -> bool:
+        """Atomically requeue a running job only while its bounded retry budget remains."""
+        max_attempts = max(1, min(int(max_attempts), 3))
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT status, attempts FROM xat_jobs WHERE job_id=?", (job_id,)
+            ).fetchone()
+            if row is None or row["status"] != "running" or int(row["attempts"]) >= max_attempts:
+                db.execute("ROLLBACK")
+                return False
+            cursor = db.execute(
+                "UPDATE xat_jobs SET status='queued', error=?, updated_at=? "
+                "WHERE job_id=? AND status='running' AND attempts=?",
+                (error[:1000], _now(), job_id, int(row["attempts"])),
+            )
+            if cursor.rowcount != 1:
+                db.execute("ROLLBACK")
+                return False
+            db.execute("COMMIT")
+            return True
 
     def fail_job(self, job_id: str, error: str) -> None:
         with self._connect() as db:

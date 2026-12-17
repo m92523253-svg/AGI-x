@@ -1,0 +1,175 @@
+name: AGI-XAT 2.0 — prepare bounded release bundle
+# Rebuild after evidence, HF publication workflow, and release drafts are refreshed.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [research/agix-xat-2.0-stage3]
+    paths:
+      - ".github/workflows/xat-release-prep.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/agix-xat-2.0-stage3
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build source, evidence manifest and publication drafts
+        env:
+          SOURCE_COMMIT: ${{ github.sha }}
+        run: |
+          python - <<'PY'
+          import hashlib, json, os, zipfile
+          from pathlib import Path
+
+          root = Path(".").resolve()
+          out = Path("dist/agix-xat-2.0-pre-release.zip")
+          out.parent.mkdir(parents=True, exist_ok=True)
+          include = [
+              "README.md", "LICENSE", "pyproject.toml", ".github/workflows",
+              "agix_xat", "scripts", "tests", "xat_tests",
+              "docs/task_003_agix_xat/AGI_XAT_2_RELEASE_NOTES_DRAFT.md",
+              "docs/task_003_agix_xat/AGI_XAT_ENGINEERING_ACCEPTANCE_STATUS_2026-12-12.md",
+              "huggingface/README.md",
+              "AGI-X-Stage8.14.4.7-Cumulative-Source-20261205-r2.zip",
+          ]
+          files = []
+          for item in include:
+              p = root / item
+              if not p.exists():
+                  continue
+              candidates = [p] if p.is_file() else sorted(p.rglob("*"))
+              for candidate in candidates:
+                  if not candidate.is_file():
+                      continue
+                  rel = candidate.relative_to(root)
+                  if any(part in {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"} for part in rel.parts):
+                      continue
+                  if candidate.suffix in {".pyc", ".sqlite", ".sqlite3", ".db"}:
+                      continue
+                  files.append((candidate, rel.as_posix()))
+          manifest = {
+              "project": "AGI-XAT 2.0",
+              "release_status": "PRE_RELEASE_DRAFT_NOT_PUBLISHED",
+              "source_commit": os.environ["SOURCE_COMMIT"],
+              "frozen_baseline": {
+                  "workflow_run": 48935665751,
+                  "artifact_id": 16601269877,
+                  "artifact_zip_sha256": "654cd6503d5e7da46003bbbe2afb2d99ced1d7099a9bc1c7d7626173c119e9d0",
+                  "modified": False,
+              },
+              "paired_experience_evidence": [
+                  {"run": 49009495079, "artifact": 16632410939, "control_successes": "0/6", "treatment_successes": "4/6", "control_mean": 0.0, "treatment_mean": 0.667, "repeat_stable": True, "strict_gate_pass": True, "zip_sha256": "23fb3cb81570eed3df2332c17a69b17d0edbe85f7907bd5283e30b8f350f6dbc"},
+                  {"run": 49009584616, "artifact": 16631559506, "control_successes": "0/6", "treatment_successes": "5/6", "control_mean": 0.0, "treatment_mean": 0.833, "repeat_stable": False, "strict_gate_pass": False, "zip_sha256": "d38c1e520fc80396031183d99461181d88d4a4511aabce9fe99f481f22685650"},
+                  {"run": 49012934259, "artifact": 16633506775, "control_successes": "0/6", "treatment_successes": "1/6", "control_mean": 0.0, "treatment_mean": 0.167, "repeat_stable": False, "strict_gate_pass": False, "zip_sha256": "9717ab1d52923a9d6b96ae4b8ccf3ed378b185119007878a7a643163342c3f2c"},
+                  {"run": 49014925388, "artifact": 16634720927, "control_successes": "0/6", "treatment_successes": "4/6", "control_mean": 0.0, "treatment_mean": 0.667, "repeat_stable": True, "strict_gate_pass": True, "zip_sha256": "b8017385daace240f92bf6468b62735a00cc6d6cb45eccff460373f123522270"}
+              ],
+              "experience_revision": {
+                  "source_failure_run": 48976294771,
+                  "source_failure_artifact": 16617613187,
+                  "additional_dependency_failure_run": 49014925388,
+                  "additional_dependency_failure_artifact": 16634720927,
+                  "new_strategy": "no tool on inference turn; exactly one arithmetic node with depends_on=[] on correction turn; no prior-turn node IDs; literal numeric input; no symbolic variables",
+                  "next_paired_run": 49015688383
+              },
+              "affected_domain_regression": {
+                  "run": 49013414505, "artifact": 16633953167,
+                  "learning_successes": "5/6", "learning_mean": 0.833, "learning_repeat_stable": False,
+                  "creativity_successes": "4/6", "creativity_mean": 0.889, "creativity_repeat_stable": True,
+                  "science_successes": "6/6", "autonomy_successes": "5/6", "autonomy_mean": 0.833,
+                  "model_name_consistent": True, "model_digest_consistent": True,
+                  "zip_sha256": "3ff52444276ce6729cb4b7a2735f598591c40b7f531caffd4b52d0af764037b2"
+              },
+              "autonomous_research": {
+                  "run": 49011247318, "artifact": 16633426024,
+                  "experiment_pairs": 6, "control_mean": 0.0, "treatment_mean": 0.667,
+                  "model_hypothesis": "no improvement", "hypothesis_outcome": "FALSIFIED",
+                  "old_artifact_mislabelled_hypothesis_supported": True,
+                  "proposal_evidence_conflict": "waived paired regression analysis",
+                  "corrected_validator_run": 49014598059,
+                  "corrected_validator_outcome": "BOUNDED_REPAIR_EXHAUSTED_DUE_TO_HYPOTHESIS_WORDING_PARSER",
+                  "corrected_validator_artifact": 16633414722,
+                  "latest_design_validated_run": 49015131137,
+                  "latest_design_validated_status": "proposal validated; paired execution in progress",
+                  "latest_repair_run": 49015700993
+              },
+              "baseline_comparison": {
+                  "run": 49010291413, "artifact": 16633570792,
+                  "baseline_attempts": 60, "candidate_attempts": 60,
+                  "baseline_repeat_stability": "30/30", "candidate_repeat_stability": "24/30",
+                  "candidate_non_regressing_pairs": "58/60",
+                  "shared_model_weight_blob_sha256": "5ee4f07cdb9beadbbb293e85803c569b01bd37ed059d2715faa7bb405f31caa6",
+                  "comparison_json_sha256": "58912e7c0aa7b1381ea231b12cbfa3e73aab671ad4d844f0ae68a050c79b2c4d",
+                  "zip_sha256": "cb8e1fa1e68d36a7cb34442c12ad8b89b190701f3777a7cc6961363a73952918"
+              },
+              "strategy_and_transfer": {
+                  "run": 49008774643, "artifact": 16632023690,
+                  "strategy_baseline_mean": 1.0, "strategy_candidate_mean": 1.0,
+                  "strategy_promoted": False, "cross_model_transfer_successes": "0/18 per model",
+                  "cross_session_memory_transfer_included": False,
+                  "zip_sha256": "b87cb71cfe87adb20146972a85d60d98ded3c98028bec2d82ccd69e4b12303eb"
+              },
+              "pending_acceptance": {
+                  "autonomous_paired_research_repair_loop": "latest branch run pending",
+                  "strategy_and_cross_model_transfer": 49013414543,
+                  "current_head_frozen_baseline_comparison_with_attempt_digests": 49014886648,
+                  "affected_domain_with_runtime_context": 49014886546,
+                  "strategy_and_transfer_with_runtime_context": 49014886503,
+                  "paired_experience_with_revised_lesson": 49015688383
+              },
+              "validation": {
+                  "task_003_ci_run": 49016013755,
+                  "tests_passed": 120,
+                  "runtime_integration_run": 49015538186,
+                  "latest_runtime_integration_run": 49016013743
+              },
+              "limitations": [
+                  "Evidence is task-specific and does not establish AGI.",
+                  "Two of four paired experience runs passed the strict repeat-stability gate; learning benefit is promising but not robustly replicated.",
+                  "Second paired treatment arm was not repeat-stable.",
+                  "No verified strategy promotion.",
+                  "No cross-model transfer demonstrated.",
+                  "Earlier autonomous proposals were rejected by the design validator; the latest run passed design validation and paired execution is still in progress.",
+                  "Completed 0.2.1 paired comparison is descriptive; a rerun with per-attempt digest propagation is pending.",
+                  "Adversarial live validation is limited and not comprehensive red teaming.",
+                  "No multi-host replication or distributed recovery claim.",
+                  "Hugging Face publication is not complete."
+              ],
+              "external_artifacts": "Raw GitHub Actions artifacts are referenced by run and artifact ID; they are not duplicated into this ZIP."
+          }
+          manifest_path = Path("dist/RELEASE_EVIDENCE_MANIFEST.json")
+          manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+          files.append((manifest_path, manifest_path.name))
+          files.append((Path("docs/task_003_agix_xat/AGI_XAT_2_RELEASE_NOTES_DRAFT.md"), "RELEASE_NOTES_DRAFT.md"))
+          with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+              seen = set()
+              for path, name in files:
+                  if name in seen or not path.exists():
+                      continue
+                  seen.add(name)
+                  z.write(path, name)
+          size = out.stat().st_size
+          if size >= 25 * 1024 * 1024:
+              raise SystemExit(f"Release ZIP exceeds 25 MB: {size} bytes")
+          digest = hashlib.sha256(out.read_bytes()).hexdigest()
+          Path(str(out) + ".sha256").write_text(f"{digest}  {out.name}\n")
+          print(json.dumps({"file": str(out), "bytes": size, "sha256": digest, "included_files": len(seen)}, indent=2))
+          PY
+      - name: Upload pre-release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: agix-xat-2.0-pre-release-${{ github.run_id }}
+          path: |
+            dist/agix-xat-2.0-pre-release.zip
+            dist/agix-xat-2.0-pre-release.zip.sha256
+            dist/RELEASE_EVIDENCE_MANIFEST.json
+          if-no-files-found: error
+          retention-days: 90

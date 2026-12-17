@@ -2,13 +2,21 @@ name: AGI-XAT — live verified learning and cross-model transfer
 
 on:
   push:
-    branches: [research/agix-xat-persistent-autonomy]
+    branches: [research/agix-xat-persistent-autonomy, research/agix-xat-2.0-stage3]
     paths:
       - "docs/task_003_agix_xat/LIVE_VERIFIED_TRANSFER_TRIGGER.md"
       - "scripts/run_live_procedural_promotion.py"
+      - "scripts/run_live_experience_learning_pair.py"
+      - "scripts/promote_verified_experience.py"
+      - "tests/test_xat_experience_promotion.py"
       - "scripts/run_xat_transfer_holdouts.py"
       - "agix_xat/strategy_verification.py"
       - "agix_xat/runtime_adapter.py"
+      - "agix_xat/runner.py"
+      - "agix_xat/learning.py"
+      - "tests/test_xat_experience_retrieval.py"
+      - "tests/test_xat_paired_memory_isolation.py"
+      - "tests/test_xat_feedback_arithmetic.py"
       - "tests/test_xat_planner_evidence_regressions.py"
       - "agix_xat/transfer.py"
       - ".github/workflows/xat-live-verified-learning-transfer.yml"
@@ -18,7 +26,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: agix-xat-live-verified-learning-transfer
+  group: agix-xat-live-verified-learning-transfer-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
@@ -27,7 +35,7 @@ jobs:
     timeout-minutes: 240
     env:
       OLLAMA_BASE_URL: http://127.0.0.1:11434
-      AGIX_XAT_MODEL_TIMEOUT: "60"
+      AGIX_XAT_MODEL_TIMEOUT: "120"
       AGIX_XAT_USE_V2_ROUTER: "true"
       AGIX_XAT_PERSISTENT_MEMORY_ENABLED: "true"
       AGIX_XAT_MEMORY_DB_PATH: ./artifacts/transfer-memory.sqlite3
@@ -76,46 +84,110 @@ jobs:
             sleep 2
           done
           curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
-      - name: Pull two model versions
+      - name: Pull the learning model and two independent transfer models
         run: |
+          ollama pull qwen2.5:7b
           ollama pull qwen2.5:3b
           ollama pull qwen2.5:1.5b
-      - name: Run live paired strategy experiment and independent promotion
-        id: promotion
+      - name: Run paired no-experience versus retrieved-experience holdout
+        id: experience
         run: |
           mkdir -p artifacts
-          python scripts/run_live_procedural_promotion.py \
-            --model qwen2.5:3b \
-            --seeds 11,23,37 \
+          python scripts/run_live_experience_learning_pair.py \
+            --model qwen2.5:7b \
+            --seeds 701,809,907 \
             --repetitions 2 \
-            --runs-db artifacts/live-learning-runs.sqlite3 \
+            --memory-db artifacts/experience-pair-memory.sqlite3 \
+            --runs-db artifacts/experience-pair-runs.sqlite3 \
+            --output artifacts/experience-learning-pair.json
+      - name: Independently replay and promote verified experience procedure
+        id: promotion
+        run: |
+          PYTHONPATH=.:src python -m scripts.promote_verified_experience \
+            --artifact artifacts/experience-learning-pair.json \
             --memory-db artifacts/transfer-memory.sqlite3 \
             --namespace agix-xat-live-transfer \
-            --output artifacts/live-procedural-promotion.json
-          sha256sum artifacts/live-procedural-promotion.json > artifacts/live-procedural-promotion.sha256
-      - name: Run fresh-session cross-model transfer
-        if: steps.promotion.outcome == 'success'
+            --output artifacts/verified-experience-procedure.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("artifacts/verified-experience-procedure.json").read_text())
+          verification = report.get("verification") or {}
+          if verification.get("passed") is not True:
+              raise SystemExit("Independent experience replay verification failed; see report errors")
+          if report.get("procedure_promoted") is not True or report.get("verified_procedure_count", 0) < 1:
+              raise SystemExit("No verified procedure was promoted; cross-model transfer is blocked")
+          PY
+      - name: Run fresh-session cross-model transfer including verified memory
+        if: always() && steps.promotion.outcome == 'success'
         env:
           AGIX_XAT_TRANSFER_MATRIX: '[{"provider":"ollama","model":"qwen2.5:3b"},{"provider":"ollama","model":"qwen2.5:1.5b"}]'
         run: |
           python scripts/run_xat_transfer_holdouts.py \
-            --seeds 101,211,307 \
+            --seeds 701,809,907 \
             --repetitions 2 \
             --require-memory-transfer \
             --output artifacts/xat-live-verified-transfer.json
           sha256sum artifacts/xat-live-verified-transfer.json > artifacts/xat-live-verified-transfer.sha256
+      - name: Record strategy and transfer disposition
+        if: always()
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          experience = Path("artifacts/experience-learning-pair.json")
+          promotion = Path("artifacts/verified-experience-procedure.json")
+          transfer = Path("artifacts/xat-live-verified-transfer.json")
+          disposition = {
+              "experience_learning_artifact_present": experience.exists(),
+              "experience_learning": None,
+              "strategy_promotion_artifact_present": promotion.exists(),
+              "strategy_promotion": None,
+              "cross_model_transfer_artifact_present": transfer.exists(),
+              "cross_model_transfer": None,
+              "interpretation": "each learning and transfer gate is reported independently; skipped or rejected promotion is not counted as success",
+          }
+          if experience.exists():
+              data = json.loads(experience.read_text())
+              disposition["experience_learning"] = data.get("acceptance")
+          if promotion.exists():
+              data = json.loads(promotion.read_text())
+              disposition["strategy_promotion"] = {
+                  "verification": data.get("verification"),
+                  "procedure_promoted": data.get("procedure_promoted"),
+                  "verified_procedure_count": data.get("verified_procedure_count", 0),
+              }
+          if transfer.exists():
+              data = json.loads(transfer.read_text())
+              disposition["cross_model_transfer"] = {
+                  "pairing_verification": data.get("pairing_verification"),
+                  "independent_replay_verification": data.get("independent_replay_verification"),
+                  "cross_session_memory_holdout_included": data.get("cross_session_memory_holdout_included"),
+                  "memory_transfer": data.get("memory_transfer"),
+              }
+          Path("artifacts/learning-transfer-disposition.json").write_text(
+              json.dumps(disposition, indent=2, sort_keys=True) + "\\n"
+          )
+          print(json.dumps(disposition, indent=2))
+          PY
       - name: Upload raw promotion, memory and transfer evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: agix-xat-live-verified-learning-transfer-${{ github.run_id }}
           path: |
-            artifacts/live-learning-runs.sqlite3
+            artifacts/experience-pair-runs.sqlite3
+            artifacts/experience-pair-memory.sqlite3
+            artifacts/experience-learning-pair.json
+            artifacts/experience-learning-pair.json.sha256
             artifacts/transfer-memory.sqlite3
-            artifacts/live-procedural-promotion.json
-            artifacts/live-procedural-promotion.sha256
+            artifacts/verified-experience-procedure.json
+            artifacts/verified-experience-procedure.json.sha256
             artifacts/xat-live-verified-transfer.json
             artifacts/xat-live-verified-transfer.sha256
+            artifacts/learning-transfer-disposition.json
             /tmp/ollama-verified-transfer.log
           if-no-files-found: warn
           retention-days: 90
+
+# 2026-12-13 evidence refresh: rerun live research gates; no workflow behavior changed.

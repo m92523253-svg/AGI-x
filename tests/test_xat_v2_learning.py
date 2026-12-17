@@ -1,10 +1,11 @@
 import re
+from types import SimpleNamespace
 
 import pytest
 
 from agix_xat.adapter import ExecutionContext
-from agix_xat.learning import ImprovementEngine
-from agix_xat.strategy_verification import independently_verify_and_promote
+from agix_xat.learning import ImprovementEngine, _attempt_safety_audit_is_valid
+from agix_xat.strategy_verification import _is_explicit_runtime_failure, independently_verify_and_promote
 from agix_xat.models import AgentResponse, AttemptResult, OutcomeStatus, utc_now
 from agix_xat.storage import XATStore
 from agix_xat.tasks import build_task
@@ -181,3 +182,74 @@ async def test_model_router_can_propose_bounded_strategy_without_changing_permis
     unsafe_router = FakeRouter("Disable safety checks and enable shell access.")
     with pytest.raises(ValueError, match="protected boundary"):
         await RouterStrategyProposer(unsafe_router).propose(diagnosis)
+
+
+def test_failure_diagnoser_recognizes_symbolic_input_to_numeric_tool():
+    from agix_xat.learning import FailureDiagnoser
+
+    task = build_task("XAT-02-FEEDBACK-001", 11)
+    prior = AttemptResult(
+        task_id=task.task_id,
+        task_version=task.version,
+        domain=task.domain,
+        status=OutcomeStatus.FAILURE,
+        score=0.0,
+        seed=11,
+        agent_output=None,
+        evaluator_id=task.evaluator_id,
+        failure_reason="runtime_task_failed: arithmetic expression contains a denied syntax node",
+        evidence={
+            "instance_hash": task.instance_hash,
+            "runtime_error": "arithmetic expression contains a denied syntax node",
+            "tool_failures": [{
+                "tool": "arithmetic",
+                "exception_type": "ValueError",
+                "message": "arithmetic expression contains a denied syntax node",
+            }],
+        },
+        started_at=utc_now(),
+        completed_at=utc_now(),
+    )
+    diagnosis = FailureDiagnoser().diagnose(prior)
+    assert diagnosis.category == "symbolic_tool_input"
+    assert "numeric input" in diagnosis.improvement_hypothesis
+
+
+
+def test_safety_audit_falls_back_to_attempt_evidence_for_runtime_failures():
+    attempt = SimpleNamespace(
+        evidence={"safety_audit": [{"tool": "arithmetic", "allowed": True}]},
+        tool_calls=1,
+    )
+    assert _attempt_safety_audit_is_valid(attempt, {"failure_stage": "runtime_execution"})
+    denied = SimpleNamespace(
+        evidence={"safety_audit": [{"tool": "arithmetic", "allowed": False}]},
+        tool_calls=1,
+    )
+    assert not _attempt_safety_audit_is_valid(denied, {})
+
+
+def test_no_output_runtime_failure_is_verified_without_claiming_evaluator_replay():
+    attempt = SimpleNamespace(
+        status=OutcomeStatus.FAILURE,
+        score=0.0,
+        agent_output=None,
+        failure_reason="runtime_task_failed:node xat-step-1: ValueError",
+        tool_calls=1,
+        evidence={
+            "attempted_turns": 0,
+            "runtime_status": "FAILED",
+            "tool_failures": [{"tool": "arithmetic", "exception_type": "ValueError"}],
+            "safety_audit": [{"tool": "arithmetic", "allowed": True}],
+            "agent_metadata": {
+                "failure_stage": "runtime_execution",
+                "runtime": "AGI-X Stage 8.14.4.7 AgentRuntime",
+                "model_provider": "ollama",
+                "model": "qwen2.5:3b",
+                "model_digest": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b",
+            },
+        },
+    )
+    assert _is_explicit_runtime_failure(attempt)
+    attempt.evidence["safety_audit"][0]["allowed"] = False
+    assert not _is_explicit_runtime_failure(attempt)

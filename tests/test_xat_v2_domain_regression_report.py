@@ -36,6 +36,7 @@ def write_fixture_runs(directory):
                         "agent_metadata": {
                             "model_provider": "ollama",
                             "model": "qwen2.5:3b",
+                            "model_digest": "fixture-model-digest",
                             "planner_argument_sanitization": {
                                 "sanitized_nodes": 1,
                                 "dropped_argument_keys": ["risk"],

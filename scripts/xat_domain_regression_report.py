@@ -2,6 +2,8 @@
 """Build an inspectable scorecard from frozen-task domain regression artifacts."""
 from __future__ import annotations
 
+# Preserve explicit zero-attempt preflight failures; never present them as domain scores.
+
 import argparse
 import json
 import re
@@ -59,6 +61,7 @@ def build_report(attempts, run_files, expected_tasks, seeds, repetitions):
     model_identities = set()
     configured_model_identities = set()
     missing_model_identity = 0
+    missing_model_digest = 0
     failure_reasons = Counter()
     sanitation = Counter()
     dropped_argument_keys = Counter()
@@ -76,8 +79,11 @@ def build_report(attempts, run_files, expected_tasks, seeds, repetitions):
         configured_model_identities.update(attempt.get("run_model_identities", []))
         if identity:
             model_identities.add(identity)
+            if not attempt.get("evidence", {}).get("agent_metadata", {}).get("model_digest"):
+                missing_model_digest += 1
         else:
             missing_model_identity += 1
+            missing_model_digest += 1
         if attempt.get("failure_reason"):
             failure_reasons[str(attempt["failure_reason"])] += 1
         metadata = evidence.get("agent_metadata", {})
@@ -155,6 +161,9 @@ def build_report(attempts, run_files, expected_tasks, seeds, repetitions):
     performance_passed = all(
         card["full_successes"] == card["attempts"] for card in task_scorecards.values()
     )
+    attempt_model_names = {identity.split("@", 1)[0] for identity in model_identities}
+    model_name_consistent = len(attempt_model_names | configured_model_identities) <= 1
+    model_digest_consistent = len(model_identities) <= 1 and missing_model_digest == 0
     return {
         "run_files": len(run_files),
         "attempts": len(attempts),
@@ -174,8 +183,12 @@ def build_report(attempts, run_files, expected_tasks, seeds, repetitions):
             "all_attempts_full_success": performance_passed,
             "model_identities": sorted(model_identities),
             "configured_model_identities": sorted(configured_model_identities),
-            "model_identity_consistent": len(model_identities | configured_model_identities) <= 1,
+            "attempt_model_names": sorted(attempt_model_names),
+            "model_name_consistent": model_name_consistent,
+            "model_digest_consistent": model_digest_consistent,
+            "model_identity_consistent": model_name_consistent and model_digest_consistent,
             "attempts_missing_attempt_level_model_identity": missing_model_identity,
+            "attempts_missing_model_digest": missing_model_digest,
             "failure_reasons": dict(failure_reasons.most_common()),
         },
         "task_scorecards": task_scorecards,

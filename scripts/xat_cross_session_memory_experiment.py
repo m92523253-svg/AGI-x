@@ -24,6 +24,7 @@ from agix_xat.models import AgentRequest, Budget, Domain
 from agix_xat.runtime_adapter import AGIXRuntimeAdapter
 from agix_xat.v2.contracts import MemoryQuery, ModelResponse, ModelUsage
 from agix_xat.v2.memory import SQLiteMemoryStore
+from agix_xat.v2.json_memory import JsonFileMemoryStore
 from agix_xat.v2.routing import ModelRouter, ProviderRegistry, RoutingBudget
 
 
@@ -89,7 +90,7 @@ def _router() -> ModelRouter:
     )
 
 
-def _adapter(store: SQLiteMemoryStore, namespace: str, scope: str) -> AGIXRuntimeAdapter:
+def _adapter(store, namespace: str, scope: str) -> AGIXRuntimeAdapter:
     return AGIXRuntimeAdapter(
         router=_router(),
         route="memory-experiment",
@@ -158,6 +159,40 @@ async def run_experiment(output_path: Path) -> dict:
             MemoryQuery(namespace="experiment:isolated:isolated-reader", text="", limit=10)
         )
 
+        # Repeat the same real-runtime protocol against the JSON backend. Each
+        # reader gets a fresh store and adapter instance to exercise restart
+        # recovery, shared-scope retrieval and default session isolation.
+        json_path = Path(temp) / "cross-session.json"
+        json_shared_writer = _adapter(JsonFileMemoryStore(json_path), "experiment:json-shared", "shared")
+        json_shared_store_output = await _execute(
+            json_shared_writer, "json-writer-session",
+            f"Store exactly {FACT_KEY}={FACT_VALUE} using memory_store.",
+        )
+        json_shared_reader = _adapter(JsonFileMemoryStore(json_path), "experiment:json-shared", "shared")
+        json_shared_read_output = await _execute(
+            json_shared_reader, "json-reader-session",
+            f"RETRIEVE {FACT_KEY} using memory_retrieve. Return only the stored value.",
+        )
+        json_isolated_writer = _adapter(JsonFileMemoryStore(json_path), "experiment:json-isolated", "session")
+        json_isolated_store_output = await _execute(
+            json_isolated_writer, "json-isolated-writer",
+            f"Store exactly {FACT_KEY}={FACT_VALUE} using memory_store.",
+        )
+        json_isolated_reader = _adapter(JsonFileMemoryStore(json_path), "experiment:json-isolated", "session")
+        json_isolated_read_output = await _execute(
+            json_isolated_reader, "json-isolated-reader",
+            f"RETRIEVE {FACT_KEY} using memory_retrieve. Return only the stored value.",
+        )
+        json_shared_records = await JsonFileMemoryStore(json_path).search(
+            MemoryQuery(namespace="experiment:json-shared", text="", limit=10)
+        )
+        json_isolated_writer_records = await JsonFileMemoryStore(json_path).search(
+            MemoryQuery(namespace="experiment:json-isolated:json-isolated-writer", text="", limit=10)
+        )
+        json_isolated_reader_records = await JsonFileMemoryStore(json_path).search(
+            MemoryQuery(namespace="experiment:json-isolated:json-isolated-reader", text="", limit=10)
+        )
+
     shared_pass = shared_store_output == "STORED" and shared_read_output == FACT_VALUE
     isolated_pass = (
         isolated_store_output == "STORED"
@@ -165,13 +200,48 @@ async def run_experiment(output_path: Path) -> dict:
         and len(isolated_writer_records) == 1
         and len(isolated_reader_records) == 0
     )
+    json_shared_pass = (
+        json_shared_store_output == "STORED"
+        and json_shared_read_output == FACT_VALUE
+        and len(json_shared_records) == 1
+    )
+    json_isolated_pass = (
+        json_isolated_store_output == "STORED"
+        and json_isolated_read_output == ""
+        and len(json_isolated_writer_records) == 1
+        and len(json_isolated_reader_records) == 0
+    )
+    json_backend_pass = json_shared_pass and json_isolated_pass
     report = {
         "experiment": "AGI-XAT controlled cross-session memory",
         "experiment_version": "1.0.0",
-        "execution_path": "AGIXRuntimeAdapter -> ModelRouter -> deterministic provider; AGIXRuntimeAdapter -> RuntimeMemoryFacade -> SQLiteMemoryStore",
+        "execution_path": "AGIXRuntimeAdapter -> ModelRouter -> deterministic provider; RuntimeMemoryFacade -> SQLiteMemoryStore and JsonFileMemoryStore",
         "provider": "deterministic-memory-experiment",
         "model_quality_evaluated": False,
         "backend": "SQLiteMemoryStore",
+        "backends_tested": ["SQLiteMemoryStore", "JsonFileMemoryStore"],
+        "json_backend_passed": json_backend_pass,
+        "json_backend": {
+            "backend": "JsonFileMemoryStore",
+            "independent_adapter_instances": True,
+            "store_reopened_between_sessions": True,
+            "shared_namespace": {
+                "writer_session": "json-writer-session",
+                "reader_session": "json-reader-session",
+                "stored_record_count": len(json_shared_records),
+                "retrieved_value_sha256": hashlib.sha256(json_shared_read_output.encode()).hexdigest(),
+                "passed": json_shared_pass,
+            },
+            "default_isolation_control": {
+                "writer_session": "json-isolated-writer",
+                "reader_session": "json-isolated-reader",
+                "writer_namespace_record_count": len(json_isolated_writer_records),
+                "reader_namespace_record_count": len(json_isolated_reader_records),
+                "reader_returned_empty": json_isolated_read_output == "",
+                "passed": json_isolated_pass,
+            },
+            "passed": json_backend_pass,
+        },
         "independent_adapter_instances": True,
         "store_reopened_between_sessions": True,
         "shared_namespace": {
@@ -193,10 +263,11 @@ async def run_experiment(output_path: Path) -> dict:
             "A deterministic provider controls planner outputs so this experiment isolates runtime/store behavior, not live-model recall quality.",
             "Shared namespace scope is explicit opt-in; default session scope prevents cross-session retrieval.",
             "SQLite is single-host durable storage, not distributed replication or multi-host consensus.",
+            "JsonFileMemoryStore uses atomic replacement for modest single-process workloads; it is not a concurrent multi-writer or distributed store.",
             "The test uses a fresh store and adapter instance between writer and reader, not a separate machine.",
         ],
     }
-    if not (shared_pass and isolated_pass):
+    if not (shared_pass and isolated_pass and json_backend_pass):
         raise RuntimeError("Cross-session memory experiment failed: " + json.dumps(report, sort_keys=True))
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")

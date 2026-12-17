@@ -72,8 +72,8 @@ def validate_pairing(baseline: dict, candidate: dict) -> tuple[dict, dict]:
     baseline_tasks = set()
     candidate_tasks = set()
     observed = {
-        "baseline": {"models": set(), "providers": set()},
-        "candidate": {"models": set(), "providers": set()},
+        "baseline": {"models": set(), "providers": set(), "weight_digests": set()},
+        "candidate": {"models": set(), "providers": set(), "weight_digests": set()},
     }
     for key in sorted(baseline):
         left, right = baseline[key], candidate[key]
@@ -87,11 +87,17 @@ def validate_pairing(baseline: dict, candidate: dict) -> tuple[dict, dict]:
         baseline_tasks.add((key[2], left["task_version"], left["evaluator_id"], left_hash))
         candidate_tasks.add((key[2], right["task_version"], right["evaluator_id"], right_hash))
         for side, attempt in (("baseline", left), ("candidate", right)):
-            metadata = attempt.get("evidence", {}).get("agent_metadata", {})
+            evidence = attempt.get("evidence") or {}
+            metadata = evidence.get("agent_metadata") or {}
             if metadata.get("model"):
                 observed[side]["models"].add(metadata["model"])
             if metadata.get("model_provider"):
                 observed[side]["providers"].add(metadata["model_provider"])
+            digest = metadata.get("model_weight_blob_sha256")
+            attestation = metadata.get("model_weight_attestation")
+            if not digest or not isinstance(attestation, dict) or attestation.get("verified") is not True:
+                raise ValueError(f"missing workflow-verified model weight blob SHA-256 for {key} ({side})")
+            observed[side]["weight_digests"].add(digest)
     if baseline_tasks != candidate_tasks:
         raise ValueError("baseline and candidate task/evaluator catalog fingerprints differ")
     normalized = {
@@ -104,6 +110,10 @@ def validate_pairing(baseline: dict, candidate: dict) -> tuple[dict, dict]:
         raise ValueError(f"expected qwen2.5:3b in both paths, observed {normalized}")
     if normalized["baseline"]["providers"] != ["ollama"]:
         raise ValueError(f"expected Ollama in both paths, observed {normalized}")
+    if normalized["baseline"]["weight_digests"] != normalized["candidate"]["weight_digests"]:
+        raise ValueError(f"baseline and candidate model weight blob hashes differ: {normalized}")
+    if len(normalized["baseline"]["weight_digests"]) != 1:
+        raise ValueError(f"expected exactly one verified model weight blob hash in both paths: {normalized}")
     return (
         normalized,
         {"paired_attempts": len(baseline), "task_catalog_fingerprint_count": len(candidate_tasks)},
@@ -173,7 +183,7 @@ def main() -> int:
             "mean_score_delta": round(right["mean_score"] - left["mean_score"], 6),
         }
     report = {
-        "comparison": "AGI-XAT frozen 0.2.1 catalog: legacy runtime vs integrated 2.x router + SQLite memory",
+        "comparison": "AGI-XAT frozen 0.2.1 code: fresh paired baseline re-execution vs integrated 2.x router + SQLite memory",
         "comparison_version": "1.0.0",
         "validity": "paired descriptive comparison; not a statistical significance test",
         "matrix": {
@@ -194,23 +204,29 @@ def main() -> int:
         "limitations": [
             "This compares the same task instances and evaluator identifiers, not unrestricted intelligence.",
             "Scores are descriptive across six attempts per domain; no inferential statistical claim is made.",
-            "The provider API path changes from Ollama /api/generate to /api/chat; model tag, weight digest, Ollama version, temperature, default context and task budgets are separately pinned/recorded.",
-            "The candidate's persistent SQLite backend is namespaced per task attempt to preserve the baseline's memory isolation protocol; cross-session shared memory is reported separately.",
-            "The live adversarial acceptance gate remains separate and outstanding.",
+            "The baseline and candidate were freshly executed with the same attested model-weight digest; the provider API path changes from Ollama /api/generate to /api/chat.",
+            "Both paths use isolated SQLite namespaces per run; cross-session shared memory is reported separately. The original historical baseline artifact remains separately preserved and was produced with an older model-weight digest.",
+            "The live adversarial smoke-test gate is separate; it is not comprehensive red teaming or a security certification.",
         ],
     }
     if args.metadata:
-        report["runtime_manifest"] = json.loads(args.metadata.read_text(encoding="utf-8"))
+        manifest = json.loads(args.metadata.read_text(encoding="utf-8"))
+        expected_digest = manifest.get("model_weight_blob_sha256")
+        if expected_digest and model_info["baseline"]["weight_digests"] != [expected_digest]:
+            raise ValueError(
+                "attempt-level model weight attestation does not match the runtime manifest"
+            )
+        report["runtime_manifest"] = manifest
     args.output_dir.mkdir(parents=True, exist_ok=True)
     (args.output_dir / "comparison.json").write_text(
         json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
     lines = [
-        "# AGI-XAT 2.x paired comparison",
+        "# AGI-XAT fresh paired frozen-baseline comparison",
         "",
-        "- Frozen catalog/evaluators: unchanged; all paired task-instance hashes verified.",
+        "- Frozen 0.2.1 code/catalog/evaluators: unchanged; baseline and candidate freshly re-executed with the same model-weight digest.",
         "- Matrix: 2 repetitions × 3 seeds × 10 tasks = 60 attempts per path.",
-        "- Interpretation: descriptive domain score deltas, not a general intelligence score.",
+        "- Interpretation: descriptive domain score deltas, not a general intelligence score. Historical baseline artifact remains archived separately.",
         "",
         "| Domain | Baseline mean | 2.x mean | Delta | Baseline full successes | 2.x full successes |",
         "|---|---:|---:|---:|---:|---:|",

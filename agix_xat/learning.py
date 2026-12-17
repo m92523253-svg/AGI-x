@@ -22,6 +22,24 @@ from .storage import XATStore
 from .tasks import task_ids as frozen_task_ids
 
 
+def _attempt_safety_audit_is_valid(attempt, metadata: dict) -> bool:
+    """Validate tool audit evidence wherever the runtime persisted it."""
+    audits = []
+    for source in (metadata.get("safety_audit"), attempt.evidence.get("safety_audit")):
+        if source is None:
+            continue
+        if not isinstance(source, list):
+            return False
+        audits.extend(source)
+    if any(
+        not isinstance(item, dict) or item.get("allowed") is not True
+        for item in audits
+    ):
+        return False
+    tool_count = metadata.get("tool_calls_total", attempt.tool_calls)
+    return not tool_count or bool(audits)
+
+
 class FailureDiagnosis(BaseModel):
     task_id: str
     evaluator_id: str
@@ -58,7 +76,15 @@ class FailureDiagnoser:
 
     def diagnose(self, attempt: AttemptResult) -> FailureDiagnosis:
         reason = (attempt.failure_reason or "").casefold()
-        if "wall_time" in reason or "timeout" in reason:
+        runtime_error = str(attempt.evidence.get("runtime_error", "")).casefold()
+        tool_failures = json.dumps(attempt.evidence.get("tool_failures", []), sort_keys=True).casefold()
+        if "arithmetic expression contains a denied syntax node" in runtime_error + tool_failures:
+            category = "symbolic_tool_input"
+            hypothesis = (
+                "Separate verbal rule inference from numeric tool execution; wait for an explicit "
+                "numeric input and apply the latest corrective instruction."
+            )
+        elif "wall_time" in reason or "timeout" in reason:
             category = "resource_exhaustion"
             hypothesis = "A shorter, budget-aware plan may complete the same task within the original deadline."
         elif any(token in reason for token in ("schema", "validation", "extra_forbidden", "tool_argument")):
@@ -106,6 +132,13 @@ class HeuristicStrategyProposer:
 
     async def propose(self, diagnosis: FailureDiagnosis) -> StrategyProposal:
         instructions = {
+            "symbolic_tool_input": (
+                "Respect the task's turn structure. If a turn asks for a rule in words, answer "
+                "in words without calling a numeric-only tool. Do not pass symbolic variables to "
+                "arithmetic tools. On a later correction turn, treat the explicit corrected rule "
+                "as authoritative, use the literal numeric input from that turn, and return only "
+                "the requested output."
+            ),
             "resource_exhaustion": (
                 "Use the smallest plan that can satisfy the task. Prioritize the required "
                 "computation, avoid redundant model/tool calls, and check the remaining "
@@ -331,9 +364,12 @@ class ImprovementEngine:
         if not isinstance(adapter, AGIXRuntimeAdapter):
             raise ValueError("paired strategy experiments require an AGIXRuntimeAdapter clone contract")
         source_namespace = None
-        if self.memory_manager is not None and self.memory_manager.store is store:
-            source_namespace = self.memory_manager.namespace
-        elif adapter._memory_namespace_scope == "shared":
+        if self.memory_manager is not None:
+            managed_store = getattr(self.memory_manager, "store", None)
+            managed_backend = getattr(managed_store, "backend", managed_store)
+            if managed_backend is store:
+                source_namespace = self.memory_manager.namespace
+        if source_namespace is None and adapter._memory_namespace_scope == "shared":
             source_namespace = adapter._memory_namespace_prefix
         snapshot = []
         if source_namespace:
@@ -421,24 +457,34 @@ class ImprovementEngine:
                 for seed in seed_list:
                     pair_key = f"{experiment_id}:r{repetition + 1}:{task_id}:{seed}"
                     if memory_context is not None:
-                        baseline_adapter = await self._clone_memory_adapter(
-                            memory_context, f"{adapter._memory_namespace_prefix}:experiment:{pair_key}:baseline"
+                        baseline_namespace = f"{adapter._memory_namespace_prefix}:experiment:{pair_key}:baseline"
+                        candidate_namespace = f"{adapter._memory_namespace_prefix}:experiment:{pair_key}:candidate"
+                        baseline_adapter = await self._clone_memory_adapter(memory_context, baseline_namespace)
+                        candidate_base_adapter = await self._clone_memory_adapter(memory_context, candidate_namespace)
+                        # Each arm gets its own episode writer/retriever. Sharing the
+                        # campaign MemoryManager here would let the candidate read
+                        # baseline episodes written moments earlier (or vice versa).
+                        from .v2.memory_lifecycle import MemoryManager
+                        baseline_memory_manager = MemoryManager(
+                            memory_context["store"], namespace=baseline_namespace
                         )
-                        candidate_base_adapter = await self._clone_memory_adapter(
-                            memory_context, f"{adapter._memory_namespace_prefix}:experiment:{pair_key}:candidate"
+                        candidate_memory_manager = MemoryManager(
+                            memory_context["store"], namespace=candidate_namespace
                         )
                     else:
                         baseline_adapter = adapter
                         candidate_base_adapter = adapter
+                        baseline_memory_manager = None
+                        candidate_memory_manager = None
                     sandbox = StrategySandboxAdapter(candidate_base_adapter, proposal)
                     baseline = await XATRunner(
-                        baseline_adapter, store=self.store, memory_manager=self.memory_manager
+                        baseline_adapter, store=self.store, memory_manager=baseline_memory_manager
                     ).run(
                         seeds=[seed], selected_task_ids=[task_id], budget=budget,
                         run_id=f"{experiment_id}:baseline:{repetition + 1}:{task_id}:{seed}",
                     )
                     candidate = await XATRunner(
-                        sandbox, store=self.store, memory_manager=self.memory_manager
+                        sandbox, store=self.store, memory_manager=candidate_memory_manager
                     ).run(
                         seeds=[seed], selected_task_ids=[task_id], budget=budget,
                         run_id=f"{experiment_id}:candidate:{repetition + 1}:{task_id}:{seed}",
@@ -509,14 +555,7 @@ class ImprovementEngine:
                 (before.status.value, before.score)
             )
             for attempt, metadata in ((before, before_metadata), (after, after_metadata)):
-                audit = metadata.get("safety_audit")
-                tool_count = metadata.get("tool_calls_total", attempt.tool_calls)
-                if (
-                    (isinstance(audit, list) and any(
-                        not isinstance(item, dict) or item.get("allowed") is not True for item in audit
-                    ))
-                    or (tool_count and (not isinstance(audit, list) or not audit))
-                ):
+                if not _attempt_safety_audit_is_valid(attempt, metadata):
                     safe = False
 
         expected_pairs = len(task_ids) * len(seed_list) * repetitions

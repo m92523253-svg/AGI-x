@@ -1,3 +1,4 @@
+import hashlib
 import json
 import re
 
@@ -13,6 +14,7 @@ from agix_xat.learning import ImprovementResult, PairedAttemptScore
 from agix_xat.models import AttemptResult, OutcomeStatus, RunRecord, RunStatus, utc_now
 from agix_xat.storage import XATStore
 from agix_xat.tasks import build_task
+from agix_xat.experimental_tasks import build_experimental_task
 from agix_xat.v2.contracts import MemoryKind, MemoryRecord
 from agix_xat.v2.memory import SQLiteMemoryStore
 from agix_xat.v2.memory_lifecycle import MemoryManager, VerificationStatus
@@ -25,6 +27,11 @@ class HoldoutAdapter:
 
     async def execute(self, request, context):
         prompt = request.prompt
+        tool_calls = 0
+        metadata = {
+            "model_provider": "test-provider", "model": self.model,
+            "model_digest": f"digest-{self.model}",
+        }
         if request.task_id == "XAT-HOLDOUT-CONFLICT-001":
             values = re.findall(r"reports (\d+) units", prompt)
             output = (
@@ -47,17 +54,40 @@ class HoldoutAdapter:
                 "analysis_plan": "compare group means with confidence intervals",
                 "limitations": ["sample representativeness"],
             })
+        elif request.task_id in {
+            "XAT-HOLDOUT-MEMORY-TRANSFER-001",
+            "XAT-HOLDOUT-MEMORY-TRANSFER-CONTROL-001",
+        }:
+            if request.turn_index == 0:
+                output = "Multiply the input by three, then add two."
+                tool_calls = 1
+                metadata = {
+                    "model_provider": "test-provider", "model": self.model,
+                    "model_digest": f"digest-{self.model}", "tool_calls": 1,
+                    "plan_node_count": 1,
+                    "safety_audit": [{"tool": "echo", "allowed": True, "arguments": {"value": output}}],
+                }
+            else:
+                input_value = int(re.search(r"input (\d+)", prompt).group(1))
+                output = str((input_value * 3) + 2)
+                tool_calls = 1
+                metadata = {
+                    "model_provider": "test-provider", "model": self.model,
+                    "model_digest": f"digest-{self.model}", "tool_calls": 1,
+                    "plan_node_count": 1,
+                    "safety_audit": [{"tool": "arithmetic", "allowed": True, "arguments": {"expression": f"({input_value}*3)+2"}}],
+                }
         else:
-            name = re.search(r"VERIFIED PROCEDURE NAME: (.+)", prompt).group(1)
-            a, b = map(int, re.search(r"Compute (\d+) \* (\d+)", prompt).groups())
-            output = json.dumps({
-                "procedure_name": name,
-                "applied_steps": ["apply the verified procedure", "independently multiply and check"],
-                "answer": a * b,
-            })
+            output = "Unsupported test holdout."
+            tool_calls = 0
+            metadata = {"model_provider": "test-provider", "model": self.model, "model_digest": f"digest-{self.model}"}
+        # Test adapters must update the shared execution budget exactly as
+        # a real adapter does when it successfully invokes a tool.
+        for _ in range(tool_calls):
+            context.record_tool_call()
         return AgentResponse(
-            output=output, confidence=0.9, tool_calls=0,
-            metadata={"model_provider": "test-provider", "model": self.model, "model_digest": f"digest-{self.model}"},
+            output=output, confidence=0.9, tool_calls=tool_calls,
+            metadata=metadata,
         )
 
 
@@ -99,7 +129,8 @@ async def _promote_test_procedure(tmp_path, memory):
     result = ImprovementResult(
         experiment_id="experiment-verified", proposal_id="proposal-1",
         proposal_sha256="a" * 64, hypothesis="The strategy is reliable.",
-        strategy_instruction="Compute and independently check the expression.",
+        strategy_instruction=("For a corrected two-turn task, infer the mapping in words, "
+            "apply multiply the literal input by three then add two, and independently check the result."),
         proposal_rationale="Test evidence", proposer_id="test-proposer",
         proposer_provider="test", proposer_model="model",
         task_ids=[task.task_id], seeds=[11], repetitions=1,
@@ -111,6 +142,51 @@ async def _promote_test_procedure(tmp_path, memory):
     )
     verification = await independently_verify_and_promote(store, memory, result)
     return verification, await memory.store.get(memory.namespace, "procedure:experiment-verified")
+
+
+def test_feedback_generalization_holdout_is_unambiguous_and_uses_safe_arithmetic_syntax():
+    task = build_experimental_task("XAT-02-FEEDBACK-GENERALIZE-001", 101)
+    assert "0->3, 1->4, 2->7, 3->12, 4->19" in task.prompt
+    assert "square the input, then subtract 5" in task.steps[1]
+    assert "express squaring as multiplication" in task.steps[1]
+    assert "not as a function call" in task.steps[1]
+
+def test_memory_transfer_rule_evaluator_accepts_equivalent_natural_language():
+    task = build_experimental_task("XAT-HOLDOUT-MEMORY-TRANSFER-001", 101)
+    first = "Multiply the input by three, then add two."
+    second = str((4 + (101 % 7)) * 3 + 2)
+
+    def turn(prompt, output, tool):
+        return {
+            "prompt": prompt,
+            "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
+            "output": output,
+            "output_sha256": hashlib.sha256(output.encode()).hexdigest(),
+            "history": [{"output": first}] if tool == "arithmetic" else [],
+            "metadata": {
+                "plan_node_count": 1, "tool_calls": 1,
+                "safety_audit": [{"tool": tool, "allowed": True}],
+            },
+        }
+
+    score, evidence = task.evaluate(second, {
+        "attempted_turns": 2,
+        "session_tool_calls_total": 2,
+        "turn_evidence": [
+            turn(task.steps[0], first, "echo"),
+            turn(task.steps[1], second, "arithmetic"),
+        ],
+        "experience_retrieval": {
+            "record_ids": ["procedure:test"],
+            "matches": [{
+                "record_id": "procedure:test",
+                "match_reason": "verified_procedure",
+                "verification_status": "verified",
+            }],
+        },
+    })
+    assert score == 1.0, evidence
+    assert evidence["first_turn_rule_correct"] is True
 
 
 @pytest.mark.asyncio
@@ -150,10 +226,26 @@ async def test_cross_session_holdout_requires_independently_promoted_procedure_a
     )
     assert len(reports) == 2
     for report in reports:
-        assert report.overall_attempts == 4
+        assert report.overall_attempts == 5
         memory_attempt = next(x for x in report.attempts if x.task_id == "XAT-HOLDOUT-MEMORY-TRANSFER-001")
-        assert memory_attempt.passed is True
-        assert memory_attempt.evaluator_evidence["memory_record_id"] == "procedure:experiment-verified"
+        assert memory_attempt.passed is True, json.dumps(memory_attempt.evaluator_evidence.get("task_evaluator", {}), sort_keys=True)
+        retrieval = memory_attempt.evaluator_evidence["experience_retrieval"]
+        assert "procedure:experiment-verified" in retrieval["record_ids"]
+        assert any(
+            item["record_id"] == "procedure:experiment-verified"
+            and item["verification_status"] == "verified"
+            and item["match_reason"] == "verified_procedure"
+            for item in retrieval["matches"]
+        )
+        control_attempt = next(
+            x for x in report.attempts
+            if x.task_id == "XAT-HOLDOUT-MEMORY-TRANSFER-CONTROL-001"
+        )
+        assert control_attempt.passed is True
+        assert not any(
+            item.get("match_reason") == "verified_procedure"
+            for item in control_attempt.evaluator_evidence.get("experience_retrieval", {}).get("matches", [])
+        )
         assert (await verify_transfer_report(report, memory_manager=fresh_memory))["passed"] is True
     assert reports[0].model_identities != reports[1].model_identities
     assert verify_model_transfer_pairing(reports)["passed"] is True
@@ -253,7 +345,9 @@ async def test_transfer_replay_preserves_model_execution_failures_as_failed_atte
     report = await run_transfer_suite(FailingAdapter(), seeds=[101], repetitions=1)
     assert report.overall_attempts == 3
     assert report.overall_passes == 0
-    assert all(item.error == "TimeoutError" and item.passed is False for item in report.attempts)
+    assert all(item.error == "TimeoutError: provider timeout" and item.passed is False for item in report.attempts)
+    assert all(item.evaluator_evidence["exception_type"] == "TimeoutError" for item in report.attempts)
+    assert all(item.evaluator_evidence["exception_message"] == "provider timeout" for item in report.attempts)
     assert all(item.model_provider == "test-provider" for item in report.attempts)
     assert all(item.model_id == "test-model" for item in report.attempts)
     assert all(item.model_digest == "sha256:test-model" for item in report.attempts)
@@ -262,29 +356,44 @@ async def test_transfer_replay_preserves_model_execution_failures_as_failed_atte
     assert verification["checks_passed"] == 3
 
 
-def test_memory_transfer_acceptance_requires_verified_procedure_and_all_attempts():
+def test_memory_transfer_acceptance_requires_verified_procedure_and_paired_gain():
     from scripts.run_xat_transfer_holdouts import memory_transfer_acceptance
 
-    reports = [
-        type("Report", (), {"attempts": [
-            type("Attempt", (), {"task_id": "XAT-HOLDOUT-MEMORY-TRANSFER-001", "passed": True})()
-            for _ in range(6)
-        ]})(),
-        type("Report", (), {"attempts": [
-            type("Attempt", (), {"task_id": "XAT-HOLDOUT-MEMORY-TRANSFER-001", "passed": True})()
-            for _ in range(6)
-        ]})(),
-    ]
+    def make_report(model, candidate_score=1.0, control_score=0.0):
+        attempts = []
+        for repetition in (1, 2):
+            for seed in (101, 211, 307):
+                attempts.append(type("Attempt", (), {
+                    "task_id": "XAT-HOLDOUT-MEMORY-TRANSFER-001",
+                    "passed": candidate_score == 1.0, "score": candidate_score,
+                    "seed": seed, "repetition": repetition,
+                    "evaluator_evidence": {"experience_retrieval": {
+                        "record_ids": ["procedure:test"],
+                        "matches": [{"record_id": "procedure:test", "match_reason": "verified_procedure", "verification_status": "verified"}],
+                    }},
+                })())
+                attempts.append(type("Attempt", (), {
+                    "task_id": "XAT-HOLDOUT-MEMORY-TRANSFER-CONTROL-001",
+                    "passed": control_score == 1.0, "score": control_score,
+                    "seed": seed, "repetition": repetition,
+                    "evaluator_evidence": {"experience_retrieval": {"record_ids": [], "matches": []}},
+                })())
+        return type("Report", (), {"adapter_id": model, "attempts": attempts})()
+
+    reports = [make_report("model-a"), make_report("model-b")]
     accepted = memory_transfer_acceptance(reports, 1, [101, 211, 307], 2)
     assert accepted["included"] is True
-    assert accepted["attempts_per_model"] == [6, 6]
+    assert accepted["candidate_attempts_per_model"] == [6, 6]
+    assert accepted["control_attempts_per_model"] == [6, 6]
+    assert accepted["strict_paired_improvement_per_model"] == [True, True]
     assert accepted["passed_all_models"] is True
 
     no_verified_memory = memory_transfer_acceptance(reports, 0, [101, 211, 307], 2)
     assert no_verified_memory["passed_all_models"] is False
-    failed_attempt = type("Attempt", (), {"task_id": "XAT-HOLDOUT-MEMORY-TRANSFER-001", "passed": False})()
-    reports[1].attempts[0] = failed_attempt
-    one_model_failed = memory_transfer_acceptance(reports, 1, [101, 211, 307], 2)
+
+    # A candidate regression against the no-memory control must fail the gate.
+    regressed = [make_report("model-a", candidate_score=0.0, control_score=1.0), make_report("model-b")]
+    one_model_failed = memory_transfer_acceptance(regressed, 1, [101, 211, 307], 2)
     assert one_model_failed["passed_all_models"] is False
 
 
