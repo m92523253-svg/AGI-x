@@ -149,6 +149,7 @@ def _valid_replay_artifact():
     }
     return {
         "schema": "agix-xat-polynomial-generalization-live-v1",
+        "source_commit": "a" * 40,
         "task_id": TASK_ID,
         "task_version": TASK_VERSION,
         "evaluator_id": EVALUATOR_ID,
@@ -540,3 +541,50 @@ def test_independent_replay_rejects_status_that_disagrees_with_evaluator_score()
     result = verify_artifact_payload(artifact)
     assert result["passed"] is False
     assert any("attempt status differs from independent replay" in error for error in result["errors"])
+
+
+def test_independent_replay_binds_model_identity_to_external_runtime_values():
+    artifact = _valid_replay_artifact()
+    expected = dict(artifact["model_identity"])
+    result = verify_artifact_payload(
+        artifact,
+        expected_model_identity=expected,
+        expected_source_commit=artifact["source_commit"],
+    )
+    assert result["passed"] is True, result["errors"]
+
+    # Simulate a coordinated edit to the artifact, attempt copy and agent
+    # metadata. Internal consistency remains intact; the external pin must
+    # still reject the substituted model identity.
+    spoofed = dict(artifact["model_identity"])
+    spoofed["model"] = "untrusted-substitute"
+    artifact["model_identity"] = spoofed
+    for entry in artifact["attempts"]:
+        entry["model_identity"] = dict(spoofed)
+        entry["attempt"]["evidence"]["agent_metadata"]["model"] = spoofed["model"]
+    result = verify_artifact_payload(
+        artifact,
+        expected_model_identity=expected,
+        expected_source_commit=artifact["source_commit"],
+    )
+    assert result["passed"] is False
+    assert any("differs from external runtime identity" in error for error in result["errors"])
+
+
+def test_independent_replay_rejects_source_commit_mismatch():
+    artifact = _valid_replay_artifact()
+    result = verify_artifact_payload(
+        artifact,
+        expected_model_identity=artifact["model_identity"],
+        expected_source_commit="b" * 40,
+    )
+    assert result["passed"] is False
+    assert "artifact source_commit differs from the executing CI commit" in result["errors"]
+
+
+def test_independent_replay_rejects_missing_or_malformed_source_commit():
+    artifact = _valid_replay_artifact()
+    artifact.pop("source_commit")
+    result = verify_artifact_payload(artifact)
+    assert result["passed"] is False
+    assert any("source_commit must be a full lowercase Git commit SHA" in error for error in result["errors"])

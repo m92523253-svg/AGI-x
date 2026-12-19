@@ -6,6 +6,8 @@ import argparse
 import hashlib
 import json
 import math
+import os
+import re
 import sys
 from pathlib import Path
 
@@ -29,7 +31,12 @@ from agix_xat.experimental_tasks import build_experimental_task
 from agix_xat.generalization import EVALUATOR_ID, TASK_ID, TASK_VERSION
 
 
-def verify_artifact_payload(payload: dict) -> dict:
+def verify_artifact_payload(
+    payload: dict,
+    *,
+    expected_model_identity: dict | None = None,
+    expected_source_commit: str | None = None,
+) -> dict:
     errors: list[str] = []
     if not isinstance(payload, dict):
         return {
@@ -86,6 +93,23 @@ def verify_artifact_payload(payload: dict) -> dict:
     if not isinstance(artifact_identity, dict):
         errors.append("artifact model_identity must be an object")
         artifact_identity = {}
+
+    # Bind provenance to values supplied independently by the CI execution
+    # environment. Internal agreement between duplicated JSON fields alone
+    # cannot detect coordinated edits to every copy of a model identity.
+    source_commit = payload.get("source_commit")
+    if not isinstance(source_commit, str) or re.fullmatch(r"[0-9a-f]{40}", source_commit) is None:
+        errors.append("artifact source_commit must be a full lowercase Git commit SHA")
+    elif expected_source_commit is not None and source_commit != expected_source_commit:
+        errors.append("artifact source_commit differs from the executing CI commit")
+
+    if expected_model_identity is not None:
+        for field in ("provider", "model", "digest"):
+            expected_value = expected_model_identity.get(field)
+            if not isinstance(expected_value, str) or not expected_value:
+                errors.append(f"external expected model {field} is missing")
+            elif artifact_identity.get(field) != expected_value:
+                errors.append(f"artifact model {field} differs from external runtime identity")
 
     for index, entry in enumerate(attempts):
         prefix = f"attempt[{index}]"
@@ -340,7 +364,21 @@ def main() -> int:
             "repeat_stability": None,
         }
     else:
-        result = verify_artifact_payload(payload)
+        expected_values = {
+            "provider": os.getenv("AGIX_XAT_EXPECTED_MODEL_PROVIDER"),
+            "model": os.getenv("AGIX_XAT_EXPECTED_MODEL"),
+            "digest": os.getenv("AGIX_XAT_MODEL_DIGEST"),
+        }
+        expected_identity = (
+            expected_values
+            if any(value is not None for value in expected_values.values())
+            else None
+        )
+        result = verify_artifact_payload(
+            payload,
+            expected_model_identity=expected_identity,
+            expected_source_commit=os.getenv("GITHUB_SHA") or None,
+        )
     serialized = json.dumps(result, sort_keys=True, indent=2) + "\n"
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
