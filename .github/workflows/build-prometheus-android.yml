@@ -13,6 +13,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.11"}
+      - name: Test Python research engine
+        run: |
+          python -m pip install -r prometheus_engine/requirements.txt
+          python -m pytest -q tests/test_prometheus_engine.py
       - run: python tools/build_prometheus_android.py --workspace prometheus-android
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: "17"}
