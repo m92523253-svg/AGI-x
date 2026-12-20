@@ -21,7 +21,7 @@ async def generate(messages: list[dict], mode: str) -> tuple[str,str,str]:
             response = await client.post(url, json=payload, headers=headers)
             response.raise_for_status()
             data = response.json()
-    except (httpx.TimeoutException, httpx.ConnectError, httpx.HTTPStatusError, ValueError) as exc:
+    except (httpx.HTTPError, ValueError) as exc:
         raise ProviderError(f"{provider} request failed: {type(exc).__name__}: {exc}") from exc
     try:
         text = data["message"]["content"] if provider == "ollama" else data["choices"][0]["message"]["content"]
