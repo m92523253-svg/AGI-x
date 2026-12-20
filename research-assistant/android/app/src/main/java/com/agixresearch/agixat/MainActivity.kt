@@ -25,6 +25,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 private val researchModes = listOf("research","quick_answer","planning","critic","comparison","experiment","formal_verification")
+private data class MemoryItem(val id: String, val kind: String, val title: String, val content: String)
 private fun label(value: String) = value.replace('_',' ').replaceFirstChar { it.uppercase() }
 
 class MainActivity : ComponentActivity() {
@@ -65,6 +66,8 @@ private class ResearchApi(private val baseUrl: String) {
     fun conversations() = JSONArray(request("/conversations"))
     fun conversation(id: String) = JSONObject(request("/conversations/$id"))
     fun memories() = JSONArray(request("/memories"))
+    fun createMemory(kind: String, title: String, content: String) = JSONObject(request("/memories", "POST", JSONObject().put("kind",kind).put("title",title).put("content",content)))
+    fun deleteMemory(id: String) = JSONObject(request("/memories/$id", "DELETE"))
     fun evidence() = JSONArray(request("/evidence"))
     fun providerTest() = JSONObject(request("/provider/test"))
 }
@@ -85,7 +88,10 @@ private fun ResearchApp() {
     var answer by remember { mutableStateOf("") }
     var messages by remember { mutableStateOf(listOf<Pair<String,String>>()) }
     var conversationRows by remember { mutableStateOf(listOf<Pair<String,String>>()) }
-    var memoryRows by remember { mutableStateOf(listOf<String>()) }
+    var memoryRows by remember { mutableStateOf(listOf<MemoryItem>()) }
+    var memoryTitle by remember { mutableStateOf("") }
+    var memoryContent by remember { mutableStateOf("") }
+    var memoryKind by remember { mutableStateOf("project") }
     var evidenceRows by remember { mutableStateOf(listOf<String>()) }
     val scope = rememberCoroutineScope()
     fun api() = ResearchApi(backendUrl)
@@ -107,7 +113,7 @@ private fun ResearchApp() {
                             val rows = api().memories()
                             memoryRows = (0 until rows.length()).map {
                                 val item = rows.getJSONObject(it)
-                                "[" + item.optString("kind") + "] " + item.optString("title") + "\n" + item.optString("content")
+                                MemoryItem(item.optString("id"), item.optString("kind"), item.optString("title"), item.optString("content"))
                             }
                         }
                         "Evidence" -> {
@@ -206,11 +212,54 @@ private fun ResearchApp() {
                 }
                 val rows = when (tab) {
                     "History" -> conversationRows.map { it.second + "\nID: " + it.first }
-                    "Memory" -> memoryRows
+                    "Memory" -> emptyList()
                     else -> evidenceRows
                 }
-                LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-                    items(rows) { row -> Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Text(row, Modifier.padding(12.dp)) } }
+                if (tab == "Memory") {
+                    OutlinedTextField(value=memoryTitle,onValueChange={memoryTitle=it},label={Text("Memory title")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+                    OutlinedTextField(value=memoryContent,onValueChange={memoryContent=it},label={Text("Memory content")},modifier=Modifier.fillMaxWidth(),minLines=2)
+                    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                        listOf("episodic","semantic","procedural","project").forEach { kind ->
+                            FilterChip(selected=memoryKind==kind,onClick={memoryKind=kind},label={Text(label(kind))})
+                        }
+                    }
+                    Button(enabled=!busy && memoryTitle.isNotBlank() && memoryContent.isNotBlank(),onClick={
+                        busy=true
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) { api().createMemory(memoryKind,memoryTitle,memoryContent) }
+                                memoryTitle=""; memoryContent=""
+                                val fresh=withContext(Dispatchers.IO) { api().memories() }
+                                memoryRows=(0 until fresh.length()).map { i ->
+                                    val item=fresh.getJSONObject(i)
+                                    MemoryItem(item.optString("id"),item.optString("kind"),item.optString("title"),item.optString("content"))
+                                }
+                            } catch(exception:Exception) { error=exception.message }
+                            finally { busy=false }
+                        }
+                    },modifier=Modifier.fillMaxWidth()) { Text("Save memory") }
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                        items(memoryRows,key={it.id}) { memory ->
+                            Card(Modifier.fillMaxWidth().padding(vertical=4.dp)) {
+                                Column(Modifier.padding(12.dp)) {
+                                    Text(label(memory.kind)+" · "+memory.title,style=MaterialTheme.typography.titleSmall)
+                                    Text(memory.content)
+                                    TextButton(onClick={
+                                        scope.launch {
+                                            try {
+                                                withContext(Dispatchers.IO) { api().deleteMemory(memory.id) }
+                                                memoryRows=memoryRows.filterNot { it.id==memory.id }
+                                            } catch(exception:Exception) { error=exception.message }
+                                        }
+                                    }) { Text("Delete") }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                        items(rows) { row -> Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Text(row, Modifier.padding(12.dp)) } }
+                    }
                 }
                 if (tab == "History") {
                     conversationRows.forEach { (id, title) ->
