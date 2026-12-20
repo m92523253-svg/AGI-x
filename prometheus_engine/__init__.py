@@ -1,1 +1,1 @@
-from .app import app
+"""PROMETHEUS research engine package."""
