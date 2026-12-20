@@ -588,3 +588,76 @@ def test_independent_replay_rejects_missing_or_malformed_source_commit():
     result = verify_artifact_payload(artifact)
     assert result["passed"] is False
     assert any("source_commit must be a full lowercase Git commit SHA" in error for error in result["errors"])
+
+@pytest.mark.parametrize(
+    "mutate, expected_error",
+    [
+        (
+            lambda artifact: artifact["attempts"][0].__setitem__("instance_hash", "0" * 64),
+            "entry task-instance hash mismatch",
+        ),
+        (
+            lambda artifact: artifact["attempts"][0]["attempt"]["evidence"]["turn_evidence"][0].__setitem__(
+                "prompt_sha256", "0" * 64
+            ),
+            "prompt checksum mismatch",
+        ),
+        (
+            lambda artifact: artifact["attempts"][0]["attempt"]["evidence"]["turn_evidence"][0].__setitem__(
+                "prompt", "substituted prompt"
+            ),
+            "recorded model prompt differs from reconstructed task",
+        ),
+        (
+            lambda artifact: artifact["attempts"][0]["attempt"].__setitem__(
+                "agent_output", '{"rule":"x + 999"}'
+            ),
+            "raw output differs from recorded turn output",
+        ),
+    ],
+)
+def test_independent_replay_rejects_tampered_task_prompt_and_raw_output(mutate, expected_error):
+    artifact = _valid_replay_artifact()
+    mutate(artifact)
+    result = verify_artifact_payload(artifact)
+    assert result["passed"] is False
+    assert any(expected_error in error for error in result["errors"])
+
+
+def test_independent_replay_rejects_attempt_digest_mismatch():
+    artifact = _valid_replay_artifact()
+    artifact["attempts"][0]["model_identity"]["digest"] = "substituted-digest"
+    result = verify_artifact_payload(artifact)
+    assert result["passed"] is False
+    assert any("attempt-level digest identity missing or mismatched" in error for error in result["errors"])
+
+
+@pytest.mark.parametrize("mutation", ["duplicate", "missing"])
+def test_independent_replay_rejects_duplicate_or_missing_preregistered_attempt(mutation):
+    import copy
+
+    artifact = _valid_replay_artifact()
+    if mutation == "duplicate":
+        duplicate = copy.deepcopy(artifact["attempts"][0])
+        artifact["attempts"].append(duplicate)
+    else:
+        artifact["attempts"] = []
+    artifact["attempt_count"] = len(artifact["attempts"])
+    result = verify_artifact_payload(artifact)
+    assert result["passed"] is False
+    assert any("attempt count does not match the preregistered design" in error for error in result["errors"])
+    assert any("repetition/seed keys are duplicated or incomplete" in error for error in result["errors"])
+
+
+def test_replay_cli_rejects_malformed_json_without_crashing(tmp_path):
+    artifact_path = tmp_path / "malformed.json"
+    artifact_path.write_text('{"attempts": [}', encoding="utf-8")
+    verifier = Path(__file__).resolve().parents[1] / "scripts" / "verify_polynomial_generalization_artifact.py"
+    completed = subprocess.run(
+        [sys.executable, str(verifier), str(artifact_path)],
+        capture_output=True, text=True, check=False,
+    )
+    assert completed.returncode == 2
+    assert '"passed": false' in completed.stdout
+    assert "unable to read a valid JSON artifact" in completed.stdout
+
