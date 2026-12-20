@@ -59,7 +59,7 @@ jobs:
       - name: Verify APK package metadata
         run: |
           apksigner verify --verbose apk-output/AGI-XAT-2.0.apk
-          aapt dump badging apk-output/AGI-XAT-2.0.apk | grep -E "package: name='com.agixresearch.agixat'|application-label:'AGI-XAT 2.0'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging apk-output/AGI-XAT-2.0.apk | grep -E "package: name='com.agixresearch.agixat'|application-label:'AGI-XAT 2.0'"
 
       - name: Create Android installation bundle
         run: |
