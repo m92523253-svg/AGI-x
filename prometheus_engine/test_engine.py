@@ -1,6 +1,6 @@
 import tempfile
 from pathlib import Path
-import app as engine
+import sys\nsys.path.insert(0, str(Path(__file__).resolve().parents[1]))\nimport prometheus_engine.app as engine
 from fastapi.testclient import TestClient
 
 def test_session_evidence_and_no_self_verification():
