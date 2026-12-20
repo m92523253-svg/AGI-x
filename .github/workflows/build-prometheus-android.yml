@@ -16,7 +16,7 @@ jobs:
       - name: Test Python research engine
         run: |
           python -m pip install -r prometheus_engine/requirements.txt
-          python -m pytest -q tests/test_prometheus_engine.py
+          cd prometheus_engine && python -m pytest -q test_engine.py
       - run: python tools/build_prometheus_android.py --workspace prometheus-android
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: "17"}
