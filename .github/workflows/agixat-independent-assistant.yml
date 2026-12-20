@@ -20,7 +20,11 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -r requirements.txt
-      - name: Run backend tests outside monorepo package root\n        run: |\n          cp -R . "$RUNNER_TEMP/agixat-backend"\n          cd "$RUNNER_TEMP/agixat-backend"\n          PYTHONPATH=. pytest -q
+      - name: Run backend tests outside monorepo package root
+        run: |
+          cp -R . "$RUNNER_TEMP/agixat-backend"
+          cd "$RUNNER_TEMP/agixat-backend"
+          PYTHONPATH=. pytest -q
   android:
     runs-on: ubuntu-latest
     defaults:
@@ -44,7 +48,15 @@ jobs:
           "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
       - name: Build and unit test
         run: gradle --no-daemon clean testDebugUnitTest assembleDebug
-      - name: Run Android instrumentation tests in emulator\n        uses: reactivecircus/android-emulator-runner@v2\n        with:\n          api-level: 35\n          target: google_apis\n          arch: x86_64\n          profile: pixel_6\n          script: gradle --no-daemon connectedDebugAndroidTest\n      - name: Verify APK and checksum
+      - name: Run Android instrumentation tests in emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: gradle --no-daemon connectedDebugAndroidTest
+      - name: Verify APK and checksum
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
@@ -74,6 +86,8 @@ jobs:
           name: agixat-android-debug
           path: |
             research-assistant/android/app/build/outputs/apk/debug/app-debug.apk
-            research-assistant/android/app-debug.apk.sha256\n            research-assistant/android/app-release-signed.apk\n            research-assistant/android/app-release-signed.apk.sha256
+            research-assistant/android/app-debug.apk.sha256
+            research-assistant/android/app-release-signed.apk
+            research-assistant/android/app-release-signed.apk.sha256
           if-no-files-found: error
           retention-days: 30
