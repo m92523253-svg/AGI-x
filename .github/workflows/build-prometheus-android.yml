@@ -1,0 +1,48 @@
+name: Build PROMETHEUS Android APK
+on:
+  push:
+    branches: [app/prometheus-independent-research-assistant]
+    paths: ["tools/build_prometheus_android.py", ".github/workflows/build-prometheus-android.yml"]
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: python tools/build_prometheus_android.py --workspace prometheus-android
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "17"}
+      - name: Install Android SDK
+        run: |
+          SDK="$ANDROID_HOME"
+          SDKMANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: "8.9"}
+      - name: Build APKs
+        working-directory: prometheus-android
+        run: |
+          gradle --no-daemon clean assembleDebug assembleRelease
+          mkdir -p ../apk-output
+          cp app/build/outputs/apk/release/app-release.apk ../apk-output/PROMETHEUS.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../apk-output/PROMETHEUS-debug.apk
+      - name: Verify package and signature
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose apk-output/PROMETHEUS.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging apk-output/PROMETHEUS.apk > apk-output/meta.txt
+          grep -F "package: name='org.agixresearch.prometheus'" apk-output/meta.txt
+      - name: Add install notes
+        run: |
+          printf '%s\n' 'PROMETHEUS standalone Android app' 'No Base44 account or website is required.' 'Install on Android 7.0 or later. Configure a trusted OpenAI-compatible model endpoint in Model setup.' 'CI build uses debug signing; not Play Store ready.' > apk-output/INSTALL.txt
+          cd apk-output && zip -q PROMETHEUS-Android-Install.zip PROMETHEUS.apk INSTALL.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PROMETHEUS-Android-APK
+          path: apk-output/PROMETHEUS*
+          if-no-files-found: error
+          retention-days: 30
