@@ -274,7 +274,8 @@ def _safe_numeric_expression(expression: str, variables: dict[str,float]):
  def evaluate(node):
   if isinstance(node,ast.Expression): return evaluate(node.body)
   if isinstance(node,ast.Constant) and isinstance(node.value,(int,float)) and not isinstance(node.value,bool):
-   value=float(node.value)
+   try: value=float(node.value)
+   except OverflowError: raise HTTPException(400,"Numeric literal exceeded safety bounds")
   elif isinstance(node,ast.Name) and node.id in variables:
    value=float(variables[node.id])
   elif isinstance(node,ast.BinOp) and type(node.op) in _NUMERIC_OPERATORS:
