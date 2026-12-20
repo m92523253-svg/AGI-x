@@ -66,6 +66,7 @@ private class ResearchApi(private val baseUrl: String) {
     fun conversations() = JSONArray(request("/conversations"))
     fun conversation(id: String) = JSONObject(request("/conversations/$id"))
     fun memories() = JSONArray(request("/memories"))
+    fun updateMemory(id: String, kind: String, title: String, content: String) = JSONObject(request("/memories/$id", "PUT", JSONObject().put("kind",kind).put("title",title).put("content",content)))
     fun createMemory(kind: String, title: String, content: String) = JSONObject(request("/memories", "POST", JSONObject().put("kind",kind).put("title",title).put("content",content)))
     fun deleteMemory(id: String) = JSONObject(request("/memories/$id", "DELETE"))
     fun evidence() = JSONArray(request("/evidence"))
@@ -92,6 +93,7 @@ private fun ResearchApp() {
     var memoryTitle by remember { mutableStateOf("") }
     var memoryContent by remember { mutableStateOf("") }
     var memoryKind by remember { mutableStateOf("project") }
+    var editingMemoryId by remember { mutableStateOf<String?>(null) }
     var evidenceRows by remember { mutableStateOf(listOf<String>()) }
     val scope = rememberCoroutineScope()
     fun api() = ResearchApi(backendUrl)
@@ -227,8 +229,12 @@ private fun ResearchApp() {
                         busy=true
                         scope.launch {
                             try {
-                                withContext(Dispatchers.IO) { api().createMemory(memoryKind,memoryTitle,memoryContent) }
-                                memoryTitle=""; memoryContent=""
+                                withContext(Dispatchers.IO) {
+                                    val editId=editingMemoryId
+                                    if (editId == null) api().createMemory(memoryKind,memoryTitle,memoryContent)
+                                    else api().updateMemory(editId,memoryKind,memoryTitle,memoryContent)
+                                }
+                                memoryTitle=""; memoryContent=""; editingMemoryId=null
                                 val fresh=withContext(Dispatchers.IO) { api().memories() }
                                 memoryRows=(0 until fresh.length()).map { i ->
                                     val item=fresh.getJSONObject(i)
@@ -237,21 +243,29 @@ private fun ResearchApp() {
                             } catch(exception:Exception) { error=exception.message }
                             finally { busy=false }
                         }
-                    },modifier=Modifier.fillMaxWidth()) { Text("Save memory") }
+                    },modifier=Modifier.fillMaxWidth()) { Text(if (editingMemoryId == null) "Save memory" else "Update memory") }
                     LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                         items(memoryRows,key={it.id}) { memory ->
                             Card(Modifier.fillMaxWidth().padding(vertical=4.dp)) {
                                 Column(Modifier.padding(12.dp)) {
                                     Text(label(memory.kind)+" · "+memory.title,style=MaterialTheme.typography.titleSmall)
                                     Text(memory.content)
-                                    TextButton(onClick={
+                                    Row {
+                                        TextButton(onClick={
+                                            editingMemoryId=memory.id
+                                            memoryKind=memory.kind
+                                            memoryTitle=memory.title
+                                            memoryContent=memory.content
+                                        }) { Text("Edit") }
+                                        TextButton(onClick={
                                         scope.launch {
                                             try {
                                                 withContext(Dispatchers.IO) { api().deleteMemory(memory.id) }
                                                 memoryRows=memoryRows.filterNot { it.id==memory.id }
                                             } catch(exception:Exception) { error=exception.message }
                                         }
-                                    }) { Text("Delete") }
+                                        }) { Text("Delete") }
+                                    }
                                 }
                             }
                         }
