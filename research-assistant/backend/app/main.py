@@ -165,7 +165,7 @@ def create_experiment(req:ExperimentRequest):
  return {"id":eid,"status":"designed","executed":False}
 @app.get("/experiments")
 def list_experiments():
- with session() as db: return [dict(r) for r in db.execute("SELECT * FROM experiments ORDER BY created_at DESC").fetchall()]
+ with session() as db: return [dict(r) for r in db.execute("SELECT * FROM experiments ORDER BY created_at DESC, rowid DESC").fetchall()]
 
 @app.get("/github/{owner}/{repo}")
 def inspect_github(owner:str,repo:str):
