@@ -160,8 +160,8 @@ private fun ResearchApp() {
                     OutlinedButton(onClick = {
                         scope.launch {
                             try {
-                                val status = withContext(Dispatchers.IO) { api().health() }
-                                error = "Connected: " + status.optString("provider") + " / " + status.optString("model")
+                                val status = withContext(Dispatchers.IO) { api().providerTest() }
+                                error = "Live model response: " + status.optString("response") + " (" + status.optString("provider") + " / " + status.optString("model") + ")"
                             } catch (exception: Exception) { error = exception.message }
                         }
                     }) { Text("Test connection") }
