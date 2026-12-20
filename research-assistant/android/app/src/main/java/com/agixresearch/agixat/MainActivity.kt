@@ -9,7 +9,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
+import androidx.compose.material3.*\nimport androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -107,7 +107,7 @@ private fun ResearchApp() {
                 OutlinedTextField(value=draftUrl,onValueChange={draftUrl=it},label={Text("Backend URL")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Uri),modifier=Modifier.fillMaxWidth())
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     Button(onClick={base=draftUrl.trim().trimEnd('/');prefs.edit().putString("backend",base).apply();error=null}){Text("Save backend")}
-                    OutlinedButton(onClick={scope.launch{try{val h=api().health();error="Connected: ${h.optString("provider")} / ${h.optString("model")}"}catch(e:Exception){error=e.message}}}){Text("Test connection")}
+                    OutlinedButton(onClick={scope.launch{try{val h=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){api().health()};error="Connected: ${h.optString("provider")} / ${h.optString("model")}"}catch(e:Exception){error=e.message}}}){Text("Test connection")}
                 }
                 if(error!=null) Text(error!!,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -133,7 +133,7 @@ private fun ResearchApp() {
                 val rows=when(tab){"History"->conversations.map{"${it.second}\nID: ${it.first}"};"Memory"->memories;else->evidence}
                 LazyColumn(Modifier.fillMaxSize()) { items(rows){row->Card(Modifier.fillMaxWidth().padding(vertical=4.dp)){Text(row,Modifier.padding(12.dp))}} }
                 if(tab=="History") conversations.forEach { (id,title)-> TextButton(onClick={
-                    scope.launch { busy=true;try{val c=api().conversation(id);conversationId=id;val a=c.getJSONArray("messages");history=(0 until a.length()).map{val m=a.getJSONObject(it);m.optString("role") to m.optString("content")};answer="" ;tab="Chat"}catch(e:Exception){error=e.message}finally{busy=false} }
+                    scope.launch { busy=true;try{val c=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){api().conversation(id)};conversationId=id;val a=c.getJSONArray("messages");history=(0 until a.length()).map{val m=a.getJSONObject(it);m.optString("role") to m.optString("content")};answer="" ;tab="Chat"}catch(e:Exception){error=e.message}finally{busy=false} }
                 }){Text("Open: ${title.take(42)}")} }
                 if(error!=null) Text(error!!,color=MaterialTheme.colorScheme.error)
             }
