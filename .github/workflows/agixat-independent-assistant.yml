@@ -20,7 +20,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -r requirements.txt
-      - run: PYTHONPATH=. pytest -q --rootdir=. --import-mode=importlib tests
+      - name: Run backend tests outside monorepo package root\n        run: |\n          cp -R . "$RUNNER_TEMP/agixat-backend"\n          cd "$RUNNER_TEMP/agixat-backend"\n          PYTHONPATH=. pytest -q
   android:
     runs-on: ubuntu-latest
     defaults:
