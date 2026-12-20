@@ -66,7 +66,7 @@ private class ResearchApi(private val baseUrl: String) {
     fun conversation(id: String) = JSONObject(request("/conversations/$id"))
     fun memories() = JSONArray(request("/memories"))
     fun evidence() = JSONArray(request("/evidence"))
-    fun health() = JSONObject(request("/health"))
+    fun providerTest() = JSONObject(request("/provider/test"))
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
