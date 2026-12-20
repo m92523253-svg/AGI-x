@@ -52,3 +52,5 @@ jobs:
           retention-days: 30
 
 # Engine regression tests run before the Android build.
+
+# Build includes the CSG, experiment and benchmark modules in the generated client.
