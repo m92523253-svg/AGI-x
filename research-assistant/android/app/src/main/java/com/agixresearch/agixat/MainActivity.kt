@@ -70,6 +70,7 @@ private class ResearchApi(private val baseUrl: String) {
     fun createMemory(kind: String, title: String, content: String) = JSONObject(request("/memories", "POST", JSONObject().put("kind",kind).put("title",title).put("content",content)))
     fun deleteMemory(id: String) = JSONObject(request("/memories/$id", "DELETE"))
     fun evidence() = JSONArray(request("/evidence"))
+    fun addEvidence(title: String, url: String, excerpt: String) = JSONObject(request("/evidence", "POST", JSONObject().put("title",title).put("source_url",url).put("excerpt",excerpt)))
     fun providerTest() = JSONObject(request("/provider/test"))
 }
 
@@ -95,6 +96,9 @@ private fun ResearchApp() {
     var memoryKind by remember { mutableStateOf("project") }
     var editingMemoryId by remember { mutableStateOf<String?>(null) }
     var evidenceRows by remember { mutableStateOf(listOf<String>()) }
+    var evidenceTitle by remember { mutableStateOf("") }
+    var evidenceUrl by remember { mutableStateOf("") }
+    var evidenceExcerpt by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     fun api() = ResearchApi(backendUrl)
     fun loadSelectedTab() {
@@ -216,6 +220,26 @@ private fun ResearchApp() {
                     "History" -> conversationRows.map { it.second + "\nID: " + it.first }
                     "Memory" -> emptyList()
                     else -> evidenceRows
+                }
+                if (tab == "Evidence") {
+                    OutlinedTextField(value=evidenceTitle,onValueChange={evidenceTitle=it},label={Text("Evidence title")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+                    OutlinedTextField(value=evidenceUrl,onValueChange={evidenceUrl=it},label={Text("Source URL (HTTP/HTTPS)")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+                    OutlinedTextField(value=evidenceExcerpt,onValueChange={evidenceExcerpt=it},label={Text("Quoted excerpt / notes")},modifier=Modifier.fillMaxWidth(),minLines=2)
+                    Button(enabled=!busy && evidenceTitle.isNotBlank() && evidenceUrl.startsWith("https://") && evidenceExcerpt.isNotBlank(),onClick={
+                        busy=true
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) { api().addEvidence(evidenceTitle,evidenceUrl,evidenceExcerpt) }
+                                evidenceTitle=""; evidenceUrl=""; evidenceExcerpt=""
+                                val fresh=withContext(Dispatchers.IO) { api().evidence() }
+                                evidenceRows=(0 until fresh.length()).map { i ->
+                                    val item=fresh.getJSONObject(i)
+                                    item.optString("title")+"\\n"+item.optString("source_url")+"\\nSHA-256: "+item.optString("sha256")
+                                }
+                            } catch(exception:Exception) { error=exception.message }
+                            finally { busy=false }
+                        }
+                    },modifier=Modifier.fillMaxWidth()) { Text("Record evidence") }
                 }
                 if (tab == "Memory") {
                     OutlinedTextField(value=memoryTitle,onValueChange={memoryTitle=it},label={Text("Memory title")},modifier=Modifier.fillMaxWidth(),singleLine=true)
