@@ -4,6 +4,17 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 android {
+    signingConfigs {
+        create("ownerRelease") {
+            val keyPath = System.getenv("AGIXAT_KEYSTORE_PATH")
+            if (keyPath != null) {
+                storeFile = file(keyPath)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
     namespace = "com.agixresearch.agixat"
     compileSdk = 35
     defaultConfig {
@@ -24,7 +35,9 @@ android {
         debug { isMinifyEnabled = false }
         release {
             isMinifyEnabled = false
-            // Owner-managed signing is wired through CI secrets; no signing key is stored here.
+            if (System.getenv("AGIXAT_KEYSTORE_PATH") != null) {
+                signingConfig = signingConfigs.getByName("ownerRelease")
+            }
         }
     }
 }
