@@ -26,6 +26,7 @@ import java.net.URL
 
 private val researchModes = listOf("research","quick_answer","planning","critic","comparison","experiment","formal_verification")
 private data class MemoryItem(val id: String, val kind: String, val title: String, val content: String)
+private data class ExperimentItem(val id: String, val title: String, val hypothesis: String, val protocol: String, val status: String)
 private fun label(value: String) = value.replace('_',' ').replaceFirstChar { it.uppercase() }
 
 class MainActivity : ComponentActivity() {
@@ -71,6 +72,11 @@ private class ResearchApi(private val baseUrl: String, private val apiToken: Str
     fun createMemory(kind: String, title: String, content: String) = JSONObject(request("/memories", "POST", JSONObject().put("kind",kind).put("title",title).put("content",content)))
     fun deleteMemory(id: String) = JSONObject(request("/memories/$id", "DELETE"))
     fun evidence() = JSONArray(request("/evidence"))
+    fun researchRecords() = JSONArray(request("/research-records"))
+    fun createResearchRecord(title:String,question:String) = JSONObject(request("/research-records","POST",JSONObject().put("title",title).put("question",question)))
+    fun experiments() = JSONArray(request("/experiments"))
+    fun createExperiment(title:String,hypothesis:String,protocol:String) = JSONObject(request("/experiments","POST",JSONObject().put("title",title).put("hypothesis",hypothesis).put("protocol",protocol)))
+    fun runExperiment(id:String,expression:String,variables:JSONObject) = JSONObject(request("/experiments/$id/run","POST",JSONObject().put("expression",expression).put("variables",variables)))
     fun addEvidence(title: String, url: String, excerpt: String) = JSONObject(request("/evidence", "POST", JSONObject().put("title",title).put("source_url",url).put("excerpt",excerpt)))
     fun providerTest() = JSONObject(request("/provider/test"))
 }
@@ -101,6 +107,15 @@ private fun ResearchApp() {
     var evidenceTitle by remember { mutableStateOf("") }
     var evidenceUrl by remember { mutableStateOf("") }
     var evidenceExcerpt by remember { mutableStateOf("") }
+    var researchRows by remember { mutableStateOf(listOf<String>()) }
+    var researchTitle by remember { mutableStateOf("") }
+    var researchQuestion by remember { mutableStateOf("") }
+    var experimentRows by remember { mutableStateOf(listOf<ExperimentItem>()) }
+    var experimentTitle by remember { mutableStateOf("") }
+    var experimentHypothesis by remember { mutableStateOf("") }
+    var experimentProtocol by remember { mutableStateOf("") }
+    var experimentExpression by remember { mutableStateOf("x*x + 1") }
+    var experimentVariables by remember { mutableStateOf("{\"x\":4}") }
     val scope = rememberCoroutineScope()
     fun api() = ResearchApi(backendUrl, apiToken)
     fun loadSelectedTab() {
@@ -122,6 +137,20 @@ private fun ResearchApp() {
                             memoryRows = (0 until rows.length()).map {
                                 val item = rows.getJSONObject(it)
                                 MemoryItem(item.optString("id"), item.optString("kind"), item.optString("title"), item.optString("content"))
+                            }
+                        }
+                        "Research" -> {
+                            val rows=api().researchRecords()
+                            researchRows=(0 until rows.length()).map { i ->
+                                val item=rows.getJSONObject(i)
+                                item.optString("title")+"\\n"+item.optString("question")+"\\nStatus: "+item.optString("status")
+                            }
+                        }
+                        "Experiments" -> {
+                            val rows=api().experiments()
+                            experimentRows=(0 until rows.length()).map { i ->
+                                val item=rows.getJSONObject(i)
+                                ExperimentItem(item.optString("id"),item.optString("title"),item.optString("hypothesis"),item.optString("protocol"),item.optString("status"))
                             }
                         }
                         "Evidence" -> {
@@ -147,7 +176,7 @@ private fun ResearchApp() {
     }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().padding(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("Chat","History","Memory","Evidence").forEach { name ->
+                listOf("Chat","History","Memory","Evidence","Research","Experiments").forEach { name ->
                     FilterChip(selected = tab == name, onClick = { tab = name; if (name != "Chat") loadSelectedTab() }, label = { Text(name) })
                 }
             }
@@ -222,7 +251,78 @@ private fun ResearchApp() {
                 val rows = when (tab) {
                     "History" -> conversationRows.map { it.second + "\nID: " + it.first }
                     "Memory" -> emptyList()
+                    "Research" -> researchRows
+                    "Experiments" -> emptyList()
                     else -> evidenceRows
+                }
+                if (tab == "Research") {
+                    OutlinedTextField(value=researchTitle,onValueChange={researchTitle=it},label={Text("Research record title")},modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(value=researchQuestion,onValueChange={researchQuestion=it},label={Text("Research question")},modifier=Modifier.fillMaxWidth(),minLines=2)
+                    Button(enabled=!busy && researchTitle.isNotBlank() && researchQuestion.isNotBlank(),onClick={
+                        busy=true
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) { api().createResearchRecord(researchTitle,researchQuestion) }
+                                researchTitle=""; researchQuestion=""
+                                val fresh=withContext(Dispatchers.IO) { api().researchRecords() }
+                                researchRows=(0 until fresh.length()).map { i ->
+                                    val item=fresh.getJSONObject(i)
+                                    item.optString("title")+"\\n"+item.optString("question")+"\\nStatus: "+item.optString("status")
+                                }
+                            } catch(exception:Exception) { error=exception.message }
+                            finally { busy=false }
+                        }
+                    },modifier=Modifier.fillMaxWidth()) { Text("Save research record") }
+                }
+                if (tab == "Experiments") {
+                    OutlinedTextField(value=experimentTitle,onValueChange={experimentTitle=it},label={Text("Experiment title")},modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(value=experimentHypothesis,onValueChange={experimentHypothesis=it},label={Text("Hypothesis")},modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(value=experimentProtocol,onValueChange={experimentProtocol=it},label={Text("Protocol")},modifier=Modifier.fillMaxWidth(),minLines=2)
+                    Button(enabled=!busy && experimentTitle.isNotBlank() && experimentHypothesis.isNotBlank() && experimentProtocol.isNotBlank(),onClick={
+                        busy=true
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) { api().createExperiment(experimentTitle,experimentHypothesis,experimentProtocol) }
+                                experimentTitle=""; experimentHypothesis=""; experimentProtocol=""
+                                val fresh=withContext(Dispatchers.IO) { api().experiments() }
+                                experimentRows=(0 until fresh.length()).map { i ->
+                                    val item=fresh.getJSONObject(i)
+                                    ExperimentItem(item.optString("id"),item.optString("title"),item.optString("hypothesis"),item.optString("protocol"),item.optString("status"))
+                                }
+                            } catch(exception:Exception) { error=exception.message }
+                            finally { busy=false }
+                        }
+                    },modifier=Modifier.fillMaxWidth()) { Text("Design experiment") }
+                    OutlinedTextField(value=experimentExpression,onValueChange={experimentExpression=it},label={Text("Bounded arithmetic expression")},modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(value=experimentVariables,onValueChange={experimentVariables=it},label={Text("Variables JSON")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+                    Text("Only arithmetic expressions are executed. No shell or arbitrary Python code is run.",style=MaterialTheme.typography.bodySmall)
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                        items(experimentRows,key={it.id}) { experiment ->
+                            Card(Modifier.fillMaxWidth().padding(vertical=4.dp)) {
+                                Column(Modifier.padding(12.dp)) {
+                                    Text(experiment.title,style=MaterialTheme.typography.titleSmall)
+                                    Text(experiment.hypothesis)
+                                    Text("Status: "+experiment.status)
+                                    TextButton(onClick={
+                                        scope.launch {
+                                            busy=true
+                                            try {
+                                                val variables=JSONObject(experimentVariables)
+                                                val result=withContext(Dispatchers.IO) { api().runExperiment(experiment.id,experimentExpression,variables) }
+                                                error="Result: "+result.optString("result")+" · unverified"
+                                                val fresh=withContext(Dispatchers.IO) { api().experiments() }
+                                                experimentRows=(0 until fresh.length()).map { i ->
+                                                    val item=fresh.getJSONObject(i)
+                                                    ExperimentItem(item.optString("id"),item.optString("title"),item.optString("hypothesis"),item.optString("protocol"),item.optString("status"))
+                                                }
+                                            } catch(exception:Exception) { error=exception.message }
+                                            finally { busy=false }
+                                        }
+                                    }) { Text("Run bounded experiment") }
+                                }
+                            }
+                        }
+                    }
                 }
                 if (tab == "Evidence") {
                     OutlinedTextField(value=evidenceTitle,onValueChange={evidenceTitle=it},label={Text("Evidence title")},modifier=Modifier.fillMaxWidth(),singleLine=true)
