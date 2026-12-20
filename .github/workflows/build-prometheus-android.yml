@@ -2,7 +2,7 @@ name: Build PROMETHEUS Android APK
 on:
   push:
     branches: [app/prometheus-independent-research-assistant]
-    paths: ["tools/build_prometheus_android.py", ".github/workflows/build-prometheus-android.yml"]
+    paths: ["tools/build_prometheus_android.py", "prometheus_engine/**", "tests/test_prometheus_engine.py", ".github/workflows/build-prometheus-android.yml"]
   workflow_dispatch:
 permissions: {contents: read}
 jobs:
