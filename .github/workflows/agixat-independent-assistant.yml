@@ -51,11 +51,29 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.agixresearch.agixat'"
           sha256sum "$APK" > app-debug.apk.sha256
+      - name: Build owner-signed release APK when signing secrets exist
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "Owner-managed signing secrets are not configured; signed release APK is BLOCKED."
+            exit 0
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/agixat-release.keystore"
+          export AGIXAT_KEYSTORE_PATH="$RUNNER_TEMP/agixat-release.keystore"
+          gradle --no-daemon assembleRelease
+          APK="app/build/outputs/apk/release/app-release.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          cp "$APK" app-release-signed.apk
+          sha256sum app-release-signed.apk > app-release-signed.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: agixat-android-debug
           path: |
             research-assistant/android/app/build/outputs/apk/debug/app-debug.apk
-            research-assistant/android/app-debug.apk.sha256
+            research-assistant/android/app-debug.apk.sha256\n            research-assistant/android/app-release-signed.apk\n            research-assistant/android/app-release-signed.apk.sha256
           if-no-files-found: error
           retention-days: 30
