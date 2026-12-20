@@ -16,9 +16,11 @@ Updated: 2026-12-20
 
 ## Verification
 
+- Backend CI run #44: 13 tests passed. Run #45 backend job also passed.
+- Android CI run #43 failed at manifest merge because debug HTTP permission conflicted with the release manifest. Added an explicit debug-only manifest override; Android run #45 is building the corrected revision.
 - Earlier CI attempts found pytest collection and Maven Central rate-limit problems. Isolation and repository mirror fixes were made.
 - Android test dependency and instrumentation import newline corruption was found and corrected.
-- No CI run has been observed for the latest commits; the GitHub Actions API returned no runs for those commits.
+- Android build, emulator instrumentation, APK signature/package checks and artifact upload remain pending in CI run #45.
 - No APK artifact is currently verified or available for installation.
 - No real configured-provider integration test has been run.
 - No physical Android device test has occurred.
