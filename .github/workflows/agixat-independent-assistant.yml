@@ -44,7 +44,7 @@ jobs:
           "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
       - name: Build and unit test
         run: gradle --no-daemon clean testDebugUnitTest assembleDebug
-      - name: Verify APK and checksum
+      - name: Run Android instrumentation tests in emulator\n        uses: reactivecircus/android-emulator-runner@v2\n        with:\n          api-level: 35\n          target: google_apis\n          arch: x86_64\n          profile: pixel_6\n          script: gradle --no-daemon connectedDebugAndroidTest\n      - name: Verify APK and checksum
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
