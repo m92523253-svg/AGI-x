@@ -49,3 +49,14 @@ def test_research_record_and_experiment_result_provenance():
  assert result.status_code==200
  assert result.json()["independently_verified"] is False
  assert client.get("/experiments").json()[0]["status"]=="result_recorded_unverified"
+
+
+def test_bounded_numeric_experiment_execution_and_rejection():
+    experiment=client.post("/experiments",json={"title":"Arithmetic control","hypothesis":"Expression is evaluated deterministically","protocol":"Evaluate x*x+1"})
+    eid=experiment.json()["id"]
+    result=client.post(f"/experiments/{eid}/run",json={"expression":"x*x + 1","variables":{"x":4}})
+    assert result.status_code==200
+    assert result.json()["result"]==17
+    assert result.json()["independently_verified"] is False
+    rejected=client.post(f"/experiments/{eid}/run",json={"expression":"__import__('os').system('id')","variables":{}})
+    assert rejected.status_code==400
