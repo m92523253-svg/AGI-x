@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field
 from typing import Literal
 from uuid import uuid4
 from datetime import datetime, timezone
-import json, hashlib, urllib.request, urllib.error, hmac
+import json, hashlib, urllib.request, urllib.error, hmac, ast, math, operator
 from .database import session
 from .providers import generate, ProviderError
 from .config import settings
@@ -49,6 +49,9 @@ class ResearchRecordRequest(BaseModel):
  question: str = Field(min_length=1,max_length=10000)
  summary: str = ""
  status: Literal["open","in_progress","completed","blocked"] = "open"
+class ExperimentRunRequest(BaseModel):
+ expression: str = Field(min_length=1,max_length=1000)
+ variables: dict[str,float] = {}
 class ExperimentResultRequest(BaseModel):
  result: dict
  execution_origin: str = Field(min_length=1,max_length=200)
@@ -249,3 +252,55 @@ def record_experiment_result(eid:str,req:ExperimentResultRequest):
   db.execute("UPDATE experiments SET status='result_recorded_unverified',result=?,reproducibility_json=?,completed_at=CURRENT_TIMESTAMP WHERE id=?",(json.dumps(req.result),json.dumps(reproducibility),eid))
   audit(db,"experiment.result_recorded_unverified","experiment",eid,{"reproducibility":reproducibility,"result":req.result})
  return {"id":eid,"status":"result_recorded_unverified","independently_verified":False}
+
+
+_NUMERIC_OPERATORS = {
+ ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
+ ast.Div: operator.truediv, ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod,
+ ast.Pow: operator.pow
+}
+def _safe_numeric_expression(expression: str, variables: dict[str,float]):
+ try:
+  tree=ast.parse(expression,mode="eval")
+ except SyntaxError:
+  raise HTTPException(400,"Invalid numeric expression")
+ if sum(1 for _ in ast.walk(tree)) > 64:
+  raise HTTPException(400,"Expression is too complex")
+ if len(variables)>24 or any(not k.isidentifier() or len(k)>40 for k in variables):
+  raise HTTPException(400,"Invalid experiment variables")
+ for value in variables.values():
+  if not math.isfinite(value) or abs(value)>1e12:
+   raise HTTPException(400,"Variable values must be finite and within +/-1e12")
+ def evaluate(node):
+  if isinstance(node,ast.Expression): return evaluate(node.body)
+  if isinstance(node,ast.Constant) and isinstance(node.value,(int,float)) and not isinstance(node.value,bool):
+   value=float(node.value)
+  elif isinstance(node,ast.Name) and node.id in variables:
+   value=float(variables[node.id])
+  elif isinstance(node,ast.BinOp) and type(node.op) in _NUMERIC_OPERATORS:
+   left=evaluate(node.left); right=evaluate(node.right)
+   if isinstance(node.op,ast.Pow) and abs(right)>12:
+    raise HTTPException(400,"Exponent magnitude is limited to 12")
+   try: value=_NUMERIC_OPERATORS[type(node.op)](left,right)
+   except (ArithmeticError,OverflowError,ValueError):
+    raise HTTPException(400,"Numeric expression failed")
+  elif isinstance(node,ast.UnaryOp) and isinstance(node.op,(ast.UAdd,ast.USub)):
+   operand=evaluate(node.operand); value=operand if isinstance(node.op,ast.UAdd) else -operand
+  else:
+   raise HTTPException(400,"Only numeric literals, variables and basic arithmetic are allowed")
+  if not math.isfinite(value) or abs(value)>1e15:
+   raise HTTPException(400,"Numeric result exceeded safety bounds")
+  return value
+ return evaluate(tree)
+
+@app.post("/experiments/{eid}/run")
+def run_numeric_experiment(eid:str,req:ExperimentRunRequest):
+ result=_safe_numeric_expression(req.expression,req.variables)
+ code_hash=hashlib.sha256(req.expression.encode()).hexdigest()
+ reproducibility={"runner":"agixat-bounded-numeric-v1","expression":req.expression,"variables":req.variables,"code_sha256":code_hash,"python":__import__("platform").python_version(),"independently_verified":False}
+ with session() as db:
+  row=db.execute("SELECT id FROM experiments WHERE id=?",(eid,)).fetchone()
+  if not row: raise HTTPException(404,"Experiment not found")
+  db.execute("UPDATE experiments SET status='result_recorded_unverified',result=?,reproducibility_json=?,completed_at=CURRENT_TIMESTAMP WHERE id=?",(json.dumps({"numeric_result":result}),json.dumps(reproducibility),eid))
+  audit(db,"experiment.numeric_run_unverified","experiment",eid,{"result":result,"reproducibility":reproducibility})
+ return {"id":eid,"result":result,"status":"result_recorded_unverified","independently_verified":False,"reproducibility":reproducibility}
