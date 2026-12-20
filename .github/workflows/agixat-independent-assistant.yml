@@ -1,0 +1,61 @@
+name: AGI-XAT Independent Assistant CI
+on:
+  push:
+    branches: ["app/independent-research-assistant-v1"]
+    paths: ["research-assistant/**"]
+  pull_request:
+    paths: ["research-assistant/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: research-assistant/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - run: PYTHONPATH=. pytest -q
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: research-assistant/android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Install Android SDK
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Build and unit test
+        run: gradle --no-daemon clean testDebugUnitTest assembleDebug
+      - name: Verify APK and checksum
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.agixresearch.agixat'"
+          sha256sum "$APK" > app-debug.apk.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agixat-android-debug
+          path: |
+            research-assistant/android/app/build/outputs/apk/debug/app-debug.apk
+            research-assistant/android/app-debug.apk.sha256
+          if-no-files-found: error
+          retention-days: 30
