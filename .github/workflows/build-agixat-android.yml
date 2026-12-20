@@ -1,0 +1,84 @@
+name: Build AGI-XAT 2.0 Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/build_android_apk.py"
+      - ".github/workflows/build-agixat-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agixat-android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Generate Android project with Python
+        run: python tools/build_android_apk.py --workspace android-build
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK components
+        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build debug and release APKs
+        working-directory: android-build
+        run: |
+          gradle --no-daemon clean assembleDebug assembleRelease
+          mkdir -p ../apk-output
+          cp app/build/outputs/apk/debug/app-debug.apk ../apk-output/AGI-XAT-2.0-debug.apk
+          cp app/build/outputs/apk/release/app-release.apk ../apk-output/AGI-XAT-2.0.apk
+
+      - name: Verify APK package metadata
+        run: |
+          apksigner verify --verbose apk-output/AGI-XAT-2.0.apk
+          aapt dump badging apk-output/AGI-XAT-2.0.apk | grep -E "package: name='com.agixresearch.agixat'|application-label:'AGI-XAT 2.0'"
+
+      - name: Create Android installation bundle
+        run: |
+          cat > apk-output/INSTALL.txt <<'EOF'
+          AGI-XAT 2.0 Android installation
+          1. Download AGI-XAT-2.0.apk to your Android phone.
+          2. Open the APK from Downloads.
+          3. If prompted, allow your browser or file manager to install unknown apps.
+          4. Install and open AGI-XAT 2.0.
+          Internet access is required. This build is signed with the standard debug key for sideload testing, not Play Store distribution.
+          EOF
+          cd apk-output && zip -q AGI-XAT-2.0-Android-Install.zip AGI-XAT-2.0.apk INSTALL.txt
+
+      - name: Upload installable APK and ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: AGI-XAT-2.0-Android-APK
+          path: |
+            apk-output/AGI-XAT-2.0.apk
+            apk-output/AGI-XAT-2.0-Android-Install.zip
+          if-no-files-found: error
+          retention-days: 30
