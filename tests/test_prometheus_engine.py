@@ -1,7 +1,7 @@
 import tempfile
 from pathlib import Path
 from fastapi.testclient import TestClient
-from prometheus_engine import app as engine
+import prometheus_engine.app as engine
 def test_session_evidence_and_no_self_verification():
  with tempfile.TemporaryDirectory() as d:
   engine.DB=Path(d)/"t.sqlite3";c=TestClient(engine.app)
