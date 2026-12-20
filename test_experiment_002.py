@@ -1,6 +1,6 @@
 import io
 import zipfile
-from datetime import date
+from datetime import date, timedelta
 from unittest.mock import patch
 
 import pytest
@@ -212,7 +212,10 @@ def test_sec_midas_api_routes_to_experimental_adapter(monkeypatch):
 
 
 def test_experiment_002_combines_finra_and_cboe_results(monkeypatch):
+    # FINRA daily files are not published on weekends. Anchor this integration
+    # test to the most recent Friday so its mocked fetch is exercised every day.
     today = date.today()
+    today -= timedelta(days=(today.weekday() - 4) % 7)
     sample_row = {
         "date": today.isoformat(), "symbol": "AAPL",
         "short_volume": 60.0, "short_exempt_volume": 2.0,
