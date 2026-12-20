@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private class ResearchApi(private val baseUrl: String) {
+private class ResearchApi(private val baseUrl: String, private val apiToken: String) {
     private fun request(path: String, method: String = "GET", body: JSONObject? = null): String {
         val connection = URL(baseUrl.trimEnd('/') + path).openConnection() as HttpURLConnection
         try {
@@ -43,6 +43,7 @@ private class ResearchApi(private val baseUrl: String) {
             connection.connectTimeout = 10000
             connection.readTimeout = 100000
             connection.setRequestProperty("Accept", "application/json")
+            if (apiToken.isNotBlank()) connection.setRequestProperty("Authorization", "Bearer " + apiToken)
             if (body != null) {
                 connection.doOutput = true
                 connection.setRequestProperty("Content-Type", "application/json")
@@ -80,6 +81,7 @@ private fun ResearchApp() {
     val context = LocalContext.current
     val preferences = context.getSharedPreferences("agixat", 0)
     var backendUrl by remember { mutableStateOf(preferences.getString("backend", "http://10.0.2.2:8000") ?: "") }
+    var apiToken by remember { mutableStateOf(preferences.getString("api_token", "") ?: "") }
     var backendDraft by remember { mutableStateOf(backendUrl) }
     var conversationId by remember { mutableStateOf<String?>(null) }
     var selectedMode by remember { mutableStateOf("research") }
@@ -100,7 +102,7 @@ private fun ResearchApp() {
     var evidenceUrl by remember { mutableStateOf("") }
     var evidenceExcerpt by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
-    fun api() = ResearchApi(backendUrl)
+    fun api() = ResearchApi(backendUrl, apiToken)
     fun loadSelectedTab() {
         scope.launch {
             busy = true
@@ -163,10 +165,11 @@ private fun ResearchApp() {
                     value = backendDraft, onValueChange = { backendDraft = it }, label = { Text("Backend URL") },
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth()
                 )
+                OutlinedTextField(value=apiToken,onValueChange={apiToken=it},label={Text("Backend access token (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
                         backendUrl = backendDraft.trim().trimEnd('/')
-                        preferences.edit().putString("backend", backendUrl).apply()
+                        preferences.edit().putString("backend", backendUrl).putString("api_token",apiToken).apply()
                         error = null
                     }) { Text("Save backend") }
                     OutlinedButton(onClick = {
