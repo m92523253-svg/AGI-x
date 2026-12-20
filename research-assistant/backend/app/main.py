@@ -1,14 +1,26 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from typing import Literal
 from uuid import uuid4
 from datetime import datetime, timezone
-import json, hashlib, urllib.request, urllib.error
+import json, hashlib, urllib.request, urllib.error, hmac
 from .database import session
 from .providers import generate, ProviderError
 from .config import settings
 
 app = FastAPI(title="AGI-XAT Independent Research Assistant", version="0.1.0")
+@app.middleware("http")
+async def api_access_control(request: Request, call_next):
+ token = settings.api_access_token
+ if token:
+  supplied = request.headers.get("authorization", "")
+  if not hmac.compare_digest(supplied, "Bearer " + token):
+   return JSONResponse({"detail":"Unauthorized"}, status_code=401)
+ elif settings.app_environment.lower() == "production":
+  return JSONResponse({"detail":"API access token is not configured"}, status_code=503)
+ return await call_next(request)
+
 MODES = {
  "research":"Act as a rigorous research assistant. Separate established facts, interpretations, uncertainty and open questions. Cite only sources actually supplied in context; never invent citations.",
  "quick_answer":"Answer directly and concisely. State uncertainty and ask for missing context only when essential.",
