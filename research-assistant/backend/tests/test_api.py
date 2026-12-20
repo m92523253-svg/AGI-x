@@ -37,3 +37,15 @@ def test_chat_without_provider_returns_gateway_error(monkeypatch):
  monkeypatch.setattr(main,"generate",fail)
  r=client.post("/chat",json={"message":"What is causal inference?","mode":"research"})
  assert r.status_code==502
+
+
+def test_research_record_and_experiment_result_provenance():
+ record=client.post("/research-records",json={"title":"Memory transfer","question":"Does a stored mechanism transfer?","summary":"Test design"})
+ assert record.status_code==200
+ assert client.get("/research-records").json()[0]["title"]=="Memory transfer"
+ experiment=client.post("/experiments",json={"title":"Transfer test","hypothesis":"Treatment transfers","protocol":"Paired control"})
+ eid=experiment.json()["id"]
+ result=client.post(f"/experiments/{eid}/result",json={"result":{"accuracy":0.75},"execution_origin":"external-runner","code_sha256":"abc123","environment":{"python":"3.11"},"metrics":{"accuracy":0.75}})
+ assert result.status_code==200
+ assert result.json()["independently_verified"] is False
+ assert client.get("/experiments").json()[0]["status"]=="result_recorded_unverified"
