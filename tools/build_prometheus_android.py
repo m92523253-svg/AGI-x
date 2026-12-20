@@ -39,7 +39,7 @@ class MainActivity : Activity() {
      val msgs=org.json.JSONArray().put(JSONObject().put("role","system").put("content","You are PROMETHEUS, a scientific research assistant. Separate facts, hypotheses and speculation. State uncertainty, propose falsification tests, and never claim an experiment ran unless evidence confirms it.")).put(JSONObject().put("role","user").put("content",prompt))
      c.outputStream.use { it.write(JSONObject().put("model",model).put("messages",msgs).put("temperature",0.2).toString().toByteArray()) }
      val code=c.responseCode; val stream=if(code in 200..299)c.inputStream else c.errorStream
-     val raw=stream.bufferedReader().use{it.readText()}; if(code !in 200..299) error("Model endpoint HTTP $code: "+raw.take(500))
+     val raw=stream.bufferedReader().use{it.readText()}; if(code !in 200..299) throw IllegalStateException("Model endpoint HTTP $code: "+raw.take(500))
      answer=JSONObject(raw).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content") ?: JSONObject(raw).optString("response")
      require(answer.isNotBlank()) { "Model returned no response text." }
     } catch(e:Exception){ error=e.message ?: "Request failed" } finally { c?.disconnect() }
