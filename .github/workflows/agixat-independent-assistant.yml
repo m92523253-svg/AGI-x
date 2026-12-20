@@ -2,7 +2,7 @@ name: AGI-XAT Independent Assistant CI
 on:
   push:
     branches: ["app/independent-research-assistant-v1"]
-    paths: ["research-assistant/**"]
+    paths: ["research-assistant/**", ".github/workflows/agixat-independent-assistant.yml"]
   pull_request:
     paths: ["research-assistant/**"]
   workflow_dispatch:
