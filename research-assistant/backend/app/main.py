@@ -32,6 +32,17 @@ class EvidenceRequest(BaseModel):
  source_url: str
  excerpt: str
  metadata: dict = {}
+class ResearchRecordRequest(BaseModel):
+ title: str = Field(min_length=1,max_length=300)
+ question: str = Field(min_length=1,max_length=10000)
+ summary: str = ""
+ status: Literal["open","in_progress","completed","blocked"] = "open"
+class ExperimentResultRequest(BaseModel):
+ result: dict
+ execution_origin: str = Field(min_length=1,max_length=200)
+ code_sha256: str = ""
+ environment: dict = {}
+ metrics: dict = {}
 class ExperimentRequest(BaseModel):
  title: str
  hypothesis: str
@@ -194,3 +205,35 @@ def prometheus_capabilities():
   "interfaces":["CausalSkillGenome","MechanismCompiler","CounterexampleGenerator","Falsifier","MechanismVerifier","MechanismStore","CrossModelTransferEvaluator","MechanismRecombiner","ControlledEvaluator"],
   "note":"No CSG discovery, compilation, falsification, verification, transfer or recombination implementation is claimed operational."
 }
+
+
+@app.get("/research-records")
+def list_research_records():
+ with session() as db:
+  return [dict(row) for row in db.execute("SELECT * FROM research_records ORDER BY updated_at DESC").fetchall()]
+
+@app.post("/research-records")
+def create_research_record(req:ResearchRecordRequest):
+ rid=str(uuid4())
+ with session() as db:
+  db.execute("INSERT INTO research_records(id,title,question,summary,status) VALUES(?,?,?,?,?)",(rid,req.title,req.question,req.summary,req.status))
+  audit(db,"research_record.created","research_record",rid,req.model_dump())
+ return {"id":rid,"status":"created"}
+
+@app.put("/research-records/{rid}")
+def update_research_record(rid:str,req:ResearchRecordRequest):
+ with session() as db:
+  cur=db.execute("UPDATE research_records SET title=?,question=?,summary=?,status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",(req.title,req.question,req.summary,req.status,rid))
+  if not cur.rowcount: raise HTTPException(404,"Research record not found")
+  audit(db,"research_record.updated","research_record",rid,req.model_dump())
+ return {"id":rid,"status":"updated"}
+
+@app.post("/experiments/{eid}/result")
+def record_experiment_result(eid:str,req:ExperimentResultRequest):
+ with session() as db:
+  row=db.execute("SELECT id FROM experiments WHERE id=?",(eid,)).fetchone()
+  if not row: raise HTTPException(404,"Experiment not found")
+  reproducibility={"execution_origin":req.execution_origin,"code_sha256":req.code_sha256,"environment":req.environment,"metrics":req.metrics,"independently_verified":False}
+  db.execute("UPDATE experiments SET status='result_recorded_unverified',result=?,reproducibility_json=?,completed_at=CURRENT_TIMESTAMP WHERE id=?",(json.dumps(req.result),json.dumps(reproducibility),eid))
+  audit(db,"experiment.result_recorded_unverified","experiment",eid,{"reproducibility":reproducibility,"result":req.result})
+ return {"id":eid,"status":"result_recorded_unverified","independently_verified":False}
