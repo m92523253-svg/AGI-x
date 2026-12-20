@@ -176,14 +176,7 @@ private fun ResearchApp() {
                             }
                         }
                     }
-                    if (answer.isNotBlank()) item {
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp)) {
-                                Text("ASSISTANT", style = MaterialTheme.typography.labelSmall)
-                                Text(answer)
-                            }
-                        }
-                    }
+
                 }
                 OutlinedTextField(value = prompt, onValueChange = { prompt = it }, label = { Text("Ask your research question") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                 Button(enabled = !busy && prompt.isNotBlank(), onClick = {
