@@ -95,7 +95,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.WebChromeClient
 import android.widget.Toast
-import android.webkit.SslError
+import android.net.http.SslError
 
 private const val APP_URL = "https://agi-xat-20-research-console-b0ead549.base44.app"
 
