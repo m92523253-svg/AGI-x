@@ -152,3 +152,45 @@ def inspect_github(owner:str,repo:str):
  except urllib.error.HTTPError as exc: raise HTTPException(exc.code,"GitHub API request failed")
  except Exception as exc: raise HTTPException(502,f"GitHub inspection failed: {type(exc).__name__}")
  return {k:data.get(k) for k in ("full_name","description","html_url","default_branch","visibility","stargazers_count","forks_count","open_issues_count","pushed_at","license")}
+
+
+@app.get("/provider/test")
+async def test_provider():
+ try:
+  answer,provider,model=await generate([{"role":"system","content":"You are a provider connectivity probe. Reply exactly AGI-XAT_PROVIDER_OK."},{"role":"user","content":"Reply exactly AGI-XAT_PROVIDER_OK."}],"quick_answer")
+  return {"reachable":True,"provider":provider,"model":model,"response":answer}
+ except ProviderError as exc:
+  raise HTTPException(502,detail=str(exc))
+
+def github_api_get(url:str):
+ headers={"Accept":"application/vnd.github+json","User-Agent":"AGI-XAT-Research-Assistant"}
+ if settings.github_token: headers["Authorization"]="Bearer "+settings.github_token
+ try:
+  request=urllib.request.Request(url,headers=headers)
+  with urllib.request.urlopen(request,timeout=20) as response:
+   return json.loads(response.read())
+ except urllib.error.HTTPError as exc:
+  raise HTTPException(exc.code,"GitHub API request failed")
+ except Exception as exc:
+  raise HTTPException(502,"GitHub API request failed: "+type(exc).__name__)
+
+@app.get("/github/{owner}/{repo}/commits")
+def inspect_github_commits(owner:str,repo:str,limit:int=10):
+ limit=max(1,min(limit,30))
+ data=github_api_get(f"https://api.github.com/repos/{owner}/{repo}/commits?per_page={limit}")
+ return [{"sha":item.get("sha"),"message":item.get("commit",{}).get("message"),"author_date":item.get("commit",{}).get("author",{}).get("date"),"url":item.get("html_url")} for item in data]
+
+@app.get("/github/{owner}/{repo}/runs")
+def inspect_github_runs(owner:str,repo:str,limit:int=10):
+ limit=max(1,min(limit,30))
+ data=github_api_get(f"https://api.github.com/repos/{owner}/{repo}/actions/runs?per_page={limit}")
+ return [{"id":item.get("id"),"name":item.get("name"),"event":item.get("event"),"status":item.get("status"),"conclusion":item.get("conclusion"),"head_sha":item.get("head_sha"),"created_at":item.get("created_at"),"html_url":item.get("html_url")} for item in data.get("workflow_runs",[])]
+
+@app.get("/prometheus/capabilities")
+def prometheus_capabilities():
+ return {
+  "status":"interfaces_only",
+  "operational":False,
+  "interfaces":["CausalSkillGenome","MechanismCompiler","CounterexampleGenerator","Falsifier","MechanismVerifier","MechanismStore","CrossModelTransferEvaluator","MechanismRecombiner","ControlledEvaluator"],
+  "note":"No CSG discovery, compilation, falsification, verification, transfer or recombination implementation is claimed operational."
+}
