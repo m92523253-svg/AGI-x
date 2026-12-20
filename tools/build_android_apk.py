@@ -84,6 +84,7 @@ android {
     "app/src/main/java/com/agixresearch/agixat/MainActivity.kt": """package com.agixresearch.agixat
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -94,12 +95,11 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.WebChromeClient
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import android.webkit.SslError
 
 private const val APP_URL = "https://agi-xat-20-research-console-b0ead549.base44.app"
 
-class MainActivity : ComponentActivity() {
+class MainActivity : Activity() {
     private lateinit var webView: WebView
 
     @SuppressLint("SetJavaScriptEnabled")
