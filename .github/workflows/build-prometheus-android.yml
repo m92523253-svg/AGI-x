@@ -50,3 +50,5 @@ jobs:
           path: apk-output/PROMETHEUS*
           if-no-files-found: error
           retention-days: 30
+
+# Engine regression tests run before the Android build.
