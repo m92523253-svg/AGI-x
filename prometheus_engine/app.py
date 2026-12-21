@@ -348,18 +348,21 @@ def record_csg_verification(
         raise HTTPException(status_code=401, detail="Authenticated verifier credentials are required.")
     if x.verifier_id not in TRUSTED_VERIFIERS:
         raise HTTPException(status_code=403, detail="Verifier is not in the server-side trusted verifier registry.")
-    if not x.tests_passed:
-        raise HTTPException(status_code=422, detail="Failed verification cannot authorize promotion.")
     verification_id, timestamp = str(uuid.uuid4()), now()
     with connect() as c:
-        if not c.execute("SELECT 1 FROM csg WHERE genome_id=? AND version=?", (genome_id, version)).fetchone():
+        genome = c.execute(
+            "SELECT status FROM csg WHERE genome_id=? AND version=?", (genome_id, version)
+        ).fetchone()
+        if genome is None:
             raise HTTPException(status_code=404, detail="CSG version not found")
+        if genome["status"] != "TESTED":
+            raise HTTPException(status_code=409, detail="Independent verification can only be recorded after the CSG reaches TESTED.")
         c.execute(
             "INSERT INTO csg_verifications VALUES(?,?,?,?,?,?,?,?)",
-            (verification_id, genome_id, version, x.verifier_id, x.evidence_digest, 1, 1, timestamp),
+            (verification_id, genome_id, version, x.verifier_id, x.evidence_digest, int(x.tests_passed), 1, timestamp),
         )
     return {"verification_id": verification_id, "genome_id": genome_id, "version": version,
-            "independent": True, "tests_passed": True, "created_at": timestamp}
+            "independent": True, "tests_passed": x.tests_passed, "created_at": timestamp}
 
 
 @app.post("/csg/{genome_id}/{version}/transition")
