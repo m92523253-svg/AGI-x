@@ -129,3 +129,15 @@ Run [50599500115](https://github.com/m92523253-svg/AGI-x/actions/runs/5059950011
 - Overall: **NOT ACCEPTED**.
 
 Next task: run the current branch's Task 003 CI on the exact head after this report update, then add focused tests for fractional rational equivalence and coefficient-bound enforcement in the independent evaluator. Only then consider a fixed-protocol rerun that separates response timeout from reasoning accuracy. Do not start a learning treatment until the no-memory protocol and verifier are accepted.
+
+## Engineering follow-up — 2026-12-21
+
+- Report audit commit: `159e2181038e4155fb48d19e98dbde88334f126c`.
+- Added deterministic evaluator tests in commit `1d42851aa1cd0327964b172075407e481861cd25`:
+  - exact fractional rational coefficients and algebraically equivalent forms;
+  - numerator and denominator coefficient bit-bound rejection;
+  - degree overflow after polynomial multiplication and acceptance of a simplified degree-2 expression.
+- These are test additions only; the evaluator implementation and historical tasks were not changed.
+- GitHub Actions run [50815030989](https://github.com/m92523253-svg/AGI-x/actions/runs/50815030989) was created for commit `1d42851aa1cd0327964b172075407e481861cd25`. At the end of this session it was **queued**; no pass/fail result is claimed.
+- Current branch head at end of session: `1d42851aa1cd0327964b172075407e481861cd25`.
+- Stage 0/1 acceptance remains unchanged: Stage 0 **TESTED, NOT EXPERIMENTALLY VALIDATED**; Stage 1 **TESTED, NOT EXPERIMENTALLY VALIDATED**; learning and transfer **NOT STARTED**; overall **NOT ACCEPTED**.
