@@ -34,12 +34,14 @@ public final class MainActivity extends Activity {
     private TextView status;
     private String sessionId = "";
     private String baseUrl = DEFAULT_URL;
+    private String apiToken = "";
     private SharedPreferences prefs;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         baseUrl = prefs.getString("base_url", DEFAULT_URL);
+        apiToken = prefs.getString("api_token", "");
         sessionId = prefs.getString("session_id", "");
         buildUi();
         append("AGI-XAT Research Assistant", "Independent Android client. Connect it to your own PROMETHEUS backend to ask research questions.");
@@ -102,14 +104,24 @@ public final class MainActivity extends Activity {
     }
 
     private void settingsDialog() {
+        LinearLayout fields = new LinearLayout(this);
+        fields.setOrientation(LinearLayout.VERTICAL);
+        fields.setPadding(dp(8), dp(4), dp(8), 0);
         EditText field = new EditText(this);
         field.setSingleLine(true);
-        field.setInputType( android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
         field.setText(baseUrl);
         field.setHint("https://your-server.example.com");
-        new AlertDialog.Builder(this).setTitle("PROMETHEUS backend URL")
-            .setMessage("Enter the backend address reachable from this phone. Do not enter an Ollama-only localhost address unless the server runs on this device.")
-            .setView(field)
+        fields.addView(field);
+        EditText tokenField = new EditText(this);
+        tokenField.setSingleLine(true);
+        tokenField.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        tokenField.setText(apiToken);
+        tokenField.setHint("PROMETHEUS API access token");
+        fields.addView(tokenField);
+        new AlertDialog.Builder(this).setTitle("PROMETHEUS connection")
+            .setMessage("Enter the HTTPS backend URL and the API access token configured on that server.")
+            .setView(fields)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Save", (d, w) -> {
                 String value = field.getText().toString().trim().replaceAll("/+$", "");
@@ -117,10 +129,16 @@ public final class MainActivity extends Activity {
                     status.setText("URL must start with http:// or https://");
                     return;
                 }
+                String token = tokenField.getText().toString().trim();
+                if (token.isEmpty()) {
+                    status.setText("An API access token is required.");
+                    return;
+                }
                 baseUrl = value;
+                apiToken = token;
                 sessionId = "";
-                prefs.edit().putString("base_url", baseUrl).remove("session_id").apply();
-                append("Backend", "Endpoint updated to " + baseUrl);
+                prefs.edit().putString("base_url", baseUrl).putString("api_token", apiToken).remove("session_id").apply();
+                append("Backend", "Endpoint and access token saved.");
                 checkBackend(true);
             }).show();
     }
@@ -220,6 +238,7 @@ public final class MainActivity extends Activity {
         c.setConnectTimeout(12000);
         c.setReadTimeout(120000);
         c.setRequestProperty("Accept", "application/json");
+        if (!apiToken.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + apiToken);
         if (body != null) {
             c.setDoOutput(true);
             c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
