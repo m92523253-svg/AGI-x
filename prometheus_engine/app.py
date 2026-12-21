@@ -93,7 +93,7 @@ class ResearchRequest(BaseModel):
     session_id: str | None = None
 
 
-class CSGCreate(BaseModel):
+class CSGVerification(BaseModel):\n    model_config = ConfigDict(extra="forbid")\n    verifier_id: str = Field(min_length=3, max_length=200)\n    evidence_digest: str = Field(pattern="^[a-fA-F0-9]{64}$")\n    tests_passed: bool\n    independent: bool\n\n\nclass CSGCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     genome_id: str = Field(min_length=3, max_length=100)
     version: int = Field(ge=1)
