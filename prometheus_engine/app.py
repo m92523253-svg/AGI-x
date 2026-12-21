@@ -144,7 +144,12 @@ class CSGCreate(BaseModel):
 
 
 def provider_ready() -> bool:
-    return bool(MODEL_ENDPOINT and MODEL_NAME)
+    if not (MODEL_ENDPOINT and MODEL_NAME):
+        return False
+    # Hosted OpenAI-compatible providers such as OpenRouter require a server-side key.
+    if "openrouter.ai" in MODEL_ENDPOINT.lower() and not MODEL_API_KEY:
+        return False
+    return True
 
 
 def call_model(prompt: str, history: list[dict[str, str]]) -> str:
@@ -172,12 +177,21 @@ def call_model(prompt: str, history: list[dict[str, str]]) -> str:
     headers = {"Content-Type": "application/json"}
     if MODEL_API_KEY:
         headers["Authorization"] = f"Bearer {MODEL_API_KEY}"
+    if "openrouter.ai" in MODEL_ENDPOINT.lower():
+        headers["HTTP-Referer"] = "https://m92523253-svg.github.io/AGI-x/"
+        headers["X-Title"] = "AGI-XAT PROMETHEUS Research Assistant"
     request = Request(MODEL_ENDPOINT, data=body, headers=headers, method="POST")
     try:
         with urlopen(request, timeout=MODEL_TIMEOUT) as response:
             payload = json.loads(response.read().decode("utf-8"))
     except HTTPError as exc:
-        raise HTTPException(status_code=502, detail=f"Model provider returned HTTP {exc.code}.") from exc
+        if exc.code in (401, 403):
+            detail = "Model provider authentication failed. Check the server-side PROMETHEUS_API_KEY."
+        elif exc.code == 429:
+            detail = "Model provider rate limit or free-tier quota reached. Retry later or select another model."
+        else:
+            detail = f"Model provider returned HTTP {exc.code}."
+        raise HTTPException(status_code=502, detail=detail) from exc
     except (URLError, TimeoutError, OSError) as exc:
         raise HTTPException(status_code=502, detail=f"Model provider connection failed: {exc}") from exc
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
