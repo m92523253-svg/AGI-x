@@ -22,6 +22,7 @@ Independent FastAPI backend for the AGI-XAT Android client.
 
 Set these in the Hugging Face Space settings before using research requests:
 
+- `PROMETHEUS_API_TOKEN`: long random bearer token required by all data and research endpoints; enter the same token in the Android app Settings. Keep it secret.
 - `PROMETHEUS_MODEL_ENDPOINT`: full OpenAI-compatible chat-completions endpoint URL.
 - `PROMETHEUS_MODEL`: model identifier accepted by that endpoint.
 - `PROMETHEUS_API_KEY`: provider API key, if required by the provider.
@@ -36,4 +37,4 @@ The container defaults SQLite to `/data/prometheus.sqlite3`. Enable persistent s
 
 ## Security and scientific status
 
-The service must be protected before public use. Configure an API access token at the platform gateway or deploy behind an authenticated reverse proxy; do not expose a publicly writable instance. Model-generated answers are labelled `MODEL_GENERATED_NOT_INDEPENDENTLY_VERIFIED`. A configured verifier credential is not itself proof of scientific independence. This is an experimental research service, not a validated AGI system.
+The service requires `PROMETHEUS_API_TOKEN` for every data and research endpoint. The `/`, `/health`, and `/ready` probes are public. Keep the Space source free of secrets, set the token only as a Space secret, and enter it in the Android client Settings. Do not use a short or reused token. Model-generated answers are labelled `MODEL_GENERATED_NOT_INDEPENDENTLY_VERIFIED`. A configured verifier credential is not itself proof of scientific independence. This is an experimental research service, not a validated AGI system.
