@@ -209,12 +209,19 @@ def health() -> dict[str, str]:
 
 @app.get("/ready")
 def ready() -> dict[str, Any]:
+    configured = provider_ready()
+    authenticated = bool(API_TOKEN)
     return {
-        "ready": provider_ready(),
-        "provider_configured": provider_ready(),
+        "ready": configured and authenticated,
+        "provider_configured": configured,
+        "api_auth_configured": authenticated,
         "model": MODEL_NAME or None,
         "database": "sqlite",
-        "message": "Ready" if provider_ready() else "Database ready; configure a model provider to answer research requests.",
+        "message": (
+            "Ready" if configured and authenticated else
+            "Configure PROMETHEUS_API_TOKEN before connecting the Android client." if not authenticated else
+            "Database ready; configure a model provider to answer research requests."
+        ),
     }
 
 
