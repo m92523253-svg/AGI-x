@@ -223,12 +223,22 @@ def health() -> dict[str, str]:
 
 @app.get("/ready")
 def ready() -> dict[str, Any]:
+    missing = []
+    if not MODEL_ENDPOINT:
+        missing.append("PROMETHEUS_MODEL_ENDPOINT")
+    if not MODEL_NAME:
+        missing.append("PROMETHEUS_MODEL")
+    if "openrouter.ai" in MODEL_ENDPOINT.lower() and not MODEL_API_KEY:
+        missing.append("PROMETHEUS_API_KEY")
+    configured = provider_ready()
     return {
-        "ready": provider_ready(),
-        "provider_configured": provider_ready(),
+        "ready": configured,
+        "provider_configured": configured,
         "model": MODEL_NAME or None,
+        "provider": "openrouter" if "openrouter.ai" in MODEL_ENDPOINT.lower() else "openai-compatible",
+        "missing_configuration": missing,
         "database": "sqlite",
-        "message": "Ready" if provider_ready() else "Database ready; configure a model provider to answer research requests.",
+        "message": "Ready" if configured else "Database is available; add the missing server-side provider settings: " + ", ".join(missing),
     }
 
 
