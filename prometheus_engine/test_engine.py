@@ -37,17 +37,25 @@ def test_csg_versions_are_immutable_and_lifecycle_is_ordered(tmp_path, monkeypat
         "domain": "logic", "description": "A test mechanism",
         "procedure": [{"step": "check premise"}],
     }
-    created = client.post("/csg", json=payload)
-    assert created.status_code == 201
+    assert client.post("/csg", json=payload).status_code == 201
     assert client.post("/csg", json=payload).status_code == 409
+    for stage in ["COMPILED", "TESTED"]:
+        assert client.post(f"/csg/CSG-TEST-001/1/transition?target={stage}").status_code == 200
     assert client.post("/csg/CSG-TEST-001/1/transition?target=VERIFIED").status_code == 409
-    for stage in ["COMPILED", "TESTED", "VERIFIED", "STORED", "REUSED"]:
-        response = client.post(f"/csg/CSG-TEST-001/1/transition?target={stage}")
-        assert response.status_code == 200
+    monkeypatch.setattr(engine, "VERIFIER_TOKEN", "test-secret")
+    monkeypatch.setattr(engine, "TRUSTED_VERIFIERS", {"independent-test-verifier"})
+    proof = client.post(
+        "/csg/CSG-TEST-001/1/verification",
+        headers={"Authorization": "Bearer test-secret"},
+        json={"verifier_id": "independent-test-verifier", "evidence_digest": "a" * 64, "tests_passed": True},
+    )
+    assert proof.status_code == 201
+    for stage in ["VERIFIED", "STORED", "REUSED"]:
+        assert client.post(f"/csg/CSG-TEST-001/1/transition?target={stage}").status_code == 200
     assert client.get("/csg/CSG-TEST-001/1").json()["status"] == "REUSED"
 
 
-def test_csg_rejects_non_independent_verification(tmp_path, monkeypatch):
+def test_csg_rejects_untrusted_verifier(tmp_path, monkeypatch):
     monkeypatch.setattr(engine, "DB", tmp_path / "engine.sqlite3")
     engine.init_db()
     client = TestClient(engine.app)
@@ -55,10 +63,11 @@ def test_csg_rejects_non_independent_verification(tmp_path, monkeypatch):
     assert client.post("/csg", json=payload).status_code == 201
     monkeypatch.setattr(engine, "VERIFIER_TOKEN", "test-secret")
     monkeypatch.setattr(engine, "TRUSTED_VERIFIERS", {"trusted-reviewer"})
-    response = client.post("/csg/CSG-TEST-002/1/verification", headers={"Authorization": "Bearer test-secret"}, json={
-        "verifier_id": "generator", "evidence_digest": "b" * 64,
-        "tests_passed": True,
-    })
+    response = client.post(
+        "/csg/CSG-TEST-002/1/verification",
+        headers={"Authorization": "Bearer test-secret"},
+        json={"verifier_id": "generator", "evidence_digest": "b" * 64, "tests_passed": True},
+    )
     assert response.status_code == 403
 
 
