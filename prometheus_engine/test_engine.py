@@ -91,6 +91,36 @@ def test_failed_verification_is_preserved_and_cannot_promote(tmp_path, monkeypat
     assert result.json()["tests_passed"] is False
     assert client.post("/csg/CSG-TEST-003/1/transition?target=VERIFIED").status_code == 409
 
+
+def test_research_request_uses_provider_contract_and_persists_history(tmp_path, monkeypatch):
+    import json
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+        def read(self):
+            return json.dumps({
+                "choices": [{"message": {"content": "A model-generated test answer."}}]
+            }).encode()
+
+    monkeypatch.setattr(engine, "DB", tmp_path / "engine.sqlite3")
+    monkeypatch.setattr(engine, "MODEL_ENDPOINT", "http://model.test/v1/chat/completions")
+    monkeypatch.setattr(engine, "MODEL_NAME", "test-model")
+    monkeypatch.setattr(engine, "urlopen", lambda request, timeout: FakeResponse())
+    engine.init_db()
+    client = TestClient(engine.app)
+    sid = client.post("/sessions", json={"title": "provider test", "objective": "test request"}).json()["id"]
+    response = client.post("/api/v1/research", json={"prompt": "Investigate a test claim", "session_id": sid})
+    assert response.status_code == 200
+    assert response.json()["answer"] == "A model-generated test answer."
+    assert response.json()["evidence_status"] == "MODEL_GENERATED_NOT_INDEPENDENTLY_VERIFIED"
+    history = client.get(f"/sessions/{sid}/messages").json()
+    assert [message["role"] for message in history] == ["user", "assistant"]
+
 def test_session_history_is_persistent(tmp_path, monkeypatch):
     monkeypatch.setattr(engine, "DB", tmp_path / "engine.sqlite3")
     engine.init_db()
