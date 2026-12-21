@@ -153,8 +153,20 @@ public final class MainActivity extends Activity {
                 boolean readyFlag = ready.optBoolean("ready", false);
                 runOnUiThread(() -> {
                     status.setText(readyFlag ? "Connected · " + ready.optString("model", "model ready")
-                        : "Backend online · model provider not configured");
-                    if (!readyFlag) append("Setup required", ready.optString("message", "Configure a model provider on the backend."));
+                        : "Backend online · model configuration incomplete");
+                    if (!readyFlag) {
+                        String missing = ready.optString("message", "Configure a model provider on the backend.");
+                        JSONArray required = ready.optJSONArray("missing_configuration");
+                        if (required != null && required.length() > 0) {
+                            StringBuilder names = new StringBuilder("Missing server settings: ");
+                            for (int i = 0; i < required.length(); i++) {
+                                if (i > 0) names.append(", ");
+                                names.append(required.optString(i));
+                            }
+                            missing = names.toString();
+                        }
+                        append("Setup required", missing);
+                    }
                 });
                 if (restoreHistory && !sessionId.isEmpty()) {
                     try {
