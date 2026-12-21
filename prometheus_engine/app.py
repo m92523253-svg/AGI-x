@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hmac
 import json
 import os
 import sqlite3
@@ -67,6 +68,12 @@ def init_db() -> None:
           genome_id TEXT NOT NULL, version INTEGER NOT NULL, payload_json TEXT NOT NULL,
           status TEXT NOT NULL, digest TEXT NOT NULL, created_at TEXT NOT NULL,
           PRIMARY KEY(genome_id, version)
+        );
+        CREATE TABLE IF NOT EXISTS csg_verifications(
+          id TEXT PRIMARY KEY, genome_id TEXT NOT NULL, version INTEGER NOT NULL,
+          verifier_id TEXT NOT NULL, evidence_digest TEXT NOT NULL,
+          tests_passed INTEGER NOT NULL, independent INTEGER NOT NULL, created_at TEXT NOT NULL,
+          FOREIGN KEY(genome_id, version) REFERENCES csg(genome_id, version)
         );
         """)
 
@@ -332,6 +339,29 @@ def get_csg(genome_id: str, version: int) -> dict[str, Any]:
     return result
 
 
+@app.post("/csg/{genome_id}/{version}/verification", status_code=201)
+def record_csg_verification(
+    genome_id: str, version: int, x: CSGVerification,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    if not VERIFIER_TOKEN or not authorization or not hmac.compare_digest(authorization, f"Bearer {VERIFIER_TOKEN}"):
+        raise HTTPException(status_code=401, detail="Authenticated verifier credentials are required.")
+    if x.verifier_id not in TRUSTED_VERIFIERS:
+        raise HTTPException(status_code=403, detail="Verifier is not in the server-side trusted verifier registry.")
+    if not x.tests_passed:
+        raise HTTPException(status_code=422, detail="Failed verification cannot authorize promotion.")
+    verification_id, timestamp = str(uuid.uuid4()), now()
+    with connect() as c:
+        if not c.execute("SELECT 1 FROM csg WHERE genome_id=? AND version=?", (genome_id, version)).fetchone():
+            raise HTTPException(status_code=404, detail="CSG version not found")
+        c.execute(
+            "INSERT INTO csg_verifications VALUES(?,?,?,?,?,?,?,?)",
+            (verification_id, genome_id, version, x.verifier_id, x.evidence_digest, 1, 1, timestamp),
+        )
+    return {"verification_id": verification_id, "genome_id": genome_id, "version": version,
+            "independent": True, "tests_passed": True, "created_at": timestamp}
+
+
 @app.post("/csg/{genome_id}/{version}/transition")
 def transition_csg(genome_id: str, version: int, target: str = Query(...)):
     allowed = {
@@ -348,5 +378,12 @@ def transition_csg(genome_id: str, version: int, target: str = Query(...)):
         current = row["status"]
         if allowed.get(current) != target:
             raise HTTPException(status_code=409, detail=f"Invalid CSG transition: {current} -> {target}")
+        if target == "VERIFIED":
+            proof = c.execute(
+                "SELECT 1 FROM csg_verifications WHERE genome_id=? AND version=? AND independent=1 AND tests_passed=1 LIMIT 1",
+                (genome_id, version),
+            ).fetchone()
+            if proof is None:
+                raise HTTPException(status_code=409, detail="Independent passing verification evidence is required before VERIFIED.")
         c.execute("UPDATE csg SET status=? WHERE genome_id=? AND version=?", (target, genome_id, version))
     return {"genome_id": genome_id, "version": version, "previous_status": current, "status": target}
