@@ -3,7 +3,8 @@ FROM python:3.11-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PORT=7860 \
-    PROMETHEUS_DB=/data/prometheus.sqlite3
+    PROMETHEUS_DB=/data/prometheus.sqlite3 \
+    PROMETHEUS_REQUIRE_AUTH=1
 
 WORKDIR /app
 COPY requirements.txt /app/requirements.txt
