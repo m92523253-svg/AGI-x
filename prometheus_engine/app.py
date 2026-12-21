@@ -12,6 +12,8 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from fastapi import FastAPI, HTTPException, Query, Header
+from starlette.requests import Request as StarletteRequest
+from starlette.responses import JSONResponse
 from pydantic import BaseModel, Field, ConfigDict
 
 DB = Path(os.getenv("PROMETHEUS_DB", "prometheus.sqlite3"))
@@ -20,6 +22,7 @@ MODEL_NAME = os.getenv("PROMETHEUS_MODEL", "").strip()
 MODEL_API_KEY = os.getenv("PROMETHEUS_API_KEY", "").strip()
 VERIFIER_TOKEN = os.getenv("PROMETHEUS_VERIFIER_TOKEN", "").strip()
 TRUSTED_VERIFIERS = {v.strip() for v in os.getenv("PROMETHEUS_TRUSTED_VERIFIERS", "").split(",") if v.strip()}
+ACCESS_TOKEN = os.getenv("PROMETHEUS_ACCESS_TOKEN", "").strip()
 MODEL_TIMEOUT = float(os.getenv("PROMETHEUS_MODEL_TIMEOUT", "90"))
 MAX_PROMPT_CHARS = int(os.getenv("PROMETHEUS_MAX_PROMPT_CHARS", "30000"))
 
@@ -28,6 +31,19 @@ app = FastAPI(
     version="2.0.0",
     description="Independent, evidence-aware research API. Model-generated claims are not self-verified.",
 )
+
+
+@app.middleware("http")
+async def require_api_access_token(request: StarletteRequest, call_next):
+    # Health/readiness probes and API documentation remain public.
+    if request.url.path in {"/", "/health", "/ready", "/docs", "/openapi.json", "/redoc"}:
+        return await call_next(request)
+    supplied = request.headers.get("authorization", "")
+    if not ACCESS_TOKEN or not supplied.startswith("Bearer ") or not hmac.compare_digest(
+        supplied[7:], ACCESS_TOKEN
+    ):
+        return JSONResponse(status_code=401, content={"detail": "Valid PROMETHEUS bearer token required."})
+    return await call_next(request)
 
 
 def now() -> str:
