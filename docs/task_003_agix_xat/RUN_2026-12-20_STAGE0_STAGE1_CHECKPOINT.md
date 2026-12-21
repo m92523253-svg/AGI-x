@@ -93,3 +93,39 @@ The artifact ZIP was downloaded and inspected. It contains the raw JSON, its SHA
 2. Inspect and test the runner's timeout handling and per-attempt wall-time budget. Keep timeout failures explicitly distinct from model reasoning failures.
 3. Expand deterministic evaluator tests for rational equivalence, unsupported AST syntax, degree overflow, division by zero, coefficient bounds, seed determinism, and holdout leakage.
 4. Only after the procedure is fixed and replayable, preregister a paired no-memory versus verified-experience experiment. Do not call memory retrieval learning.
+
+## Follow-up repository audit — 2026-12-21
+
+### Live repository state
+
+- Active branch: `research/agix-xat-generalization-v1.2`
+- Audited head before this report update: `9cd9345a2a1e76f1ace5957bb306cb76de353488`
+- Frozen baseline branch head observed: `ed38a3884be5e6c3ec5b68f5ce6a80c371b64c74`; no baseline writes were made.
+- Open PR #9 remains unmerged and draft (head `5f4ecca6d8dda688847d062720028f77970f75f7`); no PR action was taken.
+- The current experimental branch contains the independent verifier at `scripts/verify_polynomial_generalization_artifact.py` and expanded tests at `tests/test_agix_xat_generalization_v1_2.py`.
+- The current branch tree does not contain a standalone `.github/workflows/xat-live-polynomial-generalization.yml`; the live baseline execution is integrated into the Task 003 workflow. No separate live-polynomial workflow was found in the current tree.
+
+### Requested historical run checks
+
+- Run [49473224540](https://github.com/m92523253-svg/AGI-x/actions/runs/49473224540): test job completed successfully. Its successful test gate does not imply the separate live baseline completed.
+- Run [49473224566](https://github.com/m92523253-svg/AGI-x/actions/runs/49473224566): live-baseline job failed before installing/running Ollama or invoking the model. The failure was test collection/import, not a model reasoning failure: pytest imported the repository root package and raised `ModuleNotFoundError: No module named 'agix'` from root `__init__.py`. The artifact upload step found no raw baseline files, so this run produced no experiment artifact. This failure is preserved as an infrastructure/test-discovery failure and is superseded for baseline evidence by the later successful run below; it is not silently reclassified as a model failure.
+- The relevant older live workflow did not run its model stage; therefore no score should be inferred from 49473224566.
+
+### Latest verified experiment remains the 2026-12-20 baseline
+
+Run [50599500115](https://github.com/m92523253-svg/AGI-x/actions/runs/50599500115) is the latest observed completed Task 003 run on this branch. It succeeded on `f74878e2759fa4b5b120788753993d107a7dc38d`, not on the current report-only head `9cd9345a2a1e76f1ace5957bb306cb76de353488`.
+
+- Test suite: 315 passed, 0 failed; Ruff and Python compilation passed; separate unittest regression group 9 passed.
+- Live no-memory baseline: six attempts, model `ollama/qwen2.5:3b`, digest `357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b`, seeds 101/211/307, two repetitions.
+- Result: mean 0.000, strict success 0/6; three model responses were incorrect under exact training/holdout evaluation and three attempts timed out before a response. Repeat-score stability is true but all-zero stability is not competence.
+- Artifact [17355558265](https://github.com/m92523253-svg/AGI-x/actions/runs/50599500115/artifacts/17355558265), ZIP SHA-256 `4ce817a05192c7ed42518aca3f44b5c3ce58264c251c4d9bf5ce59e18ded0346`; raw JSON SHA-256 `b2b1fc1c9bd89c330098f7afe1d923ecb9eb2605f7169708af52ab979a6eb34a`. Prior inspection recorded successful six-attempt independent replay.
+- No workflow run was returned for the current report-only head `9cd9345a2a1e76f1ace5957bb306cb76de353488`; do not label that commit CI-verified.
+
+### Acceptance decision and next task
+
+- Stage 0: **TESTED, NOT EXPERIMENTALLY VALIDATED**. The recorded replay validates the six captured attempts; externally trusted signing/immutable digest attestation remains outstanding.
+- Stage 1 reasoning/generalization: **TESTED, NOT EXPERIMENTALLY VALIDATED**. The only measured live result remains 0/6 strict successes, with runtime timeouts separated from incorrect model responses.
+- Persistent learning and cross-model transfer: **NOT STARTED**. No suitable preregistered treatment/control procedure or receiving-model transfer evidence has been established.
+- Overall: **NOT ACCEPTED**.
+
+Next task: run the current branch's Task 003 CI on the exact head after this report update, then add focused tests for fractional rational equivalence and coefficient-bound enforcement in the independent evaluator. Only then consider a fixed-protocol rerun that separates response timeout from reasoning accuracy. Do not start a learning treatment until the no-memory protocol and verifier are accepted.
