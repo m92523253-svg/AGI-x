@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field, ConfigDict
 DB = Path(os.getenv("PROMETHEUS_DB", "prometheus.sqlite3"))
 MODEL_ENDPOINT = os.getenv("PROMETHEUS_MODEL_ENDPOINT", "").strip()
 MODEL_NAME = os.getenv("PROMETHEUS_MODEL", "").strip()
-MODEL_API_KEY = os.getenv("PROMETHEUS_API_KEY", "").strip()
+MODEL_API_KEY = (os.getenv("PROMETHEUS_API_KEY") or os.getenv("OPENROUTER_API_KEY") or "").strip()
 VERIFIER_TOKEN = os.getenv("PROMETHEUS_VERIFIER_TOKEN", "").strip()
 TRUSTED_VERIFIERS = {v.strip() for v in os.getenv("PROMETHEUS_TRUSTED_VERIFIERS", "").split(",") if v.strip()}
 ACCESS_TOKEN = os.getenv("PROMETHEUS_ACCESS_TOKEN", "").strip()
