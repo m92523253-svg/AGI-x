@@ -44,7 +44,7 @@ jobs:
               repo_type="space",
               space_sdk="docker",
               exist_ok=True,
-              private=True,
+              private=False,
           )
           print("Space repository is available.")
           PY
