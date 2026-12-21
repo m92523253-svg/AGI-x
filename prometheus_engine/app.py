@@ -10,7 +10,7 @@ from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field, ConfigDict
 
 DB = Path(os.getenv("PROMETHEUS_DB", "prometheus.sqlite3"))
@@ -324,7 +324,7 @@ def get_csg(genome_id: str, version: int) -> dict[str, Any]:
 
 
 @app.post("/csg/{genome_id}/{version}/transition")
-def transition_csg(genome_id: str, version: int, target: str = Field()):
+def transition_csg(genome_id: str, version: int, target: str = Query(...)):
     allowed = {
         "DISCOVERED": "COMPILED",
         "COMPILED": "TESTED",
