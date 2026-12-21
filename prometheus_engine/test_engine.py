@@ -47,7 +47,7 @@ def test_csg_versions_are_immutable_and_lifecycle_is_ordered(tmp_path, monkeypat
     assert client.get("/csg/CSG-TEST-001/1").json()["status"] == "REUSED"
 
 
-def test_session_history_is_persistent(tmp_path, monkeypatch):
+def test_csg_rejects_non_independent_verification(tmp_path, monkeypatch):\n    monkeypatch.setattr(engine, "DB", tmp_path / "engine.sqlite3")\n    engine.init_db()\n    client = TestClient(engine.app)\n    payload = {"genome_id": "CSG-TEST-002", "version": 1, "name": "Test", "domain": "logic", "description": "Test"}\n    assert client.post("/csg", json=payload).status_code == 201\n    response = client.post("/csg/CSG-TEST-002/1/verification", json={\n        "verifier_id": "generator", "evidence_digest": "b" * 64,\n        "tests_passed": True, "independent": False,\n    })\n    assert response.status_code == 422\n\n\ndef test_session_history_is_persistent(tmp_path, monkeypatch):
     monkeypatch.setattr(engine, "DB", tmp_path / "engine.sqlite3")
     engine.init_db()
     client = TestClient(engine.app)
