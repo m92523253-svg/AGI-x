@@ -661,3 +661,28 @@ def test_replay_cli_rejects_malformed_json_without_crashing(tmp_path):
     assert '"passed": false' in completed.stdout
     assert "unable to read a valid JSON artifact" in completed.stdout
 
+def test_exact_rational_coefficients_and_equivalent_forms_are_supported():
+    from fractions import Fraction
+
+    expected = (Fraction(1, 3), Fraction(1, 2), Fraction(1, 1))
+    assert _expression_to_polynomial("x**2 + x/2 + 1/3") == expected
+    assert _expression_to_polynomial("(6*x**2 + 3*x + 2)/6") == expected
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [
+        str(2**128),
+        f"x/{2**128}",
+        f"{2**128}*x",
+    ],
+)
+def test_coefficient_numerator_and_denominator_bit_limits_are_enforced(expression):
+    with pytest.raises(ValueError, match="coefficient (numerator|denominator) exceeds the size limit"):
+        _expression_to_polynomial(expression)
+
+
+def test_degree_limit_is_enforced_after_polynomial_simplification():
+    assert _expression_to_polynomial("x**3 - x**3 + x**2") == (0, 0, 1)
+    with pytest.raises(ValueError, match="degree exceeds"):
+        _expression_to_polynomial("x**3 * (x + 1)")
