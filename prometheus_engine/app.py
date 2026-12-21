@@ -21,6 +21,7 @@ MODEL_API_KEY = os.getenv("PROMETHEUS_API_KEY", "").strip()
 VERIFIER_TOKEN = os.getenv("PROMETHEUS_VERIFIER_TOKEN", "").strip()
 TRUSTED_VERIFIERS = {v.strip() for v in os.getenv("PROMETHEUS_TRUSTED_VERIFIERS", "").split(",") if v.strip()}
 MODEL_TIMEOUT = float(os.getenv("PROMETHEUS_MODEL_TIMEOUT", "90"))
+API_TOKEN = os.getenv("PROMETHEUS_API_TOKEN", "").strip()
 MAX_PROMPT_CHARS = int(os.getenv("PROMETHEUS_MAX_PROMPT_CHARS", "30000"))
 
 app = FastAPI(
@@ -81,6 +82,21 @@ def init_db() -> None:
 @app.on_event("startup")
 def startup() -> None:
     init_db()
+
+
+@app.middleware("http")
+async def require_api_token(request, call_next):
+    # Public liveness/readiness probes; every data or research route requires a bearer token.
+    if request.url.path in {"/", "/health", "/ready"}:
+        return await call_next(request)
+    if not API_TOKEN:
+        from fastapi.responses import JSONResponse
+        return JSONResponse(status_code=503, content={"detail": "API access is disabled until PROMETHEUS_API_TOKEN is configured."})
+    supplied = request.headers.get("authorization", "")
+    if not hmac.compare_digest(supplied, f"Bearer {API_TOKEN}"):
+        from fastapi.responses import JSONResponse
+        return JSONResponse(status_code=401, content={"detail": "A valid PROMETHEUS bearer token is required."})
+    return await call_next(request)
 
 
 class SessionCreate(BaseModel):
