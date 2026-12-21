@@ -26,7 +26,7 @@ import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
     private static final String PREFS = "agi_xat";
-    private static final String DEFAULT_URL = "http://10.0.2.2:8000";
+    private static final String DEFAULT_URL = "";
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private LinearLayout transcript;
     private ScrollView scroll;
@@ -43,7 +43,7 @@ public final class MainActivity extends Activity {
         sessionId = prefs.getString("session_id", "");
         buildUi();
         append("AGI-XAT Research Assistant", "Independent Android client. Connect it to your own PROMETHEUS backend to ask research questions.");
-        append("Backend", "Current endpoint: " + baseUrl + "\nUse Settings to enter the reachable backend URL.");
+        append("Backend", baseUrl.isEmpty() ? "No server configured. Open Settings and enter your PROMETHEUS backend URL." : "Current endpoint: " + baseUrl);
         checkBackend(true);
     }
 
@@ -126,6 +126,7 @@ public final class MainActivity extends Activity {
     }
 
     private void checkBackend(boolean restoreHistory) {
+        if (baseUrl.isEmpty()) { status.setText("Set backend URL in Settings to begin."); return; }
         status.setText("Checking backend…");
         io.execute(() -> {
             try {
