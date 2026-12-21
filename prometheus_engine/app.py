@@ -10,13 +10,13 @@ from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Header
 from pydantic import BaseModel, Field, ConfigDict
 
 DB = Path(os.getenv("PROMETHEUS_DB", "prometheus.sqlite3"))
 MODEL_ENDPOINT = os.getenv("PROMETHEUS_MODEL_ENDPOINT", "").strip()
 MODEL_NAME = os.getenv("PROMETHEUS_MODEL", "").strip()
-MODEL_API_KEY = os.getenv("PROMETHEUS_API_KEY", "").strip()
+MODEL_API_KEY = os.getenv("PROMETHEUS_API_KEY", "").strip()\nVERIFIER_TOKEN = os.getenv("PROMETHEUS_VERIFIER_TOKEN", "").strip()\nTRUSTED_VERIFIERS = {v.strip() for v in os.getenv("PROMETHEUS_TRUSTED_VERIFIERS", "").split(",") if v.strip()}
 MODEL_TIMEOUT = float(os.getenv("PROMETHEUS_MODEL_TIMEOUT", "90"))
 MAX_PROMPT_CHARS = int(os.getenv("PROMETHEUS_MAX_PROMPT_CHARS", "30000"))
 
@@ -93,7 +93,7 @@ class ResearchRequest(BaseModel):
     session_id: str | None = None
 
 
-class CSGVerification(BaseModel):\n    model_config = ConfigDict(extra="forbid")\n    verifier_id: str = Field(min_length=3, max_length=200)\n    evidence_digest: str = Field(pattern="^[a-fA-F0-9]{64}$")\n    tests_passed: bool\n    independent: bool\n\n\nclass CSGCreate(BaseModel):
+class CSGVerification(BaseModel):\n    model_config = ConfigDict(extra="forbid")\n    verifier_id: str = Field(min_length=3, max_length=200)\n    evidence_digest: str = Field(pattern="^[a-fA-F0-9]{64}$")\n    tests_passed: bool\n\n\nclass CSGCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     genome_id: str = Field(min_length=3, max_length=100)
     version: int = Field(ge=1)
