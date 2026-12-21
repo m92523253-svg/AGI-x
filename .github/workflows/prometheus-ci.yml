@@ -1,0 +1,32 @@
+name: PROMETHEUS Backend CI
+
+on:
+  push:
+    branches:
+      - app/agi-xat-standalone-android
+    paths:
+      - "prometheus_engine/**"
+      - ".github/workflows/prometheus-ci.yml"
+  pull_request:
+    paths:
+      - "prometheus_engine/**"
+      - ".github/workflows/prometheus-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: prometheus_engine/requirements.txt
+      - name: Install backend dependencies
+        run: python -m pip install -r prometheus_engine/requirements.txt
+      - name: Run PROMETHEUS API and security tests
+        run: python -m pytest prometheus_engine/test_app.py -q
