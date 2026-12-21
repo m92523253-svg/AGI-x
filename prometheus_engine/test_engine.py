@@ -71,6 +71,26 @@ def test_csg_rejects_untrusted_verifier(tmp_path, monkeypatch):
     assert response.status_code == 403
 
 
+
+def test_failed_verification_is_preserved_and_cannot_promote(tmp_path, monkeypatch):
+    monkeypatch.setattr(engine, "DB", tmp_path / "engine.sqlite3")
+    engine.init_db()
+    client = TestClient(engine.app)
+    payload = {"genome_id": "CSG-TEST-003", "version": 1, "name": "Test", "domain": "logic", "description": "Test"}
+    assert client.post("/csg", json=payload).status_code == 201
+    assert client.post("/csg/CSG-TEST-003/1/transition?target=COMPILED").status_code == 200
+    assert client.post("/csg/CSG-TEST-003/1/transition?target=TESTED").status_code == 200
+    monkeypatch.setattr(engine, "VERIFIER_TOKEN", "test-secret")
+    monkeypatch.setattr(engine, "TRUSTED_VERIFIERS", {"independent-reviewer"})
+    result = client.post(
+        "/csg/CSG-TEST-003/1/verification",
+        headers={"Authorization": "Bearer test-secret"},
+        json={"verifier_id": "independent-reviewer", "evidence_digest": "c" * 64, "tests_passed": False},
+    )
+    assert result.status_code == 201
+    assert result.json()["tests_passed"] is False
+    assert client.post("/csg/CSG-TEST-003/1/transition?target=VERIFIED").status_code == 409
+
 def test_session_history_is_persistent(tmp_path, monkeypatch):
     monkeypatch.setattr(engine, "DB", tmp_path / "engine.sqlite3")
     engine.init_db()
