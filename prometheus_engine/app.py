@@ -1,76 +1,343 @@
 from __future__ import annotations
-import json, os, sqlite3, uuid
+
+import json
+import os
+import sqlite3
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.request import Request, urlopen
+from typing import Any
 from urllib.error import HTTPError, URLError
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from urllib.request import Request, urlopen
 
-DB=Path(os.getenv("PROMETHEUS_DB","prometheus.sqlite3"))
-app=FastAPI(title="PROMETHEUS Research Engine",version="1.0.0")
-def now(): return datetime.now(timezone.utc).isoformat()
-def db():
- DB.parent.mkdir(parents=True,exist_ok=True); c=sqlite3.connect(DB); c.row_factory=sqlite3.Row
- c.executescript("""CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,title TEXT,objective TEXT,status TEXT,created_at TEXT,updated_at TEXT);
- CREATE TABLE IF NOT EXISTS evidence(id TEXT PRIMARY KEY,session_id TEXT,kind TEXT,claim TEXT,source TEXT,confidence TEXT,verification_status TEXT,created_at TEXT);
- CREATE TABLE IF NOT EXISTS messages(id TEXT PRIMARY KEY,session_id TEXT,role TEXT,content TEXT,created_at TEXT);""")
- return c
-class Session(BaseModel):
- title:str=Field(min_length=1,max_length=200)
- objective:str=Field(min_length=1,max_length=10000)
-class Evidence(BaseModel):
- kind:str
- claim:str=Field(min_length=1,max_length=10000)
- source:str=""
- confidence:str="UNASSESSED"
- verification_status:str="UNVERIFIED"
-class Ask(BaseModel):
- prompt:str=Field(min_length=1,max_length=30000)
- endpoint:str|None=None
- model:str|None=None
- api_key:str|None=None
- session_id:str|None=None
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field, ConfigDict
+
+DB = Path(os.getenv("PROMETHEUS_DB", "prometheus.sqlite3"))
+MODEL_ENDPOINT = os.getenv("PROMETHEUS_MODEL_ENDPOINT", "").strip()
+MODEL_NAME = os.getenv("PROMETHEUS_MODEL", "").strip()
+MODEL_API_KEY = os.getenv("PROMETHEUS_API_KEY", "").strip()
+MODEL_TIMEOUT = float(os.getenv("PROMETHEUS_MODEL_TIMEOUT", "90"))
+MAX_PROMPT_CHARS = int(os.getenv("PROMETHEUS_MAX_PROMPT_CHARS", "30000"))
+
+app = FastAPI(
+    title="PROMETHEUS Independent Research Engine",
+    version="2.0.0",
+    description="Independent, evidence-aware research API. Model-generated claims are not self-verified.",
+)
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def connect() -> sqlite3.Connection:
+    DB.parent.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(DB, timeout=15)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys=ON")
+    connection.execute("PRAGMA journal_mode=WAL")
+    connection.execute("PRAGMA busy_timeout=15000")
+    return connection
+
+
+def init_db() -> None:
+    with connect() as c:
+        c.executescript("""
+        CREATE TABLE IF NOT EXISTS sessions(
+          id TEXT PRIMARY KEY, title TEXT NOT NULL, objective TEXT NOT NULL,
+          status TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS messages(
+          id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES sessions(id),
+          role TEXT NOT NULL CHECK(role IN ('user','assistant','system')),
+          content TEXT NOT NULL, model TEXT, created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, created_at);
+        CREATE TABLE IF NOT EXISTS evidence(
+          id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES sessions(id),
+          kind TEXT NOT NULL, claim TEXT NOT NULL, source TEXT NOT NULL,
+          confidence TEXT NOT NULL, verification_status TEXT NOT NULL,
+          provenance_json TEXT NOT NULL, created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_evidence_session ON evidence(session_id, created_at);
+        CREATE TABLE IF NOT EXISTS csg(
+          genome_id TEXT NOT NULL, version INTEGER NOT NULL, payload_json TEXT NOT NULL,
+          status TEXT NOT NULL, digest TEXT NOT NULL, created_at TEXT NOT NULL,
+          PRIMARY KEY(genome_id, version)
+        );
+        """)
+
+
+@app.on_event("startup")
+def startup() -> None:
+    init_db()
+
+
+class SessionCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    objective: str = Field(min_length=1, max_length=10000)
+
+
+class EvidenceCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: str = Field(pattern="^(OBSERVATION|HYPOTHESIS|COUNTEREXAMPLE|EXPERIMENT_RESULT|MECHANISM)$")
+    claim: str = Field(min_length=1, max_length=10000)
+    source: str = Field(default="", max_length=4000)
+    confidence: str = Field(default="UNASSESSED", pattern="^(UNASSESSED|LOW|MEDIUM|HIGH)$")
+    provenance: dict[str, Any] = Field(default_factory=dict)
+
+
+class ResearchRequest(BaseModel):
+    prompt: str = Field(min_length=1, max_length=MAX_PROMPT_CHARS)
+    session_id: str | None = None
+
+
+class CSGCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    genome_id: str = Field(min_length=3, max_length=100)
+    version: int = Field(ge=1)
+    name: str = Field(min_length=1, max_length=200)
+    domain: str = Field(min_length=1, max_length=100)
+    description: str = Field(min_length=1, max_length=10000)
+    procedure: list[dict[str, Any]] = Field(default_factory=list)
+    preconditions: list[str] = Field(default_factory=list)
+    assumptions: list[str] = Field(default_factory=list)
+    invariants: list[str] = Field(default_factory=list)
+    postconditions: list[str] = Field(default_factory=list)
+    valid_conditions: list[str] = Field(default_factory=list)
+    invalid_conditions: list[str] = Field(default_factory=list)
+    known_boundaries: list[str] = Field(default_factory=list)
+    counterexamples: list[str] = Field(default_factory=list)
+
+
+def provider_ready() -> bool:
+    return bool(MODEL_ENDPOINT and MODEL_NAME)
+
+
+def call_model(prompt: str, history: list[dict[str, str]]) -> str:
+    if not provider_ready():
+        raise HTTPException(
+            status_code=503,
+            detail="Research model is not configured. Set PROMETHEUS_MODEL_ENDPOINT and PROMETHEUS_MODEL on the backend.",
+        )
+    if not MODEL_ENDPOINT.startswith(("http://", "https://")):
+        raise HTTPException(status_code=503, detail="Configured model endpoint must use HTTP or HTTPS.")
+    messages = [{
+        "role": "system",
+        "content": (
+            "You are PROMETHEUS, a scientific research assistant. Separate observations, "
+            "hypotheses, inferences and verified results. Cite sources when actually available. "
+            "Do not invent citations, experiments, tool execution or verification. State uncertainty, "
+            "limitations and plausible counterarguments. Propose falsification tests for important claims."
+        ),
+    }]
+    messages.extend(history[-12:])
+    messages.append({"role": "user", "content": prompt})
+    body = json.dumps({
+        "model": MODEL_NAME, "messages": messages, "temperature": 0.2,
+    }).encode("utf-8")
+    headers = {"Content-Type": "application/json"}
+    if MODEL_API_KEY:
+        headers["Authorization"] = f"Bearer {MODEL_API_KEY}"
+    request = Request(MODEL_ENDPOINT, data=body, headers=headers, method="POST")
+    try:
+        with urlopen(request, timeout=MODEL_TIMEOUT) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"Model provider returned HTTP {exc.code}.") from exc
+    except (URLError, TimeoutError, OSError) as exc:
+        raise HTTPException(status_code=502, detail=f"Model provider connection failed: {exc}") from exc
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=502, detail="Model provider returned invalid JSON.") from exc
+    try:
+        answer = payload["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise HTTPException(status_code=502, detail="Unsupported model response schema; expected OpenAI-compatible chat completions.") from exc
+    if not isinstance(answer, str) or not answer.strip():
+        raise HTTPException(status_code=502, detail="Model provider returned an empty answer.")
+    return answer.strip()
+
+
+@app.get("/")
+def root() -> dict[str, str]:
+    return {"service": "PROMETHEUS", "version": "2.0.0", "status": "online"}
+
+
 @app.get("/health")
-def health(): return {"status":"ok","service":"PROMETHEUS","time":now()}
-@app.post("/sessions")
-def create_session(x:Session):
- sid=str(uuid.uuid4());t=now()
- with db() as c:c.execute("INSERT INTO sessions VALUES(?,?,?,?,?,?)",(sid,x.title,x.objective,"ACTIVE",t,t))
- return {"id":sid,"title":x.title,"objective":x.objective,"status":"ACTIVE","created_at":t}
+def health() -> dict[str, str]:
+    try:
+        init_db()
+        with connect() as c:
+            c.execute("SELECT 1").fetchone()
+        return {"status": "ok", "database": "ok", "service": "PROMETHEUS"}
+    except sqlite3.Error as exc:
+        raise HTTPException(status_code=503, detail=f"Database unavailable: {exc}") from exc
+
+
+@app.get("/ready")
+def ready() -> dict[str, Any]:
+    return {
+        "ready": provider_ready(),
+        "provider_configured": provider_ready(),
+        "model": MODEL_NAME or None,
+        "database": "sqlite",
+        "message": "Ready" if provider_ready() else "Database ready; configure a model provider to answer research requests.",
+    }
+
+
+@app.post("/sessions", status_code=201)
+def create_session(x: SessionCreate) -> dict[str, Any]:
+    sid, timestamp = str(uuid.uuid4()), now()
+    with connect() as c:
+        c.execute(
+            "INSERT INTO sessions VALUES(?,?,?,?,?,?)",
+            (sid, x.title, x.objective, "ACTIVE", timestamp, timestamp),
+        )
+    return {"id": sid, "title": x.title, "objective": x.objective, "status": "ACTIVE", "created_at": timestamp}
+
+
 @app.get("/sessions")
-def sessions():
- with db() as c:return [dict(r) for r in c.execute("SELECT * FROM sessions ORDER BY updated_at DESC")]
-@app.post("/sessions/{sid}/evidence")
-def evidence(sid:str,x:Evidence):
- if x.kind not in {"OBSERVATION","HYPOTHESIS","COUNTEREXAMPLE","EXPERIMENT_RESULT","MECHANISM"}:raise HTTPException(400,"Invalid evidence kind")
- if x.confidence not in {"UNASSESSED","LOW","MEDIUM","HIGH","VERIFIED"}:raise HTTPException(400,"Invalid confidence")
- eid=str(uuid.uuid4());t=now();confidence="HIGH" if x.confidence=="VERIFIED" else x.confidence;status="UNVERIFIED" if x.verification_status=="VERIFIED" else x.verification_status
- with db() as c:
-  if not c.execute("SELECT 1 FROM sessions WHERE id=?",(sid,)).fetchone():raise HTTPException(404,"Session not found")
-  c.execute("INSERT INTO evidence VALUES(?,?,?,?,?,?,?,?)",(eid,sid,x.kind,x.claim,x.source,confidence,status,t))
- return {"id":eid,"session_id":sid,"kind":x.kind,"claim":x.claim,"source":x.source,"confidence":confidence,"verification_status":status,"created_at":t}
-@app.get("/sessions/{sid}/evidence")
-def get_evidence(sid:str):
- with db() as c:return [dict(r) for r in c.execute("SELECT * FROM evidence WHERE session_id=? ORDER BY created_at",(sid,))]
-def call_model(prompt,endpoint,model,key):
- data=json.dumps({"model":model,"messages":[{"role":"system","content":"You are PROMETHEUS, a scientific research assistant. Distinguish observations, hypotheses, inferences and verified results. Propose falsification tests. Never claim verification without supplied test evidence."},{"role":"user","content":prompt}],"temperature":0.2}).encode()
- headers={"Content-Type":"application/json"}
- if key:headers["Authorization"]="Bearer "+key
- try:
-  with urlopen(Request(endpoint,data=data,headers=headers,method="POST"),timeout=120) as r:obj=json.loads(r.read())
- except HTTPError as e:raise HTTPException(502,f"Provider HTTP {e.code}")
- except (URLError,TimeoutError) as e:raise HTTPException(502,f"Provider connection failed: {e}")
- try:return obj["choices"][0]["message"]["content"]
- except (KeyError,IndexError,TypeError):raise HTTPException(502,"Provider response schema not recognized")
+def list_sessions() -> list[dict[str, Any]]:
+    with connect() as c:
+        return [dict(row) for row in c.execute("SELECT * FROM sessions ORDER BY updated_at DESC")]
+
+
+@app.get("/sessions/{sid}")
+def get_session(sid: str) -> dict[str, Any]:
+    with connect() as c:
+        row = c.execute("SELECT * FROM sessions WHERE id=?", (sid,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return dict(row)
+
+
+@app.get("/sessions/{sid}/messages")
+def get_messages(sid: str) -> list[dict[str, Any]]:
+    with connect() as c:
+        if not c.execute("SELECT 1 FROM sessions WHERE id=?", (sid,)).fetchone():
+            raise HTTPException(status_code=404, detail="Session not found")
+        return [dict(row) for row in c.execute(
+            "SELECT id,role,content,model,created_at FROM messages WHERE session_id=? ORDER BY created_at",
+            (sid,),
+        )]
+
+
 @app.post("/ask")
-def ask(x:Ask):
- ep=x.endpoint or os.getenv("PROMETHEUS_MODEL_ENDPOINT");model=x.model or os.getenv("PROMETHEUS_MODEL");key=x.api_key or os.getenv("PROMETHEUS_API_KEY")
- if not ep or not model:raise HTTPException(400,"Configure model endpoint and model.")
- answer=call_model(x.prompt,ep,model,key)
- if x.session_id:
-  with db() as c:
-   if not c.execute("SELECT 1 FROM sessions WHERE id=?",(x.session_id,)).fetchone():raise HTTPException(404,"Session not found")
-   c.execute("INSERT INTO messages VALUES(?,?,?,?,?)",(str(uuid.uuid4()),x.session_id,"user",x.prompt,now()))
-   c.execute("INSERT INTO messages VALUES(?,?,?,?,?)",(str(uuid.uuid4()),x.session_id,"assistant",answer,now()))
- return {"answer":answer,"model":model,"evidence_status":"MODEL_GENERATED_NOT_INDEPENDENTLY_VERIFIED","created_at":now()}
+@app.post("/api/v1/research")
+def ask(x: ResearchRequest) -> dict[str, Any]:
+    history: list[dict[str, str]] = []
+    if x.session_id:
+        with connect() as c:
+            if not c.execute("SELECT 1 FROM sessions WHERE id=?", (x.session_id,)).fetchone():
+                raise HTTPException(status_code=404, detail="Session not found")
+            rows = c.execute(
+                "SELECT role,content FROM messages WHERE session_id=? ORDER BY created_at DESC LIMIT 12",
+                (x.session_id,),
+            ).fetchall()
+            history = [{"role": row["role"], "content": row["content"]} for row in reversed(rows)]
+    answer = call_model(x.prompt, history)
+    timestamp = now()
+    if x.session_id:
+        with connect() as c:
+            c.execute("INSERT INTO messages VALUES(?,?,?,?,?,?)",
+                      (str(uuid.uuid4()), x.session_id, "user", x.prompt, None, timestamp))
+            c.execute("INSERT INTO messages VALUES(?,?,?,?,?,?)",
+                      (str(uuid.uuid4()), x.session_id, "assistant", answer, MODEL_NAME, timestamp))
+            c.execute("UPDATE sessions SET updated_at=? WHERE id=?", (timestamp, x.session_id))
+    return {
+        "answer": answer,
+        "model": MODEL_NAME,
+        "evidence_status": "MODEL_GENERATED_NOT_INDEPENDENTLY_VERIFIED",
+        "session_id": x.session_id,
+        "created_at": timestamp,
+    }
+
+
+@app.post("/sessions/{sid}/evidence", status_code=201)
+def add_evidence(sid: str, x: EvidenceCreate) -> dict[str, Any]:
+    eid, timestamp = str(uuid.uuid4()), now()
+    with connect() as c:
+        if not c.execute("SELECT 1 FROM sessions WHERE id=?", (sid,)).fetchone():
+            raise HTTPException(status_code=404, detail="Session not found")
+        c.execute(
+            "INSERT INTO evidence VALUES(?,?,?,?,?,?,?,?,?)",
+            (eid, sid, x.kind, x.claim, x.source, x.confidence, "UNVERIFIED",
+             json.dumps(x.provenance, sort_keys=True), timestamp),
+        )
+    return {"id": eid, "session_id": sid, "kind": x.kind, "claim": x.claim,
+            "source": x.source, "confidence": x.confidence,
+            "verification_status": "UNVERIFIED", "created_at": timestamp}
+
+
+@app.get("/sessions/{sid}/evidence")
+def get_evidence(sid: str) -> list[dict[str, Any]]:
+    with connect() as c:
+        if not c.execute("SELECT 1 FROM sessions WHERE id=?", (sid,)).fetchone():
+            raise HTTPException(status_code=404, detail="Session not found")
+        rows = c.execute("SELECT * FROM evidence WHERE session_id=? ORDER BY created_at", (sid,))
+        return [dict(row) for row in rows]
+
+
+def csg_digest(payload: dict[str, Any]) -> str:
+    import hashlib
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+@app.post("/csg", status_code=201)
+def create_csg(x: CSGCreate) -> dict[str, Any]:
+    payload = x.model_dump()
+    digest = csg_digest(payload)
+    timestamp = now()
+    with connect() as c:
+        exists = c.execute(
+            "SELECT 1 FROM csg WHERE genome_id=? AND version=?", (x.genome_id, x.version)
+        ).fetchone()
+        if exists:
+            raise HTTPException(status_code=409, detail="CSG version already exists; versions are immutable.")
+        if x.version > 1 and not c.execute(
+            "SELECT 1 FROM csg WHERE genome_id=? AND version=?", (x.genome_id, x.version - 1)
+        ).fetchone():
+            raise HTTPException(status_code=409, detail="Previous CSG version must exist before adding a new version.")
+        c.execute("INSERT INTO csg VALUES(?,?,?,?,?,?)",
+                  (x.genome_id, x.version, json.dumps(payload, sort_keys=True), "DISCOVERED", digest, timestamp))
+    return {"genome_id": x.genome_id, "version": x.version, "status": "DISCOVERED",
+            "digest": digest, "created_at": timestamp}
+
+
+@app.get("/csg")
+def list_csg() -> list[dict[str, Any]]:
+    with connect() as c:
+        rows = c.execute("SELECT genome_id,version,status,digest,created_at FROM csg ORDER BY genome_id,version")
+        return [dict(row) for row in rows]
+
+
+@app.get("/csg/{genome_id}/{version}")
+def get_csg(genome_id: str, version: int) -> dict[str, Any]:
+    with connect() as c:
+        row = c.execute("SELECT * FROM csg WHERE genome_id=? AND version=?", (genome_id, version)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="CSG version not found")
+    result = dict(row)
+    result["payload"] = json.loads(result.pop("payload_json"))
+    return result
+
+
+@app.post("/csg/{genome_id}/{version}/transition")
+def transition_csg(genome_id: str, version: int, target: str = Field()):
+    allowed = {
+        "DISCOVERED": "COMPILED",
+        "COMPILED": "TESTED",
+        "TESTED": "VERIFIED",
+        "VERIFIED": "STORED",
+        "STORED": "REUSED",
+    }
+    with connect() as c:
+        row = c.execute("SELECT status FROM csg WHERE genome_id=? AND version=?", (genome_id, version)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="CSG version not found")
+        current = row["status"]
+        if allowed.get(current) != target:
+            raise HTTPException(status_code=409, detail=f"Invalid CSG transition: {current} -> {target}")
+        c.execute("UPDATE csg SET status=? WHERE genome_id=? AND version=?", (target, genome_id, version))
+    return {"genome_id": genome_id, "version": version, "previous_status": current, "status": target}
