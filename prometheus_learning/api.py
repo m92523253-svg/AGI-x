@@ -37,14 +37,18 @@ class ValidationRequest(BaseModel):
     falsification_cases: list[dict[str, Any]] = Field(min_length=1, max_length=256)
 
 
-def _expr(data: dict[str, Any]) -> RationalExpression:
+def _expr(data: dict[str, Any], *, depth: int = 1, budget: list[int] | None = None) -> RationalExpression:
+    budget = budget if budget is not None else [0]
+    budget[0] += 1
+    if budget[0] > 256 or depth > 32:
+        raise ValueError("expression exceeds API AST resource limits")
     if not isinstance(data, dict) or set(data) - {"op", "value", "left", "right"}:
         raise ValueError("expression must be a typed AST object")
     return RationalExpression(
         op=data.get("op"),
         value=data.get("value"),
-        left=_expr(data["left"]) if data.get("left") is not None else None,
-        right=_expr(data["right"]) if data.get("right") is not None else None,
+        left=_expr(data["left"], depth=depth + 1, budget=budget) if data.get("left") is not None else None,
+        right=_expr(data["right"], depth=depth + 1, budget=budget) if data.get("right") is not None else None,
     )
 
 
