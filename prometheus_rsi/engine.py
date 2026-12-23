@@ -127,23 +127,33 @@ class RepositoryRSI:
         return "".join(sections)
 
     def sandbox_tests(self, worktree: Path) -> dict[str, Any]:
-        cmd = [
-            "docker", "run", "--rm",
-            "--network", "none",
-            "--memory", "3g", "--cpus", "2.0", "--pids-limit", "128",
-            "--read-only", "--cap-drop", "ALL", "--user", "65532:65532",
-            "--security-opt", "no-new-privileges",
-            "--tmpfs", "/tmp:rw,noexec,nosuid,size=256m,uid=65532,gid=65532",
-            "-e", "PYTHONDONTWRITEBYTECODE=1",
-            "-v", f"{worktree}:/workspace:ro",
-            "-w", "/workspace", SANDBOX_IMAGE, *TEST_COMMAND,
-        ]
-        result = run(cmd, timeout=900)
-        return {
-            "returncode": result.returncode,
-            "stdout": result.stdout[-12000:],
-            "stderr": result.stderr[-12000:],
-        }
+        # Never mount the Git worktree itself: actions/checkout stores its
+        # credential-bearing extraheader in .git/config. Test a clean snapshot.
+        with tempfile.TemporaryDirectory(prefix="prometheus-rsi-sandbox-") as temp:
+            snapshot = Path(temp) / "workspace"
+            shutil.copytree(
+                worktree, snapshot,
+                ignore=shutil.ignore_patterns(
+                    ".git", ".rsi-state", "__pycache__", ".pytest_cache", ".venv"
+                ),
+            )
+            cmd = [
+                "docker", "run", "--rm",
+                "--network", "none",
+                "--memory", "3g", "--cpus", "2.0", "--pids-limit", "128",
+                "--read-only", "--cap-drop", "ALL", "--user", "65532:65532",
+                "--security-opt", "no-new-privileges",
+                "--tmpfs", "/tmp:rw,noexec,nosuid,size=256m,uid=65532,gid=65532",
+                "-e", "PYTHONDONTWRITEBYTECODE=1",
+                "-v", f"{snapshot}:/workspace:ro",
+                "-w", "/workspace", SANDBOX_IMAGE, *TEST_COMMAND,
+            ]
+            result = run(cmd, timeout=900)
+            return {
+                "returncode": result.returncode,
+                "stdout": result.stdout[-12000:],
+                "stderr": result.stderr[-12000:],
+            }
 
     @staticmethod
     def changed_paths(patch: str) -> set[str]:
