@@ -63,7 +63,7 @@ jobs:
       - name: Build isolated test image
         run: docker build -f prometheus_rsi/Dockerfile.sandbox -t prometheus-rsi-sandbox:latest .
 
-      - name: Run one bounded RSI cycle
+      - name: Run bounded continuous RSI session
         env:
           RSI_MODEL: ${{ vars.RSI_CODER_MODEL || 'Qwen/Qwen3-Coder-Next' }}
           RSI_SANDBOX_IMAGE: prometheus-rsi-sandbox:latest
