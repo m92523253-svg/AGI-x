@@ -28,7 +28,7 @@ ALLOWED_FILES = {
     "prometheus_engine/app.py",
 }
 TEST_COMMAND = [
-    "python", "-m", "pytest", "-q",
+    "python", "-m", "pytest", "-q", "-p", "no:cacheprovider",
     "prometheus_engine/test_engine.py", "test_async_jobs.py", "prometheus_rsi/test_engine.py",
 ]
 MAX_CONTEXT_CHARS = 22000
@@ -131,9 +131,9 @@ class RepositoryRSI:
             "docker", "run", "--rm",
             "--network", "none",
             "--memory", "3g", "--cpus", "2.0", "--pids-limit", "128",
-            "--read-only", "--cap-drop", "ALL",
+            "--read-only", "--cap-drop", "ALL", "--user", "65532:65532",
             "--security-opt", "no-new-privileges",
-            "--tmpfs", "/tmp:rw,noexec,nosuid,size=256m",
+            "--tmpfs", "/tmp:rw,noexec,nosuid,size=256m,uid=65532,gid=65532",
             "-e", "PYTHONDONTWRITEBYTECODE=1",
             "-v", f"{worktree}:/workspace:ro",
             "-w", "/workspace", SANDBOX_IMAGE, *TEST_COMMAND,
