@@ -205,3 +205,18 @@ def test_exact_affine_induction_discovers_candidate_without_model():
             "inconsistent_affine",
             [{"x": 0, "y": 0}, {"x": 1, "y": 1}, {"x": 2, "y": 9}],
         )
+
+
+def test_rational_execution_preflights_intermediate_bit_growth():
+    from prometheus_learning.mechanisms import CompilerLimits
+
+    expression = E.input("x")
+    for _ in range(4):
+        expression = E.binary("mul", expression, expression)
+    mechanism = RationalMechanism(
+        mechanism_id="bounded_growth", inputs=("x",), outputs={"y": expression},
+        provenance={"source": "resource-limit-test"},
+    )
+    compiler = RationalMechanismCompiler(CompilerLimits(max_nodes=64, max_depth=16, max_abs_value_bits=64))
+    with pytest.raises(MechanismExecutionError, match="bit limit"):
+        compiler.execute(mechanism, {"x": 65536})
