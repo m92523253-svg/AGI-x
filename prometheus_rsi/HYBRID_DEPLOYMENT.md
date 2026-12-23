@@ -24,7 +24,7 @@ Create repository Actions variables:
 
 - `RSI_RESEARCH_MODEL`: defaults to `Qwen/Qwen3.8-27B`.
 - `RSI_CODER_MODEL`: defaults to `Qwen/Qwen3-Coder-Next`.
-- `RSI_CANDIDATE_BRANCH`: defaults to `rsi/prometheus-autonomy`.
+- `RSI_CANDIDATE_BRANCH`: defaults to `rsi/hybrid-model-routing`.
 
 Never commit API keys. Endpoint secrets must point to an actually provisioned inference service. A Hugging Face model repository URL is not an inference endpoint.
 
