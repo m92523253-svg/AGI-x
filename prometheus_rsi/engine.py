@@ -29,7 +29,8 @@ ALLOWED_FILES = {
 }
 TEST_COMMAND = [
     "python", "-m", "pytest", "-q", "-p", "no:cacheprovider",
-    "prometheus_engine/test_engine.py", "test_async_jobs.py", "prometheus_rsi/test_engine.py",
+    "prometheus_engine/test_engine.py", "test_async_jobs.py",
+    "prometheus_rsi/test_engine.py", "prometheus_rsi/generated_tests",
 ]
 MAX_CONTEXT_CHARS = 22000
 MAX_PATCH_CHARS = 45000
@@ -185,8 +186,11 @@ Return JSON with:
 - unified_diff: complete git unified diff with a/ and b/ paths
 - falsification_focus: what could prove this patch wrong
 
-The patch may change ONLY these paths:
+The patch may change ONLY these existing source paths:
 {sorted(ALLOWED_FILES)}
+It may ADD (but never edit or delete) a new test file under
+prometheus_rsi/generated_tests/ with a unique filename. Existing test files
+are immutable and cannot be changed.
 Do not include markdown fences. If no safe, worthwhile change exists,
 return an empty unified_diff and explain why. Do not claim tests passed.
 """
@@ -243,8 +247,16 @@ not sufficient.
         if len(patch) > MAX_PATCH_CHARS:
             raise RuntimeError("Model patch exceeded the configured size limit.")
         paths = self.changed_paths(patch)
-        if not paths or not paths.issubset(ALLOWED_FILES):
-            raise RuntimeError(f"Patch touches disallowed or unrecognized paths: {sorted(paths)}")
+        if not paths:
+            raise RuntimeError("Patch did not identify any changed files.")
+        for path in paths:
+            is_new_test = (
+                path.startswith("prometheus_rsi/generated_tests/")
+                and path.endswith(".py")
+                and not (self.repo / path).exists()
+            )
+            if path not in ALLOWED_FILES and not is_new_test:
+                raise RuntimeError(f"Patch touches disallowed or existing test path: {path}")
 
         baseline = self.sandbox_tests(self.repo)
         if baseline["returncode"] != 0:
