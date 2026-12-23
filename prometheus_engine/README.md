@@ -30,6 +30,12 @@ Keep provider API keys on the backend host. Set `PROMETHEUS_API_KEY`; `OPENROUTE
 
 If `PROMETHEUS_ACCESS_TOKEN` is unset, protected routes fail closed with HTTP 401.
 
+
+- `GET /compute/capabilities` returns the deterministic math task registry.
+- `POST /compute` accepts `task_type` and a typed JSON payload for rational arithmetic, modular operations, polynomial evaluation, determinants and exact linear systems.
+- `PROMETHEUS_MODEL_MODE=disabled` is the default for `/compute`; unsupported tasks return HTTP 422 and never fall back to inference.
+- The existing `/ask` and `/api/v1/research` endpoints remain model-provider-backed.
+
 ## CSG verification trust boundary
 
 Configure a separate high-entropy verifier secret and explicit server-side allowlist:
