@@ -24,7 +24,7 @@ jobs:
       - name: Checkout RSI candidate branch
         uses: actions/checkout@v4
         with:
-          ref: rsi/prometheus-autonomy
+          ref: ${{ vars.RSI_CANDIDATE_BRANCH || 'rsi/prometheus-autonomy' }}
           fetch-depth: 0
           persist-credentials: true
 
@@ -36,25 +36,39 @@ jobs:
           restore-keys: |
             prometheus-rsi-state-
 
-      - name: Install Ollama and start local inference
+      - name: Validate remote inference configuration
+        env:
+          RSI_RESEARCH_ENDPOINT: ${{ secrets.RSI_RESEARCH_ENDPOINT }}
+          RSI_RESEARCH_MODEL: ${{ vars.RSI_RESEARCH_MODEL || 'Qwen/Qwen3.8-27B' }}
+          RSI_RESEARCH_API_KEY: ${{ secrets.RSI_RESEARCH_API_KEY }}
+          RSI_CODER_ENDPOINT: ${{ secrets.RSI_CODER_ENDPOINT }}
+          RSI_CODER_MODEL: ${{ vars.RSI_CODER_MODEL || 'Qwen/Qwen3-Coder-Next' }}
+          RSI_CODER_API_KEY: ${{ secrets.RSI_CODER_API_KEY }}
         shell: bash
         run: |
-          curl -fsSL https://ollama.com/install.sh | sh
-          nohup ollama serve >/tmp/ollama.log 2>&1 &
-          for i in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
-            sleep 2
-          done
-          curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
-          ollama pull qwen2.5-coder:7b
+          test -n "$RSI_RESEARCH_ENDPOINT" || { echo "Missing RSI_RESEARCH_ENDPOINT secret"; exit 1; }
+          test -n "$RSI_CODER_ENDPOINT" || { echo "Missing RSI_CODER_ENDPOINT secret"; exit 1; }
+          test -n "$RSI_RESEARCH_MODEL" || { echo "Missing research model name"; exit 1; }
+          test -n "$RSI_CODER_MODEL" || { echo "Missing coder model name"; exit 1; }
+          {
+            echo "RSI_RESEARCH_ENDPOINT=$RSI_RESEARCH_ENDPOINT"
+            echo "RSI_RESEARCH_MODEL=$RSI_RESEARCH_MODEL"
+            echo "RSI_RESEARCH_API_KEY=$RSI_RESEARCH_API_KEY"
+            echo "RSI_CODER_ENDPOINT=$RSI_CODER_ENDPOINT"
+            echo "RSI_CODER_MODEL=$RSI_CODER_MODEL"
+            echo "RSI_CODER_API_KEY=$RSI_CODER_API_KEY"
+            echo "RSI_CANDIDATE_BRANCH=${{ vars.RSI_CANDIDATE_BRANCH || 'rsi/prometheus-autonomy' }}"
+          } >> "$GITHUB_ENV"
 
       - name: Build isolated test image
         run: docker build -f prometheus_rsi/Dockerfile.sandbox -t prometheus-rsi-sandbox:latest .
 
       - name: Run one bounded RSI cycle
         env:
-          RSI_MODEL: qwen2.5-coder:7b
+          RSI_MODEL: ${{ vars.RSI_CODER_MODEL || 'Qwen/Qwen3-Coder-Next' }}
           RSI_SANDBOX_IMAGE: prometheus-rsi-sandbox:latest
+          RSI_MODEL_TIMEOUT: "240"
+          RSI_MODEL_RETRIES: "3"
         run: python -m prometheus_rsi.engine --repo . --state-dir .rsi-state
 
       - name: Upload cycle evidence
@@ -64,7 +78,6 @@ jobs:
           name: prometheus-rsi-cycle-${{ github.run_id }}
           path: |
             .rsi-state/latest-cycle.json
-            /tmp/ollama.log
           if-no-files-found: warn
           retention-days: 30
 
