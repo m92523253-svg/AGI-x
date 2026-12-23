@@ -29,3 +29,17 @@ __all__ += [
     "Expr", "differentiate", "evaluate", "parse_expression",
     "structurally_equivalent", "substitute",
 ]
+
+from .linear_algebra import (
+    as_matrix,
+    determinant,
+    identity,
+    matmul,
+    solve_linear_system,
+    transpose,
+)
+
+__all__ += [
+    "as_matrix", "determinant", "identity", "matmul",
+    "solve_linear_system", "transpose",
+]
