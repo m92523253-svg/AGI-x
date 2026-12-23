@@ -69,6 +69,8 @@ class DeterministicRouter:
         if handler is not None:
             try:
                 result = handler(payload)
+                if not isinstance(result, Computation):
+                    raise TypeError("deterministic handlers must return Computation")
             except Exception:
                 # Deterministic failures are not silently reinterpreted by a model.
                 raise
