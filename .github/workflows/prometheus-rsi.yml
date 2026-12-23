@@ -38,16 +38,18 @@ jobs:
 
       - name: Validate remote inference configuration
         env:
-          RSI_RESEARCH_ENDPOINT: ${{ secrets.RSI_RESEARCH_ENDPOINT }}
-          RSI_RESEARCH_MODEL: ${{ vars.RSI_RESEARCH_MODEL || 'Qwen/Qwen3.8-27B' }}
-          RSI_RESEARCH_API_KEY: ${{ secrets.RSI_RESEARCH_API_KEY }}
-          RSI_CODER_ENDPOINT: ${{ secrets.RSI_CODER_ENDPOINT }}
-          RSI_CODER_MODEL: ${{ vars.RSI_CODER_MODEL || 'Qwen/Qwen3-Coder-Next' }}
-          RSI_CODER_API_KEY: ${{ secrets.RSI_CODER_API_KEY }}
+          RSI_RESEARCH_ENDPOINT: ${{ vars.RSI_RESEARCH_ENDPOINT || 'https://router.huggingface.co/v1' }}
+          RSI_RESEARCH_MODEL: ${{ vars.RSI_RESEARCH_MODEL || 'Qwen/Qwen3.8-27B:cheapest' }}
+          RSI_RESEARCH_API_KEY: ${{ secrets.HF_TOKEN }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          RSI_CODER_ENDPOINT: ${{ vars.RSI_CODER_ENDPOINT || 'https://router.huggingface.co/v1' }}
+          RSI_CODER_MODEL: ${{ vars.RSI_CODER_MODEL || 'Qwen/Qwen3-Coder-Next:cheapest' }}
+          RSI_CODER_API_KEY: ${{ secrets.HF_TOKEN }}
         shell: bash
         run: |
-          test -n "$RSI_RESEARCH_ENDPOINT" || { echo "Missing RSI_RESEARCH_ENDPOINT secret"; exit 1; }
-          test -n "$RSI_CODER_ENDPOINT" || { echo "Missing RSI_CODER_ENDPOINT secret"; exit 1; }
+          test -n "$HF_TOKEN" || { echo "Missing HF_TOKEN secret"; exit 1; }
+          test -n "$RSI_RESEARCH_ENDPOINT" || { echo "Missing research endpoint"; exit 1; }
+          test -n "$RSI_CODER_ENDPOINT" || { echo "Missing coder endpoint"; exit 1; }
           test -n "$RSI_RESEARCH_MODEL" || { echo "Missing research model name"; exit 1; }
           test -n "$RSI_CODER_MODEL" || { echo "Missing coder model name"; exit 1; }
           {
@@ -65,7 +67,7 @@ jobs:
 
       - name: Run bounded continuous RSI session
         env:
-          RSI_MODEL: ${{ vars.RSI_CODER_MODEL || 'Qwen/Qwen3-Coder-Next' }}
+          RSI_MODEL: ${{ vars.RSI_CODER_MODEL || 'Qwen/Qwen3-Coder-Next:cheapest' }}
           RSI_SANDBOX_IMAGE: prometheus-rsi-sandbox:latest
           RSI_MODEL_TIMEOUT: "240"
           RSI_MODEL_RETRIES: "3"
