@@ -150,7 +150,7 @@ class RepositoryRSI:
         paths = set()
         for line in patch.splitlines():
             if line.startswith("+++ b/"):
-                paths.add(line[6:].split("\\t", 1)[0].strip())
+                paths.add(line[6:].split("\t", 1)[0].strip())
         return paths
 
     def propose(self, context: str, history: list[dict[str, Any]], base_sha: str) -> dict[str, Any]:
