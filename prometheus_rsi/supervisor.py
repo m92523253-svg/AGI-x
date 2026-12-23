@@ -105,7 +105,7 @@ def main() -> int:
                                      critique="Supervisor halted this cycle before proposal.")
                 consecutive_errors += 1
             else:
-                result = engine.cycle()
+                result = engine.cycle(baseline=baseline)
                 record["result"] = result
                 record["status"] = result.get("status", "unknown")
                 consecutive_errors = 0 if record["status"] in {
