@@ -6,6 +6,7 @@ import prometheus_engine.app as engine
 
 def client_for_learning(monkeypatch, tmp_path):
     monkeypatch.setattr(engine, "ACCESS_TOKEN", "learning-test-token")
+    monkeypatch.setattr(engine, "DB", tmp_path / "engine.sqlite3")
     monkeypatch.setenv("PROMETHEUS_DB", str(tmp_path / "learning.sqlite3"))
     return TestClient(engine.app, headers={"Authorization": "Bearer learning-test-token"})
 
@@ -70,6 +71,8 @@ def test_learning_api_failed_validation_quarantines_mechanism(tmp_path, monkeypa
 
 
 def test_learning_api_is_covered_by_existing_bearer_auth(tmp_path, monkeypatch):
+    monkeypatch.setattr(engine, "ACCESS_TOKEN", "expected-secret")
+    monkeypatch.setattr(engine, "DB", tmp_path / "engine-auth.sqlite3")
     monkeypatch.setenv("PROMETHEUS_DB", str(tmp_path / "auth.sqlite3"))
     response = TestClient(engine.app).get("/learning/mechanisms")
     assert response.status_code == 401
