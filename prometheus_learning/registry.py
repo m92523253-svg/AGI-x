@@ -208,6 +208,9 @@ class RationalGenomeRegistry:
             except MechanismExecutionError as exc:
                 falsification_passed += 1
                 observations.append({"kind": "falsification", "result": "rejected", "error": str(exc)})
+            except (KeyError, TypeError) as exc:
+                failures.append(f"falsification[{index}] malformed test case")
+                observations.append({"kind": "falsification", "result": "malformed", "error": type(exc).__name__})
         evidence = json.dumps(observations, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         evidence_digest = self._digest(evidence)
         status = GenomeStatus.VALIDATED if not failures and passed == len(heldout_cases) and falsification_passed == len(falsification_cases) else GenomeStatus.QUARANTINED
