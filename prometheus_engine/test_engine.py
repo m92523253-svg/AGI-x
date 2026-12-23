@@ -161,3 +161,64 @@ def test_session_history_is_persistent(tmp_path, monkeypatch):
             ("m1", sid, "user", "hello", None, "2026-01-01T00:00:00+00:00"),
         )
     assert client.get(f"/sessions/{sid}/messages").json()[0]["content"] == "hello"
+
+def test_deterministic_math_endpoint_runs_without_model(tmp_path, monkeypatch):
+    monkeypatch.setattr(engine, "DB", tmp_path / "math-api.sqlite3")
+    monkeypatch.setenv("PROMETHEUS_MODEL_MODE", "disabled")
+    client = authorized_client(monkeypatch)
+    capabilities = client.get("/compute/capabilities")
+    assert capabilities.status_code == 200
+    assert "rational.add" in capabilities.json()["capabilities"]
+    response = client.post("/compute", json={
+        "task_type": "rational.add", "payload": {"a": "1/3", "b": "1/6"}
+    })
+    assert response.status_code == 200
+    assert response.json()["value"] == {"numerator": 1, "denominator": 2}
+    assert response.json()["engine"] == "deterministic"
+    assert response.json()["evidence"] == "COMPUTED"
+    assert response.json()["provider_used"] is False
+
+
+def test_deterministic_math_endpoint_never_falls_back_to_model(tmp_path, monkeypatch):
+    monkeypatch.setattr(engine, "DB", tmp_path / "math-api.sqlite3")
+    monkeypatch.setenv("PROMETHEUS_MODEL_MODE", "disabled")
+    monkeypatch.setattr(engine, "call_model", lambda *args: (_ for _ in ()).throw(AssertionError("model called")))
+    client = authorized_client(monkeypatch)
+    response = client.post("/compute", json={"task_type": "unknown", "payload": {}})
+    assert response.status_code == 422
+
+
+def test_deterministic_math_endpoint_validates_inputs(tmp_path, monkeypatch):
+    monkeypatch.setattr(engine, "DB", tmp_path / "math-api.sqlite3")
+    monkeypatch.setenv("PROMETHEUS_MODEL_MODE", "disabled")
+    client = authorized_client(monkeypatch)
+    zero = client.post("/compute", json={
+        "task_type": "rational.divide", "payload": {"a": 1, "b": 0}
+    })
+    assert zero.status_code == 422
+    float_input = client.post("/compute", json={
+        "task_type": "rational.add", "payload": {"a": 0.1, "b": 1}
+    })
+    assert float_input.status_code == 422
+
+
+def test_deterministic_math_endpoint_linear_algebra(tmp_path, monkeypatch):
+    monkeypatch.setattr(engine, "DB", tmp_path / "math-api.sqlite3")
+    monkeypatch.setenv("PROMETHEUS_MODEL_MODE", "disabled")
+    client = authorized_client(monkeypatch)
+    response = client.post("/compute", json={
+        "task_type": "linear.solve",
+        "payload": {"matrix": [[2, 1], [1, -1]], "rhs": [5, 1]},
+    })
+    assert response.status_code == 200
+    assert response.json()["value"] == [
+        {"numerator": 2, "denominator": 1},
+        {"numerator": 1, "denominator": 1},
+    ]
+
+
+def test_deterministic_math_endpoint_requires_authentication():
+    response = TestClient(engine.app).post("/compute", json={
+        "task_type": "rational.add", "payload": {"a": 1, "b": 2}
+    })
+    assert response.status_code == 401
