@@ -1,0 +1,75 @@
+import pytest
+from fastapi.testclient import TestClient
+
+import prometheus_engine.app as engine
+
+
+def client_for_learning(monkeypatch, tmp_path):
+    monkeypatch.setattr(engine, "ACCESS_TOKEN", "learning-test-token")
+    monkeypatch.setenv("PROMETHEUS_DB", str(tmp_path / "learning.sqlite3"))
+    return TestClient(engine.app, headers={"Authorization": "Bearer learning-test-token"})
+
+
+def candidate_payload(mechanism_id="api_affine"):
+    return {
+        "mechanism_id": mechanism_id,
+        "inputs": ["x"],
+        "outputs": {
+            "y": {
+                "op": "add",
+                "left": {
+                    "op": "mul",
+                    "left": {"op": "const", "value": "3/2"},
+                    "right": {"op": "input", "value": "x"},
+                },
+                "right": {"op": "const", "value": "1/3"},
+            }
+        },
+        "bounds": [{"name": "x", "minimum": "-10", "maximum": "10"}],
+        "assumptions": ["x is rational"],
+        "invariants": ["exact rational output"],
+        "failure_boundaries": ["x outside declared bounds"],
+        "provenance": {"source": "api-test", "method": "typed AST"},
+    }
+
+
+def test_learning_api_candidate_validation_and_cross_request_reuse(tmp_path, monkeypatch):
+    client = client_for_learning(monkeypatch, tmp_path)
+    created = client.post("/learning/mechanisms", json=candidate_payload())
+    assert created.status_code == 201
+    assert created.json()["status"] == "CANDIDATE"
+    assert client.post("/learning/mechanisms/api_affine/execute", json={"inputs": {"x": "1"}}).status_code == 422
+
+    validated = client.post("/learning/mechanisms/api_affine/validate", json={
+        "heldout_cases": [
+            {"inputs": {"x": "0"}, "expected": {"y": "1/3"}},
+            {"inputs": {"x": "2/3"}, "expected": {"y": "4/3"}},
+        ],
+        "falsification_cases": [{"inputs": {"x": "11"}}],
+    })
+    assert validated.status_code == 200
+    assert validated.json()["status"] == "VALIDATED"
+    assert validated.json()["verification_scope"] == "LOCAL_DETERMINISTIC_TEST_CORPUS_NOT_INDEPENDENT_ATTESTATION"
+
+    reused = client.post("/learning/mechanisms/api_affine/execute", json={"inputs": {"x": "4/3"}})
+    assert reused.status_code == 200
+    assert reused.json()["outputs"] == {"y": "7/3"}
+    assert client.get("/learning/mechanisms/api_affine").json()["version"] == 2
+
+
+def test_learning_api_failed_validation_quarantines_mechanism(tmp_path, monkeypatch):
+    client = client_for_learning(monkeypatch, tmp_path)
+    assert client.post("/learning/mechanisms", json=candidate_payload("api_bad")).status_code == 201
+    response = client.post("/learning/mechanisms/api_bad/validate", json={
+        "heldout_cases": [{"inputs": {"x": "1"}, "expected": {"y": "999"}}],
+        "falsification_cases": [{"inputs": {"x": "11"}}],
+    })
+    assert response.status_code == 200
+    assert response.json()["status"] == "QUARANTINED"
+    assert client.post("/learning/mechanisms/api_bad/execute", json={"inputs": {"x": "1"}}).status_code == 422
+
+
+def test_learning_api_is_covered_by_existing_bearer_auth(tmp_path, monkeypatch):
+    monkeypatch.setenv("PROMETHEUS_DB", str(tmp_path / "auth.sqlite3"))
+    response = TestClient(engine.app).get("/learning/mechanisms")
+    assert response.status_code == 401
