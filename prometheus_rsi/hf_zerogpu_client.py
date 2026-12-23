@@ -46,7 +46,7 @@ class HuggingFaceZeroGPUClient:
                 try:
                     parsed = json.loads(candidate)
                 except json.JSONDecodeError:
-                    match = re.search(r"\\{.*\\}", candidate, re.DOTALL)
+                    match = re.search(r"\{.*\}", candidate, re.DOTALL)
                     if not match:
                         raise ValueError("Worker response did not contain a JSON object.")
                     parsed = json.loads(match.group(0))
