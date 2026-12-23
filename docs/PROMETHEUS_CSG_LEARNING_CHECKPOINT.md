@@ -66,13 +66,13 @@ The registry uses the SQLite file configured by `PROMETHEUS_DB`.
 Added:
 - `tests/test_prometheus_learning.py`
 - `prometheus_learning/test_api.py`
-- `.github/workflows/prometheus-math-learning.yml`
+- `.github/workflows/prometheus-runtime.yml` (extended to include the learning suites)
 
 Coverage includes exact rational execution, malformed/unsafe AST rejection, input bounds, rational growth limits, legacy CSG conversion and modulo rejection, affine induction, append-only persistence, hash-chain checks, failed-case quarantine, retirement, bearer auth, API lifecycle and reuse from a fresh registry instance.
 
 ## Evidence status — important
 
-A branch-scoped GitHub Actions workflow was added. The GitHub Actions run lookup returned no run for the latest source commit during this session. Therefore:
+The existing PROMETHEUS runtime GitHub Actions workflow was extended; it already targets pushes to `research/prometheus-math-first`. The GitHub Actions run lookup returned no run for the latest source commit during this session. Therefore:
 
 - New CSG/learning tests: **added, execution not yet confirmed**.
 - New API tests: **added, execution not yet confirmed**.
