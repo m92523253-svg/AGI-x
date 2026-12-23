@@ -87,11 +87,20 @@ def init_db() -> None:
         );
         CREATE TABLE IF NOT EXISTS csg_verifications(
           id TEXT PRIMARY KEY, genome_id TEXT NOT NULL, version INTEGER NOT NULL,
-          verifier_id TEXT NOT NULL, evidence_digest TEXT NOT NULL,
+          verifier_id TEXT NOT NULL, genome_digest TEXT NOT NULL, evidence_digest TEXT NOT NULL,
           tests_passed INTEGER NOT NULL, independent INTEGER NOT NULL, created_at TEXT NOT NULL,
           FOREIGN KEY(genome_id, version) REFERENCES csg(genome_id, version)
         );
         """)
+        verification_columns = {
+            row["name"] for row in c.execute("PRAGMA table_info(csg_verifications)")
+        }
+        if "genome_digest" not in verification_columns:
+            # Legacy verification records remain unbound and cannot promote a genome.
+            c.execute(
+                "ALTER TABLE csg_verifications "
+                "ADD COLUMN genome_digest TEXT NOT NULL DEFAULT ''"
+            )
 
 
 @app.on_event("startup")
@@ -121,6 +130,7 @@ class ResearchRequest(BaseModel):
 class CSGVerification(BaseModel):
     model_config = ConfigDict(extra="forbid")
     verifier_id: str = Field(min_length=3, max_length=200)
+    genome_digest: str = Field(pattern="^[a-fA-F0-9]{64}$")
     evidence_digest: str = Field(pattern="^[a-fA-F0-9]{64}$")
     tests_passed: bool
 
@@ -393,15 +403,26 @@ def record_csg_verification(
     verification_id, timestamp = str(uuid.uuid4()), now()
     with connect() as c:
         genome = c.execute(
-            "SELECT status FROM csg WHERE genome_id=? AND version=?", (genome_id, version)
+            "SELECT status, digest FROM csg WHERE genome_id=? AND version=?", (genome_id, version)
         ).fetchone()
         if genome is None:
             raise HTTPException(status_code=404, detail="CSG version not found")
         if genome["status"] != "TESTED":
             raise HTTPException(status_code=409, detail="Independent verification can only be recorded after the CSG reaches TESTED.")
+        if not hmac.compare_digest(x.genome_digest.lower(), genome["digest"].lower()):
+            raise HTTPException(
+                status_code=409,
+                detail="Verification evidence is bound to a different CSG payload digest.",
+            )
         c.execute(
-            "INSERT INTO csg_verifications VALUES(?,?,?,?,?,?,?,?)",
-            (verification_id, genome_id, version, x.verifier_id, x.evidence_digest, int(x.tests_passed), 1, timestamp),
+            "INSERT INTO csg_verifications "
+            "(id, genome_id, version, verifier_id, genome_digest, evidence_digest, "
+            "tests_passed, independent, created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+            (
+                verification_id, genome_id, version, x.verifier_id,
+                x.genome_digest.lower(), x.evidence_digest.lower(),
+                int(x.tests_passed), 1, timestamp,
+            ),
         )
     return {"verification_id": verification_id, "genome_id": genome_id, "version": version,
             "independent": True, "tests_passed": x.tests_passed, "created_at": timestamp}
@@ -425,7 +446,10 @@ def transition_csg(genome_id: str, version: int, target: str = Query(...)):
             raise HTTPException(status_code=409, detail=f"Invalid CSG transition: {current} -> {target}")
         if target == "VERIFIED":
             proof = c.execute(
-                "SELECT 1 FROM csg_verifications WHERE genome_id=? AND version=? AND independent=1 AND tests_passed=1 LIMIT 1",
+                "SELECT 1 FROM csg_verifications v "
+                "JOIN csg g ON g.genome_id=v.genome_id AND g.version=v.version "
+                "WHERE v.genome_id=? AND v.version=? AND v.independent=1 "
+                "AND v.tests_passed=1 AND v.genome_digest=g.digest LIMIT 1",
                 (genome_id, version),
             ).fetchone()
             if proof is None:
