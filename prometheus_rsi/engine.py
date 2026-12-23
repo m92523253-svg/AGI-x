@@ -214,7 +214,7 @@ are immutable and cannot be changed.
 Do not include markdown fences. If no safe, worthwhile change exists,
 return an empty unified_diff and explain why. Do not claim tests passed.
 """
-        return self.coder_llm.generate_json(
+        return self.llm.generate_json(
             "You are the PROMETHEUS RSI coding and implementation agent. Be conservative, exact, and evidence-driven.",
             prompt,
         )
