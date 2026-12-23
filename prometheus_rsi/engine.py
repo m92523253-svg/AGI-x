@@ -285,7 +285,7 @@ not sufficient.
             prompt,
         )
 
-    def cycle(self) -> dict[str, Any]:
+    def cycle(self, baseline: dict[str, Any] | None = None) -> dict[str, Any]:
         base_sha = self.git("rev-parse", "HEAD")
         branch = self.git("branch", "--show-current")
         candidate_branch = os.getenv("RSI_CANDIDATE_BRANCH", "rsi/prometheus-autonomy")
@@ -331,7 +331,7 @@ not sufficient.
             if path not in ALLOWED_FILES and not is_new_test:
                 raise RuntimeError(f"Patch touches disallowed or existing test path: {path}")
 
-        baseline = self.sandbox_tests(self.repo)
+        baseline = baseline if baseline is not None else self.sandbox_tests(self.repo)
         if baseline["returncode"] != 0:
             self.memory.record(base_sha=base_sha, hypothesis=hypothesis,
                                baseline_tests=json.dumps(baseline), verdict="BASELINE_FAILED",
