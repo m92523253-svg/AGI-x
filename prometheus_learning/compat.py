@@ -22,7 +22,12 @@ def import_legacy_integer_program(
     if any(not hasattr(program, name) for name in required):
         raise TypeError("legacy CSG program is missing required typed fields")
 
-    def convert(node: object) -> RationalExpression:
+    budget = [0]
+
+    def convert(node: object, depth: int = 1) -> RationalExpression:
+        budget[0] += 1
+        if budget[0] > 128 or depth > 24:
+            raise ValueError("legacy CSG AST exceeds migration resource limits")
         if not hasattr(node, "op"):
             raise TypeError("legacy expression must expose a typed op field")
         op = node.op
@@ -40,7 +45,7 @@ def import_legacy_integer_program(
         if op in {"add", "sub", "mul"}:
             if left is None or right is None:
                 raise ValueError("legacy binary operation is missing an operand")
-            return RationalExpression.binary(op, convert(left), convert(right))
+            return RationalExpression.binary(op, convert(left, depth + 1), convert(right, depth + 1))
         raise ValueError(f"legacy operation {op!r} has no exact-rational adapter")
 
     outputs = getattr(program, "outputs")
