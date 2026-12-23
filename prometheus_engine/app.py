@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field, ConfigDict
 
 from .math_api import MATH_CAPABILITIES, MATH_ROUTER
 from .router import RouteStatus
+from prometheus_learning.api import router as learning_router
 
 DB = Path(os.getenv("PROMETHEUS_DB", "prometheus.sqlite3"))
 MODEL_ENDPOINT = os.getenv("PROMETHEUS_MODEL_ENDPOINT", "").strip()
@@ -34,6 +35,7 @@ app = FastAPI(
     version="2.0.0",
     description="Independent, evidence-aware research API. Model-generated claims are not self-verified.",
 )
+app.include_router(learning_router)
 
 
 @app.middleware("http")
