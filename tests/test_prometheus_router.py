@@ -53,3 +53,18 @@ def test_duplicate_registration_and_invalid_mode_rejected():
         router.register("x", lambda _: Computation(2))
     with pytest.raises(ValueError):
         router.route("x", {}, model_mode="surprise")
+
+def test_handler_contract_is_enforced():
+    router = DeterministicRouter()
+    router.register("bad", lambda _: "untyped result")
+    with pytest.raises(TypeError, match="must return Computation"):
+        router.route("bad", {}, model_mode="disabled")
+
+
+def test_environment_variable_can_enforce_model_off(monkeypatch):
+    router = DeterministicRouter()
+    calls = []
+    monkeypatch.setenv("PROMETHEUS_MODEL_MODE", "disabled")
+    result = router.route("unknown", {}, model_provider=lambda *args: calls.append(args))
+    assert result.status is RouteStatus.UNSUPPORTED
+    assert calls == []
