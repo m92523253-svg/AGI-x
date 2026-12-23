@@ -1,79 +1,64 @@
-# PROMETHEUS mathematical kernel — initial specification
+# PROMETHEUS mathematical kernel — implemented specification
 
-**Status:** Implemented initial exact-arithmetic vertical slice; not a complete mathematics engine.  
-**Package:** `prometheus_math`  
+**Status:** Initial deterministic CPU-only mathematical vertical slice.  
 **Runtime:** Python 3.11+  
-**Dependencies:** Python standard library only
+**External dependencies:** None for the `prometheus_math` package.
 
-## Supported operations
+## Exact arithmetic
 
-### Rational conversion
+`prometheus_math.exact` supports:
+- Rational conversion from integers, `Fraction`, finite `Decimal`, and restricted decimal/fraction strings.
+- Exact rational addition, subtraction, multiplication and division.
+- Modular exponentiation for non-negative integer exponents.
+- Modular inverse when the value and modulus are coprime.
+- Immutable dense polynomials over the rational field, with coefficients in ascending degree order.
+- Polynomial addition, multiplication, Horner evaluation, differentiation, and exact quotient/remainder division.
 
-`as_fraction(value)` accepts:
-- Python integers (excluding booleans)
-- `fractions.Fraction`
-- finite `decimal.Decimal`
-- restricted integer, decimal and fraction strings
+Binary floats and booleans are rejected at exact input boundaries. The zero polynomial has degree -1. Polynomial multiplication is O(mn) for coefficient lengths m,n; Horner evaluation is O(n). Dense exact arithmetic can experience large integer growth; no arbitrary-precision resource ceiling is currently enforced.
 
-Binary floats are rejected to avoid silently importing their binary approximation. String input is matched against a restricted numeric grammar; it is never passed to `eval` or `exec`. Fractions are normalized by the standard-library `Fraction` type.
+## Restricted symbolic arithmetic
 
-### Rational arithmetic
+`prometheus_math.symbolic` parses only:
+- Integer and decimal literals.
+- Names, optionally restricted by an allowlist.
+- Unary plus/minus.
+- Addition, subtraction, multiplication, division.
+- Non-negative integer powers up to 64.
 
-- `rational_add(a, b)`
-- `rational_sub(a, b)`
-- `rational_mul(a, b)`
-- `rational_div(a, b)`
+It uses Python's AST parser but never evaluates or executes parsed source. Input is limited to 4096 characters and 512 AST nodes. Decimal source spellings are converted exactly through `Decimal`.
 
-All return exact `Fraction` values. Division by zero raises `ZeroDivisionError`. Arithmetic complexity depends on operand bit length and the cost of integer gcd/multiplication; no fixed constant-time guarantee is made.
+Supported operations include exact evaluation, constant folding, a small set of safe identities, formal differentiation for the supported grammar, symbol substitution, and normalized structural comparison.
 
-### Modular arithmetic
+Structural comparison is intentionally incomplete and is not a symbolic theorem prover. Simplification does not establish global equivalence, domain equivalence or cancellation conditions. Rational expressions may have singularities not captured by a simplified result.
 
-- `modular_pow(base, exponent, modulus)`: modular exponentiation for integer base, non-negative integer exponent and modulus >= 2. Uses Python's three-argument `pow`.
-- `modular_inverse(value, modulus)`: returns the inverse when and only when gcd(value, modulus) = 1; otherwise raises `ValueError`.
+## Exact rational linear algebra
 
-Booleans are rejected as integers. Negative exponents are not accepted by `modular_pow`.
+`prometheus_math.linear_algebra` supports:
+- Rectangular matrix validation and normalization to exact rational tuples.
+- Identity matrices and transpose.
+- Dense matrix multiplication.
+- Exact determinant by pivoted Gaussian elimination.
+- Exact Gaussian elimination for systems with a unique solution, including consistent overdetermined systems.
 
-### Rational-coefficient polynomials
+Inconsistent and non-unique systems are rejected explicitly. Determinant requires square input. Dense matrix multiplication is O(r·k·c); Gaussian elimination is O(n^3) for square systems. Exact numerator/denominator growth can dominate runtime and memory.
 
-`Polynomial(coefficients)` stores coefficients in ascending degree order. Coefficients are exact rational values and trailing zero coefficients are removed. The zero polynomial has degree -1.
+## Deterministic routing
 
-Implemented methods/operators:
-- addition: `p + q`
-- multiplication: `p * q`
-- evaluation: `p.evaluate(x)` using Horner's method
-- derivative: `p.derivative()`
-- exact quotient/remainder: `p.divmod(q)` over the rational field
+`prometheus_engine.router.DeterministicRouter` registers task handlers and tries a registered deterministic capability before any model provider. Handlers must return `Computation`. Deterministic failures are propagated, not hidden by model fallback.
 
-For coefficient lengths m and n, addition is O(max(m,n)); multiplication is O(mn); evaluation and differentiation are O(n); long division is O((m-n+1)n) for ordinary dense polynomial representations. These are operation-count bounds, not wall-clock guarantees.
+With `PROMETHEUS_MODEL_MODE=disabled`, unsupported tasks return `UNSUPPORTED` and the provider callback is never invoked. Model fallback, when explicitly allowed, is labelled `UNVERIFIED`. The router currently is not wired into the existing FastAPI research endpoint; this is not yet end-to-end model-off service behavior.
 
-## Error and input policy
+## Evidence levels
 
-- Reject booleans where integer/rational values are expected.
-- Reject binary floating-point values at the exact-arithmetic boundary.
-- Reject malformed numeric strings and non-finite Decimal values.
-- Raise explicit errors for division by zero, invalid modulus, missing modular inverse and unsupported operand types.
-- Do not parse general mathematical expressions in this package.
-- Do not execute source code, generated Python, imports or arbitrary expression strings.
+The router defines `COMPUTED`, `NUMERICALLY_CHECKED`, `SYMBOLICALLY_CHECKED`, `PROPERTY_TESTED`, `FORMALLY_VERIFIED` and `UNVERIFIED`. Implementations must not promote results without the corresponding independent check or proof artifact. The present arithmetic and symbolic functions return computed values; they do not generate formal proof certificates.
 
-## Evidence boundary
+## Verification
 
-A successful exact operation produces a computed value. It does not by itself establish that a user's formalization, assumptions, selected algorithm or interpretation is correct. The current package does not yet issue `NUMERICALLY_CHECKED`, `SYMBOLICALLY_CHECKED`, `PROPERTY_TESTED` or `FORMALLY_VERIFIED` evidence records. Those classifications must be implemented only alongside independent checkers and auditable artifacts.
+The focused GitHub Actions workflow executes:
+- Existing runtime and SQLite worker-fencing regression tests.
+- Exact rational/polynomial tests.
+- Restricted symbolic parser/evaluation/differentiation tests.
+- Deterministic router/model-off tests.
+- Exact linear algebra tests.
 
-## Verified CI scope
-
-GitHub Actions run [51275003245](https://github.com/m92523253-svg/AGI-x/actions/runs/51275003245) tested commit `8dbb6ed38b1235621065554f76179a9c1adf2f63` on `research/prometheus-math-first`:
-- Existing runtime regression: 14 passed, 3 warnings.
-- Exact mathematics tests: 14 passed.
-- Workflow conclusion: success.
-
-This is focused test evidence. It is not a full-repository test run, symbolic solver validation, formal proof, security certification or release qualification.
-
-## Not yet implemented
-
-- General symbolic expression parser and simplifier.
-- Equation solving, calculus and symbolic equivalence.
-- Numerical root finding, integration, linear algebra and optimization.
-- SAT/SMT or theorem proving.
-- General algorithm registry and capability router.
-- Unified evidence records and independent proof-artifact validation.
-- Model-off end-to-end routing.
+A successful run is evidence only for its exact commit SHA and configured commands. It is not a full repository test run or a release qualification.
