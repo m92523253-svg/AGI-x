@@ -207,6 +207,14 @@ class RationalGenomeRegistry:
         passed = 0
         observations = []
         for index, case in enumerate(heldout_cases):
+            if not isinstance(case, Mapping) or not isinstance(case.get("inputs"), Mapping) or not isinstance(case.get("expected"), Mapping):
+                failures.append(f"heldout[{index}] malformed test case")
+                observations.append({"kind": "heldout", "error": "malformed_case"})
+                continue
+            if len(case["inputs"]) > 64 or len(case["expected"]) > 32:
+                failures.append(f"heldout[{index}] exceeds interface limits")
+                observations.append({"kind": "heldout", "error": "interface_limit"})
+                continue
             try:
                 actual = compiler.execute(mechanism, case["inputs"])
                 expected = {str(k): str(v) for k, v in case["expected"].items()}
@@ -214,12 +222,16 @@ class RationalGenomeRegistry:
                     failures.append(f"heldout[{index}] output mismatch")
                 else:
                     passed += 1
-                observations.append({"kind": "heldout", "inputs": dict(case["inputs"]), "expected": expected, "actual": actual})
+                observations.append({"kind": "heldout", "inputs": {str(k): str(v) for k, v in case["inputs"].items()}, "expected": expected, "actual": actual})
             except (KeyError, TypeError, ValueError) as exc:
                 failures.append(f"heldout[{index}] execution error: {type(exc).__name__}")
                 observations.append({"kind": "heldout", "error": type(exc).__name__})
         falsification_passed = 0
         for index, case in enumerate(falsification_cases):
+            if not isinstance(case, Mapping) or not isinstance(case.get("inputs"), Mapping) or len(case["inputs"]) > 64:
+                failures.append(f"falsification[{index}] malformed test case")
+                observations.append({"kind": "falsification", "result": "malformed"})
+                continue
             try:
                 compiler.execute(mechanism, case["inputs"])
                 failures.append(f"falsification[{index}] expected rejection but execution succeeded")
