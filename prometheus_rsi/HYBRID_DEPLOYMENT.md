@@ -30,7 +30,7 @@ Never commit API keys. Endpoint secrets must point to an actually provisioned in
 
 ## Bounded continuous run
 
-The workflow runs at most 24 RSI cycles and at most 19,800 seconds (5.5 hours), with a 300-second idle interval between cycles and a stop after three consecutive failures. Each inference request has a 240-second timeout and at most three attempts. The workflow itself has a six-hour timeout.
+The workflow runs at most 24 RSI cycles and at most 19,800 seconds (5.5 hours), with a 300-second idle interval between cycles and a stop after three consecutive failures. Each inference request has a 240-second timeout, at most three attempts and an 8,192-token output cap. The workflow itself has a six-hour timeout.
 
 Candidate tests run in a Docker container with no network, read-only source mount, dropped Linux capabilities, a non-root user, 3 GiB memory, 2 CPU limit and a process cap. Candidate changes are pushed only to the configured candidate branch; this workflow never merges to `main` or deploys production.
 
