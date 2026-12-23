@@ -91,6 +91,8 @@ class RationalGenomeRegistry:
             if row["version"] != expected:
                 raise RegistryIntegrityError("mechanism version sequence has a gap")
             payload = json.loads(row["payload"])
+            if payload.get("mechanism_id") != mechanism_id or payload.get("version") != row["version"]:
+                raise RegistryIntegrityError("record identity does not match its indexed version")
             canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
             if self._digest(canonical) != row["mechanism_digest"]:
                 raise RegistryIntegrityError("mechanism payload digest mismatch")
