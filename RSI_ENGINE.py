@@ -190,7 +190,7 @@ class OllamaClient:
                 req = urllib.request.Request(
                     self.url, data=data, headers={"Content-Type": "application/json"}
                 )
-                with urllib.request.urlopen(req, timeout=180) as resp:
+                with urllib.request.urlopen(req, timeout=float(os.getenv("RSI_OLLAMA_TIMEOUT", "600"))) as resp:
                     body = json.loads(resp.read().decode("utf-8"))
                     content = body["message"]["content"]
                     return self._extract_json(content)
