@@ -121,6 +121,17 @@ class RationalGenomeRegistry:
                 if mechanism.version != expected_version:
                     raise ValueError(f"expected mechanism version {expected_version}")
                 previous = rows[-1]["record_digest"] if rows else None
+                if not rows and status is not GenomeStatus.CANDIDATE:
+                    raise ValueError("new mechanisms must begin as candidates")
+                if rows:
+                    previous_status = GenomeStatus(rows[-1]["status"])
+                    allowed = {
+                        GenomeStatus.VALIDATED: {GenomeStatus.CANDIDATE},
+                        GenomeStatus.QUARANTINED: {GenomeStatus.CANDIDATE},
+                        GenomeStatus.RETIRED: {GenomeStatus.VALIDATED, GenomeStatus.QUARANTINED},
+                    }
+                    if previous_status not in allowed.get(status, set()):
+                        raise ValueError(f"invalid mechanism lifecycle transition: {previous_status.value} -> {status.value}")
                 record = {
                     "mechanism_id": mechanism.mechanism_id, "version": mechanism.version,
                     "status": status.value, "mechanism_digest": mechanism_digest,
@@ -144,6 +155,10 @@ class RationalGenomeRegistry:
             raise ValueError("invalid mechanism: " + "; ".join(errors))
         if mechanism.version != 1:
             raise ValueError("new mechanisms must begin at version 1")
+        if mechanism.parent_id:
+            parent = self.get(mechanism.parent_id)
+            if parent is None or parent["status"] != GenomeStatus.VALIDATED.value:
+                raise ValueError("mechanism evolution requires an existing validated parent")
         self._append(mechanism, GenomeStatus.CANDIDATE)
         return mechanism_sha256(mechanism)
 
@@ -182,6 +197,8 @@ class RationalGenomeRegistry:
             raise ValueError("only candidate mechanisms can be validated")
         if not heldout_cases or not falsification_cases:
             raise ValueError("held-out and falsification cases are both required")
+        if len(heldout_cases) > 4096 or len(falsification_cases) > 4096:
+            raise ValueError("validation corpus exceeds the 4096-case limit")
         mechanism = self._decode(current["mechanism"])
         compiler = RationalMechanismCompiler()
         failures: list[str] = []
@@ -220,6 +237,27 @@ class RationalGenomeRegistry:
             mechanism_id, next_mechanism.version, status, passed, len(heldout_cases),
             falsification_passed, evidence_digest, tuple(failures),
         )
+
+    def retire(self, mechanism_id: str, reason: str) -> dict:
+        if not isinstance(reason, str) or not reason.strip() or len(reason) > 2000:
+            raise ValueError("a non-empty retirement reason of at most 2000 characters is required")
+        current = self.get(mechanism_id)
+        if current is None:
+            raise KeyError(mechanism_id)
+        if current["status"] not in {GenomeStatus.VALIDATED.value, GenomeStatus.QUARANTINED.value}:
+            raise ValueError("only validated or quarantined mechanisms can be retired")
+        mechanism = self._decode(current["mechanism"], version=current["version"] + 1)
+        payload = mechanism_payload(mechanism)
+        payload["failure_boundaries"] = list(payload["failure_boundaries"]) + [f"RETIRED: {reason}"]
+        mechanism = RationalMechanism(
+            mechanism_id=mechanism.mechanism_id, version=mechanism.version,
+            parent_id=mechanism.parent_id, inputs=mechanism.inputs, outputs=mechanism.outputs,
+            bounds=mechanism.bounds, assumptions=mechanism.assumptions,
+            invariants=mechanism.invariants, failure_boundaries=tuple(payload["failure_boundaries"]),
+            counterexamples=mechanism.counterexamples, provenance=mechanism.provenance,
+        )
+        self._append(mechanism, GenomeStatus.RETIRED, current.get("evidence_digest"))
+        return self.get(mechanism_id)
 
     @staticmethod
     def _decode(payload: Mapping, version: int | None = None) -> RationalMechanism:
