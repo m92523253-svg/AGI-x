@@ -12,3 +12,10 @@
 - Added authenticated deterministic math API endpoints: `POST /compute` and `GET /compute/capabilities`.
 - Added focused GitHub Actions coverage for runtime, math, symbolic, routing, and linear algebra tests.
 - Recorded known limitations and evidence boundaries; no release or intelligence claims implied.
+
+- Added a fail-closed adapter from the legacy integer CSG AST into exact-rational mechanisms.
+- Added bounded exact-rational mechanism compilation and execution with AST, metadata and arithmetic-growth limits.
+- Added deterministic affine mechanism induction from three or more exact observations.
+- Added append-only SQLite mechanism versions, payload/record digests, lifecycle gates, quarantine and retirement.
+- Added authenticated `/learning` API routes and focused mechanism/API regression tests.
+- Added `docs/PROMETHEUS_CSG_LEARNING_CHECKPOINT.md`; new CI run remains unconfirmed.
