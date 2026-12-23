@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .mechanisms import RationalExpression, RationalInputBound, RationalMechanism
 from .registry import RationalGenomeRegistry
+from .synthesis import synthesize_affine_mechanism
 
 router = APIRouter(prefix="/learning", tags=["persistent-mathematical-learning"])
 
@@ -29,6 +30,15 @@ class MechanismCreate(BaseModel):
 class MechanismExecute(BaseModel):
     model_config = ConfigDict(extra="forbid")
     inputs: dict[str, Any]
+
+
+class AffineSynthesisRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    mechanism_id: str = Field(min_length=1, max_length=32, pattern="^[a-z][a-z0-9_]{0,31}$")
+    samples: list[dict[str, Any]] = Field(min_length=3, max_length=256)
+    input_name: str = Field(default="x", min_length=1, max_length=32)
+    output_name: str = Field(default="y", min_length=1, max_length=32)
+    provenance: dict[str, str] = Field(default_factory=dict, max_length=32)
 
 
 class ValidationRequest(BaseModel):
@@ -73,6 +83,29 @@ def create_mechanism(request: MechanismCreate) -> dict[str, Any]:
         )
         digest = registry.register(mechanism)
         return {"mechanism_id": mechanism.mechanism_id, "version": 1, "status": "CANDIDATE", "mechanism_digest": digest}
+    except (TypeError, ValueError, KeyError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    finally:
+        registry.close()
+
+
+@router.post("/synthesize/affine", status_code=201)
+def synthesize_affine(request: AffineSynthesisRequest) -> dict[str, Any]:
+    registry = _registry()
+    try:
+        result = synthesize_affine_mechanism(
+            request.mechanism_id, request.samples,
+            input_name=request.input_name, output_name=request.output_name,
+            provenance=request.provenance,
+        )
+        digest = registry.register(result.mechanism)
+        return {
+            "mechanism_id": result.mechanism.mechanism_id, "version": 1,
+            "status": "CANDIDATE", "mechanism_digest": digest,
+            "slope": result.slope, "intercept": result.intercept,
+            "sample_count": result.sample_count, "sample_digest": result.sample_digest,
+            "next_gate": "held-out and falsification validation before reuse",
+        }
     except (TypeError, ValueError, KeyError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     finally:
