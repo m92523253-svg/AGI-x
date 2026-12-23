@@ -110,6 +110,7 @@ class RepositoryRSI:
                 "Configure both RSI_RESEARCH_ENDPOINT/MODEL and "
                 "RSI_CODER_ENDPOINT/MODEL, or configure neither to use legacy Ollama."
             )
+        self.remote_routing = research_client is not None
         if research_client is None:
             legacy_client = OllamaClient(endpoint, model, temperature=0.15)
             self.research_llm = legacy_client
@@ -184,13 +185,48 @@ class RepositoryRSI:
                 paths.add(line[6:].split("\t", 1)[0].strip())
         return paths
 
-    def propose(self, context: str, history: list[dict[str, Any]], base_sha: str) -> dict[str, Any]:
+    def formulate_hypothesis(
+        self, context: str, history: list[dict[str, Any]], base_sha: str
+    ) -> dict[str, Any]:
+        """Use the research role to select one falsifiable improvement target."""
         prompt = f"""
-MISSION: Improve the actual PROMETHEUS/AGI-X implementation through one
-small, falsifiable repository change. This is a research engineering task,
-not a request to claim AGI.
+MISSION: Identify ONE high-value, falsifiable improvement to the actual
+PROMETHEUS implementation. Do not write code or claim that an experiment ran.
 
 BASE COMMIT: {base_sha}
+RECENT RSI HISTORY: {json.dumps(history, ensure_ascii=False)}
+SOURCE CONTEXT:
+{context}
+
+Choose a correctness, security, recovery, efficiency, or reproducibility
+problem supported by the supplied source. Prefer a small improvement with a
+clear measurable outcome. If no worthwhile issue is supported, say so.
+
+Return JSON with:
+- hypothesis: concise, testable claim (empty if no justified target)
+- rationale: observed evidence in the supplied source
+- risk: plausible regressions
+- falsification_focus: tests or observations that could disprove the hypothesis
+- expected_metric: measurable success criterion
+Do not return code or a unified diff.
+"""
+        client = self.research_llm if self.remote_routing else self.llm
+        return client.generate_json(
+            "You are PROMETHEUS's scientific research and hypothesis-selection agent. "
+            "Distinguish source observations from assumptions.",
+            prompt,
+        )
+
+    def propose(
+        self, context: str, history: list[dict[str, Any]], base_sha: str,
+        research_plan: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        prompt = f"""
+MISSION: Implement ONE small, falsifiable repository improvement selected by
+the research role. Do not claim tests passed or invent evidence.
+
+BASE COMMIT: {base_sha}
+RESEARCH PLAN: {json.dumps(research_plan or {}, ensure_ascii=False)}
 RECENT RSI HISTORY: {json.dumps(history, ensure_ascii=False)}
 SOURCE CONTEXT:
 {context}
@@ -258,9 +294,24 @@ not sufficient.
         if run(["docker", "info"]).returncode:
             raise RuntimeError("Docker daemon unavailable; refusing unsandboxed execution.")
         context = self.source_context()
-        proposal = self.propose(context, self.memory.recent(), base_sha)
+        history = self.memory.recent()
+        research_plan = self.formulate_hypothesis(context, history, base_sha)
+        hypothesis = str(research_plan.get("hypothesis", "")).strip()
+        if not hypothesis:
+            self.memory.record(
+                base_sha=base_sha, hypothesis="", verdict="NO_VALID_HYPOTHESIS",
+                critique=str(research_plan.get("rationale", "Research role found no supported improvement target.")),
+            )
+            return {"status": "no_valid_hypothesis", "base_sha": base_sha}
+        # Compatibility with older injected test clients that return an empty diff.
+        if "unified_diff" in research_plan and not research_plan.get("unified_diff"):
+            self.memory.record(
+                base_sha=base_sha, hypothesis=hypothesis, verdict="NO_PATCH",
+                critique=str(research_plan.get("rationale", "No safe change proposed.")),
+            )
+            return {"status": "no_patch", "base_sha": base_sha, "hypothesis": hypothesis}
+        proposal = self.propose(context, history, base_sha, research_plan)
         patch = proposal.get("unified_diff", "")
-        hypothesis = str(proposal.get("hypothesis", ""))
         if not isinstance(patch, str) or not patch.strip():
             self.memory.record(base_sha=base_sha, hypothesis=hypothesis,
                                verdict="NO_PATCH", critique=str(proposal.get("rationale", "")))
