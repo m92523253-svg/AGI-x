@@ -31,8 +31,15 @@ TEST_COMMAND = [
     "python", "-m", "pytest", "-q",
     "prometheus_engine/test_engine.py", "test_async_jobs.py", "prometheus_rsi/test_engine.py",
 ]
-MAX_CONTEXT_CHARS = 26000
+MAX_CONTEXT_CHARS = 22000
 MAX_PATCH_CHARS = 45000
+CONTEXT_FILES = [
+    "prometheus_engine/app.py",
+    "async_jobs.py",
+    "prometheus_engine/test_engine.py",
+    "test_async_jobs.py",
+    "RSI_ENGINE.py",
+]
 SANDBOX_IMAGE = os.getenv("RSI_SANDBOX_IMAGE", "prometheus-rsi-sandbox:latest")
 
 
@@ -105,7 +112,7 @@ class RepositoryRSI:
     def source_context(self) -> str:
         sections: list[str] = []
         total = 0
-        for name in sorted(ALLOWED_FILES):
+        for name in CONTEXT_FILES:
             path = self.repo / name
             if not path.is_file():
                 continue
@@ -143,7 +150,7 @@ class RepositoryRSI:
         paths = set()
         for line in patch.splitlines():
             if line.startswith("+++ b/"):
-                paths.add(line[6:].strip())
+                paths.add(line[6:].split("\\t", 1)[0].strip())
         return paths
 
     def propose(self, context: str, history: list[dict[str, Any]], base_sha: str) -> dict[str, Any]:
