@@ -1,4 +1,4 @@
-name: PROMETHEUS RSI autonomous development
+name: PROMETHEUS RSI continuous autonomous development
 
 on:
   push:
@@ -57,20 +57,27 @@ jobs:
       - name: Build isolated test image
         run: docker build -f prometheus_rsi/Dockerfile.sandbox -t prometheus-rsi-sandbox:latest .
 
-      - name: Run one bounded RSI cycle
+      - name: Run bounded continuous RSI supervisor
         env:
           RSI_MODEL: qwen2.5-coder:7b
           RSI_OLLAMA_TIMEOUT: "600"
           RSI_SANDBOX_IMAGE: prometheus-rsi-sandbox:latest
-        run: python -m prometheus_rsi.engine --repo . --state-dir .rsi-state
+        run: >-
+          python -m prometheus_rsi.supervisor
+          --repo .
+          --state-dir .rsi-state
+          --max-cycles 50
+          --max-runtime-seconds 19800
+          --idle-seconds 120
+          --max-consecutive-errors 3
 
-      - name: Upload cycle evidence
+      - name: Upload cycle evidence and persistent memory
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: prometheus-rsi-cycle-${{ github.run_id }}
+          name: prometheus-rsi-evidence-${{ github.run_id }}
           path: |
-            .rsi-state/latest-cycle.json
+            .rsi-state/
             /tmp/ollama.log
           if-no-files-found: warn
           retention-days: 30
