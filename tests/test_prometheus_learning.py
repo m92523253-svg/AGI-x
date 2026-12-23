@@ -220,3 +220,37 @@ def test_rational_execution_preflights_intermediate_bit_growth():
     compiler = RationalMechanismCompiler(CompilerLimits(max_nodes=64, max_depth=16, max_abs_value_bits=64))
     with pytest.raises(MechanismExecutionError, match="bit limit"):
         compiler.execute(mechanism, {"x": 65536})
+
+
+def test_discovered_mechanism_survives_restart_and_reuses_in_fresh_registry(tmp_path):
+    from prometheus_learning.synthesis import synthesize_affine_mechanism
+
+    database = tmp_path / "persistent-discovery.sqlite3"
+    discovered = synthesize_affine_mechanism(
+        "persistent_affine",
+        [
+            {"x": "0", "y": "1/3"},
+            {"x": "2/3", "y": "4/3"},
+            {"x": "2", "y": "10/3"},
+        ],
+        provenance={"experiment": "fresh-session-transfer-control"},
+    )
+    first = RationalGenomeRegistry(database)
+    first.register(discovered.mechanism)
+    first.validate(
+        "persistent_affine",
+        [
+            {"inputs": {"x": "4/3"}, "expected": {"y": "7/3"}},
+            {"inputs": {"x": "4"}, "expected": {"y": "19/3"}},
+        ],
+        [{"inputs": {"x": "11"}}],
+    )
+    first.close()
+
+    # New registry instance models a fresh process/session with no discovery context.
+    second = RationalGenomeRegistry(database)
+    assert second.execute("persistent_affine", {"x": "8/3"}) == {"y": "13/3"}
+    record = second.get("persistent_affine")
+    assert record["status"] == "VALIDATED"
+    assert record["mechanism"]["provenance"]["discovery_method"] == "exact_affine_interpolation_v1"
+    second.close()
