@@ -382,9 +382,11 @@ def get_csg(genome_id: str, version: int) -> dict[str, Any]:
 @app.post("/csg/{genome_id}/{version}/verification", status_code=201)
 def record_csg_verification(
     genome_id: str, version: int, x: CSGVerification,
-    authorization: str | None = Header(default=None),
+    verifier_authorization: str | None = Header(default=None, alias="X-PROMETHEUS-VERIFIER-TOKEN"),
 ) -> dict[str, Any]:
-    if not VERIFIER_TOKEN or not authorization or not hmac.compare_digest(authorization, f"Bearer {VERIFIER_TOKEN}"):
+    if not VERIFIER_TOKEN or not verifier_authorization or not hmac.compare_digest(
+        verifier_authorization, f"Bearer {VERIFIER_TOKEN}"
+    ):
         raise HTTPException(status_code=401, detail="Authenticated verifier credentials are required.")
     if x.verifier_id not in TRUSTED_VERIFIERS:
         raise HTTPException(status_code=403, detail="Verifier is not in the server-side trusted verifier registry.")
