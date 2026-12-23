@@ -170,7 +170,7 @@ def test_retirement_is_append_only_and_disables_future_reuse(tmp_path):
     assert retired["version"] == 3
     with pytest.raises(ValueError, match="validated"):
         registry.execute("affine_half", {"x": "1"})
-    with pytest.raises(ValueError, match="invalid mechanism lifecycle"):
+    with pytest.raises(ValueError, match="only candidate mechanisms"):
         registry.validate("affine_half", [{"inputs": {"x": "0"}, "expected": {"y": "1/3"}}], [{"inputs": {"x": "11"}}])
     registry.close()
 
