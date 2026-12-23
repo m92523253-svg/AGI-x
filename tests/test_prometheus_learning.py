@@ -123,3 +123,39 @@ def test_only_validated_mechanisms_can_be_reused_by_default():
     with pytest.raises(ValueError, match="validated"):
         registry.execute("affine_half", {"x": "1"})
     registry.close()
+
+
+def test_legacy_integer_csg_adapter_preserves_supported_program_semantics():
+    from types import SimpleNamespace
+    from prometheus_learning.compat import import_legacy_integer_program
+
+    expr = E.binary("add", E.binary("mul", E.constant(3), E.input("x")), E.constant(2))
+    # Use the original CSG AST field contract (op/value/left/right).
+    legacy_expr = SimpleNamespace(op="add", value=None,
+        left=SimpleNamespace(op="mul", value=None,
+            left=SimpleNamespace(op="const", value=3, left=None, right=None),
+            right=SimpleNamespace(op="input", value="x", left=None, right=None)),
+        right=SimpleNamespace(op="const", value=2, left=None, right=None))
+    legacy = SimpleNamespace(
+        program_id="legacy_affine", inputs=("x",), outputs={"y": legacy_expr},
+        preconditions=(SimpleNamespace(name="x", minimum=0, maximum=100),),
+        context_id="integer-affine-test",
+    )
+    imported = import_legacy_integer_program(legacy, provenance={"migration": "test"})
+    assert RationalMechanismCompiler().execute(imported, {"x": 7}) == {"y": "23"}
+    assert imported.provenance["source_format"] == "legacy_integer_csg_v1"
+
+
+def test_legacy_modulo_program_fails_closed_in_rational_adapter():
+    from types import SimpleNamespace
+    from prometheus_learning.compat import import_legacy_integer_program
+
+    legacy = SimpleNamespace(
+        program_id="legacy_mod", inputs=("x",),
+        outputs={"y": SimpleNamespace(op="mod", value=None,
+            left=SimpleNamespace(op="input", value="x", left=None, right=None),
+            right=SimpleNamespace(op="const", value=3, left=None, right=None))},
+        preconditions=(), context_id="mod-context",
+    )
+    with pytest.raises(ValueError, match="no exact-rational adapter"):
+        import_legacy_integer_program(legacy, provenance={"migration": "test"})
