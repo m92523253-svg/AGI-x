@@ -1,0 +1,125 @@
+from fractions import Fraction
+import sqlite3
+
+import pytest
+
+from prometheus_learning import (
+    GenomeStatus, RationalExpression as E, RationalGenomeRegistry,
+    RationalInputBound, RationalMechanism, RationalMechanismCompiler,
+)
+from prometheus_learning.mechanisms import MechanismExecutionError
+
+
+def affine_mechanism():
+    x = E.input("x")
+    return RationalMechanism(
+        mechanism_id="affine_half",
+        inputs=("x",),
+        outputs={"y": E.binary("add", E.binary("mul", E.constant("3/2"), x), E.constant("1/3"))},
+        bounds=(RationalInputBound("x", "-10", "10"),),
+        assumptions=("x is rational",),
+        invariants=("output is exact rational",),
+        failure_boundaries=("x outside [-10,10]",),
+        provenance={"origin": "unit-test", "method": "exact symbolic construction"},
+    )
+
+
+def test_exact_rational_mechanism_executes_without_float_rounding():
+    mechanism = affine_mechanism()
+    result = RationalMechanismCompiler().execute(mechanism, {"x": "2/3"})
+    assert result == {"y": "4/3"}
+
+
+def test_rejects_python_eval_and_unbounded_or_malformed_nodes():
+    mechanism = affine_mechanism()
+    unsafe = RationalMechanism(
+        mechanism_id="unsafe_eval", inputs=("x",),
+        outputs={"y": E("python_eval", value="__import__('os')")},
+        provenance={"origin": "test"},
+    )
+    assert any("unsupported" in e for e in RationalMechanismCompiler().validate(unsafe))
+    with pytest.raises(MechanismExecutionError):
+        RationalMechanismCompiler().execute(mechanism, {"x": 0.5})
+    with pytest.raises(MechanismExecutionError):
+        RationalMechanismCompiler().execute(mechanism, {"x": True})
+
+
+def test_division_by_zero_and_input_bounds_are_rejected():
+    mechanism = RationalMechanism(
+        mechanism_id="safe_div", inputs=("x",),
+        outputs={"y": E.binary("div", E.constant(1), E.input("x"))},
+        bounds=(RationalInputBound("x", "1", "10"),),
+        provenance={"origin": "test"},
+    )
+    compiler = RationalMechanismCompiler()
+    with pytest.raises(MechanismExecutionError, match="division by zero"):
+        compiler.execute(mechanism, {"x": 0})
+    with pytest.raises(MechanismExecutionError, match="precondition"):
+        compiler.execute(mechanism, {"x": 11})
+
+
+def test_registry_persists_candidates_and_requires_heldout_and_falsification(tmp_path):
+    path = tmp_path / "genomes.sqlite3"
+    registry = RationalGenomeRegistry(path)
+    registry.register(affine_mechanism())
+    with pytest.raises(ValueError, match="both required"):
+        registry.validate("affine_half", [], [])
+    report = registry.validate(
+        "affine_half",
+        [
+            {"inputs": {"x": "0"}, "expected": {"y": "1/3"}},
+            {"inputs": {"x": "2/3"}, "expected": {"y": "4/3"}},
+        ],
+        [{"inputs": {"x": "11"}}],
+    )
+    assert report.status is GenomeStatus.VALIDATED
+    registry.close()
+
+    reopened = RationalGenomeRegistry(path)
+    assert reopened.get("affine_half")["status"] == "VALIDATED"
+    assert reopened.execute("affine_half", {"x": "4/3"}) == {"y": "7/3"}
+    reopened.close()
+
+
+def test_failed_validation_quarantines_and_never_reuses(tmp_path):
+    registry = RationalGenomeRegistry(tmp_path / "failed.sqlite3")
+    registry.register(affine_mechanism())
+    report = registry.validate(
+        "affine_half",
+        [{"inputs": {"x": "1"}, "expected": {"y": "999"}}],
+        [{"inputs": {"x": "11"}}],
+    )
+    assert report.status is GenomeStatus.QUARANTINED
+    with pytest.raises(ValueError, match="validated"):
+        registry.execute("affine_half", {"x": "1"})
+    registry.close()
+
+
+def test_registry_is_append_only_and_checksums_survive_restart(tmp_path):
+    path = tmp_path / "append.sqlite3"
+    registry = RationalGenomeRegistry(path)
+    registry.register(affine_mechanism())
+    registry.validate("affine_half", [{"inputs": {"x": "0"}, "expected": {"y": "1/3"}}], [{"inputs": {"x": "11"}}])
+    with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+        registry._connection.execute("DELETE FROM rational_genome_versions")
+    registry.close()
+    reopened = RationalGenomeRegistry(path)
+    assert reopened.get("affine_half")["version"] == 2
+    reopened.close()
+
+
+def test_tampered_record_chain_is_detected(tmp_path):
+    path = tmp_path / "tamper.sqlite3"
+    registry = RationalGenomeRegistry(path)
+    registry.register(affine_mechanism())
+    with pytest.raises(sqlite3.IntegrityError):
+        registry._connection.execute("UPDATE rational_genome_versions SET status='VALIDATED'")
+    registry.close()
+
+
+def test_only_validated_mechanisms_can_be_reused_by_default():
+    registry = RationalGenomeRegistry(":memory:")
+    registry.register(affine_mechanism())
+    with pytest.raises(ValueError, match="validated"):
+        registry.execute("affine_half", {"x": "1"})
+    registry.close()
