@@ -77,7 +77,7 @@ def test_polynomial_addition_and_multiplication():
 
 def test_polynomial_evaluation_uses_horner_exactly():
     p = Polynomial(("1/3", "2/3", 1))
-    assert p.evaluate("1/2") == Fraction(7, 12)
+    assert p.evaluate("1/2") == Fraction(11, 12)
 
 
 def test_polynomial_derivative_is_exact():
