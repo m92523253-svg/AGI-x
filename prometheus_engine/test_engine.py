@@ -54,7 +54,9 @@ def test_csg_versions_are_immutable_and_lifecycle_is_ordered(tmp_path, monkeypat
         "domain": "logic", "description": "A test mechanism",
         "procedure": [{"step": "check premise"}],
     }
-    assert client.post("/csg", json=payload).status_code == 201
+    created = client.post("/csg", json=payload)
+    assert created.status_code == 201
+    genome_digest = created.json()["digest"]
     assert client.post("/csg", json=payload).status_code == 409
     for stage in ["COMPILED", "TESTED"]:
         assert client.post(f"/csg/CSG-TEST-001/1/transition?target={stage}").status_code == 200
@@ -64,7 +66,7 @@ def test_csg_versions_are_immutable_and_lifecycle_is_ordered(tmp_path, monkeypat
     proof = client.post(
         "/csg/CSG-TEST-001/1/verification",
         headers={"X-PROMETHEUS-VERIFIER-TOKEN": "Bearer test-secret"},
-        json={"verifier_id": "independent-test-verifier", "evidence_digest": "a" * 64, "tests_passed": True},
+        json={"verifier_id": "independent-test-verifier", "genome_digest": genome_digest, "evidence_digest": "a" * 64, "tests_passed": True},
     )
     assert proof.status_code == 201
     for stage in ["VERIFIED", "STORED", "REUSED"]:
@@ -77,13 +79,15 @@ def test_csg_rejects_untrusted_verifier(tmp_path, monkeypatch):
     engine.init_db()
     client = authorized_client(monkeypatch)
     payload = {"genome_id": "CSG-TEST-002", "version": 1, "name": "Test", "domain": "logic", "description": "Test"}
-    assert client.post("/csg", json=payload).status_code == 201
+    created = client.post("/csg", json=payload)
+    assert created.status_code == 201
+    genome_digest = created.json()["digest"]
     monkeypatch.setattr(engine, "VERIFIER_TOKEN", "test-secret")
     monkeypatch.setattr(engine, "TRUSTED_VERIFIERS", {"trusted-reviewer"})
     response = client.post(
         "/csg/CSG-TEST-002/1/verification",
         headers={"X-PROMETHEUS-VERIFIER-TOKEN": "Bearer test-secret"},
-        json={"verifier_id": "generator", "evidence_digest": "b" * 64, "tests_passed": True},
+        json={"verifier_id": "generator", "genome_digest": genome_digest, "evidence_digest": "b" * 64, "tests_passed": True},
     )
     assert response.status_code == 403
 
@@ -94,6 +98,9 @@ def test_failed_verification_is_preserved_and_cannot_promote(tmp_path, monkeypat
     client = authorized_client(monkeypatch)
     payload = {"genome_id": "CSG-TEST-003", "version": 1, "name": "Test", "domain": "logic", "description": "Test"}
     assert client.post("/csg", json=payload).status_code == 201
+    created = client.post("/csg", json=payload)
+    assert created.status_code == 201
+    genome_digest = created.json()["digest"]
     assert client.post("/csg/CSG-TEST-003/1/transition?target=COMPILED").status_code == 200
     assert client.post("/csg/CSG-TEST-003/1/transition?target=TESTED").status_code == 200
     monkeypatch.setattr(engine, "VERIFIER_TOKEN", "test-secret")
@@ -101,7 +108,7 @@ def test_failed_verification_is_preserved_and_cannot_promote(tmp_path, monkeypat
     result = client.post(
         "/csg/CSG-TEST-003/1/verification",
         headers={"X-PROMETHEUS-VERIFIER-TOKEN": "Bearer test-secret"},
-        json={"verifier_id": "independent-reviewer", "evidence_digest": "c" * 64, "tests_passed": False},
+        json={"verifier_id": "independent-reviewer", "genome_digest": genome_digest, "evidence_digest": "c" * 64, "tests_passed": False},
     )
     assert result.status_code == 201
     assert result.json()["tests_passed"] is False
