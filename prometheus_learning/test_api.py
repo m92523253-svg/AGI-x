@@ -91,3 +91,17 @@ def test_learning_api_synthesizes_and_persists_exact_affine_candidate(tmp_path, 
     assert response.json()["slope"] == "3/2"
     assert response.json()["intercept"] == "1/3"
     assert client.get("/learning/mechanisms/api_learned").status_code == 200
+
+
+def test_learning_api_retirement_is_append_only_and_disables_reuse(tmp_path, monkeypatch):
+    client = client_for_learning(monkeypatch, tmp_path)
+    assert client.post("/learning/mechanisms", json=candidate_payload("api_retire")).status_code == 201
+    valid = client.post("/learning/mechanisms/api_retire/validate", json={
+        "heldout_cases": [{"inputs": {"x": "0"}, "expected": {"y": "1/3"}}],
+        "falsification_cases": [{"inputs": {"x": "11"}}],
+    })
+    assert valid.json()["status"] == "VALIDATED"
+    retired = client.post("/learning/mechanisms/api_retire/retire", json={"reason": "superseded"})
+    assert retired.status_code == 200
+    assert retired.json()["status"] == "RETIRED"
+    assert client.post("/learning/mechanisms/api_retire/execute", json={"inputs": {"x": "1"}}).status_code == 422
