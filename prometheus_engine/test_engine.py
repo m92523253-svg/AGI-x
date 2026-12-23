@@ -63,6 +63,12 @@ def test_csg_versions_are_immutable_and_lifecycle_is_ordered(tmp_path, monkeypat
     assert client.post("/csg/CSG-TEST-001/1/transition?target=VERIFIED").status_code == 409
     monkeypatch.setattr(engine, "VERIFIER_TOKEN", "test-secret")
     monkeypatch.setattr(engine, "TRUSTED_VERIFIERS", {"independent-test-verifier"})
+    mismatched = client.post(
+        "/csg/CSG-TEST-001/1/verification",
+        headers={"X-PROMETHEUS-VERIFIER-TOKEN": "Bearer test-secret"},
+        json={"verifier_id": "independent-test-verifier", "genome_digest": "f" * 64, "evidence_digest": "a" * 64, "tests_passed": True},
+    )
+    assert mismatched.status_code == 409
     proof = client.post(
         "/csg/CSG-TEST-001/1/verification",
         headers={"X-PROMETHEUS-VERIFIER-TOKEN": "Bearer test-secret"},
@@ -97,7 +103,6 @@ def test_failed_verification_is_preserved_and_cannot_promote(tmp_path, monkeypat
     engine.init_db()
     client = authorized_client(monkeypatch)
     payload = {"genome_id": "CSG-TEST-003", "version": 1, "name": "Test", "domain": "logic", "description": "Test"}
-    assert client.post("/csg", json=payload).status_code == 201
     created = client.post("/csg", json=payload)
     assert created.status_code == 201
     genome_digest = created.json()["digest"]
