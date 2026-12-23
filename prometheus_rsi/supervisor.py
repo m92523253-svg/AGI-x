@@ -46,6 +46,7 @@ def main() -> int:
     state = Path(args.state_dir).resolve()
     reports = state / "cycles"
     reports.mkdir(parents=True, exist_ok=True)
+    candidate_branch = os.getenv("RSI_CANDIDATE_BRANCH", "rsi/prometheus-autonomy")
     engine = RepositoryRSI(repo, state, args.model, args.ollama_url)
     stop = {"requested": False}
 
@@ -61,6 +62,7 @@ def main() -> int:
     final_reason = "cycle_limit"
     print(json.dumps({
         "event": "supervisor_started", "branch": git(repo, "branch", "--show-current"),
+        "candidate_branch": candidate_branch,
         "head": git(repo, "rev-parse", "HEAD"), "model": args.model,
         "max_cycles": args.max_cycles, "max_runtime_seconds": args.max_runtime_seconds,
     }), flush=True)
@@ -82,10 +84,10 @@ def main() -> int:
         }
         try:
             branch = git(repo, "branch", "--show-current")
-            if branch != "rsi/prometheus-autonomy":
-                raise RuntimeError(f"Refusing to operate on unexpected branch: {branch}")
-            git(repo, "fetch", "origin", "rsi/prometheus-autonomy")
-            git(repo, "reset", "--hard", "origin/rsi/prometheus-autonomy")
+            if branch != candidate_branch:
+                raise RuntimeError(f"Refusing to operate on unexpected branch: {branch}; expected {candidate_branch}")
+            git(repo, "fetch", "origin", candidate_branch)
+            git(repo, "reset", "--hard", f"origin/{candidate_branch}")
             base_sha = git(repo, "rev-parse", "HEAD")
             record["base_sha"] = base_sha
 
