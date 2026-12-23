@@ -119,7 +119,7 @@ class OpenAICompatibleClient:
                 if quoted:
                     if escaped:
                         escaped = False
-                    elif char == "\\\\":
+                    elif char == "\\":
                         escaped = True
                     elif char == '"':
                         quoted = False
