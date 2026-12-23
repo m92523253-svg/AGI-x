@@ -193,6 +193,10 @@ class AsyncExperimentManager:
         """Commit only if this worker still owns the exact fencing token."""
         if status not in {"completed", "failed"}:
             raise ValueError(f"Invalid terminal job status: {status}")
+        if status == "completed" and not isinstance(result, dict):
+            raise ValueError("A completed job requires a JSON object result.")
+        if status == "failed" and result is not None:
+            raise ValueError("A failed job cannot persist a success result.")
         result_json = (
             json.dumps(result, separators=(",", ":"), allow_nan=False)
             if result is not None else None
