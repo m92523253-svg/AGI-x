@@ -15,7 +15,7 @@
 ## Routing and runtime
 
 - Deterministic routing is implemented as a library primitive with a hard no-provider fallback mode.
-- The existing FastAPI research endpoint has not yet been refactored to use this router. End-to-end service model-off behavior is therefore NOT ESTABLISHED.
+- Authenticated `/compute` and `/compute/capabilities` endpoints now expose the deterministic math registry. This does not make the natural-language `/ask` and `/api/v1/research` endpoints model-independent.
 - The router does not yet perform automatic natural-language task classification or payload schema validation beyond typed handler return values.
 - The existing runtime's bounded planner, isolated code sandbox and full objective-to-execution pipeline remain incomplete.
 - Do not execute untrusted Python in-process. No general-purpose Python sandbox is delivered by this increment.
