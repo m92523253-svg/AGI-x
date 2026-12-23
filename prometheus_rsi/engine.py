@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from RSI_ENGINE import OllamaClient
+from prometheus_rsi.model_router import client_from_env
 
 ALLOWED_FILES = {
     "RSI_ENGINE.py",
@@ -102,7 +103,22 @@ class RepositoryRSI:
         self.state = state_dir.resolve()
         self.state.mkdir(parents=True, exist_ok=True)
         self.memory = CycleMemory(self.state / "rsi_cycles.sqlite3")
-        self.llm = OllamaClient(endpoint, model, temperature=0.15)
+        research_client = client_from_env("RESEARCH", temperature=0.15)
+        coder_client = client_from_env("CODER", temperature=0.15)
+        if (research_client is None) != (coder_client is None):
+            raise RuntimeError(
+                "Configure both RSI_RESEARCH_ENDPOINT/MODEL and "
+                "RSI_CODER_ENDPOINT/MODEL, or configure neither to use legacy Ollama."
+            )
+        if research_client is None:
+            legacy_client = OllamaClient(endpoint, model, temperature=0.15)
+            self.research_llm = legacy_client
+            self.coder_llm = legacy_client
+        else:
+            self.research_llm = research_client
+            self.coder_llm = coder_client
+        # Compatibility alias for existing tests and integrations.
+        self.llm = self.coder_llm
 
     def git(self, *args: str, cwd: Path | None = None) -> str:
         result = run(["git", *args], cwd=cwd or self.repo)
@@ -198,8 +214,8 @@ are immutable and cannot be changed.
 Do not include markdown fences. If no safe, worthwhile change exists,
 return an empty unified_diff and explain why. Do not claim tests passed.
 """
-        return self.llm.generate_json(
-            "You are the PROMETHEUS RSI implementation agent. Be conservative, exact, and evidence-driven.",
+        return self.coder_llm.generate_json(
+            "You are the PROMETHEUS RSI coding and implementation agent. Be conservative, exact, and evidence-driven.",
             prompt,
         )
 
@@ -227,8 +243,9 @@ Return JSON:
 Never say the change is independently verified. A passing suite is necessary,
 not sufficient.
 """
-        return self.llm.generate_json(
-            "You are a hostile, skeptical software assurance reviewer. Find reasons to reject.",
+        return self.research_llm.generate_json(
+            "You are a hostile, skeptical research assurance reviewer. Find reasons to reject. "
+            "You are a separate model role, but do not claim cryptographic or institutional independence.",
             prompt,
         )
 
