@@ -36,6 +36,12 @@ jobs:
           restore-keys: |
             prometheus-rsi-state-
 
+      - name: Cache local Ollama model
+        uses: actions/cache@v4
+        with:
+          path: ~/.ollama/models
+          key: ollama-qwen2.5-coder-7b-v1
+
       - name: Install Ollama and start local inference
         shell: bash
         run: |
@@ -54,6 +60,7 @@ jobs:
       - name: Run one bounded RSI cycle
         env:
           RSI_MODEL: qwen2.5-coder:7b
+          RSI_OLLAMA_TIMEOUT: "600"
           RSI_SANDBOX_IMAGE: prometheus-rsi-sandbox:latest
         run: python -m prometheus_rsi.engine --repo . --state-dir .rsi-state
 
