@@ -231,9 +231,9 @@ RECENT RSI HISTORY: {json.dumps(history, ensure_ascii=False)}
 SOURCE CONTEXT:
 {context}
 
-Choose ONE highest-value correctness, security, recovery, or reproducibility
-flaw. Do not change public websites, credentials, deployment configuration,
-the immutable AGI-XAT baseline, or unrelated files.
+Implement the supplied research hypothesis rather than selecting a different
+problem. Preserve all safety boundaries, credentials, deployment configuration,
+the immutable AGI-XAT baseline, and unrelated files.
 
 Return JSON with:
 - hypothesis: concise testable claim
