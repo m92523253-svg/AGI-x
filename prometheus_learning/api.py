@@ -47,6 +47,11 @@ class ValidationRequest(BaseModel):
     falsification_cases: list[dict[str, Any]] = Field(min_length=1, max_length=256)
 
 
+class RetireRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=2000)
+
+
 def _expr(data: dict[str, Any], *, depth: int = 1, budget: list[int] | None = None) -> RationalExpression:
     budget = budget if budget is not None else [0]
     budget[0] += 1
@@ -143,6 +148,23 @@ def execute_mechanism(mechanism_id: str, request: MechanismExecute) -> dict[str,
         raise HTTPException(status_code=404, detail="Mechanism not found") from exc
     except (TypeError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    finally:
+        registry.close()
+
+
+@router.post("/mechanisms/{mechanism_id}/retire")
+def retire_mechanism(mechanism_id: str, request: RetireRequest) -> dict[str, Any]:
+    registry = _registry()
+    try:
+        result = registry.retire(mechanism_id, request.reason)
+        return {
+            "mechanism_id": mechanism_id, "version": result["version"],
+            "status": result["status"], "record_digest": result["record_digest"],
+        }
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Mechanism not found") from exc
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     finally:
         registry.close()
 
