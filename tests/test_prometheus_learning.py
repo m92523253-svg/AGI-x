@@ -181,3 +181,27 @@ def test_compiler_limits_must_be_positive_integers():
         CompilerLimits(max_nodes=0)
     with pytest.raises(ValueError, match="positive integers"):
         CompilerLimits(max_depth=True)
+
+
+def test_exact_affine_induction_discovers_candidate_without_model():
+    from prometheus_learning.synthesis import SynthesisError, synthesize_affine_mechanism
+
+    result = synthesize_affine_mechanism(
+        "learned_affine",
+        [
+            {"x": "0", "y": "1/3"},
+            {"x": "2/3", "y": "4/3"},
+            {"x": "2", "y": "10/3"},
+        ],
+        provenance={"source": "synthetic-observations"},
+    )
+    assert result.slope == "3/2"
+    assert result.intercept == "1/3"
+    assert result.sample_count == 3
+    assert len(result.sample_digest) == 64
+    assert RationalMechanismCompiler().execute(result.mechanism, {"x": "4/3"}) == {"y": "7/3"}
+    with pytest.raises(SynthesisError, match="not exactly affine"):
+        synthesize_affine_mechanism(
+            "inconsistent_affine",
+            [{"x": 0, "y": 0}, {"x": 1, "y": 1}, {"x": 2, "y": 9}],
+        )
