@@ -29,6 +29,7 @@ def test_empty_diff_is_not_a_candidate(tmp_path, monkeypatch):
     engine = RepositoryRSI(tmp_path, tmp_path / "state", "test", "http://localhost")
     engine.llm = FakeLLM()
     monkeypatch.setattr(engine, "git", lambda *args, **kwargs: "rsi/prometheus-autonomy" if args[:2] == ("branch", "--show-current") else "a" * 40)
+    monkeypatch.setattr(engine, "run", lambda *args, **kwargs: __import__("subprocess").CompletedProcess(args[0], 0, "", ""))
     result = engine.cycle()
     assert result["status"] == "no_patch"
 
