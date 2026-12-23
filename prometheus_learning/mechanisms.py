@@ -24,6 +24,8 @@ class MechanismExecutionError(ValueError):
 def _fraction(value: object) -> Fraction:
     if isinstance(value, bool) or isinstance(value, float):
         raise MechanismExecutionError("only exact integer or rational inputs are accepted")
+    if isinstance(value, str) and len(value) > 256:
+        raise MechanismExecutionError("rational string exceeds the 256-character limit")
     try:
         result = value if isinstance(value, Fraction) else Fraction(value)
     except (TypeError, ValueError, ZeroDivisionError, OverflowError) as exc:
@@ -190,8 +192,25 @@ class RationalMechanismCompiler:
             errors.append("output names must be lowercase identifiers")
         if not isinstance(mechanism.provenance, Mapping) or not mechanism.provenance:
             errors.append("non-empty provenance is required")
-        elif any(not isinstance(k, str) or not k.strip() or not isinstance(v, str) or not v.strip() for k, v in mechanism.provenance.items()):
-            errors.append("provenance keys and values must be non-empty strings")
+        elif len(mechanism.provenance) > 32 or any(
+            not isinstance(k, str) or not k.strip() or len(k) > 100
+            or not isinstance(v, str) or not v.strip() or len(v) > 1000
+            for k, v in mechanism.provenance.items()
+        ):
+            errors.append("provenance must contain at most 32 bounded non-empty string pairs")
+        for label, values in (
+            ("assumptions", mechanism.assumptions),
+            ("invariants", mechanism.invariants),
+            ("failure_boundaries", mechanism.failure_boundaries),
+        ):
+            if len(values) > 64 or any(not isinstance(item, str) or not item.strip() or len(item) > 2000 for item in values):
+                errors.append(f"{label} must contain at most 64 bounded non-empty strings")
+        if len(mechanism.counterexamples) > 64 or any(
+            not isinstance(item, Mapping) or len(item) > 32
+            or any(not isinstance(k, str) or len(k) > 100 or not isinstance(v, str) or len(v) > 1000 for k, v in item.items())
+            for item in mechanism.counterexamples
+        ):
+            errors.append("counterexamples exceed the bounded metadata schema")
         input_names = set(mechanism.inputs)
         bound_names: set[str] = set()
         for bound in mechanism.bounds:
