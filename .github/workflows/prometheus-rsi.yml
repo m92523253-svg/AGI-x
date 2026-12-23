@@ -24,7 +24,7 @@ jobs:
       - name: Checkout RSI candidate branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ vars.RSI_CANDIDATE_BRANCH || 'rsi/prometheus-autonomy' }}
+          ref: ${{ vars.RSI_CANDIDATE_BRANCH || 'rsi/hybrid-model-routing' }}
           fetch-depth: 0
           persist-credentials: true
 
@@ -57,7 +57,7 @@ jobs:
             echo "RSI_CODER_ENDPOINT=$RSI_CODER_ENDPOINT"
             echo "RSI_CODER_MODEL=$RSI_CODER_MODEL"
             echo "RSI_CODER_API_KEY=$RSI_CODER_API_KEY"
-            echo "RSI_CANDIDATE_BRANCH=${{ vars.RSI_CANDIDATE_BRANCH || 'rsi/prometheus-autonomy' }}"
+            echo "RSI_CANDIDATE_BRANCH=${{ vars.RSI_CANDIDATE_BRANCH || 'rsi/hybrid-model-routing' }}"
           } >> "$GITHUB_ENV"
 
       - name: Build isolated test image
