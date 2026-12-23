@@ -88,6 +88,11 @@ class CompilerLimits:
     max_depth: int = 32
     max_abs_value_bits: int = 4096
 
+    def __post_init__(self) -> None:
+        if any(isinstance(value, bool) or not isinstance(value, int) or value < 1
+               for value in (self.max_nodes, self.max_depth, self.max_abs_value_bits)):
+            raise ValueError("compiler limits must be positive integers")
+
 
 def _expr_payload(node: RationalExpression) -> dict:
     return {
