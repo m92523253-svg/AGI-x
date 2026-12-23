@@ -65,3 +65,44 @@ def test_openai_compatible_response_is_parsed(monkeypatch):
     assert result["hypothesis"] == "none"
     assert captured["url"] == "https://coder.example/v1/chat/completions"
     assert captured["auth"] == "Bearer secret"
+
+
+
+def test_research_role_selects_hypothesis_and_coder_implements(tmp_path, monkeypatch):
+    from prometheus_rsi.engine import RepositoryRSI
+
+    class FakeClient:
+        def __init__(self, result):
+            self.result = result
+            self.calls = []
+
+        def generate_json(self, system_prompt, user_prompt):
+            self.calls.append((system_prompt, user_prompt))
+            return self.result
+
+    monkeypatch.delenv("RSI_RESEARCH_ENDPOINT", raising=False)
+    monkeypatch.delenv("RSI_RESEARCH_MODEL", raising=False)
+    monkeypatch.delenv("RSI_CODER_ENDPOINT", raising=False)
+    monkeypatch.delenv("RSI_CODER_MODEL", raising=False)
+    engine = RepositoryRSI(tmp_path, tmp_path / "state", "legacy-test", "http://localhost")
+    research = FakeClient({
+        "hypothesis": "A measurable retry cap prevents unbounded request retries.",
+        "rationale": "The source shows retry loops.",
+        "expected_metric": "Retries never exceed configured cap.",
+    })
+    coder = FakeClient({
+        "unified_diff": "diff --git a/async_jobs.py b/async_jobs.py",
+        "hypothesis": "implementation",
+    })
+    engine.remote_routing = True
+    engine.research_llm = research
+    engine.llm = coder
+
+    plan = engine.formulate_hypothesis("source evidence", [], "abc123")
+    patch = engine.propose("source evidence", [], "abc123", plan)
+
+    assert len(research.calls) == 1
+    assert "expected_metric" in research.calls[0][1]
+    assert len(coder.calls) == 1
+    assert plan["hypothesis"] in coder.calls[0][1]
+    assert patch["unified_diff"].startswith("diff --git")
