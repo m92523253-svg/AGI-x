@@ -1,0 +1,33 @@
+name: PROMETHEUS mathematical learning tests
+
+on:
+  push:
+    branches:
+      - research/prometheus-math-first
+  pull_request:
+    branches:
+      - research/prometheus-math-first
+
+permissions:
+  contents: read
+
+jobs:
+  deterministic-learning:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt httpx
+      - name: Run exact rational CSG and API tests
+        run: |
+          python -m pytest -q tests/test_prometheus_learning.py prometheus_learning/test_api.py
+      - name: Run existing deterministic math and engine regression tests
+        run: |
+          python -m pytest -q prometheus_engine/test_engine.py
