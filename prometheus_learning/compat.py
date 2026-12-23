@@ -51,11 +51,13 @@ def import_legacy_integer_program(
         for item in getattr(program, "preconditions")
     )
     merged_provenance = dict(provenance)
-    merged_provenance.setdefault("source_format", "legacy_integer_csg_v1")
-    merged_provenance.setdefault("source_program_id", str(program.program_id))
-    merged_provenance.setdefault("source_context_id", str(program.context_id))
-    merged_provenance.setdefault("source_input_types", repr(dict(getattr(program, "input_types", {}))))
-    merged_provenance.setdefault("source_output_types", repr(dict(getattr(program, "output_types", {}))))
+    merged_provenance.update({
+        "source_format": "legacy_integer_csg_v1",
+        "source_program_id": str(program.program_id),
+        "source_context_id": str(program.context_id),
+        "source_input_types": repr(dict(getattr(program, "input_types", {}))),
+        "source_output_types": repr(dict(getattr(program, "output_types", {}))),
+    })
     return RationalMechanism(
         mechanism_id=str(program.program_id),
         inputs=tuple(program.inputs),
