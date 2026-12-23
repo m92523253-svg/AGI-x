@@ -109,12 +109,24 @@ def test_registry_is_append_only_and_checksums_survive_restart(tmp_path):
 
 
 def test_tampered_record_chain_is_detected(tmp_path):
+    from prometheus_learning.registry import RegistryIntegrityError
+
     path = tmp_path / "tamper.sqlite3"
     registry = RationalGenomeRegistry(path)
     registry.register(affine_mechanism())
-    with pytest.raises(sqlite3.IntegrityError):
-        registry._connection.execute("UPDATE rational_genome_versions SET status='VALIDATED'")
     registry.close()
+
+    # Simulate an administrator or offline process bypassing the append-only trigger.
+    connection = sqlite3.connect(path)
+    connection.execute("DROP TRIGGER rational_genome_no_update")
+    connection.execute("UPDATE rational_genome_versions SET status='VALIDATED'")
+    connection.commit()
+    connection.close()
+
+    reopened = RationalGenomeRegistry(path)
+    with pytest.raises(RegistryIntegrityError, match="checksum"):
+        reopened.get("affine_half")
+    reopened.close()
 
 
 def test_only_validated_mechanisms_can_be_reused_by_default():
