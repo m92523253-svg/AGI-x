@@ -8,6 +8,7 @@ from .mechanisms import (
     MechanismExecutionError,
     mechanism_sha256,
 )
+from .compat import import_legacy_integer_program
 from .registry import (
     GenomeStatus,
     RationalGenomeRegistry,
@@ -18,5 +19,5 @@ __all__ = [
     "RationalExpression", "RationalInputBound", "RationalMechanism",
     "RationalMechanismCompiler", "MechanismExecutionError",
     "mechanism_sha256", "GenomeStatus", "RationalGenomeRegistry",
-    "ValidationReport",
+    "ValidationReport", "import_legacy_integer_program",
 ]
