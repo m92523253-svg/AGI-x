@@ -159,3 +159,25 @@ def test_legacy_modulo_program_fails_closed_in_rational_adapter():
     )
     with pytest.raises(ValueError, match="no exact-rational adapter"):
         import_legacy_integer_program(legacy, provenance={"migration": "test"})
+
+
+def test_retirement_is_append_only_and_disables_future_reuse(tmp_path):
+    registry = RationalGenomeRegistry(tmp_path / "retire.sqlite3")
+    registry.register(affine_mechanism())
+    registry.validate("affine_half", [{"inputs": {"x": "0"}, "expected": {"y": "1/3"}}], [{"inputs": {"x": "11"}}])
+    retired = registry.retire("affine_half", "superseded by a stronger mechanism")
+    assert retired["status"] == "RETIRED"
+    assert retired["version"] == 3
+    with pytest.raises(ValueError, match="validated"):
+        registry.execute("affine_half", {"x": "1"})
+    with pytest.raises(ValueError, match="invalid mechanism lifecycle"):
+        registry.validate("affine_half", [{"inputs": {"x": "0"}, "expected": {"y": "1/3"}}], [{"inputs": {"x": "11"}}])
+    registry.close()
+
+
+def test_compiler_limits_must_be_positive_integers():
+    from prometheus_learning.mechanisms import CompilerLimits
+    with pytest.raises(ValueError, match="positive integers"):
+        CompilerLimits(max_nodes=0)
+    with pytest.raises(ValueError, match="positive integers"):
+        CompilerLimits(max_depth=True)
