@@ -73,3 +73,21 @@ def test_learning_api_is_covered_by_existing_bearer_auth(tmp_path, monkeypatch):
     monkeypatch.setenv("PROMETHEUS_DB", str(tmp_path / "auth.sqlite3"))
     response = TestClient(engine.app).get("/learning/mechanisms")
     assert response.status_code == 401
+
+
+def test_learning_api_synthesizes_and_persists_exact_affine_candidate(tmp_path, monkeypatch):
+    client = client_for_learning(monkeypatch, tmp_path)
+    response = client.post("/learning/synthesize/affine", json={
+        "mechanism_id": "api_learned",
+        "samples": [
+            {"x": "0", "y": "1/3"},
+            {"x": "2/3", "y": "4/3"},
+            {"x": "2", "y": "10/3"},
+        ],
+        "provenance": {"source": "api-synthesis-test"},
+    })
+    assert response.status_code == 201
+    assert response.json()["status"] == "CANDIDATE"
+    assert response.json()["slope"] == "3/2"
+    assert response.json()["intercept"] == "1/3"
+    assert client.get("/learning/mechanisms/api_learned").status_code == 200
