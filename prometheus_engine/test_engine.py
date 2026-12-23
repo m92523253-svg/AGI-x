@@ -222,3 +222,21 @@ def test_deterministic_math_endpoint_requires_authentication():
         "task_type": "rational.add", "payload": {"a": 1, "b": 2}
     })
     assert response.status_code == 401
+
+def test_deterministic_math_endpoint_enforces_resource_bounds(tmp_path, monkeypatch):
+    monkeypatch.setattr(engine, "DB", tmp_path / "math-api.sqlite3")
+    monkeypatch.setenv("PROMETHEUS_MODEL_MODE", "disabled")
+    client = authorized_client(monkeypatch)
+    huge_integer = client.post("/compute", json={
+        "task_type": "rational.add", "payload": {"a": 1 << 5000, "b": 1}
+    })
+    assert huge_integer.status_code == 422
+    excessive_polynomial = client.post("/compute", json={
+        "task_type": "polynomial.evaluate",
+        "payload": {"coefficients": [1] * 257, "x": 2},
+    })
+    assert excessive_polynomial.status_code == 422
+    boolean_input = client.post("/compute", json={
+        "task_type": "rational.add", "payload": {"a": True, "b": 1}
+    })
+    assert boolean_input.status_code == 422
