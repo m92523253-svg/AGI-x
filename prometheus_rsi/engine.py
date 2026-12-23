@@ -25,13 +25,11 @@ from RSI_ENGINE import OllamaClient
 ALLOWED_FILES = {
     "RSI_ENGINE.py",
     "async_jobs.py",
-    "test_async_jobs.py",
     "prometheus_engine/app.py",
-    "prometheus_engine/test_engine.py",
 }
 TEST_COMMAND = [
     "python", "-m", "pytest", "-q",
-    "prometheus_engine/test_engine.py", "test_async_jobs.py",
+    "prometheus_engine/test_engine.py", "test_async_jobs.py", "prometheus_rsi/test_engine.py",
 ]
 MAX_CONTEXT_CHARS = 26000
 MAX_PATCH_CHARS = 45000
@@ -242,8 +240,7 @@ not sufficient.
         shutil.rmtree(worktree)
         try:
             self.git("worktree", "add", "--detach", str(worktree), base_sha)
-            check = run(["git", "apply", "--check", "-"], cwd=worktree)
-            # Feed patch over stdin in a separate invocation (run() intentionally has no stdin).
+            # Validate the patch before applying it; candidate code cannot alter the test suite.
             apply_check = subprocess.run(
                 ["git", "apply", "--check", "-"], cwd=worktree, input=patch,
                 text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
