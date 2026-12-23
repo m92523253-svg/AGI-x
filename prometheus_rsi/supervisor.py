@@ -63,7 +63,9 @@ def main() -> int:
     print(json.dumps({
         "event": "supervisor_started", "branch": git(repo, "branch", "--show-current"),
         "candidate_branch": candidate_branch,
-        "head": git(repo, "rev-parse", "HEAD"), "model": args.model,
+        "head": git(repo, "rev-parse", "HEAD"),
+        "research_model": os.getenv("RSI_RESEARCH_MODEL", ""),
+        "coder_model": os.getenv("RSI_CODER_MODEL", args.model),
         "max_cycles": args.max_cycles, "max_runtime_seconds": args.max_runtime_seconds,
     }), flush=True)
 
@@ -80,7 +82,8 @@ def main() -> int:
         record: dict[str, Any] = {
             "cycle_id": cycle_id, "sequence": index,
             "started_at": datetime.now(timezone.utc).isoformat(),
-            "model": args.model,
+            "research_model": os.getenv("RSI_RESEARCH_MODEL", ""),
+            "coder_model": os.getenv("RSI_CODER_MODEL", args.model),
         }
         try:
             branch = git(repo, "branch", "--show-current")
