@@ -22,6 +22,6 @@ jobs:
       - name: Run PROMETHEUS runtime tests
         run: python -m pytest -q prometheus_engine/test_engine.py test_async_jobs.py
       - name: Run deterministic mathematics tests
-        run: python -m pytest -q tests/test_prometheus_math_exact.py
+        run: python -m pytest -q tests/test_prometheus_math_exact.py tests/test_prometheus_math_symbolic.py tests/test_prometheus_router.py
 
 # Workflow revision: verify PROMETHEUS runtime behavior and transactional job fencing.
