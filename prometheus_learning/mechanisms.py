@@ -182,12 +182,12 @@ class RationalMechanismCompiler:
             errors.append("mechanism_id must be a lowercase identifier")
         if isinstance(mechanism.version, bool) or not isinstance(mechanism.version, int) or mechanism.version < 1:
             errors.append("version must be a positive integer")
-        if not mechanism.inputs or len(set(mechanism.inputs)) != len(mechanism.inputs):
-            errors.append("inputs must be non-empty and unique")
+        if not mechanism.inputs or len(mechanism.inputs) > 64 or len(set(mechanism.inputs)) != len(mechanism.inputs):
+            errors.append("inputs must contain 1-64 unique names")
         if any(not isinstance(n, str) or not _IDENTIFIER.fullmatch(n) for n in mechanism.inputs):
             errors.append("input names must be lowercase identifiers")
-        if not mechanism.outputs:
-            errors.append("at least one output is required")
+        if not mechanism.outputs or len(mechanism.outputs) > 32:
+            errors.append("outputs must contain 1-32 entries")
         if any(not isinstance(n, str) or not _IDENTIFIER.fullmatch(n) for n in mechanism.outputs):
             errors.append("output names must be lowercase identifiers")
         if not isinstance(mechanism.provenance, Mapping) or not mechanism.provenance:
@@ -211,6 +211,8 @@ class RationalMechanismCompiler:
             for item in mechanism.counterexamples
         ):
             errors.append("counterexamples exceed the bounded metadata schema")
+        if len(mechanism.bounds) > 64:
+            errors.append("at most 64 input bounds are permitted")
         input_names = set(mechanism.inputs)
         bound_names: set[str] = set()
         for bound in mechanism.bounds:
