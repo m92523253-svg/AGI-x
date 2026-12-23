@@ -10,7 +10,7 @@ A mechanism is inert typed AST data, not Python source. Its canonical payload in
 - assumptions, invariants, failure boundaries and counterexamples;
 - provenance and version lineage.
 
-The interpreter supports exact rational add, subtract, multiply, divide and unary negation. It rejects floats, booleans, unknown operations, undeclared inputs, out-of-range values, division by zero, excessive AST depth/nodes and oversized rational values. It never calls `eval`.
+The interpreter supports exact rational add, subtract, multiply, divide and unary negation. A fail-closed compatibility adapter imports the existing integer CSG AST for add/subtract/multiply while preserving source provenance; legacy modulo programs are rejected because modulo is not a field operation over arbitrary rationals. It rejects floats, booleans, unknown operations, undeclared inputs, out-of-range values, division by zero, excessive AST depth/nodes and oversized rational values. It never calls `eval`.
 
 ## Persistence and lifecycle
 
