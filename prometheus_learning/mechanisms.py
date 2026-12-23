@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from math import gcd
 from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Mapping
@@ -34,6 +35,52 @@ def _fraction(value: object) -> Fraction:
 
 def fraction_text(value: Fraction) -> str:
     return str(value.numerator) if value.denominator == 1 else f"{value.numerator}/{value.denominator}"
+
+
+def _bounded_add(left: Fraction, right: Fraction, limit: int, *, subtract: bool = False) -> Fraction:
+    common = gcd(left.denominator, right.denominator)
+    left_scale = right.denominator // common
+    right_scale = left.denominator // common
+    if max(left.numerator.bit_length() + left_scale.bit_length(),
+           right.numerator.bit_length() + right_scale.bit_length()) > limit + 1:
+        raise MechanismExecutionError("rational addition exceeds bit limit")
+    numerator = left.numerator * left_scale
+    other = right.numerator * right_scale
+    numerator = numerator - other if subtract else numerator + other
+    denominator = right_scale * right.denominator
+    if numerator.bit_length() > limit or denominator.bit_length() > limit:
+        raise MechanismExecutionError("rational addition exceeds bit limit")
+    return Fraction(numerator, denominator)
+
+
+def _bounded_multiply(left: Fraction, right: Fraction, limit: int) -> Fraction:
+    cross_left = gcd(abs(left.numerator), right.denominator)
+    cross_right = gcd(abs(right.numerator), left.denominator)
+    a, d = left.numerator // cross_left, right.denominator // cross_left
+    b, c = right.numerator // cross_right, left.denominator // cross_right
+    if a.bit_length() + b.bit_length() > limit + 1 or c.bit_length() + d.bit_length() > limit + 1:
+        raise MechanismExecutionError("rational multiplication exceeds bit limit")
+    numerator, denominator = a * b, c * d
+    if numerator.bit_length() > limit or denominator.bit_length() > limit:
+        raise MechanismExecutionError("rational multiplication exceeds bit limit")
+    return Fraction(numerator, denominator)
+
+
+def _bounded_divide(left: Fraction, right: Fraction, limit: int) -> Fraction:
+    if right == 0:
+        raise MechanismExecutionError("division by zero")
+    cross_num = gcd(abs(left.numerator), abs(right.numerator))
+    cross_den = gcd(left.denominator, right.denominator)
+    a, b = left.numerator // cross_num, right.numerator // cross_num
+    d, c = right.denominator // cross_den, left.denominator // cross_den
+    if a.bit_length() + d.bit_length() > limit + 1 or c.bit_length() + b.bit_length() > limit + 1:
+        raise MechanismExecutionError("rational division exceeds bit limit")
+    numerator, denominator = a * d, c * b
+    if denominator < 0:
+        numerator, denominator = -numerator, -denominator
+    if numerator.bit_length() > limit or denominator.bit_length() > limit:
+        raise MechanismExecutionError("rational division exceeds bit limit")
+    return Fraction(numerator, denominator)
 
 
 @dataclass(frozen=True)
@@ -208,6 +255,10 @@ class RationalMechanismCompiler:
         if set(inputs) != set(mechanism.inputs):
             raise MechanismExecutionError("runtime inputs must exactly match the declared interface")
         values = {name: _fraction(value) for name, value in inputs.items()}
+        if any(value.numerator.bit_length() > self.limits.max_abs_value_bits
+               or value.denominator.bit_length() > self.limits.max_abs_value_bits
+               for value in values.values()):
+            raise MechanismExecutionError("runtime rational exceeds bit limit")
         for bound in mechanism.bounds:
             value = values[bound.name]
             if not _fraction(bound.minimum) <= value <= _fraction(bound.maximum):
@@ -227,15 +278,13 @@ class RationalMechanismCompiler:
             else:
                 left, right = run(node.left, depth + 1), run(node.right, depth + 1)
                 if node.op == "add":
-                    result = left + right
+                    result = _bounded_add(left, right, self.limits.max_abs_value_bits)
                 elif node.op == "sub":
-                    result = left - right
+                    result = _bounded_add(left, right, self.limits.max_abs_value_bits, subtract=True)
                 elif node.op == "mul":
-                    result = left * right
+                    result = _bounded_multiply(left, right, self.limits.max_abs_value_bits)
                 elif node.op == "div":
-                    if right == 0:
-                        raise MechanismExecutionError("division by zero")
-                    result = left / right
+                    result = _bounded_divide(left, right, self.limits.max_abs_value_bits)
                 else:
                     raise MechanismExecutionError("unsupported operation")
             if result.numerator.bit_length() > self.limits.max_abs_value_bits or result.denominator.bit_length() > self.limits.max_abs_value_bits:
