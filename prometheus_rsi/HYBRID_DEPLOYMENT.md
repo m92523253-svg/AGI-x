@@ -28,6 +28,14 @@ Create repository Actions variables:
 
 Never commit API keys. Endpoint secrets must point to an actually provisioned inference service. A Hugging Face model repository URL is not an inference endpoint.
 
+### Hugging Face Inference Providers option
+
+Hugging Face currently lists live providers for both selected models. Qwen3.8-27B has several listed providers; Qwen3-Coder-Next currently lists Parasail. The OpenAI-compatible router endpoint is `https://router.huggingface.co/v1`.
+
+For that route, set both endpoint secrets to the router URL, set the model variables to the two model IDs above, and use the same fine-grained Hugging Face token with Inference permissions for both API-key secrets. This is optional; any compatible provider can be used instead.
+
+**Billing warning:** Hugging Face Inference Providers are pay-as-you-go. Its current pricing documentation says Free accounts have no included monthly credits; PRO includes $2/month. Do not enable the scheduled workflow until the account owner has checked provider rates and approved a spending limit. The RSI cycle and token caps limit usage but are not a dollar-denominated billing cap.
+
 ## Bounded continuous run
 
 The workflow runs at most 24 RSI cycles and at most 19,800 seconds (5.5 hours), with a 300-second idle interval between cycles and a stop after three consecutive failures. Each inference request has a 240-second timeout, at most three attempts and an 8,192-token output cap. The workflow itself has a six-hour timeout.
