@@ -58,7 +58,7 @@ def test_solver_rejects_bad_rhs_shape():
 
 
 def test_determinism_of_elimination():
-    a = [[3, 2, -1], [2, -2, 4], [-1, 0.0 if False else 0, -1]]
+    a = [[3, 2, -1], [2, -2, 4], [-1, 0, -1]]
     b = [1, -2, 0]
     # Use integer-only inputs at the exact boundary.
     a[2][1] = 0
