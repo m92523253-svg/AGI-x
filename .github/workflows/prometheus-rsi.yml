@@ -1,0 +1,76 @@
+name: PROMETHEUS RSI autonomous development
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/prometheus-rsi.yml"
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: prometheus-rsi-autonomous-cycle
+  cancel-in-progress: false
+
+jobs:
+  rsi-cycle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout RSI candidate branch
+        uses: actions/checkout@v4
+        with:
+          ref: rsi/prometheus-autonomy
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Restore persistent RSI memory
+        uses: actions/cache/restore@v4
+        with:
+          path: .rsi-state
+          key: prometheus-rsi-state-${{ github.run_id }}
+          restore-keys: |
+            prometheus-rsi-state-
+
+      - name: Install Ollama and start local inference
+        shell: bash
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          nohup ollama serve >/tmp/ollama.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
+          ollama pull qwen2.5-coder:7b
+
+      - name: Build isolated test image
+        run: docker build -f prometheus_rsi/Dockerfile.sandbox -t prometheus-rsi-sandbox:latest .
+
+      - name: Run one bounded RSI cycle
+        env:
+          RSI_MODEL: qwen2.5-coder:7b
+          RSI_SANDBOX_IMAGE: prometheus-rsi-sandbox:latest
+        run: python -m prometheus_rsi.engine --repo . --state-dir .rsi-state
+
+      - name: Upload cycle evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prometheus-rsi-cycle-${{ github.run_id }}
+          path: |
+            .rsi-state/latest-cycle.json
+            /tmp/ollama.log
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Persist RSI memory
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .rsi-state
+          key: prometheus-rsi-state-${{ github.run_id }}
