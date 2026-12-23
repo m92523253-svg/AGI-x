@@ -11,14 +11,16 @@ python -m pip install "fastapi>=0.115,<1" "uvicorn[standard]>=0.30,<1" "pydantic
 export PROMETHEUS_MODEL_ENDPOINT="http://127.0.0.1:11434/v1/chat/completions"
 export PROMETHEUS_MODEL="qwen2.5-coder:7b"
 export PROMETHEUS_DB="./data/prometheus.sqlite3"
+export PROMETHEUS_ACCESS_TOKEN="<long-random-api-token>"
 uvicorn prometheus_engine.app:app --host 127.0.0.1 --port 8000
 ```
 
-Keep provider API keys on the backend host. Individual research requests cannot override the model endpoint or credentials.
+Keep provider API keys on the backend host. Set `PROMETHEUS_API_KEY`; `OPENROUTER_API_KEY` is accepted as a fallback. Individual research requests cannot override the model endpoint or credentials.
 
 ## API
 
-- `GET /health` and `GET /ready`
+- Public operational routes: `GET /health`, `GET /ready`, `GET /`, and API documentation routes.
+- Protected routes require `Authorization: Bearer $PROMETHEUS_ACCESS_TOKEN`.
 - `POST /sessions` and `GET /sessions/{id}/messages`
 - `POST /api/v1/research` or `POST /ask`
 - `POST /sessions/{id}/evidence`
@@ -26,21 +28,38 @@ Keep provider API keys on the backend host. Individual research requests cannot 
 - `POST /csg/{id}/{version}/verification`
 - `POST /csg/{id}/{version}/transition?target=...`
 
-## Verification trust boundary
+If `PROMETHEUS_ACCESS_TOKEN` is unset, protected routes fail closed with HTTP 401.
 
-Configure a high-entropy backend secret and an explicit server-side verifier allowlist:
+## CSG verification trust boundary
+
+Configure a separate high-entropy verifier secret and explicit server-side allowlist:
 
 ```bash
-export PROMETHEUS_VERIFIER_TOKEN="<long-random-secret>"
+export PROMETHEUS_VERIFIER_TOKEN="<different-long-random-secret>"
 export PROMETHEUS_TRUSTED_VERIFIERS="independent-verifier-service"
 ```
 
-The endpoint requires the bearer token and an allowlisted verifier ID. This is an access-control gate, not proof of scientific independence. A separately operated verifier, signed evidence, reproducible test artifacts and audit review are still required.
+The verification endpoint requires:
+- The API access bearer token in `Authorization`.
+- The verifier bearer token in `X-PROMETHEUS-VERIFIER-TOKEN`.
+- A verifier ID in the server-side allowlist.
+- The exact `genome_digest` returned when the immutable CSG version was created.
+- A 64-character `evidence_digest` supplied by the verifier.
+
+The stored genome digest is compared before a verification can be recorded. Promotion to `VERIFIED` requires a passing verification bound to the exact stored genome digest. Legacy verification records without a genome digest are not eligible for promotion.
+
+This is an access-control and payload-binding gate, not proof of scientific independence or proof that the referenced evidence artifact is genuine. A separately operated verifier, signed artifacts, reproducible test execution and audit review are still required.
 
 ## Evidence semantics
 
 Model-generated responses are labelled `MODEL_GENERATED_NOT_INDEPENDENTLY_VERIFIED`. Submitted claims are stored as `UNVERIFIED`. No model-generated answer can verify itself.
 
+## Background job fencing
+
+The AGI-X experiment queue uses SQLite transactions and monotonically increasing lease/fencing tokens. A worker can commit only while its token matches the active job token. Recovery increments the token before requeueing; late results from the prior worker are rejected and recorded in `experiment_job_events`.
+
+This protects persisted job state from stale workers. It does not provide exactly-once execution of external side effects. Recovery can cause re-execution, so any executor that performs side effects must supply its own idempotency controls. Lease expiry/renewal and long-running worker heartbeats remain future work.
+
 ## Explicit limitations
 
-This increment does not yet implement the complete autonomous planner, research/search adapters, sandboxed execution, experiment scheduler, independent verifier service, cross-model transfer programme, learning evaluation or Android APK. Those remain open work. Do not describe this package as a complete PROMETHEUS system.
+This increment does not yet implement the complete autonomous planner, research/search adapters, sandboxed execution, experiment scheduler, independently operated verifier service, cross-model transfer programme, replicated learning evaluation or complete Android release. Do not describe this package as a complete PROMETHEUS system.
