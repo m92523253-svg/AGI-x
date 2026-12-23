@@ -69,7 +69,14 @@ jobs:
           RSI_SANDBOX_IMAGE: prometheus-rsi-sandbox:latest
           RSI_MODEL_TIMEOUT: "240"
           RSI_MODEL_RETRIES: "3"
-        run: python -m prometheus_rsi.engine --repo . --state-dir .rsi-state
+        run: >-
+          python -m prometheus_rsi.supervisor
+          --repo .
+          --state-dir .rsi-state
+          --max-cycles 24
+          --max-runtime-seconds 19800
+          --idle-seconds 300
+          --max-consecutive-errors 3
 
       - name: Upload cycle evidence
         if: always()
@@ -78,6 +85,8 @@ jobs:
           name: prometheus-rsi-cycle-${{ github.run_id }}
           path: |
             .rsi-state/latest-cycle.json
+            .rsi-state/supervisor-summary.json
+            .rsi-state/cycles/*.json
           if-no-files-found: warn
           retention-days: 30
 
