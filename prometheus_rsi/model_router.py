@@ -31,6 +31,7 @@ class OpenAICompatibleClient:
         temperature: float = 0.15,
         timeout: float = 240.0,
         retries: int = 3,
+        max_tokens: int = 8192,
     ) -> None:
         self.endpoint = self._normalize_endpoint(endpoint)
         self.model = model
@@ -38,6 +39,7 @@ class OpenAICompatibleClient:
         self.temperature = temperature
         self.timeout = max(5.0, float(timeout))
         self.retries = max(1, min(int(retries), 5))
+        self.max_tokens = max(256, min(int(max_tokens), 32768))
 
     @staticmethod
     def _normalize_endpoint(endpoint: str) -> str:
@@ -58,6 +60,7 @@ class OpenAICompatibleClient:
                 {"role": "user", "content": user_prompt},
             ],
             "temperature": self.temperature,
+            "max_tokens": self.max_tokens,
             "stream": False,
         }
         headers = {"Content-Type": "application/json"}
@@ -164,4 +167,5 @@ def client_from_env(role: str, temperature: float = 0.15) -> OpenAICompatibleCli
         temperature=temperature,
         timeout=float(os.getenv("RSI_MODEL_TIMEOUT", "240")),
         retries=int(os.getenv("RSI_MODEL_RETRIES", "3")),
+        max_tokens=int(os.getenv("RSI_MAX_OUTPUT_TOKENS", "8192")),
     )
