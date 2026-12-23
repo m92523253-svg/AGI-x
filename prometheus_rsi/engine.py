@@ -113,7 +113,11 @@ class RepositoryRSI:
     def source_context(self) -> str:
         sections: list[str] = []
         total = 0
-        for name in CONTEXT_FILES:
+        generated_tests = sorted(
+            p.relative_to(self.repo).as_posix()
+            for p in (self.repo / "prometheus_rsi/generated_tests").glob("test_*.py")
+        )
+        for name in [*CONTEXT_FILES, *generated_tests]:
             path = self.repo / name
             if not path.is_file():
                 continue
