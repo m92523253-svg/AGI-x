@@ -117,3 +117,22 @@ def test_only_one_worker_can_claim_a_queued_job(tmp_path):
     second = manager._claim_next()
     assert first is not None
     assert second is None
+
+
+
+def test_job_cannot_be_marked_completed_without_valid_result(tmp_path):
+    manager = AsyncExperimentManager(
+        lambda start, end: None,
+        db_path=str(tmp_path / "invalid-result.sqlite3"),
+        max_workers=1,
+    )
+    job = manager.submit(date(2026, 12, 8), date(2026, 12, 8))
+    claim = manager._claim_next()
+    assert claim is not None
+    job_id, lease_token = claim
+    with pytest.raises(ValueError, match="requires a JSON object"):
+        manager._finish(job_id, "completed", lease_token, result=None)
+    assert manager._finish(
+        job_id, "failed", lease_token, error="invalid result"
+    ) is True
+    assert manager.get(job_id)["status"] == "failed"
