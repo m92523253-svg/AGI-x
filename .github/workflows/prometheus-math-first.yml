@@ -119,7 +119,7 @@ jobs:
           use-github-cache: false
           use-mathlib-cache: true
       - name: Build kernel-checked rational identities
-        run: lake build
+        run: lake build PrometheusFormal
       - name: Reject unproven proof holes
         run: |
           if grep -nE '(^|[[:space:]])(sorry|admit)([[:space:]]|$)' PrometheusFormal.lean; then
