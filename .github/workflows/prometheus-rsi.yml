@@ -5,8 +5,11 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/prometheus-rsi.yml"
+  # Hourly watchdog: if a six-hour runner window ends or fails, a queued run
+  # can resume from the latest saved RSI cache when the concurrency slot frees.
+  # GitHub-hosted execution remains quota- and availability-bounded.
   schedule:
-    - cron: "17 */6 * * *"
+    - cron: "17 * * * *"
   workflow_dispatch:
 
 permissions:
