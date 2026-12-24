@@ -1,6 +1,6 @@
 from pathlib import Path
 from prometheus_loop.durable import CycleLease
-import prometheus_rsi.durable_executor as adapter
+import prometheus_loop.rsi_executor as adapter
 
 class FakeMemory:
     def __init__(self): self.db=self
