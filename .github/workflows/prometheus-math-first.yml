@@ -1,4 +1,4 @@
-name: PROMETHEUS math-first verification (fixture-free property tests)
+name: PROMETHEUS math-first verification (RSI adapter + TLC)
 
 on:
   push:
@@ -17,6 +17,10 @@ on:
       - "tests/test_prometheus_*.py"
       - ".github/workflows/prometheus-math-first.yml"
 
+concurrency:
+  group: prometheus-math-first-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -25,8 +29,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
           cache: "pip"
