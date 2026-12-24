@@ -12,7 +12,8 @@ SOURCES = [
     ("mathlib4", "https://github.com/leanprover-community/mathlib4.git", "master", "large machine-checked Lean mathematics library"),
     ("metamath_setmm", "https://github.com/metamath/set.mm.git", "master", "large database of machine-verifiable proven theorems"),
 ]
-DECL = re.compile(r"^\s*(?:theorem|lemma|def|example)\s+([A-Za-z0-9_'.-]+)", re.M)
+DECL = re.compile(r"^\s*(?:theorem|lemma|example)\s+([A-Za-z0-9_'.-]+)", re.M)
+METAMATH = re.compile(r"^\s*([A-Za-z0-9_.-]+)\s+\$p\s+(.{1,1200}?)\$=", re.M | re.S)
 
 def git(*args, cwd=None):
     p=subprocess.run(["git",*args],cwd=cwd,text=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
