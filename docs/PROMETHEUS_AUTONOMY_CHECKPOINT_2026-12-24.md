@@ -75,3 +75,28 @@ Operational run:
 - The final RSI cycle results and exact tested candidate SHA must be inspected before claiming the loop has passed its baseline gate or produced an accepted candidate.
 
 The RSI engine uses a local Ollama-hosted Qwen2.5-Coder 7B model on GitHub-hosted compute, then a separate adversarial critic call. The model is not an independent verifier. Accepted candidate commits are pushed only to this research branch; they are not merged or deployed.
+
+
+## CSG integration and verification-gated import — latest follow-up
+
+The full prior CSG package was copied into agix_xat/prometheus, including the typed mechanism DSL, hidden worlds, experimentalist, discovery, composition, falsifier, append-only genomes, identifiability, recombination, transfer and 15-role persistent swarm ledger. Its original regression tests were ported under tests/test_xat_prometheus_*.py.
+
+A new bridge, prometheus_learning.csg_bridge, imports only source genomes with a passing independent verification receipt and complete held-out/falsification counts. It converts supported integer AST operations into exact rational mechanisms and deliberately registers the result as a new CANDIDATE. It rejects modulo rather than silently changing integer semantics. The authenticated API exposes POST /learning/import-csg.
+
+The persistent 15-role CSG swarm is exposed through authenticated API routes for seeding, listing, readiness, claiming, settling, independent review, integration and acceptance. Per-actor tokens are configured through PROMETHEUS_SWARM_ACTOR_TOKENS; the global API bearer token is still required. A test now verifies invalid actor tokens are rejected.
+
+## Confirmed CI results
+
+- Math-first run [51534122514](https://github.com/m92523253-svg/AGI-x/actions/runs/51534122514): PASS.
+  - Exact math and routing: 39 passed.
+  - Learning API and CSG bridge: 25 passed.
+  - Runtime and worker fencing: 20 passed.
+  - Durable loop and swarm scheduler: 11 passed.
+  - Integrated CSG discovery, composition, genome, falsification, transfer and swarm suite: 97 passed.
+  - Total: 192 passed across the five groups.
+- Runtime suite [51533562693](https://github.com/m92523253-svg/AGI-x/actions/runs/51533562693): PASS.
+- Latest property-based loop-invariant run [51534270053](https://github.com/m92523253-svg/AGI-x/actions/runs/51534270053): in progress at last check.
+- Continuous RSI run [51532665091](https://github.com/m92523253-svg/AGI-x/actions/runs/51532665091): still in the long-running supervisor step.
+- Follow-on continuous run [51533613839](https://github.com/m92523253-svg/AGI-x/actions/runs/51533613839): queued behind the current scheduled execution to pick up the latest branch state.
+
+The math-first suite has now passed on an exact branch commit including the CSG import bridge and authenticated swarm API. The property-based state-machine suite and long-running RSI outcome are still awaiting their respective run completions.
