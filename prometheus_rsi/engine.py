@@ -174,7 +174,7 @@ class RepositoryRSI:
         self.state = state_dir.resolve()
         self.state.mkdir(parents=True, exist_ok=True)
         self.memory = CycleMemory(self.state / "rsi_cycles.sqlite3")
-        self.llm = OllamaClient(endpoint, model, temperature=0.15)
+        self.llm = create_client(model, endpoint)
 
     def git(self, *args: str, cwd: Path | None = None) -> str:
         result = run(["git", *args], cwd=cwd or self.repo)
