@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: prometheus-rsi-autonomous-cycle
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   rsi-cycle:
@@ -35,6 +35,18 @@ jobs:
           key: prometheus-rsi-state-${{ github.run_id }}
           restore-keys: |
             prometheus-rsi-state-
+
+      - name: Restore open formal-math benchmark corpus
+        uses: actions/cache@v4
+        with:
+          path: /tmp/prometheus-math-corpus
+          key: prometheus-math-corpus-v2-${{ runner.os }}
+
+      - name: Fetch and index open formal-math benchmarks
+        run: |
+          python tools/prepare_math_corpus.py /tmp/prometheus-math-corpus
+          mkdir -p .rsi-state
+          cp /tmp/prometheus-math-corpus/index.json .rsi-state/math-corpus-index.json
 
       - name: Cache local Ollama model
         uses: actions/cache@v4
@@ -67,7 +79,7 @@ jobs:
           python -m prometheus_rsi.supervisor
           --repo .
           --state-dir .rsi-state
-          --max-cycles 1000000
+          --max-cycles 1000000000000
           --max-runtime-seconds 19800
           --idle-seconds 120
           --max-consecutive-errors 0
