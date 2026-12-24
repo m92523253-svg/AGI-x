@@ -164,6 +164,8 @@ def test_persistent_swarm_requires_separate_worker_reviewer_and_approver(tmp_pat
         item["task_id"] for item in client.get("/learning/swarm/ready").json()
     }
     for task_id, worker in [("P00-AUDIT", "audit-worker"), ("P01-RESEARCH", "research-worker")]:
+        denied = client.post(f"/learning/swarm/tasks/{task_id}/claim", json={"worker_id": worker, "worker_token": "incorrect-token-value"})
+        assert denied.status_code == 403
         claimed = client.post(f"/learning/swarm/tasks/{task_id}/claim", json={"worker_id": worker, "worker_token": actors[worker]})
         assert claimed.status_code == 200
         settled = client.post(f"/learning/swarm/tasks/{task_id}/settle", json={
