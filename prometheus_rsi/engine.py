@@ -126,6 +126,14 @@ class CycleMemory:
                 (base_sha, role, json.dumps(outputs.get(role, {}), ensure_ascii=False, sort_keys=True),
                  str(failures[role])[:1000] if role in failures else None, time.time()),
             )
+        count = self.db.execute("SELECT COUNT(*) FROM swarm_reports").fetchone()[0]
+        if count > self.max_swarm_rows:
+            cutoff = self.db.execute(
+                "SELECT id FROM swarm_reports ORDER BY id DESC LIMIT 1 OFFSET ?",
+                (self.max_swarm_rows - 1,),
+            ).fetchone()
+            if cutoff is not None:
+                self.db.execute("DELETE FROM swarm_reports WHERE id < ?", (cutoff[0],))
         self.db.commit()
 
     def swarm_reports(self, base_sha: str) -> list[dict[str, Any]]:
