@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from RSI_ENGINE import OllamaClient
+from prometheus_rsi.swarm import run_specialist_swarm
 
 ALLOWED_FILES = {
     "RSI_ENGINE.py", "async_jobs.py", "prometheus_engine/app.py",
@@ -59,8 +60,8 @@ TEST_COMMAND = [
     "tests/test_xat_prometheus_swarm.py", "tests/test_xat_prometheus_transfer.py",
     "tests/test_xat_prometheus_worlds.py",
 ]
-MAX_CONTEXT_CHARS = 65000
-MAX_PATCH_CHARS = 45000
+MAX_CONTEXT_CHARS = 18000
+MAX_PATCH_CHARS = 12000
 CONTEXT_FILES = [
     "agix_xat/prometheus/mechanisms.py", "agix_xat/prometheus/genomes.py",
     "agix_xat/prometheus/composition.py", "agix_xat/prometheus/identifiability.py",
@@ -104,7 +105,36 @@ class CycleMemory:
                 created_at REAL NOT NULL
             )
         """)
+        self.db.execute("""
+            CREATE TABLE IF NOT EXISTS swarm_reports(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                base_sha TEXT NOT NULL,
+                role TEXT NOT NULL,
+                report_json TEXT NOT NULL,
+                failure TEXT,
+                created_at REAL NOT NULL
+            )
+        """)
         self.db.commit()
+
+    def record_swarm(self, *, base_sha: str, reports: dict[str, Any]) -> None:
+        outputs = reports.get("outputs", {})
+        failures = reports.get("failures", {})
+        for role in sorted(set(outputs) | set(failures)):
+            self.db.execute(
+                "INSERT INTO swarm_reports(base_sha,role,report_json,failure,created_at) VALUES(?,?,?,?,?)",
+                (base_sha, role, json.dumps(outputs.get(role, {}), ensure_ascii=False, sort_keys=True),
+                 str(failures[role])[:1000] if role in failures else None, time.time()),
+            )
+        self.db.commit()
+
+    def swarm_reports(self, base_sha: str) -> list[dict[str, Any]]:
+        self.db.row_factory = sqlite3.Row
+        rows = self.db.execute(
+            "SELECT base_sha,role,report_json,failure,created_at FROM swarm_reports WHERE base_sha=? ORDER BY role",
+            (base_sha,),
+        ).fetchall()
+        return [dict(row) for row in rows]
 
     def record(self, **values: Any) -> None:
         self.db.execute("""
@@ -190,8 +220,8 @@ class RepositoryRSI:
             result = run(cmd, timeout=900)
             return {
                 "returncode": result.returncode,
-                "stdout": result.stdout[-12000:],
-                "stderr": result.stderr[-12000:],
+                "stdout": result.stdout[-4000:],
+                "stderr": result.stderr[-4000:],
             }
 
     @staticmethod
@@ -202,7 +232,7 @@ class RepositoryRSI:
                 paths.add(line[6:].split("\t", 1)[0].strip())
         return paths
 
-    def propose(self, context: str, history: list[dict[str, Any]], base_sha: str) -> dict[str, Any]:
+    def propose(self, context: str, history: list[dict[str, Any]], base_sha: str, swarm_reports: dict[str, Any]) -> dict[str, Any]:
         prompt = f"""
 MISSION: Improve the actual PROMETHEUS/AGI-X implementation through one
 small, falsifiable repository change. This is a research engineering task,
@@ -210,6 +240,7 @@ not a request to claim AGI.
 
 BASE COMMIT: {base_sha}
 RECENT RSI HISTORY: {json.dumps(history, ensure_ascii=False)}
+FIFTEEN-ROLE SPECIALIST SWARM (hypotheses only, not verification): {json.dumps(swarm_reports, ensure_ascii=False)[:7000]}
 SOURCE CONTEXT:
 {context}
 
@@ -237,7 +268,7 @@ return an empty unified_diff and explain why. Do not claim tests passed.
             prompt,
         )
 
-    def critique(self, hypothesis: str, patch: str, baseline: dict[str, Any], candidate: dict[str, Any]) -> dict[str, Any]:
+    def critique(self, hypothesis: str, patch: str, baseline: dict[str, Any], candidate: dict[str, Any], swarm_reports: dict[str, Any]) -> dict[str, Any]:
         prompt = f"""
 Act as an adversarial reviewer. Assume the proposed patch is wrong until
 shown otherwise. Identify bypasses, untested edge cases, regressions,
@@ -250,6 +281,7 @@ BASELINE TEST RESULT:
 {json.dumps(baseline)}
 CANDIDATE TEST RESULT:
 {json.dumps(candidate)}
+SPECIALIST SWARM REPORTS (unverified hypotheses): {json.dumps(swarm_reports, ensure_ascii=False)[:5000]}
 
 Return JSON:
 - verdict: "REJECT" or "CONDITIONAL"
@@ -274,13 +306,18 @@ not sufficient.
         if run(["docker", "info"]).returncode:
             raise RuntimeError("Docker daemon unavailable; refusing unsandboxed execution.")
         context = self.source_context()
-        proposal = self.propose(context, self.memory.recent(), base_sha)
+        workers = int(os.getenv("RSI_SWARM_WORKERS", "3"))
+        if not 1 <= workers <= 4:
+            raise ValueError("RSI_SWARM_WORKERS must be between 1 and 4")
+        swarm_reports = run_specialist_swarm(self.llm, context, base_sha, max_workers=workers)
+        self.memory.record_swarm(base_sha=base_sha, reports=swarm_reports)
+        proposal = self.propose(context, self.memory.recent(), base_sha, swarm_reports)
         patch = proposal.get("unified_diff", "")
         hypothesis = str(proposal.get("hypothesis", ""))
         if not isinstance(patch, str) or not patch.strip():
             self.memory.record(base_sha=base_sha, hypothesis=hypothesis,
                                verdict="NO_PATCH", critique=str(proposal.get("rationale", "")))
-            return {"status": "no_patch", "base_sha": base_sha, "hypothesis": hypothesis}
+            return {"status": "no_patch", "base_sha": base_sha, "hypothesis": hypothesis, "swarm": {"roles_completed": swarm_reports["roles_completed"], "roles_total": swarm_reports["roles_total"], "failures": swarm_reports["failures"]}}
 
         if len(patch) > MAX_PATCH_CHARS:
             raise RuntimeError("Model patch exceeded the configured size limit.")
@@ -332,7 +369,7 @@ not sufficient.
                 return {"status": "test_failed", "base_sha": base_sha,
                         "baseline": baseline, "candidate": candidate}
 
-            review = self.critique(hypothesis, patch, baseline, candidate)
+            review = self.critique(hypothesis, patch, baseline, candidate, swarm_reports)
             flaws = review.get("critical_flaws", [])
             if review.get("verdict") != "CONDITIONAL" or flaws:
                 self.memory.record(
@@ -366,6 +403,7 @@ not sufficient.
                 "candidate_sha": candidate_sha, "hypothesis": hypothesis,
                 "baseline": baseline, "candidate": candidate, "review": review,
                 "changed_paths": sorted(paths),
+                "swarm": {"roles_completed": swarm_reports["roles_completed"], "roles_total": swarm_reports["roles_total"], "failures": swarm_reports["failures"]},
             }
         finally:
             run(["git", "worktree", "remove", "--force", str(worktree)], cwd=self.repo)
