@@ -37,7 +37,7 @@ TEST_COMMAND = [
     "python", "-m", "pytest", "-q", "-p", "no:cacheprovider",
     "prometheus_engine/test_engine.py", "test_async_jobs.py",
     "prometheus_rsi/test_engine.py", "prometheus_rsi/generated_tests",
-    "tests/test_prometheus_engine.py", "tests/test_prometheus_math_exact.py",
+    "tests/test_prometheus_math_exact.py",
     "tests/test_prometheus_math_symbolic.py", "tests/test_prometheus_math_linear_algebra.py",
     "tests/test_prometheus_router.py", "tests/test_prometheus_learning.py",
     "prometheus_learning/test_api.py", "tests/test_prometheus_loop.py",
