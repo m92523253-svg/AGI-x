@@ -58,7 +58,7 @@ def main():
                 seen.add(key)
                 end=matches[pos+1].start() if pos+1<len(matches) else min(len(content),match.start()+2400)
                 snippet=content[match.start():min(end,match.start()+1800)].strip()
-                label="open_or_unsolved" if name=="formal_conjectures" and any(x in rel.lower() for x in ("open","conjecture")) else "reference_statement"
+                label="research_statement_unclassified" if name=="formal_conjectures" else "reference_statement"
                 index["problems"].append({"source":name,"path":rel,"name":theorem,"label":label,
                     "snippet":snippet[:1800],
                     "sha256":hashlib.sha256((rel+"\0"+theorem+"\0"+content).encode()).hexdigest()})
