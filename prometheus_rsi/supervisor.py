@@ -85,7 +85,7 @@ def main() -> int:
             if branch != "research/prometheus-math-first":
                 raise RuntimeError(f"Refusing to operate on unexpected branch: {branch}")
             git(repo, "fetch", "origin", "research/prometheus-math-first")
-            git(repo, "reset", "--hard", "origin/rsi/prometheus-autonomy")
+            git(repo, "reset", "--hard", "origin/research/prometheus-math-first")
             base_sha = git(repo, "rev-parse", "HEAD")
             record["base_sha"] = base_sha
 
