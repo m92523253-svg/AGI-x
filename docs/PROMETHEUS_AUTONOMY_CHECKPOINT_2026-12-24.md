@@ -32,9 +32,9 @@ Previously observed evidence remains scoped to its original commits:
 For the new durable loop and swarm increment:
 - A dedicated CI workflow was expanded to install the editable project and run both new test modules.
 - The GitHub integration did not return any Actions run or commit status for the latest branch head when queried.
-- The latest source has not been executed locally in this session.
+- The latest source has been executed by GitHub Actions CI; local execution remains unavailable in this session.
 - Therefore the new tests and editable-install packaging are **NOT YET VERIFIED**. Do not label them green.
-- The TLA+ specification has not been checked by TLC; it is a specification artifact only.
+- The bounded TLA+ loop model has since been checked by TLC 1.7.4; see the finite-state result below. It is not an unbounded liveness proof.
 
 ## What the persistent loop does and does not mean
 
@@ -99,7 +99,7 @@ The persistent 15-role CSG swarm is exposed through authenticated API routes for
 - Continuous RSI run [51532665091](https://github.com/m92523253-svg/AGI-x/actions/runs/51532665091): still in the long-running supervisor step.
 - Follow-on continuous run [51533613839](https://github.com/m92523253-svg/AGI-x/actions/runs/51533613839): queued behind the current scheduled execution to pick up the latest branch state.
 
-The math-first suite has now passed on an exact branch commit including the CSG import bridge and authenticated swarm API. The property-based state-machine suite and long-running RSI outcome are still awaiting their respective run completions.
+The math-first suite has now passed on an exact branch commit including the CSG import bridge and authenticated swarm API. The property-based state-machine suite has since passed. The latest long-running RSI workflow is queued; see final status below.
 
 
 ## Property-test failure and repair — 2026-12-24
@@ -124,3 +124,25 @@ The finite TLA+ model was bounded to two workers and three cycles, then checked 
 A self-hosted adapter, prometheus_loop.rsi_executor:run_cycle, now connects the durable SQLite supervisor directly to RepositoryRSI.cycle. The hardened systemd template invokes this adapter, runs the worker from a writable persistent repository path, applies CPU/memory/task limits, and restarts on process failure. The Linux host path requires Docker, Ollama, the Qwen2.5-Coder 7B model, a repository-scoped Git credential and the sandbox image. The template is not installed or running on an actual host.
 
 The adapter regression test was added to both the math-first and RSI sandbox suites. The editable package now includes prometheus_rsi in package discovery. A fresh CI run is required on the latest adapter/package commit before marking those additions verified.
+
+
+## Latest verified integration state — 2026-12-24
+
+The exact math-first verification run [51536222745](https://github.com/m92523253-svg/AGI-x/actions/runs/51536222745) completed **PASS — 199 tests**:
+- Exact mathematics and routing: 39 passed.
+- Learning API, CSG bridge and authenticated swarm API: 25 passed.
+- Runtime, worker fencing and RSI branch-guard tests: 23 passed.
+- Durable loop, property state machine, scheduler, self-hosted RSI adapter and 15-role RSI swarm: 15 passed.
+- Full CSG suite: 97 passed.
+- Total: **199 passed**.
+
+The same run completed TLC 1.7.4 model checking of the bounded two-worker / three-cycle protocol:
+- 39 states generated; 20 distinct states.
+- Complete state-graph depth: 9.
+- Zero invariant violations.
+- Invariants: TypeOK, SingleOwner, MonotonicFence, SequenceConsistent, LeaseConsistent, NoUnownedRunning.
+This is finite-state safety verification only, not proof of unbounded liveness.
+
+The RSI cycle now launches 15 role-conditioned specialist prompts before its proposer and critic, with a maximum of three concurrent calls by default. Results and failures are persisted per base commit in CycleMemory. All roles use the same local Ollama Qwen2.5-Coder 7B model; they are not independent models and their reports remain hypotheses, not verification.
+
+A branch migration defect was found in the existing RSI engine after the first long run started: its branch guard and push ref still named rsi/prometheus-autonomy. Both now target research/prometheus-math-first, matching the supervisor and workflow. The old long run [51532665091](https://github.com/m92523253-svg/AGI-x/actions/runs/51532665091) and its stale queued follow-up were cancelled/replaced so the next run loads the corrected code. The latest continuous RSI run [51536318720](https://github.com/m92523253-svg/AGI-x/actions/runs/51536318720) is pending at the time of this checkpoint. The default-branch workflow has cancel-in-progress enabled to restart cleanly when a new engine revision is pushed.
