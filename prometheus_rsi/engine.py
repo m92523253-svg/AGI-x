@@ -50,7 +50,7 @@ TEST_COMMAND = [
     "tests/test_prometheus_math_exact.py",
     "tests/test_prometheus_math_symbolic.py", "tests/test_prometheus_math_linear_algebra.py",
     "tests/test_prometheus_router.py", "tests/test_prometheus_learning.py",
-    "prometheus_learning/test_api.py", "tests/test_prometheus_csg_bridge.py", "tests/test_prometheus_loop.py",
+    "prometheus_learning/test_api.py", "tests/test_prometheus_csg_bridge.py", "tests/test_prometheus_loop.py", "tests/test_prometheus_loop_properties.py",
     "tests/test_prometheus_swarm.py",
     "tests/test_xat_prometheus_adversarial.py", "tests/test_xat_prometheus_composition.py",
     "tests/test_xat_prometheus_discovery.py", "tests/test_xat_prometheus_end_to_end.py",
