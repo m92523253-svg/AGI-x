@@ -67,7 +67,7 @@ LeaseConsistent ==
   owner = "NONE"
   \/ (Len(cycleStatus) > 0 /\ cycleStatus[Len(cycleStatus)] = "RUNNING")
 NoUnownedRunning ==
-  owner # "NONE" \/ "RUNNING" \notin Range(cycleStatus)
+  owner # "NONE" \/ \A i \in 1..Len(cycleStatus): cycleStatus[i] # "RUNNING"
 
 Spec == Init /\ [][Next]_vars
 =============================================================================
