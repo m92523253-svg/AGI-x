@@ -9,6 +9,8 @@ SOURCES = [
     ("formal_problem_solving", "https://github.com/Purewhite2019/formal_problem_solving_main.git", "main", "FormalMath500, MiniF2F-Solving, PutnamBench-Solving"),
     ("proofnet", "https://github.com/zhangir-azerbayev/ProofNet.git", "master", "371 undergraduate formal mathematics examples; Lean 3 legacy"),
     ("formal_conjectures", "https://github.com/google-deepmind/formal-conjectures.git", "main", "research conjectures and solved statements; never assume conjectures are solved"),
+    ("mathlib4", "https://github.com/leanprover-community/mathlib4.git", "master", "large machine-checked Lean mathematics library"),
+    ("metamath_setmm", "https://github.com/metamath/set.mm.git", "master", "large database of machine-verifiable proven theorems"),
 ]
 DECL = re.compile(r"^\s*(?:theorem|lemma|def|example)\s+([A-Za-z0-9_'.-]+)", re.M)
 
@@ -59,6 +61,18 @@ def main():
                 index["problems"].append({"source":name,"path":rel,"name":theorem,"label":label,
                     "snippet":snippet[:1800],
                     "sha256":hashlib.sha256((rel+"\0"+theorem+"\0"+content).encode()).hexdigest()})
+        if name == "metamath_setmm":
+            for p in dest.rglob("*.mm"):
+                if any(x in p.parts for x in (".git","build")): continue
+                try: content=p.read_text(encoding="utf-8",errors="replace")
+                except OSError: continue
+                rel=p.relative_to(dest).as_posix()
+                for match in METAMATH.finditer(content):
+                    label,statement=match.group(1),match.group(2).strip()
+                    index["problems"].append({"source":name,"path":rel,"name":label,
+                        "label":"formally_proved_metamath","snippet":statement[:1000],
+                        "sha256":hashlib.sha256((rel+"\\0"+label+"\\0"+statement).encode()).hexdigest()})
+                    source["declarations"]+=1
         for p in dest.rglob("*.jsonl"):
             if any(x in p.parts for x in (".git",".lake","build")): continue
             try:
@@ -76,6 +90,7 @@ def main():
             except OSError: pass
     index["totals"]={"sources":len(index["sources"]),"lean_files":sum(x["lean_files"] for x in index["sources"]),
         "formal_declarations":sum(x["declarations"] for x in index["sources"]),
+        "metamath_proven_theorems":sum(1 for x in index["problems"] if x.get("label")=="formally_proved_metamath"),
         "jsonl_records":sum(x["jsonl_records"] for x in index["sources"]),
         "indexed_items":len(index["problems"])}
     out=root/"index.json"
