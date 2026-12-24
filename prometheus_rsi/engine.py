@@ -23,23 +23,36 @@ from typing import Any
 from RSI_ENGINE import OllamaClient
 
 ALLOWED_FILES = {
-    "RSI_ENGINE.py",
-    "async_jobs.py",
-    "prometheus_engine/app.py",
+    "RSI_ENGINE.py", "async_jobs.py", "prometheus_engine/app.py",
+    "prometheus_engine/math_api.py", "prometheus_engine/router.py",
+    "prometheus_math/__init__.py", "prometheus_math/exact.py",
+    "prometheus_math/linear_algebra.py", "prometheus_math/symbolic.py",
+    "prometheus_learning/__init__.py", "prometheus_learning/api.py",
+    "prometheus_learning/compat.py", "prometheus_learning/mechanisms.py",
+    "prometheus_learning/registry.py", "prometheus_learning/synthesis.py",
+    "prometheus_loop/__init__.py", "prometheus_loop/durable.py",
+    "prometheus_loop/swarm.py",
 }
 TEST_COMMAND = [
     "python", "-m", "pytest", "-q", "-p", "no:cacheprovider",
     "prometheus_engine/test_engine.py", "test_async_jobs.py",
     "prometheus_rsi/test_engine.py", "prometheus_rsi/generated_tests",
+    "tests/test_prometheus_engine.py", "tests/test_prometheus_math_exact.py",
+    "tests/test_prometheus_math_symbolic.py", "tests/test_prometheus_math_linear_algebra.py",
+    "tests/test_prometheus_router.py", "tests/test_prometheus_learning.py",
+    "prometheus_learning/test_api.py", "tests/test_prometheus_loop.py",
+    "tests/test_prometheus_swarm.py",
 ]
 MAX_CONTEXT_CHARS = 22000
 MAX_PATCH_CHARS = 45000
 CONTEXT_FILES = [
-    "prometheus_engine/app.py",
-    "async_jobs.py",
-    "prometheus_engine/test_engine.py",
-    "test_async_jobs.py",
-    "RSI_ENGINE.py",
+    "prometheus_engine/app.py", "prometheus_engine/math_api.py",
+    "prometheus_engine/router.py", "prometheus_math/exact.py",
+    "prometheus_math/symbolic.py", "prometheus_learning/mechanisms.py",
+    "prometheus_learning/registry.py", "prometheus_learning/synthesis.py",
+    "prometheus_loop/durable.py", "prometheus_loop/swarm.py",
+    "prometheus_engine/test_engine.py", "test_async_jobs.py",
+    "tests/test_prometheus_learning.py", "RSI_ENGINE.py",
 ]
 SANDBOX_IMAGE = os.getenv("RSI_SANDBOX_IMAGE", "prometheus-rsi-sandbox:latest")
 
