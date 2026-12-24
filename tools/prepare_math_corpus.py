@@ -5,15 +5,15 @@ from pathlib import Path
 
 SOURCES = [
     ("putnambench", "https://github.com/trishullab/PutnamBench.git", "main", "Putnam competition formalizations"),
-    ("minif2f", "https://github.com/facebookresearch/miniF2F.git", "v2", "Olympiad and undergraduate statements"),
+    ("minif2f", "https://github.com/facebookresearch/miniF2F.git", "main", "Olympiad and undergraduate statements"),
     ("formal_problem_solving", "https://github.com/Purewhite2019/formal_problem_solving_main.git", "main", "FormalMath500, MiniF2F-Solving, PutnamBench-Solving"),
-    ("proofnet", "https://github.com/zhangir-azerbayev/ProofNet.git", "master", "371 undergraduate formal mathematics examples; Lean 3 legacy"),
+    ("proofnet", "https://github.com/zhangir-azerbayev/ProofNet.git", "main", "371 undergraduate formal mathematics examples; Lean 3 legacy"),
     ("formal_conjectures", "https://github.com/google-deepmind/formal-conjectures.git", "main", "research conjectures and solved statements; never assume conjectures are solved"),
     ("mathlib4", "https://github.com/leanprover-community/mathlib4.git", "master", "large machine-checked Lean mathematics library"),
     ("metamath_setmm", "https://github.com/metamath/set.mm.git", "develop", "large database of machine-verifiable proven theorems"),
 ]
 DECL = re.compile(r"^\s*(?:theorem|lemma|example)\s+([A-Za-z0-9_'.-]+)", re.M)
-METAMATH = re.compile(r"^\s*([A-Za-z0-9_.-]+)\s+\$p\s+(.{1,1200}?)\$=", re.M | re.S)
+METAMATH = re.compile(r"^\s*([A-Za-z0-9_.-]+)\s+\$p\s+(.{1,12000}?)\$=", re.M | re.S)
 
 def git(*args, cwd=None):
     p=subprocess.run(["git",*args],cwd=cwd,text=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
