@@ -240,7 +240,7 @@ not a request to claim AGI.
 
 BASE COMMIT: {base_sha}
 RECENT RSI HISTORY: {json.dumps(history, ensure_ascii=False)}
-FIFTEEN-ROLE SPECIALIST SWARM (hypotheses only, not verification): {json.dumps(swarm_reports, ensure_ascii=False)[:4500]}
+FIFTEEN-ROLE SPECIALIST SWARM (all role summaries; hypotheses only):\n{swarm_reports.get("summary", "")[:4500]}
 SOURCE CONTEXT:
 {context}
 
@@ -281,7 +281,7 @@ BASELINE TEST RESULT:
 {json.dumps(baseline)}
 CANDIDATE TEST RESULT:
 {json.dumps(candidate)}
-SPECIALIST SWARM REPORTS (unverified hypotheses): {json.dumps(swarm_reports, ensure_ascii=False)[:3000]}
+SPECIALIST SWARM REPORTS (all role summaries; unverified hypotheses):\n{swarm_reports.get("summary", "")[:3000]}
 
 Return JSON:
 - verdict: "REJECT" or "CONDITIONAL"
