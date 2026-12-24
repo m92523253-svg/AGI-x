@@ -29,3 +29,14 @@ The current finite model check covers 20 distinct states (39 generated) at depth
 ## Evidence discipline
 
 Exact arithmetic, SMT equivalence, CSG verification receipts, held-out transfer tests, runtime tests and external attestations are distinct evidence types. One must not be promoted into another without an explicit verifier and provenance record. A model-generated proof sketch or a successful test run is not a proof of AGI.
+
+
+## Lean 4 kernel-checked identities
+
+The root Lean project pins Lean 4.24.0 and Mathlib 4.24.0. `PrometheusFormal.lean` proves:
+- the affine identity used by the rational mechanism corpus;
+- rational division cancellation under an explicit nonzero denominator;
+- self-division under a nonzero guard;
+- an affine composition identity.
+
+The proof file contains no `sorry` or `admit`. CI uses the pinned lean-action and builds the project after resolving Mathlib and its compiled cache. These are small kernel-checked lemmas supporting the arithmetic layer, not a formalization of the entire Python runtime or a proof of general intelligence.
