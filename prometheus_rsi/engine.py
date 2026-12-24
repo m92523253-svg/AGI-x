@@ -60,20 +60,21 @@ TEST_COMMAND = [
     "tests/test_xat_prometheus_swarm.py", "tests/test_xat_prometheus_transfer.py",
     "tests/test_xat_prometheus_worlds.py",
 ]
-MAX_CONTEXT_CHARS = 45000
+MAX_CONTEXT_CHARS = 65000
 MAX_PATCH_CHARS = 45000
 CONTEXT_FILES = [
-    "prometheus_engine/app.py", "prometheus_engine/math_api.py",
-    "prometheus_engine/router.py", "prometheus_math/exact.py",
-    "prometheus_math/symbolic.py", "prometheus_learning/mechanisms.py",
-    "prometheus_learning/registry.py", "prometheus_learning/synthesis.py",
+    "agix_xat/prometheus/mechanisms.py", "agix_xat/prometheus/genomes.py",
+    "agix_xat/prometheus/composition.py", "agix_xat/prometheus/identifiability.py",
+    "agix_xat/prometheus/discovery.py", "agix_xat/prometheus/falsifier.py",
+    "agix_xat/prometheus/transfer.py", "agix_xat/prometheus/swarm.py",
+    "prometheus_learning/csg_bridge.py", "prometheus_learning/api.py",
+    "prometheus_learning/mechanisms.py", "prometheus_learning/registry.py",
+    "prometheus_learning/synthesis.py", "prometheus_engine/app.py",
+    "prometheus_engine/math_api.py", "prometheus_engine/router.py",
+    "prometheus_math/exact.py", "prometheus_math/symbolic.py",
     "prometheus_loop/durable.py", "prometheus_loop/swarm.py",
     "prometheus_engine/test_engine.py", "test_async_jobs.py",
-    "tests/test_prometheus_learning.py", "agix_xat/prometheus/mechanisms.py",
-    "agix_xat/prometheus/genomes.py", "agix_xat/prometheus/composition.py",
-    "agix_xat/prometheus/identifiability.py", "agix_xat/prometheus/discovery.py",
-    "agix_xat/prometheus/falsifier.py", "agix_xat/prometheus/transfer.py",
-    "agix_xat/prometheus/swarm.py", "agix_xat/prometheus/worlds.py", "RSI_ENGINE.py",
+    "tests/test_prometheus_learning.py", "RSI_ENGINE.py",
 ]
 SANDBOX_IMAGE = os.getenv("RSI_SANDBOX_IMAGE", "prometheus-rsi-sandbox:latest")
 
