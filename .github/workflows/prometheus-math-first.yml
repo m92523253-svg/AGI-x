@@ -61,7 +61,7 @@ jobs:
       - name: Test runtime and worker fencing
         run: python -m pytest -q prometheus_engine/test_engine.py test_async_jobs.py
       - name: Test durable continuous loop and fencing
-        run: python -m pytest -q tests/test_prometheus_loop.py tests/test_prometheus_swarm.py
+        run: python -m pytest -q tests/test_prometheus_loop.py tests/test_prometheus_loop_properties.py tests/test_prometheus_swarm.py
 
       - name: Test integrated CSG discovery, composition, verification and transfer
         run: |
