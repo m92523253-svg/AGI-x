@@ -213,7 +213,7 @@ class RepositoryRSI:
                     cycle_no = self.memory.db.execute("SELECT COUNT(*) FROM cycles").fetchone()[0]
                     task = problems[cycle_no % len(problems)]
                     sections.append(
-                        "\\n\\n===== ROTATING OPEN MATH CORPUS TASK =====\\n"
+                        "\n\n===== ROTATING OPEN MATH CORPUS TASK =====\n"
                         + json.dumps({
                             "corpus_totals": corpus.get("totals", {}),
                             "source": task.get("source"),
@@ -223,10 +223,10 @@ class RepositoryRSI:
                             "statement_or_proof_snippet": task.get("snippet", "")[:1500],
                             "source_sha256": task.get("sha256"),
                         }, ensure_ascii=False)
-                        + "\\nUse this item as a mathematical stress-test case. Derive a small deterministic regression/property test or a verifiable improvement to PROMETHEUS math tooling. Do not claim to solve an open conjecture; do not copy benchmark solutions into held-out tests.\\n"
+                        + "\nUse this item as a mathematical stress-test case. Derive a small deterministic regression/property test or a verifiable improvement to PROMETHEUS math tooling. Do not claim to solve an open conjecture; do not copy benchmark solutions into held-out tests.\n"
                     )
             except (OSError, json.JSONDecodeError, TypeError, IndexError):
-                sections.append("\\nMath corpus index unavailable or invalid; do not infer benchmark coverage.\\n")
+                sections.append("\nMath corpus index unavailable or invalid; do not infer benchmark coverage.\n")
         return "".join(sections)
 
     def sandbox_tests(self, worktree: Path) -> dict[str, Any]:
