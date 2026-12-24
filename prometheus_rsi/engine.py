@@ -31,7 +31,6 @@ ALLOWED_FILES = {
     "prometheus_learning/compat.py", "prometheus_learning/mechanisms.py",
     "prometheus_learning/registry.py", "prometheus_learning/synthesis.py",
     "prometheus_learning/csg_bridge.py",
-    "prometheus_learning/csg_bridge.py",
     "prometheus_loop/__init__.py", "prometheus_loop/durable.py",
     "prometheus_loop/swarm.py",
     "agix_xat/__init__.py", "agix_xat/adapter.py", "agix_xat/models.py",
