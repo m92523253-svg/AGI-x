@@ -43,7 +43,7 @@ TEST_COMMAND = [
     "prometheus_learning/test_api.py", "tests/test_prometheus_loop.py",
     "tests/test_prometheus_swarm.py",
 ]
-MAX_CONTEXT_CHARS = 22000
+MAX_CONTEXT_CHARS = 45000
 MAX_PATCH_CHARS = 45000
 CONTEXT_FILES = [
     "prometheus_engine/app.py", "prometheus_engine/math_api.py",
