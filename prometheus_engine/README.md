@@ -70,3 +70,6 @@ This protects persisted job state from stale workers. It does not provide exactl
 ## Explicit limitations
 
 This increment does not yet implement the complete autonomous planner, research/search adapters, sandboxed execution, experiment scheduler, independently operated verifier service, cross-model transfer programme, replicated learning evaluation or complete Android release. Do not describe this package as a complete PROMETHEUS system.
+
+- `prometheus_loop` provides a durable SQLite research-loop supervisor and bounded parallel specialist-lane scheduler. See `docs/PROMETHEUS_DURABLE_LOOP.md`.
+- The unattended loop requires a reviewed `PROMETHEUS_LOOP_EXECUTOR` adapter and a persistent host/service supervisor; it is not automatically enabled by the API deployment.
