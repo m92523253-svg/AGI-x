@@ -47,3 +47,4 @@ def test_provider_factory_keeps_ollama_as_default(monkeypatch):
     assert client.__class__.__name__=="OllamaClient"
     assert client.url=="http://127.0.0.1:11434/api/chat"
     assert client.model=="qwen2.5-coder:7b"
+    assert client.timeout==600
