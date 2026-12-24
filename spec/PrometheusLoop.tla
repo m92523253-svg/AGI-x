@@ -1,5 +1,5 @@
 ---------------- MODULE PrometheusLoop ----------------
-EXTENDS Naturals, FiniteSets, TLC
+EXTENDS Naturals, FiniteSets, Sequences, TLC
 
 CONSTANT Workers
 ASSUME Workers # {}
@@ -12,7 +12,7 @@ Init ==
   /\ owner = "NONE"
   /\ token = 0
   /\ nextSeq = 1
-  /\ cycleStatus = [s \in 1..0 |-> "NONE"]
+  /\ cycleStatus = <<>>
   /\ committedToken = 0
 
 Resume ==
@@ -32,39 +32,36 @@ Claim(w) ==
   /\ owner' = w
   /\ token' = token + 1
   /\ nextSeq' = nextSeq + 1
-  /\ cycleStatus' = [cycleStatus EXCEPT ![nextSeq] = "RUNNING"]
+  /\ cycleStatus' = Append(cycleStatus, "RUNNING")
   /\ UNCHANGED <<enabled, committedToken>>
 
 Finish(w, t) ==
   /\ owner = w
   /\ token = t
-  /\ cycleStatus[nextSeq - 1] = "RUNNING"
+  /\ Len(cycleStatus) = nextSeq - 1
+  /\ cycleStatus[Len(cycleStatus)] = "RUNNING"
   /\ owner' = "NONE"
-  /\ cycleStatus' = [cycleStatus EXCEPT ![nextSeq - 1] = "COMPLETED"]
+  /\ cycleStatus' = [cycleStatus EXCEPT ![Len(cycleStatus)] = "COMPLETED"]
   /\ committedToken' = t
   /\ UNCHANGED <<enabled, token, nextSeq>>
-
-StaleFinish(w, t) ==
-  /\ (owner # w) \/ (token # t)
-  /\ UNCHANGED vars
 
 Next ==
   \/ Resume
   \/ Pause
   \/ \E w \in Workers : Claim(w)
   \/ \E w \in Workers, t \in 0..token : Finish(w,t)
-  \/ \E w \in Workers, t \in 0..token : StaleFinish(w,t)
 
 TypeOK ==
   /\ enabled \in BOOLEAN
   /\ owner \in Workers \cup {"NONE"}
   /\ token \in Nat
   /\ nextSeq \in Nat
+  /\ cycleStatus \in Seq({"RUNNING","COMPLETED"})
   /\ committedToken \in 0..token
 
 SingleOwner == owner \in Workers \cup {"NONE"}
 MonotonicFence == token >= committedToken
-NoCommitByStaleWorker == committedToken <= token
+NoStaleCommit == committedToken <= token
 
 Spec == Init /\ [][Next]_vars
 =============================================================================
