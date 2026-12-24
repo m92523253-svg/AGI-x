@@ -187,3 +187,32 @@ def validate_mechanism(mechanism_id: str, request: ValidationRequest) -> dict[st
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     finally:
         registry.close()
+
+class CSGImportRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    genome_id: str = Field(min_length=1, max_length=128)
+    version: int | None = Field(default=None, ge=1)
+
+
+@router.post("/import-csg")
+def import_csg(request: CSGImportRequest) -> dict[str, Any]:
+    from .csg_bridge import import_verified_csg_genome
+    source_db = os.getenv("PROMETHEUS_CSG_DB", os.getenv("PROMETHEUS_DB", "prometheus.sqlite3"))
+    target_db = os.getenv("PROMETHEUS_DB", "prometheus.sqlite3")
+    try:
+        receipt = import_verified_csg_genome(source_db, target_db, request.genome_id, request.version)
+        return {
+            "source_genome_id": receipt.source_genome_id,
+            "source_version": receipt.source_version,
+            "source_mechanism_digest": receipt.source_mechanism_digest,
+            "target_mechanism_id": receipt.target_mechanism_id,
+            "target_version": receipt.target_version,
+            "target_status": receipt.target_status,
+            "target_digest": receipt.target_digest,
+            "source_verification_digest": receipt.source_verification_digest,
+            "next_gate": "run independent exact-rational held-out and falsification validation",
+        }
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
