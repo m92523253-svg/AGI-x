@@ -216,3 +216,173 @@ def import_csg(request: CSGImportRequest) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except (TypeError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+class SwarmClaimRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    worker_id: str = Field(min_length=1, max_length=200)
+
+
+class SwarmSettleRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    worker_id: str = Field(min_length=1, max_length=200)
+    state: str = Field(pattern="^(implemented|tested|blocked|failed)$")
+    result: dict[str, Any] = Field(default_factory=dict)
+    evidence_refs: list[str] = Field(default_factory=list, max_length=128)
+    error: str | None = Field(default=None, max_length=2000)
+    retryable: bool = False
+
+
+class SwarmReviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reviewer_id: str = Field(min_length=1, max_length=200)
+    evidence_refs: list[str] = Field(min_length=1, max_length=128)
+    passed: bool
+    detail: str = Field(default="", max_length=2000)
+
+
+class SwarmIntegrationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    integrator_id: str = Field(min_length=1, max_length=200)
+    evidence_refs: list[str] = Field(min_length=1, max_length=128)
+
+
+class SwarmAcceptanceRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    approver_id: str = Field(min_length=1, max_length=200)
+    approval_ref: str = Field(min_length=1, max_length=1000)
+
+
+def _swarm_ledger():
+    from agix_xat.prometheus.swarm import SQLiteSwarmLedger
+    return SQLiteSwarmLedger(os.getenv("PROMETHEUS_SWARM_DB", os.getenv("PROMETHEUS_DB", "prometheus.sqlite3")))
+
+
+def _swarm_task_dict(task) -> dict[str, Any]:
+    return {
+        "task_id": task.task_id, "role": task.role.value, "objective": task.objective,
+        "dependencies": list(task.dependencies), "payload": dict(task.payload),
+        "state": task.state.value, "attempts": task.attempts, "max_attempts": task.max_attempts,
+        "assigned_worker": task.assigned_worker, "result": dict(task.result),
+        "evidence_refs": list(task.evidence_refs), "error": task.error,
+    }
+
+
+@router.post("/swarm/seed", status_code=201)
+def seed_swarm() -> dict[str, Any]:
+    from agix_xat.prometheus.swarm import seed_default_prometheus_tasks
+    ledger = _swarm_ledger()
+    try:
+        created = seed_default_prometheus_tasks(ledger)
+        return {"created": created, "tasks": len(ledger.list()), "roles": 15}
+    finally:
+        ledger.close()
+
+
+@router.get("/swarm/tasks")
+def list_swarm_tasks() -> list[dict[str, Any]]:
+    ledger = _swarm_ledger()
+    try:
+        return [_swarm_task_dict(task) for task in ledger.list()]
+    finally:
+        ledger.close()
+
+
+@router.get("/swarm/ready")
+def ready_swarm_tasks(role: str | None = None) -> list[dict[str, Any]]:
+    from agix_xat.prometheus.swarm import AgentRole
+    ledger = _swarm_ledger()
+    try:
+        selected = AgentRole(role) if role else None
+        return [_swarm_task_dict(task) for task in ledger.ready(selected)]
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    finally:
+        ledger.close()
+
+
+@router.get("/swarm/events")
+def swarm_events(task_id: str | None = None) -> list[dict[str, Any]]:
+    ledger = _swarm_ledger()
+    try:
+        return list(ledger.events(task_id))
+    finally:
+        ledger.close()
+
+
+@router.post("/swarm/tasks/{task_id}/claim")
+def claim_swarm_task(task_id: str, request: SwarmClaimRequest) -> dict[str, Any]:
+    ledger = _swarm_ledger()
+    try:
+        return _swarm_task_dict(ledger.claim(task_id, request.worker_id))
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Swarm task not found") from exc
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    finally:
+        ledger.close()
+
+
+@router.post("/swarm/tasks/{task_id}/settle")
+def settle_swarm_task(task_id: str, request: SwarmSettleRequest) -> dict[str, Any]:
+    from agix_xat.prometheus.swarm import TaskOutcome, TaskState
+    ledger = _swarm_ledger()
+    try:
+        outcome = TaskOutcome(
+            state=TaskState(request.state), worker_id=request.worker_id,
+            result=request.result, evidence_refs=tuple(request.evidence_refs),
+            error=request.error, retryable=request.retryable,
+        )
+        return _swarm_task_dict(ledger.settle(task_id, outcome))
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Swarm task not found") from exc
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    finally:
+        ledger.close()
+
+
+@router.post("/swarm/tasks/{task_id}/verify")
+def verify_swarm_task(task_id: str, request: SwarmReviewRequest) -> dict[str, Any]:
+    ledger = _swarm_ledger()
+    try:
+        return _swarm_task_dict(ledger.verify(
+            task_id, reviewer_id=request.reviewer_id, evidence_refs=request.evidence_refs,
+            passed=request.passed, detail=request.detail,
+        ))
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Swarm task not found") from exc
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    finally:
+        ledger.close()
+
+
+@router.post("/swarm/tasks/{task_id}/integrate")
+def integrate_swarm_task(task_id: str, request: SwarmIntegrationRequest) -> dict[str, Any]:
+    ledger = _swarm_ledger()
+    try:
+        return _swarm_task_dict(ledger.mark_integrated(
+            task_id, integrator_id=request.integrator_id, evidence_refs=request.evidence_refs,
+        ))
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Swarm task not found") from exc
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    finally:
+        ledger.close()
+
+
+@router.post("/swarm/tasks/{task_id}/accept")
+def accept_swarm_task(task_id: str, request: SwarmAcceptanceRequest) -> dict[str, Any]:
+    ledger = _swarm_ledger()
+    try:
+        return _swarm_task_dict(ledger.accept(
+            task_id, approver_id=request.approver_id, approval_ref=request.approval_ref,
+        ))
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Swarm task not found") from exc
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    finally:
+        ledger.close()
