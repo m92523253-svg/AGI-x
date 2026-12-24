@@ -17,10 +17,10 @@ The loop supervisor supplies crash-resilient orchestration, not an intelligence 
 
 ## Operate
 
-Install the project in a dedicated virtual environment. Set PROMETHEUS_LOOP_EXECUTOR to a reviewed adapter such as prometheus_research:run_cycle and set a persistent writable database path. The adapter must return a JSON-serializable mapping and make external side effects idempotent.
+Install the project in a dedicated virtual environment. Set PROMETHEUS_LOOP_EXECUTOR=prometheus_loop.rsi_executor:run_cycle to run the repository RSI engine, or use another reviewed adapter. Set a persistent writable database path. The adapter must return a JSON-serializable mapping and make external side effects idempotent.
 
     export PROMETHEUS_LOOP_DB=/var/lib/prometheus/prometheus-loop.sqlite3
-    export PROMETHEUS_LOOP_EXECUTOR=prometheus_research:run_cycle
+    export PROMETHEUS_LOOP_EXECUTOR=prometheus_loop.rsi_executor:run_cycle
     python -m prometheus_loop.durable resume
     python -m prometheus_loop.durable status
     python -m prometheus_loop.durable run
@@ -46,3 +46,18 @@ This supervisor is an orchestration primitive. It is not yet wired to a complete
 The companion module prometheus_loop.swarm runs a validated dependency DAG in bounded parallel waves. Independent lanes continue when a peer fails; only descendants of a failed lane are blocked. Cycles are rejected before any task runs, worker concurrency is capped at 32, and each specialist returns a JSON-like mapping. The durable cycle handler should persist the aggregate result through LoopStore before reporting success.
 
 A deployment adapter can register specialist handlers for mathematical discovery, mechanism compilation, falsification, transfer, runtime/security, and integration. This scheduler does not create model agents or credentials; it safely coordinates actual handlers supplied by the deployment.
+
+## Self-hosted continuous RSI mode
+
+The included adapter connects the durable SQLite supervisor directly to the existing repository RSI engine. On a persistent Linux host:
+
+1. Install Docker and Ollama, pull the CPU-friendly Qwen2.5-Coder 7B model, and ensure the Ollama service is running.
+2. Clone this repository into /var/lib/prometheus/AGI-x on branch research/prometheus-math-first. Create a Python 3.11 virtualenv and install the project with its dev extra.
+3. Build the network-disabled sandbox image from the repository root:
+   
+       docker build -f prometheus_rsi/Dockerfile.sandbox -t prometheus-rsi-sandbox:latest .
+4. Create /etc/prometheus/prometheus.env with RSI_MODEL, RSI_OLLAMA_HOST and a least-privilege GitHub credential configured through the service account's credential helper. Do not put credentials in the repository or logs.
+5. Create /var/lib/prometheus/tmp and the state directories, owned by the prometheus service account. Ensure it belongs to the docker group.
+6. Run the durable resume command once, then enable the systemd unit.
+
+The unit now invokes prometheus_loop.rsi_executor:run_cycle, renews its SQLite lease while an RSI cycle runs, and restarts after process failure. A durable pause stops cleanly; after resuming the DB state, start the service again. This is a real self-hosted option, but it requires a persistent Linux host and locally available Ollama/Docker services; it is not deployed by this repository change.
