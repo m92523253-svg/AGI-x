@@ -60,7 +60,7 @@ TEST_COMMAND = [
     "tests/test_xat_prometheus_swarm.py", "tests/test_xat_prometheus_transfer.py",
     "tests/test_xat_prometheus_worlds.py",
 ]
-MAX_CONTEXT_CHARS = 18000
+MAX_CONTEXT_CHARS = 14000
 MAX_PATCH_CHARS = 12000
 CONTEXT_FILES = [
     "agix_xat/prometheus/mechanisms.py", "agix_xat/prometheus/genomes.py",
@@ -241,7 +241,7 @@ not a request to claim AGI.
 
 BASE COMMIT: {base_sha}
 RECENT RSI HISTORY: {json.dumps(history, ensure_ascii=False)}
-FIFTEEN-ROLE SPECIALIST SWARM (hypotheses only, not verification): {json.dumps(swarm_reports, ensure_ascii=False)[:7000]}
+FIFTEEN-ROLE SPECIALIST SWARM (hypotheses only, not verification): {json.dumps(swarm_reports, ensure_ascii=False)[:4500]}
 SOURCE CONTEXT:
 {context}
 
@@ -282,7 +282,7 @@ BASELINE TEST RESULT:
 {json.dumps(baseline)}
 CANDIDATE TEST RESULT:
 {json.dumps(candidate)}
-SPECIALIST SWARM REPORTS (unverified hypotheses): {json.dumps(swarm_reports, ensure_ascii=False)[:5000]}
+SPECIALIST SWARM REPORTS (unverified hypotheses): {json.dumps(swarm_reports, ensure_ascii=False)[:3000]}
 
 Return JSON:
 - verdict: "REJECT" or "CONDITIONAL"
