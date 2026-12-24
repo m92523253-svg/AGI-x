@@ -96,11 +96,26 @@ Prefer one small actionable issue. If no defensible finding exists, return empty
             return compact
         tasks.append(SwarmTask(task_id=role,handler=handler))
     result=run_swarm(tasks,context={"base_sha":base_sha},max_workers=max_workers)
+    outputs={key:dict(value) for key,value in result.outputs.items()}
+    failures=dict(result.failures)
+    summary_lines=[]
+    for role in ROLE_INSTRUCTIONS:
+        report=outputs.get(role)
+        if report is None:
+            summary_lines.append(f"{role}: FAILED {str(failures.get(role,'no result'))[:100]}")
+            continue
+        findings=report.get("findings",[])
+        hypothesis=str(report.get("hypothesis",""))[:100]
+        paths=", ".join(str(item) for item in report.get("target_paths",[])[:2])
+        test=str(report.get("falsification_test",""))[:80]
+        finding="; ".join(str(item)[:80] for item in findings[:2]) or "no defensible finding"
+        summary_lines.append(f"{role}: {finding} | hypothesis={hypothesis} | paths={paths} | test={test}"[:280])
     return {
         "status":result.status,
-        "outputs":{key:dict(value) for key,value in result.outputs.items()},
-        "failures":dict(result.failures),
+        "outputs":outputs,
+        "failures":failures,
         "blocked":list(result.blocked),
         "roles_total":len(ROLE_INSTRUCTIONS),
         "roles_completed":len(result.outputs),
+        "summary":"\n".join(summary_lines),
     }
