@@ -1,8 +1,8 @@
 ---------------- MODULE PrometheusLoop ----------------
 EXTENDS Naturals, FiniteSets, Sequences, TLC
 
-CONSTANT Workers
-ASSUME Workers # {}
+CONSTANTS Workers, MaxCycles
+ASSUME Workers # {} /\ MaxCycles \in Nat /\ MaxCycles >= 1
 
 VARIABLES enabled, owner, token, nextSeq, cycleStatus, committedToken
 vars == <<enabled, owner, token, nextSeq, cycleStatus, committedToken>>
@@ -27,6 +27,7 @@ Pause ==
 
 Claim(w) ==
   /\ enabled
+  /\ nextSeq <= MaxCycles
   /\ w \in Workers
   /\ owner = "NONE"
   /\ owner' = w
@@ -55,8 +56,8 @@ Next ==
 TypeOK ==
   /\ enabled \in BOOLEAN
   /\ owner \in Workers \cup {"NONE"}
-  /\ token \in Nat
-  /\ nextSeq \in Nat
+  /\ token \in 0..MaxCycles
+  /\ nextSeq \in 1..(MaxCycles + 1)
   /\ cycleStatus \in Seq({"RUNNING","COMPLETED"})
   /\ committedToken \in 0..token
 
