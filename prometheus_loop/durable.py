@@ -139,8 +139,19 @@ def run_forever(store, handler: Callable[[CycleLease],Mapping[str,Any]], *, owne
         if lease is None:
             if not store.status()["enabled"]: break
             stop_event.wait(idle_seconds); continue
+        heartbeat_stop=threading.Event()
+        lease_lost=threading.Event()
+        def keep_lease_alive():
+            interval=max(1.0,lease_seconds/3.0)
+            while not heartbeat_stop.wait(interval):
+                if not store.heartbeat(lease,lease_seconds):
+                    lease_lost.set()
+                    return
+        heartbeat_thread=threading.Thread(target=keep_lease_alive,name="prometheus-lease-heartbeat",daemon=True)
+        heartbeat_thread.start()
         try:
             result=handler(lease)
+            if lease_lost.is_set(): raise RuntimeError("cycle lease was lost; result will not be committed")
             if not isinstance(result,Mapping): raise TypeError("cycle handler must return a mapping")
             if not store.finish(lease,result=result): raise RuntimeError("cycle lease was fenced before result commit")
             completed+=1
@@ -149,6 +160,9 @@ def run_forever(store, handler: Callable[[CycleLease],Mapping[str,Any]], *, owne
             store.finish(lease,error=f"{type(exc).__name__}: {exc}")
             failures=store.status()["consecutive_failures"]
             stop_event.wait(min(300.0,idle_seconds*(2**min(failures,8))))
+        finally:
+            heartbeat_stop.set()
+            heartbeat_thread.join(timeout=2.0)
     return completed
 
 def _load_handler(spec):
