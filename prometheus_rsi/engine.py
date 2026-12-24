@@ -22,6 +22,7 @@ from typing import Any
 
 from RSI_ENGINE import OllamaClient
 from prometheus_rsi.swarm import run_specialist_swarm
+from prometheus_rsi.providers import create_client
 
 ALLOWED_FILES = {
     "RSI_ENGINE.py", "async_jobs.py", "prometheus_engine/app.py",
@@ -49,7 +50,7 @@ TEST_COMMAND = [
     "tests/test_prometheus_math_exact.py", "tests/test_prometheus_math_smt.py",
     "tests/test_prometheus_math_symbolic.py", "tests/test_prometheus_math_linear_algebra.py",
     "tests/test_prometheus_router.py", "tests/test_prometheus_learning.py",
-    "prometheus_learning/test_api.py", "tests/test_prometheus_csg_bridge.py", "tests/test_prometheus_rsi_executor.py", "tests/test_prometheus_rsi_swarm.py", "tests/test_prometheus_loop.py", "tests/test_prometheus_loop_properties.py",
+    "prometheus_learning/test_api.py", "tests/test_prometheus_csg_bridge.py", "tests/test_prometheus_rsi_executor.py", "tests/test_prometheus_rsi_swarm.py", "tests/test_prometheus_rsi_providers.py", "tests/test_prometheus_loop.py", "tests/test_prometheus_loop_properties.py",
     "tests/test_prometheus_swarm.py",
     "tests/test_xat_prometheus_adversarial.py", "tests/test_xat_prometheus_composition.py",
     "tests/test_xat_prometheus_discovery.py", "tests/test_xat_prometheus_end_to_end.py",
@@ -72,7 +73,7 @@ CONTEXT_FILES = [
     "prometheus_engine/math_api.py", "prometheus_engine/router.py",
     "prometheus_math/exact.py", "prometheus_math/symbolic.py",
     "prometheus_loop/durable.py", "prometheus_loop/swarm.py", "prometheus_loop/rsi_executor.py",
-    "prometheus_rsi/swarm.py", "PrometheusFormal.lean",
+    "prometheus_rsi/swarm.py", "prometheus_rsi/providers.py", "PrometheusFormal.lean",
     "prometheus_engine/test_engine.py", "test_async_jobs.py",
     "tests/test_prometheus_learning.py", "RSI_ENGINE.py",
 ]
