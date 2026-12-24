@@ -29,9 +29,13 @@ def main():
         if not (dest/".git").exists():
             if name in {"mathlib4","metamath_setmm","formal_conjectures"}:
                 subprocess.run(["git","clone","--depth","1","--filter=blob:none","--no-checkout","--branch",ref,url,str(dest)],check=True)
-                git("sparse-checkout","init","--cone",cwd=dest)
-                sparse={"mathlib4":["Mathlib"],"metamath_setmm":["set.mm"],"formal_conjectures":["FormalConjectures"]}[name]
-                git("sparse-checkout","set",*sparse,cwd=dest)
+                if name == "metamath_setmm":
+                    git("sparse-checkout","init","--no-cone",cwd=dest)
+                    git("sparse-checkout","set","set.mm",cwd=dest)
+                else:
+                    git("sparse-checkout","init","--cone",cwd=dest)
+                    sparse={"mathlib4":["Mathlib"],"formal_conjectures":["FormalConjectures"]}[name]
+                    git("sparse-checkout","set",*sparse,cwd=dest)
                 git("checkout",ref,cwd=dest)
             else:
                 subprocess.run(["git","clone","--depth","1","--filter=blob:none","--branch",ref,url,str(dest)],check=True)
