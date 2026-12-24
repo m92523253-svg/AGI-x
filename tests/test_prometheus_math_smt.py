@@ -14,6 +14,8 @@ def test_z3_proves_equivalent_affine_mechanisms_over_rational_domain():
     result=verify_equivalent(left,right)
     assert result.status=="PROVED_EQUIVALENT"
     assert result.backend=="Z3"
+    assert len(result.left_digest)==64 and len(result.right_digest)==64
+    assert result.solver_version
 
 def test_z3_returns_counterexample_for_non_equivalent_mechanisms():
     left=mechanism("affine_left",E.binary("add",E.binary("mul",E.constant(2),E.input("x")),E.constant(1)))
