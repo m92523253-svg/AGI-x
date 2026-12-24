@@ -57,7 +57,7 @@ jobs:
       - name: Build isolated test image
         run: docker build -f prometheus_rsi/Dockerfile.sandbox -t prometheus-rsi-sandbox:latest .
 
-      - name: Run latest-head 15-role math-first RSI + CSG supervisor
+      - name: Run corrected provider-adapter 15-role math-first RSI + CSG supervisor
         env:
           RSI_PROVIDER: ollama
           RSI_MODEL: qwen2.5-coder:7b
