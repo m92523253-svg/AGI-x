@@ -30,6 +30,13 @@ Keep provider API keys on the backend host. Set `PROMETHEUS_API_KEY`; `OPENROUTE
 
 If `PROMETHEUS_ACCESS_TOKEN` is unset, protected routes fail closed with HTTP 401.
 
+
+- `GET /compute/capabilities` returns the deterministic math task registry.
+- `POST /compute` accepts `task_type` and a typed JSON payload for rational arithmetic, modular operations, polynomial evaluation, determinants and exact linear systems.
+- `/learning` provides authenticated exact-rational mechanism synthesis, CSG metadata, append-only persistence, validation, reuse and retirement. See `docs/PERSISTENT_MATHEMATICAL_LEARNING.md` and `docs/PROMETHEUS_CSG_LEARNING_CHECKPOINT.md`.
+- `PROMETHEUS_MODEL_MODE=disabled` is the default for `/compute`; unsupported tasks return HTTP 422 and never fall back to inference.
+- The existing `/ask` and `/api/v1/research` endpoints remain model-provider-backed.
+
 ## CSG verification trust boundary
 
 Configure a separate high-entropy verifier secret and explicit server-side allowlist:
@@ -63,3 +70,6 @@ This protects persisted job state from stale workers. It does not provide exactl
 ## Explicit limitations
 
 This increment does not yet implement the complete autonomous planner, research/search adapters, sandboxed execution, experiment scheduler, independently operated verifier service, cross-model transfer programme, replicated learning evaluation or complete Android release. Do not describe this package as a complete PROMETHEUS system.
+
+- `prometheus_loop` provides a durable SQLite research-loop supervisor and bounded parallel specialist-lane scheduler. See `docs/PROMETHEUS_DURABLE_LOOP.md`.
+- The unattended loop requires a reviewed `PROMETHEUS_LOOP_EXECUTOR` adapter and a persistent host/service supervisor; it is not automatically enabled by the API deployment.

@@ -1,0 +1,35 @@
+[Unit]
+Description=PROMETHEUS durable RSI research loop
+After=network-online.target ollama.service docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+User=prometheus
+Group=prometheus
+SupplementaryGroups=docker
+WorkingDirectory=/var/lib/prometheus/AGI-x
+EnvironmentFile=/etc/prometheus/prometheus.env
+Environment=PROMETHEUS_LOOP_DB=/var/lib/prometheus/prometheus-loop.sqlite3
+Environment=PROMETHEUS_LOOP_EXECUTOR=prometheus_loop.rsi_executor:run_cycle
+Environment=PROMETHEUS_RSI_REPO=/var/lib/prometheus/AGI-x
+Environment=PROMETHEUS_RSI_STATE_DIR=/var/lib/prometheus/rsi-state
+Environment=TMPDIR=/var/lib/prometheus/tmp
+ExecStart=/var/lib/prometheus/AGI-x/.venv/bin/python -m prometheus_loop.durable run
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=30
+KillSignal=SIGTERM
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=false
+ReadWritePaths=/var/lib/prometheus /var/log/prometheus
+MemoryMax=4G
+CPUQuota=200%
+TasksMax=128
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
