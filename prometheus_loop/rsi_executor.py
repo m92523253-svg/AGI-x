@@ -10,9 +10,13 @@ def run_cycle(lease: CycleLease) -> dict[str, Any]:
     repo=Path(os.getenv("PROMETHEUS_RSI_REPO", ".")).resolve()
     state=Path(os.getenv("PROMETHEUS_RSI_STATE_DIR", "data/rsi-state")).resolve()
     model=os.getenv("RSI_MODEL", "qwen2.5-coder:7b")
-    endpoint=os.getenv("RSI_OLLAMA_URL", os.getenv("RSI_OLLAMA_HOST", os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434")))
-    if not endpoint.rstrip("/").endswith("/api/chat"):
-        endpoint=endpoint.rstrip("/") + "/api/chat"
+    provider=os.getenv("RSI_PROVIDER","ollama").strip().lower()
+    if provider in {"openai_compatible","openai-compatible","llama.cpp","llamacpp"}:
+        endpoint=os.getenv("RSI_API_BASE","http://127.0.0.1:8080/v1")
+    else:
+        endpoint=os.getenv("RSI_OLLAMA_URL", os.getenv("RSI_OLLAMA_HOST", os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434")))
+        if not endpoint.rstrip("/").endswith("/api/chat"):
+            endpoint=endpoint.rstrip("/") + "/api/chat"
     engine=RepositoryRSI(repo,state,model,endpoint)
     try:
         result=engine.cycle()
