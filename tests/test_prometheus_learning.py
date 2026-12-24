@@ -255,7 +255,7 @@ def test_discovered_mechanism_survives_restart_and_reuses_in_fresh_registry(tmp_
             {"inputs": {"x": "4/3"}, "expected": {"y": "7/3"}},
             {"inputs": {"x": "4"}, "expected": {"y": "19/3"}},
         ],
-        [{"inputs": {"x": "11"}}],
+        [{"inputs": {"x": "8/3", "unexpected": "1"}}],
     )
     first.close()
 
