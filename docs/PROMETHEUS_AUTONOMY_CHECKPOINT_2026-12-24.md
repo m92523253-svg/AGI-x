@@ -146,3 +146,19 @@ This is finite-state safety verification only, not proof of unbounded liveness.
 The RSI cycle now launches 15 role-conditioned specialist prompts before its proposer and critic, with a maximum of three concurrent calls by default. Results and failures are persisted per base commit in CycleMemory. All roles use the same local Ollama Qwen2.5-Coder 7B model; they are not independent models and their reports remain hypotheses, not verification.
 
 A branch migration defect was found in the existing RSI engine after the first long run started: its branch guard and push ref still named rsi/prometheus-autonomy. Both now target research/prometheus-math-first, matching the supervisor and workflow. The old long run [51532665091](https://github.com/m92523253-svg/AGI-x/actions/runs/51532665091) and its stale queued follow-up were cancelled/replaced so the next run loads the corrected code. The latest continuous RSI run [51536318720](https://github.com/m92523253-svg/AGI-x/actions/runs/51536318720) is pending at the time of this checkpoint. The default-branch workflow has cancel-in-progress enabled to restart cleanly when a new engine revision is pushed.
+
+
+## Z3 SMT and Lean proof pipeline — 2026-12-24
+
+The math-first run [51538031116](https://github.com/m92523253-svg/AGI-x/actions/runs/51538031116) passed its Python/TLA job:
+- Exact math, symbolic and Z3 SMT equivalence: 43 passed.
+- Learning/API/CSG bridge: 25 passed.
+- Runtime/worker fencing/RSI tests: 23 passed.
+- Durable loop, property tests, executor and specialist swarm: 15 passed.
+- Integrated CSG suite: 97 passed.
+- Total: **203 passed**.
+- TLC 1.7.4: 39 generated states, 20 distinct, depth 9, zero invariant violations.
+
+The Z3 verifier is in prometheus_learning.smt. It compares exact-rational mechanism ASTs over matching declared domains, rejects empty domains and mismatched semantics, and returns PROVED_EQUIVALENT / COUNTEREXAMPLE / INVALID / UNKNOWN with both mechanism digests and the solver version.
+
+Lean 4.24.0 + Mathlib 4.24.0 proof source was added. The first Lean CI job exposed a configuration issue: `lake build` selected zero default targets, so that run did not compile the theorem file. The Lake package now declares PrometheusFormal as a default target and CI explicitly runs `lake build PrometheusFormal`. Corrected Lean verification run [51538410751](https://github.com/m92523253-svg/AGI-x/actions/runs/51538410751) is in progress; do not mark the Lean lemmas verified until its build step is confirmed successful.
