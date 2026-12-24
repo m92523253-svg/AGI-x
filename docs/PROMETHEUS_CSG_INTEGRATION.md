@@ -35,3 +35,7 @@ The ledger enforces dependency acceptance, bounded attempts, evidence references
 ## Regression coverage
 
 The CSG port includes the original tests for mechanisms, worlds, active experimentation, discovery, genomes, falsification, composition, recombination, transfer and the persistent swarm ledger. New tests cover the CSG-to-rational bridge and API-level independent review/approval gates.
+
+## Swarm actor authentication
+
+The FastAPI swarm control plane requires an explicit JSON mapping in the environment variable PROMETHEUS_SWARM_ACTOR_TOKENS. Each worker, reviewer, integrator and approver must present a per-actor token of at least 16 characters. The API checks the token with constant-time comparison and rejects missing/invalid credentials. The global API bearer token is still required. Configure unique credentials for each actor; do not reuse a token across roles. The SQLite ledger additionally enforces distinct actor IDs and evidence-bearing review/approval transitions.
