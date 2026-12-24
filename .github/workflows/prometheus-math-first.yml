@@ -1,4 +1,4 @@
-name: PROMETHEUS math-first verification (authenticated CSG swarm)
+name: PROMETHEUS math-first verification (authenticated CSG swarm + property tests)
 
 on:
   push:
