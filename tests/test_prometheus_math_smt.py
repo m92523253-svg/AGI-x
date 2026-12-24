@@ -1,6 +1,6 @@
 from fractions import Fraction
-from prometheus_math.mechanisms import RationalExpression as E, RationalInputBound, RationalMechanism
-from prometheus_math.smt import verify_equivalent
+from prometheus_learning.mechanisms import RationalExpression as E, RationalInputBound, RationalMechanism
+from prometheus_learning.smt import verify_equivalent
 
 def mechanism(mid, expr, bounds=(RationalInputBound("x","-3","5"),)):
     return RationalMechanism(
