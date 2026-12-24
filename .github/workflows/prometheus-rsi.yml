@@ -1,4 +1,4 @@
-name: PROMETHEUS RSI continuous autonomous development
+name: PROMETHEUS RSI continuous autonomous development (math-first CSG)
 
 on:
   push:
@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: prometheus-rsi-autonomous-cycle
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   rsi-cycle:
