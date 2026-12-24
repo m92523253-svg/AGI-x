@@ -45,12 +45,12 @@ ALLOWED_FILES = {
 }
 TEST_COMMAND = [
     "python", "-m", "pytest", "-q", "-p", "no:cacheprovider",
-    "prometheus_engine/test_engine.py", "test_async_jobs.py",
+    "prometheus_engine/test_engine.py", "test_async_jobs.py", "prometheus_rsi/test_engine.py",
     "prometheus_rsi/test_engine.py", "prometheus_rsi/generated_tests",
     "tests/test_prometheus_math_exact.py",
     "tests/test_prometheus_math_symbolic.py", "tests/test_prometheus_math_linear_algebra.py",
     "tests/test_prometheus_router.py", "tests/test_prometheus_learning.py",
-    "prometheus_learning/test_api.py", "tests/test_prometheus_csg_bridge.py", "tests/test_prometheus_rsi_executor.py", "tests/test_prometheus_loop.py", "tests/test_prometheus_loop_properties.py",
+    "prometheus_learning/test_api.py", "tests/test_prometheus_csg_bridge.py", "tests/test_prometheus_rsi_executor.py", "tests/test_prometheus_rsi_swarm.py", "tests/test_prometheus_loop.py", "tests/test_prometheus_loop_properties.py",
     "tests/test_prometheus_swarm.py",
     "tests/test_xat_prometheus_adversarial.py", "tests/test_xat_prometheus_composition.py",
     "tests/test_xat_prometheus_discovery.py", "tests/test_xat_prometheus_end_to_end.py",
@@ -73,6 +73,7 @@ CONTEXT_FILES = [
     "prometheus_engine/math_api.py", "prometheus_engine/router.py",
     "prometheus_math/exact.py", "prometheus_math/symbolic.py",
     "prometheus_loop/durable.py", "prometheus_loop/swarm.py", "prometheus_loop/rsi_executor.py",
+    "prometheus_rsi/swarm.py",
     "prometheus_engine/test_engine.py", "test_async_jobs.py",
     "tests/test_prometheus_learning.py", "RSI_ENGINE.py",
 ]
@@ -309,7 +310,7 @@ not sufficient.
         workers = int(os.getenv("RSI_SWARM_WORKERS", "3"))
         if not 1 <= workers <= 4:
             raise ValueError("RSI_SWARM_WORKERS must be between 1 and 4")
-        swarm_reports = run_specialist_swarm(self.llm, context, base_sha, max_workers=workers)
+        swarm_reports = run_specialist_swarm(self.llm, context, base_sha, repo=self.repo, max_workers=workers)
         self.memory.record_swarm(base_sha=base_sha, reports=swarm_reports)
         proposal = self.propose(context, self.memory.recent(), base_sha, swarm_reports)
         patch = proposal.get("unified_diff", "")
