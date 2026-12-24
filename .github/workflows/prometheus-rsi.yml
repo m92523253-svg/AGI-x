@@ -24,7 +24,7 @@ jobs:
       - name: Checkout RSI candidate branch
         uses: actions/checkout@v4
         with:
-          ref: rsi/prometheus-autonomy
+          ref: research/prometheus-math-first
           fetch-depth: 0
           persist-credentials: true
 
@@ -66,10 +66,10 @@ jobs:
           python -m prometheus_rsi.supervisor
           --repo .
           --state-dir .rsi-state
-          --max-cycles 50
+          --max-cycles 1000000
           --max-runtime-seconds 19800
           --idle-seconds 120
-          --max-consecutive-errors 3
+          --max-consecutive-errors 0
 
       - name: Upload cycle evidence and persistent memory
         if: always()
