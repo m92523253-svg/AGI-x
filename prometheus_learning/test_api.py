@@ -1,3 +1,4 @@
+import json
 import pytest
 from fastapi.testclient import TestClient
 
@@ -142,6 +143,17 @@ def test_api_imports_verified_csg_as_candidate_without_trusting_it(tmp_path, mon
 
 def test_persistent_swarm_requires_separate_worker_reviewer_and_approver(tmp_path, monkeypatch):
     client = client_for_learning(monkeypatch, tmp_path)
+    actors = {
+        "audit-worker": "audit-token-00000001",
+        "audit-worker-reviewer": "audit-token-00000002",
+        "audit-worker-integrator": "audit-token-00000003",
+        "audit-worker-approver": "audit-token-00000004",
+        "research-worker": "research-token-00000005",
+        "research-worker-reviewer": "research-token-00000006",
+        "research-worker-integrator": "research-token-00000007",
+        "research-worker-approver": "research-token-00000008",
+    }
+    monkeypatch.setenv("PROMETHEUS_SWARM_ACTOR_TOKENS", json.dumps(actors))
     seeded = client.post("/learning/swarm/seed")
     assert seeded.status_code == 201
     assert seeded.json()["created"] == 15
@@ -152,31 +164,34 @@ def test_persistent_swarm_requires_separate_worker_reviewer_and_approver(tmp_pat
         item["task_id"] for item in client.get("/learning/swarm/ready").json()
     }
     for task_id, worker in [("P00-AUDIT", "audit-worker"), ("P01-RESEARCH", "research-worker")]:
-        claimed = client.post(f"/learning/swarm/tasks/{task_id}/claim", json={"worker_id": worker})
+        claimed = client.post(f"/learning/swarm/tasks/{task_id}/claim", json={"worker_id": worker, "worker_token": actors[worker]})
         assert claimed.status_code == 200
         settled = client.post(f"/learning/swarm/tasks/{task_id}/settle", json={
-            "worker_id": worker, "state": "implemented",
+            "worker_id": worker, "worker_token": actors[worker], "state": "implemented",
             "result": {"summary": "completed bounded work"},
         })
         assert settled.status_code == 200
         # Implementer cannot review its own work.
         self_review = client.post(f"/learning/swarm/tasks/{task_id}/verify", json={
-            "reviewer_id": worker, "evidence_refs": ["ci://run/1"],
+            "reviewer_id": worker, "reviewer_token": actors[worker], "evidence_refs": ["ci://run/1"],
             "passed": True,
         })
         assert self_review.status_code == 409
         reviewed = client.post(f"/learning/swarm/tasks/{task_id}/verify", json={
             "reviewer_id": worker + "-reviewer",
+            "reviewer_token": actors[worker + "-reviewer"],
             "evidence_refs": ["ci://run/1"], "passed": True,
         })
         assert reviewed.status_code == 200
         integrated = client.post(f"/learning/swarm/tasks/{task_id}/integrate", json={
             "integrator_id": worker + "-integrator",
+            "integrator_token": actors[worker + "-integrator"],
             "evidence_refs": ["git://commit/abc"],
         })
         assert integrated.status_code == 200
         accepted = client.post(f"/learning/swarm/tasks/{task_id}/accept", json={
             "approver_id": worker + "-approver",
+            "approver_token": actors[worker + "-approver"],
             "approval_ref": "approval://independent-review/1",
         })
         assert accepted.status_code == 200
