@@ -16,3 +16,8 @@ Each RSI cycle now runs 15 role-conditioned specialist prompts before the patch 
 These are role-conditioned prompts against one shared model, not 15 independent models. Their outputs are hypotheses and code-review leads, not independent verification, evidence attestation or scientific proof. A failed role is recorded, not hidden. The separate critic is also the same model family and must not be described as an independent verifier.
 
 The persistent CSG swarm ledger in agix_xat.prometheus.swarm is a separate durable task-control plane with worker/reviewer/integrator/approver gates and per-actor API tokens. The RSI specialist swarm is a per-cycle analysis fan-out that feeds the patch proposer.
+
+
+## Persistent storage bounds
+
+Raw per-role reports are retained for the latest 150,000 role rows by default (about 10,000 complete 15-role cycles). Older raw role payloads are pruned while the separate RSI cycle outcome/history table remains intact. Override with `RSI_SWARM_REPORT_RETENTION`. The CSG genome registry and durable loop journal have separate retention and audit policies; this setting does not prune them.
