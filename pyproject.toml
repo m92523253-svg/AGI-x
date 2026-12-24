@@ -33,7 +33,7 @@ agix-node = "agix.agir.node_cli:main"
 agix-peer = "agix.agir.peer_cli:main"
 [tool.setuptools.packages.find]
 where = [".", "src"]
-include = ["agix*", "agix_xat*", "prometheus_engine*", "prometheus_math*", "prometheus_learning*", "prometheus_loop*"]
+include = ["agix*", "agix_xat*", "prometheus_engine*", "prometheus_math*", "prometheus_learning*", "prometheus_loop*", "prometheus_rsi*"]
 exclude = ["tests*", "docs*", "deploy*", "spec*"]
 [tool.pytest.ini_options]
 asyncio_mode="auto"
