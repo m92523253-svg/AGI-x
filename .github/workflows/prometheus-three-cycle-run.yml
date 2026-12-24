@@ -1,0 +1,95 @@
+name: PROMETHEUS three-cycle research run
+
+on:
+  push:
+    branches:
+      - research/prometheus-math-first
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prometheus-three-cycle-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  rsi-cycle:
+    name: RSI cycle ${{ matrix.cycle }} / 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        cycle: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - name: Install bounded research dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+          python -m pip install "fastapi>=0.115,<1" "pydantic>=2.8,<3" "httpx>=0.27,<1" "pytest>=8.3,<9" "pytest-asyncio>=0.24,<1" "sympy>=1.12,<2" "numpy>=1.26,<3" "z3-solver>=4.13,<5"
+      - name: Compile math, learning, runtime and loop packages
+        run: |
+          python -m compileall -q prometheus_math prometheus_learning prometheus_engine prometheus_loop
+          python -m py_compile prometheus_rsi/engine.py prometheus_rsi/supervisor.py tools/prepare_math_corpus.py
+      - name: Exact math, SMT, symbolic, brute-force and linear algebra
+        run: |
+          python -m pytest -q \
+            tests/test_prometheus_math_exact.py \
+            tests/test_prometheus_math_smt.py \
+            tests/test_prometheus_bruteforce.py \
+            tests/test_prometheus_math_symbolic.py \
+            tests/test_prometheus_math_linear_algebra.py \
+            tests/test_prometheus_router.py
+      - name: Persistent CSG and mathematical learning
+        run: |
+          python -m pytest -q \
+            tests/test_prometheus_learning.py \
+            prometheus_learning/test_api.py \
+            tests/test_prometheus_csg_bridge.py \
+            tests/test_xat_prometheus_genomes.py \
+            tests/test_xat_prometheus_mechanisms.py \
+            tests/test_xat_prometheus_composition.py \
+            tests/test_xat_prometheus_identifiability.py
+      - name: RSI campaign ledger, runtime, loop and swarm
+        run: |
+          python -m pytest -q \
+            tests/test_prometheus_rsi_campaign_ledger.py \
+            prometheus_engine/test_engine.py \
+            test_async_jobs.py \
+            prometheus_rsi/test_engine.py \
+            tests/test_prometheus_rsi_providers.py \
+            tests/test_prometheus_loop.py \
+            tests/test_prometheus_loop_properties.py \
+            tests/test_prometheus_swarm.py \
+            tests/test_prometheus_rsi_executor.py \
+            tests/test_prometheus_rsi_swarm.py
+      - name: Integrated discovery, adversarial and transfer evaluation
+        run: |
+          python -m pytest -q \
+            tests/test_xat_prometheus_adversarial.py \
+            tests/test_xat_prometheus_discovery.py \
+            tests/test_xat_prometheus_end_to_end.py \
+            tests/test_xat_prometheus_experimentalist.py \
+            tests/test_xat_prometheus_falsifier.py \
+            tests/test_xat_prometheus_recombination.py \
+            tests/test_xat_prometheus_transfer.py \
+            tests/test_xat_prometheus_worlds.py
+      - name: Record cycle completion evidence
+        if: always()
+        run: |
+          mkdir -p cycle-evidence
+          printf '{"cycle": %s, "commit": "%s", "workflow_run": "%s", "conclusion": "%s"}\n' \
+            "${{ matrix.cycle }}" "${{ github.sha }}" "${{ github.run_id }}" "${{ job.status }}" \
+            > "cycle-evidence/cycle-${{ matrix.cycle }}.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prometheus-cycle-${{ matrix.cycle }}-evidence
+          path: cycle-evidence/
+          retention-days: 30
