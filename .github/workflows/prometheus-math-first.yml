@@ -51,8 +51,10 @@ jobs:
             "z3-solver>=4.13,<5"
           python -m pip install -e ".[dev]"
           python -c 'import prometheus_loop.durable, prometheus_loop.swarm'
-      - name: Compile PROMETHEUS packages
-        run: python -m compileall -q prometheus_math prometheus_learning prometheus_engine
+      - name: Compile PROMETHEUS packages and corpus ingestion tool
+        run: |
+          python -m compileall -q prometheus_math prometheus_learning prometheus_engine
+          python -m py_compile prometheus_rsi/engine.py tools/prepare_math_corpus.py
       - name: Test exact mathematics and routing
         run: |
           python -m pytest -q \
