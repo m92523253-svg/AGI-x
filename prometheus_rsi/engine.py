@@ -269,7 +269,7 @@ not sufficient.
     def cycle(self) -> dict[str, Any]:
         base_sha = self.git("rev-parse", "HEAD")
         branch = self.git("branch", "--show-current")
-        if branch != "rsi/prometheus-autonomy":
+        if branch != "research/prometheus-math-first":
             raise RuntimeError(f"Refusing to push from unexpected branch: {branch}")
         if run(["docker", "info"]).returncode:
             raise RuntimeError("Docker daemon unavailable; refusing unsandboxed execution.")
@@ -352,7 +352,7 @@ not sufficient.
                 return {"status": "no_change", "base_sha": base_sha}
             self.git("commit", "-m", f"rsi(prometheus): {hypothesis[:72]}", cwd=worktree)
             candidate_sha = self.git("rev-parse", "HEAD", cwd=worktree)
-            pushed = run(["git", "push", "origin", f"HEAD:refs/heads/rsi/prometheus-autonomy"], cwd=worktree, timeout=300)
+            pushed = run(["git", "push", "origin", f"HEAD:refs/heads/research/prometheus-math-first"], cwd=worktree, timeout=300)
             if pushed.returncode:
                 raise RuntimeError(f"Candidate push failed: {pushed.stderr[-2000:]}")
             self.memory.record(
