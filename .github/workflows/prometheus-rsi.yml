@@ -59,6 +59,7 @@ jobs:
 
       - name: Run latest-head 15-role math-first RSI + CSG supervisor
         env:
+          RSI_PROVIDER: ollama
           RSI_MODEL: qwen2.5-coder:7b
           RSI_OLLAMA_TIMEOUT: "600"
           RSI_SANDBOX_IMAGE: prometheus-rsi-sandbox:latest
