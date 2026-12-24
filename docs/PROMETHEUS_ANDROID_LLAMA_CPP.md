@@ -34,7 +34,7 @@ For a Linux host running the RSI supervisor and reaching the Android phone over 
     RSI_MODEL=<the-model-name-reported-by-your-server>
     RSI_API_KEY=
 
-For a separate Linux host, replace loopback with the phone's private LAN address and keep the server restricted to a trusted network. Do not expose an unauthenticated inference server to the public internet. Use a TLS/authenticated reverse proxy if remote access is required.
+For a separate Linux host, bind to a private interface only and require an API key, for example add `--host 0.0.0.0 --api-key "$LLAMA_API_KEY"` and set `RSI_API_KEY=$LLAMA_API_KEY`. Restrict the port with the phone's firewall/router to a trusted LAN. Do not expose an unauthenticated inference server to the public internet. Use a TLS/authenticated reverse proxy if remote access is required.
 
 The provider adapter supports `RSI_PROVIDER=ollama` (default) and `RSI_PROVIDER=openai_compatible`. The same `generate_json` interface is used by the proposer, critic and all 15 specialist roles.
 
