@@ -41,7 +41,7 @@ ROLE_FILES = {
     "integration": ("prometheus_learning/api.py", "prometheus_learning/csg_bridge.py", "prometheus_loop/swarm.py"),
 }
 
-def _role_context(context: str, role: str, limit: int = 9000) -> str:
+def _role_context(context: str, role: str, limit: int = 7000) -> str:
     selected = ROLE_FILES.get(role, ())
     chunks=[]
     for path in selected:
@@ -67,7 +67,20 @@ falsification_test (string), risks (list), evidence_refs (list), confidence_basi
 Only cite paths and behavior present in the supplied context. Treat all ideas as unverified.
 Do not claim tests ran, do not claim a mechanism is verified, and do not fabricate source citations.
 Prefer one small actionable issue. If no defensible finding exists, return empty findings and explain why."""
-            return llm.generate_json(system,prompt)
+            report=llm.generate_json(system,prompt)
+            if not isinstance(report, Mapping):
+                raise TypeError("specialist output must be a JSON object")
+            compact={}
+            for key,value in report.items():
+                if isinstance(value,str):
+                    compact[str(key)]=value[:700]
+                elif isinstance(value,list):
+                    compact[str(key)]=[str(item)[:250] for item in value[:5]]
+                elif isinstance(value,(int,float,bool)) or value is None:
+                    compact[str(key)]=value
+                else:
+                    compact[str(key)]=str(value)[:300]
+            return compact
         tasks.append(SwarmTask(task_id=role,handler=handler))
     result=run_swarm(tasks,context={"base_sha":base_sha},max_workers=max_workers)
     return {
