@@ -126,8 +126,8 @@ def synthesize(
         if size == cfg.max_nodes:
             break
         next_level: dict[tuple, Expression] = {}
-        for left_size in range(1, size - 1):
-            right_size = size - 1 - left_size
+        for left_size in range(1, size):
+            right_size = size - left_size
             for lk, left in levels.get(left_size, {}).items():
                 for rk, right in levels.get(right_size, {}).items():
                     for op in ("add", "sub", "mul", "mod"):
