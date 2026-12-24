@@ -94,11 +94,11 @@ def main():
                         try: row=json.loads(line)
                         except json.JSONDecodeError: continue
                         source["jsonl_records"]+=1
-                        title=str(row.get("name") or row.get("id") or row.get("problem") or f"{p.name}:{line_no}")
-                        statement={k:row[k] for k in ("informal_statement","formal_statement","statement","problem","informal_proof","solution","proof") if isinstance(row.get(k),str)}
+                        title=str(row.get("name") or row.get("id") or row.get("informal_problem") or row.get("problem") or f"{p.name}:{line_no}")
+                        statement={k:row[k] for k in ("informal_problem","informal_statement","formal_statement","statement","informal_answer","formal_answer","formal_answer_type","header","hypotheses","conclusions","informal_proof","solution","proof") if isinstance(row.get(k),(str,list,dict))}
                         index["problems"].append({"source":name,"path":p.relative_to(dest).as_posix(),
                             "name":title[:180],"record":line_no,"snippet":json.dumps(statement,ensure_ascii=False)[:1800],
-                            "label":"reference_statement","sha256":hashlib.sha256(line.encode()).hexdigest()})
+                            "label":"solved_answer_reference" if isinstance(row.get("formal_answer"),str) else "reference_statement","sha256":hashlib.sha256(line.encode()).hexdigest()})
             except OSError: pass
     index["totals"]={"sources":len(index["sources"]),"lean_files":sum(x["lean_files"] for x in index["sources"]),
         "formal_declarations":sum(x["declarations"] for x in index["sources"]),
