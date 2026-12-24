@@ -30,6 +30,62 @@ def atomic_json(path: Path, data: dict[str, Any]) -> None:
     tmp.replace(path)
 
 
+class CampaignLedger:
+    """Crash-safe, cross-invocation campaign counter stored in the state directory.
+
+    A cycle is counted as completed only after its terminal record is committed.
+    Started-but-unfinished cycles are retained as interrupted, never silently
+    counted as completed. SQLite serializes concurrent supervisors.
+    """
+    def __init__(self, path: Path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.db = __import__("sqlite3").connect(path, timeout=30)
+        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.execute("PRAGMA synchronous=FULL")
+        self.db.execute("""
+            CREATE TABLE IF NOT EXISTS campaign_cycles(
+                sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                cycle_id TEXT NOT NULL UNIQUE,
+                status TEXT NOT NULL,
+                started_at TEXT NOT NULL,
+                finished_at TEXT,
+                record_json TEXT NOT NULL
+            )
+        """)
+        self.db.commit()
+
+    def start(self, cycle_id: str, record: dict[str, Any]) -> int:
+        with self.db:
+            cur = self.db.execute(
+                "INSERT INTO campaign_cycles(cycle_id,status,started_at,record_json) VALUES(?,?,?,?)",
+                (cycle_id, "running", record["started_at"],
+                 json.dumps(record, sort_keys=True, ensure_ascii=False)),
+            )
+            return int(cur.lastrowid)
+
+    def finish(self, sequence: int, record: dict[str, Any]) -> None:
+        with self.db:
+            self.db.execute(
+                "UPDATE campaign_cycles SET status=?, finished_at=?, record_json=? WHERE sequence=?",
+                (str(record.get("status", "unknown")), record.get("finished_at"),
+                 json.dumps(record, sort_keys=True, ensure_ascii=False), sequence),
+            )
+
+    def totals(self) -> dict[str, Any]:
+        rows = self.db.execute(
+            "SELECT status, COUNT(*) FROM campaign_cycles GROUP BY status"
+        ).fetchall()
+        counts = {str(status): int(n) for status, n in rows}
+        total = sum(counts.values())
+        completed = total - counts.get("running", 0)
+        return {
+            "global_attempts": total,
+            "global_completed": completed,
+            "global_interrupted_or_running": counts.get("running", 0),
+            "global_status_counts": counts,
+        }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Bounded continuous PROMETHEUS RSI supervisor")
     parser.add_argument("--repo", default=".")
@@ -47,6 +103,7 @@ def main() -> int:
     reports = state / "cycles"
     reports.mkdir(parents=True, exist_ok=True)
     engine = RepositoryRSI(repo, state, args.model, args.ollama_url)
+    ledger = CampaignLedger(state / "campaign-ledger.sqlite3")
     stop = {"requested": False}
 
     def request_stop(_signum: int, _frame: Any) -> None:
@@ -65,7 +122,7 @@ def main() -> int:
         "max_cycles": args.max_cycles, "max_runtime_seconds": args.max_runtime_seconds,
     }), flush=True)
 
-    for index in range(1, args.max_cycles + 1):
+    for local_index in range(1, args.max_cycles + 1):
         if stop["requested"]:
             final_reason = "graceful_stop_requested"
             break
@@ -76,10 +133,12 @@ def main() -> int:
         cycle_id = str(uuid.uuid4())
         cycle_started = time.time()
         record: dict[str, Any] = {
-            "cycle_id": cycle_id, "sequence": index,
+            "cycle_id": cycle_id,
             "started_at": datetime.now(timezone.utc).isoformat(),
             "model": args.model,
         }
+        sequence = ledger.start(cycle_id, record)
+        record["sequence"] = sequence
         try:
             branch = git(repo, "branch", "--show-current")
             if branch != "research/prometheus-math-first":
@@ -116,14 +175,15 @@ def main() -> int:
         record["duration_seconds"] = round(time.time() - cycle_started, 3)
         record["finished_at"] = datetime.now(timezone.utc).isoformat()
         counts[record["status"]] = counts.get(record["status"], 0) + 1
-        atomic_json(reports / f"cycle-{index:04d}-{cycle_id}.json", record)
+        ledger.finish(sequence, record)
+        atomic_json(reports / f"cycle-{sequence:012d}-{cycle_id}.json", record)
         atomic_json(state / "latest-cycle.json", record)
         print(json.dumps({"event": "cycle_finished", **record}, ensure_ascii=False), flush=True)
 
         if args.max_consecutive_errors > 0 and consecutive_errors >= args.max_consecutive_errors:
             final_reason = "repeated_baseline_or_execution_failure"
             break
-        if index < args.max_cycles and not stop["requested"]:
+        if local_index < args.max_cycles and not stop["requested"]:
             remaining = args.max_runtime_seconds - (time.time() - started)
             # Recover from persistent failures without terminating the campaign
             # or hammering the same broken baseline every two minutes.
@@ -134,8 +194,9 @@ def main() -> int:
     summary = {
         "event": "supervisor_finished",
         "reason": final_reason,
-        "cycles_completed": sum(counts.values()),
-        "status_counts": counts,
+        "cycles_completed_this_invocation": sum(counts.values()),
+        "status_counts_this_invocation": counts,
+        **ledger.totals(),
         "elapsed_seconds": round(time.time() - started, 3),
         "ending_sha": git(repo, "rev-parse", "HEAD"),
         "finished_at": datetime.now(timezone.utc).isoformat(),
