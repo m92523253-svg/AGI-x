@@ -199,7 +199,7 @@ class RepositoryRSI:
             content = path.read_text(encoding="utf-8", errors="replace")
             block = f"\n\n===== FILE: {name} =====\n{content}"
             if total + len(block) > MAX_CONTEXT_CHARS - 2200:
-                block = block[: max(0, MAX_CONTEXT_CHARS - total)]
+                block = block[: max(0, MAX_CONTEXT_CHARS - 2200 - total)]
             sections.append(block)
             total += len(block)
             if total >= MAX_CONTEXT_CHARS - 2200:
