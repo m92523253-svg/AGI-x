@@ -40,3 +40,9 @@ No process can promise uninterrupted execution if the host, storage, network or 
 ## Integration status
 
 This supervisor is an orchestration primitive. It is not yet wired to a complete autonomous planner, open-web research adapter, code-execution sandbox, experiment evaluator, or multi-agent execution graph. Those are executor modules and require independent tests. No executor is auto-enabled by default; run fails closed without an explicit reviewed adapter.
+
+## Parallel specialist swarm
+
+The companion module prometheus_loop.swarm runs a validated dependency DAG in bounded parallel waves. Independent lanes continue when a peer fails; only descendants of a failed lane are blocked. Cycles are rejected before any task runs, worker concurrency is capped at 32, and each specialist returns a JSON-like mapping. The durable cycle handler should persist the aggregate result through LoopStore before reporting success.
+
+A deployment adapter can register specialist handlers for mathematical discovery, mechanism compilation, falsification, transfer, runtime/security, and integration. This scheduler does not create model agents or credentials; it safely coordinates actual handlers supplied by the deployment.
