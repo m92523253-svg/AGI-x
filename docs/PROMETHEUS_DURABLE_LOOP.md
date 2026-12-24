@@ -56,7 +56,7 @@ The included adapter connects the durable SQLite supervisor directly to the exis
 3. Build the network-disabled sandbox image from the repository root:
    
        docker build -f prometheus_rsi/Dockerfile.sandbox -t prometheus-rsi-sandbox:latest .
-4. Create /etc/prometheus/prometheus.env with RSI_MODEL, RSI_OLLAMA_HOST and a least-privilege GitHub credential configured through the service account's credential helper. Do not put credentials in the repository or logs.
+4. Create /etc/prometheus/prometheus.env with RSI_MODEL and a least-privilege GitHub credential configured through the service account's credential helper. Set RSI_PROVIDER=ollama and RSI_OLLAMA_HOST for Ollama, or RSI_PROVIDER=openai_compatible with RSI_API_BASE and optional RSI_API_KEY for a local llama.cpp/vLLM-compatible endpoint. Do not put credentials in the repository or logs.
 5. Create /var/lib/prometheus/tmp and the state directories, owned by the prometheus service account. Ensure it belongs to the docker group.
 6. Run the durable resume command once, then enable the systemd unit.
 
