@@ -27,7 +27,7 @@ ALLOWED_FILES = {
     "RSI_ENGINE.py", "async_jobs.py", "prometheus_engine/app.py",
     "prometheus_engine/math_api.py", "prometheus_engine/router.py",
     "prometheus_math/__init__.py", "prometheus_math/exact.py",
-    "prometheus_math/linear_algebra.py", "prometheus_math/symbolic.py",
+    "prometheus_math/linear_algebra.py", "prometheus_math/symbolic.py", "prometheus_math/bruteforce.py",
     "prometheus_learning/__init__.py", "prometheus_learning/api.py",
     "prometheus_learning/compat.py", "prometheus_learning/mechanisms.py",
     "prometheus_learning/registry.py", "prometheus_learning/synthesis.py",
@@ -46,7 +46,7 @@ ALLOWED_FILES = {
 TEST_COMMAND = [
     "python", "-m", "pytest", "-q", "-p", "no:cacheprovider",
     "prometheus_engine/test_engine.py", "test_async_jobs.py", "prometheus_rsi/test_engine.py", "prometheus_rsi/generated_tests",
-    "tests/test_prometheus_math_exact.py", "tests/test_prometheus_math_smt.py",
+    "tests/test_prometheus_math_exact.py", "tests/test_prometheus_math_smt.py", "tests/test_prometheus_bruteforce.py",
     "tests/test_prometheus_math_symbolic.py", "tests/test_prometheus_math_linear_algebra.py",
     "tests/test_prometheus_router.py", "tests/test_prometheus_learning.py",
     "prometheus_learning/test_api.py", "tests/test_prometheus_csg_bridge.py", "tests/test_prometheus_rsi_executor.py", "tests/test_prometheus_rsi_swarm.py", "tests/test_prometheus_rsi_providers.py", "tests/test_prometheus_loop.py", "tests/test_prometheus_loop_properties.py",
