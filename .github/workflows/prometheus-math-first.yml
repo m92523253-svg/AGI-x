@@ -79,3 +79,13 @@ jobs:
             tests/test_xat_prometheus_swarm.py \
             tests/test_xat_prometheus_transfer.py \
             tests/test_xat_prometheus_worlds.py
+      - name: Set up Java for TLA+ TLC
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Model-check durable loop protocol with pinned TLC
+        run: |
+          curl -fsSL https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar -o /tmp/tla2tools.jar
+          echo "1c51072ec63f25eeb1fc23c2b069f960c8f5b225  /tmp/tla2tools.jar" | sha1sum -c -
+          java -jar /tmp/tla2tools.jar -config spec/PrometheusLoop.cfg spec/PrometheusLoop.tla
