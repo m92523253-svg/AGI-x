@@ -100,3 +100,18 @@ The persistent 15-role CSG swarm is exposed through authenticated API routes for
 - Follow-on continuous run [51533613839](https://github.com/m92523253-svg/AGI-x/actions/runs/51533613839): queued behind the current scheduled execution to pick up the latest branch state.
 
 The math-first suite has now passed on an exact branch commit including the CSG import bridge and authenticated swarm API. The property-based state-machine suite and long-running RSI outcome are still awaiting their respective run completions.
+
+
+## Property-test failure and repair — 2026-12-24
+
+The first randomized loop-invariant run [51534270053](https://github.com/m92523253-svg/AGI-x/actions/runs/51534270053) failed only because Hypothesis correctly rejected use of pytest's function-scoped tmp_path fixture inside a generated test. The state-machine logic was not the failure. The test was rewritten to allocate a fresh TemporaryDirectory inside each generated example and close its SQLite connection in a finally block.
+
+The exact follow-up run [51534424479](https://github.com/m92523253-svg/AGI-x/actions/runs/51534424479) completed **PASS**:
+- Exact math/routing: 39 passed.
+- Learning/API/CSG bridge: 25 passed.
+- Runtime/worker fencing: 20 passed.
+- Durable loop, property state machine and swarm scheduler: 12 passed.
+- Full integrated CSG suite: 97 passed.
+- Total: **193 passed** across the five test groups.
+
+The prior failure remains part of the evidence history. The fix was to correct test isolation, not suppress the Hypothesis health check.
