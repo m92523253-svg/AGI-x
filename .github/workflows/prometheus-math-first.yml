@@ -1,4 +1,4 @@
-name: PROMETHEUS math-first verification (15-role RSI swarm + TLC)
+name: PROMETHEUS math-first verification (15-role RSI execution + TLC)
 
 on:
   push:
