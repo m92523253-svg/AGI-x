@@ -20,7 +20,6 @@ import time
 from pathlib import Path
 from typing import Any
 
-from RSI_ENGINE import OllamaClient
 from prometheus_rsi.swarm import run_specialist_swarm
 from prometheus_rsi.providers import create_client
 
