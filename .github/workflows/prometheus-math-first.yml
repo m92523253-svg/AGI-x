@@ -1,4 +1,4 @@
-name: PROMETHEUS math-first verification (exact CSG + swarm integration)
+name: PROMETHEUS math-first verification (authenticated CSG swarm)
 
 on:
   push:
