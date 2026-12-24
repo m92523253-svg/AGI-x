@@ -60,6 +60,7 @@ jobs:
           python -m pytest -q \
             tests/test_prometheus_math_exact.py \
             tests/test_prometheus_math_smt.py \
+            tests/test_prometheus_bruteforce.py \
             tests/test_prometheus_math_symbolic.py \
             tests/test_prometheus_router.py \
             tests/test_prometheus_math_linear_algebra.py
