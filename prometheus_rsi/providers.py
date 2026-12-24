@@ -74,7 +74,7 @@ class OpenAICompatibleClient:
 def create_client(model: str, ollama_endpoint: str):
     provider=os.getenv("RSI_PROVIDER","ollama").strip().lower()
     if provider=="ollama":
-        return OllamaClient(model,ollama_endpoint)
+        return OllamaClient(ollama_endpoint,model,temperature=0.15)
     if provider in {"openai_compatible","openai-compatible","llama.cpp","llamacpp"}:
         base=os.getenv("RSI_API_BASE","http://127.0.0.1:8080/v1")
         api_key=os.getenv("RSI_API_KEY") or None
