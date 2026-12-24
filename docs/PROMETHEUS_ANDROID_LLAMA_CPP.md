@@ -27,14 +27,18 @@ The server's OpenAI-compatible chat endpoint is `/v1/chat/completions`.
 
 ## Configure PROMETHEUS
 
-For a Linux host running the RSI supervisor and reaching the Android phone over a trusted private network, or for an app running on the same phone:
+For the PROMETHEUS RSI backend, which uses a base URL:
 
     RSI_PROVIDER=openai_compatible
     RSI_API_BASE=http://127.0.0.1:8080/v1
     RSI_MODEL=<the-model-name-reported-by-your-server>
     RSI_API_KEY=
 
-For a separate Linux host, bind to a private interface only and require an API key, for example add `--host 0.0.0.0 --api-key "$LLAMA_API_KEY"` and set `RSI_API_KEY=$LLAMA_API_KEY`. Restrict the port with the phone's firewall/router to a trusted LAN. Do not expose an unauthenticated inference server to the public internet. Use a TLS/authenticated reverse proxy if remote access is required.
+For the generated Android app's **Model setup → Endpoint** field, use the full chat-completions URL:
+
+    http://127.0.0.1:8080/v1/chat/completions
+
+Set the app's model field to the server model name. If the app and server run on the same phone, loopback is appropriate. For a separate Linux host, bind to a private interface only and require an API key, for example add `--host 0.0.0.0 --api-key "$LLAMA_API_KEY"` and set `RSI_API_KEY=$LLAMA_API_KEY` in the backend or the app's API-key field. Restrict the port with the phone's firewall/router to a trusted LAN. Do not expose an unauthenticated inference server to the public internet. Use a TLS/authenticated reverse proxy if remote access is required.
 
 The provider adapter supports `RSI_PROVIDER=ollama` (default) and `RSI_PROVIDER=openai_compatible`. The same `generate_json` interface is used by the proposer, critic and all 15 specialist roles.
 
