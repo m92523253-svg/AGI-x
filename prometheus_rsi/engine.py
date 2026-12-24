@@ -178,6 +178,13 @@ class RepositoryRSI:
         self.state.mkdir(parents=True, exist_ok=True)
         self.memory = CycleMemory(self.state / "rsi_cycles.sqlite3")
         self.llm = create_client(model, endpoint)
+        self.math_corpus: dict[str, Any] = {}
+        corpus_path = self.state / "math-corpus-index.json"
+        if corpus_path.is_file():
+            try:
+                self.math_corpus = json.loads(corpus_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                self.math_corpus = {}
 
     def git(self, *args: str, cwd: Path | None = None) -> str:
         result = run(["git", *args], cwd=cwd or self.repo)
@@ -204,10 +211,9 @@ class RepositoryRSI:
             total += len(block)
             if total >= MAX_CONTEXT_CHARS - 2200:
                 break
-        corpus_path = self.state / "math-corpus-index.json"
-        if corpus_path.is_file():
+        corpus = self.math_corpus
+        if corpus:
             try:
-                corpus = json.loads(corpus_path.read_text(encoding="utf-8"))
                 problems = corpus.get("problems", [])
                 if problems:
                     cycle_no = self.memory.db.execute("SELECT COUNT(*) FROM cycles").fetchone()[0]
