@@ -221,11 +221,13 @@ def import_csg(request: CSGImportRequest) -> dict[str, Any]:
 class SwarmClaimRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     worker_id: str = Field(min_length=1, max_length=200)
+    worker_token: str = Field(min_length=16, max_length=512)
 
 
 class SwarmSettleRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     worker_id: str = Field(min_length=1, max_length=200)
+    worker_token: str = Field(min_length=16, max_length=512)
     state: str = Field(pattern="^(implemented|tested|blocked|failed)$")
     result: dict[str, Any] = Field(default_factory=dict)
     evidence_refs: list[str] = Field(default_factory=list, max_length=128)
@@ -236,6 +238,7 @@ class SwarmSettleRequest(BaseModel):
 class SwarmReviewRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     reviewer_id: str = Field(min_length=1, max_length=200)
+    reviewer_token: str = Field(min_length=16, max_length=512)
     evidence_refs: list[str] = Field(min_length=1, max_length=128)
     passed: bool
     detail: str = Field(default="", max_length=2000)
@@ -244,13 +247,30 @@ class SwarmReviewRequest(BaseModel):
 class SwarmIntegrationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     integrator_id: str = Field(min_length=1, max_length=200)
+    integrator_token: str = Field(min_length=16, max_length=512)
     evidence_refs: list[str] = Field(min_length=1, max_length=128)
 
 
 class SwarmAcceptanceRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     approver_id: str = Field(min_length=1, max_length=200)
+    approver_token: str = Field(min_length=16, max_length=512)
     approval_ref: str = Field(min_length=1, max_length=1000)
+
+
+def _authorize_swarm_actor(actor_id: str, token: str) -> None:
+    import hmac
+    import json
+    raw = os.getenv("PROMETHEUS_SWARM_ACTOR_TOKENS", "")
+    if not raw:
+        raise HTTPException(status_code=503, detail="Swarm actor credentials are not configured")
+    try:
+        credentials = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=503, detail="Swarm actor credential map is invalid") from exc
+    expected = credentials.get(actor_id) if isinstance(credentials, dict) else None
+    if not isinstance(expected, str) or not hmac.compare_digest(expected, token):
+        raise HTTPException(status_code=403, detail="Invalid swarm actor credentials")
 
 
 def _swarm_ledger():
@@ -312,6 +332,7 @@ def swarm_events(task_id: str | None = None) -> list[dict[str, Any]]:
 
 @router.post("/swarm/tasks/{task_id}/claim")
 def claim_swarm_task(task_id: str, request: SwarmClaimRequest) -> dict[str, Any]:
+    _authorize_swarm_actor(request.worker_id, request.worker_token)
     ledger = _swarm_ledger()
     try:
         return _swarm_task_dict(ledger.claim(task_id, request.worker_id))
@@ -325,6 +346,7 @@ def claim_swarm_task(task_id: str, request: SwarmClaimRequest) -> dict[str, Any]
 
 @router.post("/swarm/tasks/{task_id}/settle")
 def settle_swarm_task(task_id: str, request: SwarmSettleRequest) -> dict[str, Any]:
+    _authorize_swarm_actor(request.worker_id, request.worker_token)
     from agix_xat.prometheus.swarm import TaskOutcome, TaskState
     ledger = _swarm_ledger()
     try:
@@ -344,6 +366,7 @@ def settle_swarm_task(task_id: str, request: SwarmSettleRequest) -> dict[str, An
 
 @router.post("/swarm/tasks/{task_id}/verify")
 def verify_swarm_task(task_id: str, request: SwarmReviewRequest) -> dict[str, Any]:
+    _authorize_swarm_actor(request.reviewer_id, request.reviewer_token)
     ledger = _swarm_ledger()
     try:
         return _swarm_task_dict(ledger.verify(
@@ -360,6 +383,7 @@ def verify_swarm_task(task_id: str, request: SwarmReviewRequest) -> dict[str, An
 
 @router.post("/swarm/tasks/{task_id}/integrate")
 def integrate_swarm_task(task_id: str, request: SwarmIntegrationRequest) -> dict[str, Any]:
+    _authorize_swarm_actor(request.integrator_id, request.integrator_token)
     ledger = _swarm_ledger()
     try:
         return _swarm_task_dict(ledger.mark_integrated(
@@ -375,6 +399,7 @@ def integrate_swarm_task(task_id: str, request: SwarmIntegrationRequest) -> dict
 
 @router.post("/swarm/tasks/{task_id}/accept")
 def accept_swarm_task(task_id: str, request: SwarmAcceptanceRequest) -> dict[str, Any]:
+    _authorize_swarm_actor(request.approver_id, request.approver_token)
     ledger = _swarm_ledger()
     try:
         return _swarm_task_dict(ledger.accept(
