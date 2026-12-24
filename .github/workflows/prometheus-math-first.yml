@@ -54,13 +54,14 @@ jobs:
       - name: Compile PROMETHEUS packages and corpus ingestion tool
         run: |
           python -m compileall -q prometheus_math prometheus_learning prometheus_engine
-          python -m py_compile prometheus_rsi/engine.py tools/prepare_math_corpus.py
+          python -m py_compile prometheus_rsi/engine.py prometheus_rsi/supervisor.py tools/prepare_math_corpus.py
       - name: Test exact mathematics and routing
         run: |
           python -m pytest -q \
             tests/test_prometheus_math_exact.py \
             tests/test_prometheus_math_smt.py \
             tests/test_prometheus_bruteforce.py \
+            tests/test_prometheus_rsi_campaign_ledger.py \
             tests/test_prometheus_math_symbolic.py \
             tests/test_prometheus_router.py \
             tests/test_prometheus_math_linear_algebra.py
