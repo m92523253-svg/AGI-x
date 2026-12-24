@@ -88,9 +88,12 @@ def run(cmd: list[str], cwd: Path | None = None, timeout: int = 1200) -> subproc
 
 
 class CycleMemory:
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, max_swarm_rows: int | None = None):
         path.parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(path)
+        self.db = sqlite3.connect(path, check_same_thread=False)
+        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.execute("PRAGMA synchronous=NORMAL")
+        self.max_swarm_rows = max(15, int(max_swarm_rows if max_swarm_rows is not None else os.getenv("RSI_SWARM_REPORT_RETENTION", "150000")))
         self.db.execute("""
             CREATE TABLE IF NOT EXISTS cycles(
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
