@@ -41,6 +41,8 @@ jobs:
             "pytest-asyncio>=0.24,<1" \
             "sympy>=1.12,<2" \
             "numpy>=1.26,<3"
+          python -m pip install -e ".[dev]"
+          python -c 'import prometheus_loop.durable, prometheus_loop.swarm'
       - name: Compile PROMETHEUS packages
         run: python -m compileall -q prometheus_math prometheus_learning prometheus_engine
       - name: Test exact mathematics and routing
