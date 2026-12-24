@@ -138,3 +138,49 @@ def test_api_imports_verified_csg_as_candidate_without_trusting_it(tmp_path, mon
     assert response.json()["target_status"] == "CANDIDATE"
     assert response.json()["next_gate"].startswith("run independent exact-rational")
     assert client.post("/learning/mechanisms/api_bridge/execute", json={"inputs":{"x":"1"}}).status_code == 422
+
+
+def test_persistent_swarm_requires_separate_worker_reviewer_and_approver(tmp_path, monkeypatch):
+    client = client_for_learning(monkeypatch, tmp_path)
+    seeded = client.post("/learning/swarm/seed")
+    assert seeded.status_code == 201
+    assert seeded.json()["created"] == 15
+    assert len(client.get("/learning/swarm/tasks").json()) == 15
+
+    # The architecture lane is dependency-gated until both foundation tasks are accepted.
+    assert "P02-ARCHITECTURE" not in {
+        item["task_id"] for item in client.get("/learning/swarm/ready").json()
+    }
+    for task_id, worker in [("P00-AUDIT", "audit-worker"), ("P01-RESEARCH", "research-worker")]:
+        claimed = client.post(f"/learning/swarm/tasks/{task_id}/claim", json={"worker_id": worker})
+        assert claimed.status_code == 200
+        settled = client.post(f"/learning/swarm/tasks/{task_id}/settle", json={
+            "worker_id": worker, "state": "implemented",
+            "result": {"summary": "completed bounded work"},
+        })
+        assert settled.status_code == 200
+        # Implementer cannot review its own work.
+        self_review = client.post(f"/learning/swarm/tasks/{task_id}/verify", json={
+            "reviewer_id": worker, "evidence_refs": ["ci://run/1"],
+            "passed": True,
+        })
+        assert self_review.status_code == 409
+        reviewed = client.post(f"/learning/swarm/tasks/{task_id}/verify", json={
+            "reviewer_id": worker + "-reviewer",
+            "evidence_refs": ["ci://run/1"], "passed": True,
+        })
+        assert reviewed.status_code == 200
+        integrated = client.post(f"/learning/swarm/tasks/{task_id}/integrate", json={
+            "integrator_id": worker + "-integrator",
+            "evidence_refs": ["git://commit/abc"],
+        })
+        assert integrated.status_code == 200
+        accepted = client.post(f"/learning/swarm/tasks/{task_id}/accept", json={
+            "approver_id": worker + "-approver",
+            "approval_ref": "approval://independent-review/1",
+        })
+        assert accepted.status_code == 200
+        assert accepted.json()["state"] == "accepted"
+
+    ready = client.get("/learning/swarm/ready").json()
+    assert "P02-ARCHITECTURE" in {item["task_id"] for item in ready}
