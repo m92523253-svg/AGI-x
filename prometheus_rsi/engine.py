@@ -198,12 +198,35 @@ class RepositoryRSI:
                 continue
             content = path.read_text(encoding="utf-8", errors="replace")
             block = f"\n\n===== FILE: {name} =====\n{content}"
-            if total + len(block) > MAX_CONTEXT_CHARS:
+            if total + len(block) > MAX_CONTEXT_CHARS - 2200:
                 block = block[: max(0, MAX_CONTEXT_CHARS - total)]
             sections.append(block)
             total += len(block)
-            if total >= MAX_CONTEXT_CHARS:
+            if total >= MAX_CONTEXT_CHARS - 2200:
                 break
+        corpus_path = self.state / "math-corpus-index.json"
+        if corpus_path.is_file():
+            try:
+                corpus = json.loads(corpus_path.read_text(encoding="utf-8"))
+                problems = corpus.get("problems", [])
+                if problems:
+                    cycle_no = self.memory.db.execute("SELECT COUNT(*) FROM cycles").fetchone()[0]
+                    task = problems[cycle_no % len(problems)]
+                    sections.append(
+                        "\\n\\n===== ROTATING OPEN MATH CORPUS TASK =====\\n"
+                        + json.dumps({
+                            "corpus_totals": corpus.get("totals", {}),
+                            "source": task.get("source"),
+                            "label": task.get("label"),
+                            "problem": task.get("name"),
+                            "upstream_path": task.get("path"),
+                            "statement_or_proof_snippet": task.get("snippet", "")[:1500],
+                            "source_sha256": task.get("sha256"),
+                        }, ensure_ascii=False)
+                        + "\\nUse this item as a mathematical stress-test case. Derive a small deterministic regression/property test or a verifiable improvement to PROMETHEUS math tooling. Do not claim to solve an open conjecture; do not copy benchmark solutions into held-out tests.\\n"
+                    )
+            except (OSError, json.JSONDecodeError, TypeError, IndexError):
+                sections.append("\\nMath corpus index unavailable or invalid; do not infer benchmark coverage.\\n")
         return "".join(sections)
 
     def sandbox_tests(self, worktree: Path) -> dict[str, Any]:
