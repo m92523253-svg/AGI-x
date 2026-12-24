@@ -1,0 +1,26 @@
+[Unit]
+Description=PROMETHEUS durable research loop
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=prometheus
+Group=prometheus
+WorkingDirectory=/opt/agi-x
+EnvironmentFile=/etc/prometheus/prometheus.env
+Environment=PROMETHEUS_LOOP_DB=/var/lib/prometheus/prometheus-loop.sqlite3
+ExecStart=/opt/agi-x/.venv/bin/python -m prometheus_loop.durable run
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/prometheus /var/log/prometheus
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
