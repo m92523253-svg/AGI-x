@@ -125,8 +125,11 @@ def main() -> int:
             break
         if index < args.max_cycles and not stop["requested"]:
             remaining = args.max_runtime_seconds - (time.time() - started)
+            # Recover from persistent failures without terminating the campaign
+            # or hammering the same broken baseline every two minutes.
+            delay = min(1800, args.idle_seconds * (2 ** min(consecutive_errors, 4)))
             if remaining > 0:
-                time.sleep(min(args.idle_seconds, remaining))
+                time.sleep(min(delay, remaining))
 
     summary = {
         "event": "supervisor_finished",
