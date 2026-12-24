@@ -39,6 +39,7 @@ Finish(w, t) ==
   /\ owner = w
   /\ token = t
   /\ Len(cycleStatus) = nextSeq - 1
+  /\ Len(cycleStatus) > 0
   /\ cycleStatus[Len(cycleStatus)] = "RUNNING"
   /\ owner' = "NONE"
   /\ cycleStatus' = [cycleStatus EXCEPT ![Len(cycleStatus)] = "COMPLETED"]
@@ -60,8 +61,13 @@ TypeOK ==
   /\ committedToken \in 0..token
 
 SingleOwner == owner \in Workers \cup {"NONE"}
-MonotonicFence == token >= committedToken
-NoStaleCommit == committedToken <= token
+MonotonicFence == committedToken <= token
+SequenceConsistent == Len(cycleStatus) = nextSeq - 1
+LeaseConsistent ==
+  owner = "NONE"
+  \/ (Len(cycleStatus) > 0 /\ cycleStatus[Len(cycleStatus)] = "RUNNING")
+NoUnownedRunning ==
+  owner # "NONE" \/ "RUNNING" \notin Range(cycleStatus)
 
 Spec == Init /\ [][Next]_vars
 =============================================================================
