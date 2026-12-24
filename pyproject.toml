@@ -32,6 +32,9 @@ prometheus-loop = "prometheus_loop.durable:main"
 agix-recovery-chaos = "agix.infrastructure.recovery_chaos:main"
 agix-node = "agix.agir.node_cli:main"
 agix-peer = "agix.agir.peer_cli:main"
+[tool.setuptools]
+py-modules = ["RSI_ENGINE"]
+
 [tool.setuptools.packages.find]
 where = [".", "src"]
 include = ["agix*", "agix_xat*", "prometheus_engine*", "prometheus_math*", "prometheus_learning*", "prometheus_loop*", "prometheus_rsi*"]
