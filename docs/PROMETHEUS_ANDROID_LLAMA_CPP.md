@@ -7,7 +7,7 @@ PROMETHEUS now has an OpenAI-compatible provider adapter. This gives the Android
 Use Termux from its official project distribution or F-Droid. Start CPU-only; enable Vulkan acceleration only after confirming the device has a working Vulkan driver.
 
     pkg update && pkg upgrade -y
-    pkg install git cmake clang
+    pkg install git cmake clang libandroid-spawn
     git clone --depth 1 https://github.com/ggml-org/llama.cpp ~/llama.cpp
     cmake -S ~/llama.cpp -B ~/llama.cpp/build -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF
     cmake --build ~/llama.cpp/build --config Release -j2 --target llama-server
