@@ -95,3 +95,29 @@ jobs:
           curl -fsSL https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar -o /tmp/tla2tools.jar
           echo "bee4a54f3ee3d4afc347c3240ec2d9e93b075104  /tmp/tla2tools.jar" | sha1sum -c -
           java -jar /tmp/tla2tools.jar -config spec/PrometheusLoop.cfg spec/PrometheusLoop.tla
+
+  lean-formal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Install pinned Lean toolchain
+        uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          auto-config: false
+          use-github-cache: false
+          use-mathlib-cache: false
+      - name: Resolve pinned Mathlib and retrieve compiled cache
+        run: |
+          lake update
+          lake exe cache get
+      - name: Build kernel-checked rational identities
+        run: lake build
+      - name: Reject unproven proof holes
+        run: |
+          if grep -nE '(^|[[:space:]])(sorry|admit)([[:space:]]|$)' PrometheusFormal.lean; then
+            echo "Proof holes are forbidden"
+            exit 1
+          fi
