@@ -106,15 +106,17 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - name: Install pinned Lean toolchain
+      - name: Bootstrap Lean and generate the Lake manifest
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          lake update -R --keep-toolchain
+      - name: Install pinned Lean toolchain and Mathlib cache
         uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
         with:
-          auto-config: true
+          auto-config: false
           use-github-cache: false
-          use-mathlib-cache: false
-      - name: Resolve pinned Mathlib and retrieve compiled cache
-        run: |
-          lake exe cache get
+          use-mathlib-cache: true
       - name: Build kernel-checked rational identities
         run: lake build
       - name: Reject unproven proof holes
