@@ -28,3 +28,13 @@ def test_cycle_memory_persists_role_reports_and_failures(tmp_path):
     assert sum(row["failure"] is not None for row in rows)==1
     assert all(row["base_sha"]=="sha-1" for row in rows)
     memory.db.close()
+
+def test_cycle_memory_prunes_old_raw_reports_but_keeps_latest_cycle(tmp_path):
+    memory=CycleMemory(tmp_path/"retention.sqlite3",max_swarm_rows=15)
+    first=run_specialist_swarm(FakeLLM(),"source context","sha-1",max_workers=2)
+    second=run_specialist_swarm(FakeLLM(),"source context","sha-2",max_workers=2)
+    memory.record_swarm(base_sha="sha-1",reports=first)
+    memory.record_swarm(base_sha="sha-2",reports=second)
+    assert memory.swarm_reports("sha-1")==[]
+    assert len(memory.swarm_reports("sha-2"))==15
+    memory.db.close()
