@@ -28,7 +28,7 @@ ROLE_INSTRUCTIONS = {
 }
 
 ROLE_FILES = {
-    "orchestrator": ("prometheus_rsi/engine.py", "prometheus_rsi/supervisor.py", "prometheus_loop/durable.py"),
+    "orchestrator": ("prometheus_rsi/engine.py", "prometheus_rsi/providers.py", "prometheus_rsi/supervisor.py", "prometheus_loop/durable.py"),
     "research": ("docs/PROMETHEUS_OPEN_SOURCE_STACK.md", "docs/PROMETHEUS_CSG_INTEGRATION.md", "PROMETHEUS.md"),
     "architecture": ("prometheus_engine/app.py", "prometheus_engine/router.py", "prometheus_engine/math_api.py"),
     "hidden_worlds": ("agix_xat/prometheus/worlds.py", "agix_xat/prometheus/mechanisms.py", "agix_xat/prometheus/identifiability.py"),
