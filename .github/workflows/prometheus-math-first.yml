@@ -11,6 +11,8 @@ on:
       - "prometheus_math/**"
       - "prometheus_learning/**"
       - "prometheus_engine/**"
+      - "prometheus_loop/**"
+      - "deploy/systemd/**"
       - "tests/test_prometheus_*.py"
       - ".github/workflows/prometheus-math-first.yml"
 
@@ -54,3 +56,5 @@ jobs:
             prometheus_learning/test_api.py
       - name: Test runtime and worker fencing
         run: python -m pytest -q prometheus_engine/test_engine.py test_async_jobs.py
+      - name: Test durable continuous loop and fencing
+        run: python -m pytest -q tests/test_prometheus_loop.py
