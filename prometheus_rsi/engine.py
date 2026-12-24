@@ -60,7 +60,7 @@ TEST_COMMAND = [
     "tests/test_xat_prometheus_worlds.py",
 ]
 MAX_CONTEXT_CHARS = 14000
-MAX_PATCH_CHARS = 12000
+MAX_PATCH_CHARS = 9000
 CONTEXT_FILES = [
     "agix_xat/prometheus/mechanisms.py", "agix_xat/prometheus/genomes.py",
     "agix_xat/prometheus/composition.py", "agix_xat/prometheus/identifiability.py",
@@ -220,8 +220,8 @@ class RepositoryRSI:
             result = run(cmd, timeout=900)
             return {
                 "returncode": result.returncode,
-                "stdout": result.stdout[-4000:],
-                "stderr": result.stderr[-4000:],
+                "stdout": result.stdout[-3000:],
+                "stderr": result.stderr[-3000:],
             }
 
     @staticmethod
