@@ -16,6 +16,7 @@ def test_fifteen_specialist_roles_run_with_failure_isolation():
     assert result["roles_completed"]==14
     assert result["status"]=="FAILED"
     assert "falsifier" in result["failures"]
+    assert all(role in result["summary"] for role in ROLE_INSTRUCTIONS)
     assert result["outputs"]["transfer"]["hypothesis"]=="transfer hypothesis"
 
 def test_cycle_memory_persists_role_reports_and_failures(tmp_path):
