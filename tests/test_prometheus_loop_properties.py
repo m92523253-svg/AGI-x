@@ -1,10 +1,11 @@
+import uuid
 from hypothesis import given, settings, strategies as st
 from prometheus_loop.durable import LoopStore
 
 @given(st.lists(st.sampled_from(["resume","pause","claim-a","claim-b","finish"]), min_size=1, max_size=80))
 @settings(max_examples=80, deadline=None)
 def test_random_control_sequences_preserve_single_active_lease(tmp_path, actions):
-    store=LoopStore(tmp_path / "property.sqlite3")
+    store=LoopStore(tmp_path / f"property-{uuid.uuid4()}.sqlite3")
     leases=[]
     previous_token=0
     for action in actions:
