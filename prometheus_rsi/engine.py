@@ -32,6 +32,14 @@ ALLOWED_FILES = {
     "prometheus_learning/registry.py", "prometheus_learning/synthesis.py",
     "prometheus_loop/__init__.py", "prometheus_loop/durable.py",
     "prometheus_loop/swarm.py",
+    "agix_xat/__init__.py", "agix_xat/adapter.py", "agix_xat/models.py",
+    "agix_xat/prometheus/__init__.py", "agix_xat/prometheus/adversarial.py",
+    "agix_xat/prometheus/composition.py", "agix_xat/prometheus/discovery.py",
+    "agix_xat/prometheus/experimentalist.py", "agix_xat/prometheus/falsifier.py",
+    "agix_xat/prometheus/genomes.py", "agix_xat/prometheus/identifiability.py",
+    "agix_xat/prometheus/mechanisms.py", "agix_xat/prometheus/recombination_experiment.py",
+    "agix_xat/prometheus/swarm.py", "agix_xat/prometheus/transfer.py",
+    "agix_xat/prometheus/worlds.py",
 }
 TEST_COMMAND = [
     "python", "-m", "pytest", "-q", "-p", "no:cacheprovider",
@@ -42,6 +50,13 @@ TEST_COMMAND = [
     "tests/test_prometheus_router.py", "tests/test_prometheus_learning.py",
     "prometheus_learning/test_api.py", "tests/test_prometheus_loop.py",
     "tests/test_prometheus_swarm.py",
+    "tests/test_xat_prometheus_adversarial.py", "tests/test_xat_prometheus_composition.py",
+    "tests/test_xat_prometheus_discovery.py", "tests/test_xat_prometheus_end_to_end.py",
+    "tests/test_xat_prometheus_experimentalist.py", "tests/test_xat_prometheus_falsifier.py",
+    "tests/test_xat_prometheus_genomes.py", "tests/test_xat_prometheus_identifiability.py",
+    "tests/test_xat_prometheus_mechanisms.py", "tests/test_xat_prometheus_recombination.py",
+    "tests/test_xat_prometheus_swarm.py", "tests/test_xat_prometheus_transfer.py",
+    "tests/test_xat_prometheus_worlds.py",
 ]
 MAX_CONTEXT_CHARS = 45000
 MAX_PATCH_CHARS = 45000
@@ -52,7 +67,11 @@ CONTEXT_FILES = [
     "prometheus_learning/registry.py", "prometheus_learning/synthesis.py",
     "prometheus_loop/durable.py", "prometheus_loop/swarm.py",
     "prometheus_engine/test_engine.py", "test_async_jobs.py",
-    "tests/test_prometheus_learning.py", "RSI_ENGINE.py",
+    "tests/test_prometheus_learning.py", "agix_xat/prometheus/mechanisms.py",
+    "agix_xat/prometheus/genomes.py", "agix_xat/prometheus/composition.py",
+    "agix_xat/prometheus/identifiability.py", "agix_xat/prometheus/discovery.py",
+    "agix_xat/prometheus/falsifier.py", "agix_xat/prometheus/transfer.py",
+    "agix_xat/prometheus/swarm.py", "agix_xat/prometheus/worlds.py", "RSI_ENGINE.py",
 ]
 SANDBOX_IMAGE = os.getenv("RSI_SANDBOX_IMAGE", "prometheus-rsi-sandbox:latest")
 
