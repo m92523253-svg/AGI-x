@@ -48,7 +48,7 @@ def test_division_by_zero_and_input_bounds_are_rejected():
     mechanism = RationalMechanism(
         mechanism_id="safe_div", inputs=("x",),
         outputs={"y": E.binary("div", E.constant(1), E.input("x"))},
-        bounds=(RationalInputBound("x", "1", "10"),),
+        bounds=(RationalInputBound("x", "0", "10"),),
         provenance={"origin": "test"},
     )
     compiler = RationalMechanismCompiler()
