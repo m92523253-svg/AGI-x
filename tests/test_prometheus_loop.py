@@ -53,3 +53,14 @@ def test_runner_continues_until_explicit_pause(tmp_path):
         return {"sequence":lease.sequence}
     assert run_forever(s,handler,idle_seconds=.1)==3
     assert s.status()["enabled"] is False; s.close()
+
+def test_heartbeat_renews_only_current_worker_lease(tmp_path):
+    s=LoopStore(tmp_path/"heartbeat.sqlite3")
+    s.resume()
+    lease=s.claim("worker-a",5)
+    assert lease is not None
+    assert s.heartbeat(lease,30)
+    assert s.claim("worker-b",5) is None
+    stale=type(lease)(lease.cycle_id,lease.sequence,lease.owner,lease.token-1,lease.expires_at)
+    assert not s.heartbeat(stale,30)
+    s.close()
