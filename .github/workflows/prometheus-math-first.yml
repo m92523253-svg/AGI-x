@@ -109,12 +109,11 @@ jobs:
       - name: Install pinned Lean toolchain
         uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
         with:
-          auto-config: false
+          auto-config: true
           use-github-cache: false
           use-mathlib-cache: false
       - name: Resolve pinned Mathlib and retrieve compiled cache
         run: |
-          lake update
           lake exe cache get
       - name: Build kernel-checked rational identities
         run: lake build
