@@ -92,3 +92,23 @@ Do not mark this increment green until the workflow executes and its logs are in
 7. Add independent recovery/backup tests for persistent storage.
 
 No PR was opened or merged, no deployment was made, and no public website was changed.
+
+
+## 2026-12-24 follow-up — CI failure analysis and correction
+
+The exact learning workflow result was inspected after the prior checkpoint:
+
+- Run [51308671392](https://github.com/m92523253-svg/AGI-x/actions/runs/51308671392): **FAILED**, 18 passed / 2 failed.
+- The runtime workflow run [51308671232](https://github.com/m92523253-svg/AGI-x/actions/runs/51308671232) passed, including the deterministic mathematics regression step.
+- Failure 1 was a test-fixture contradiction: the division-by-zero test used a lower input bound of 1 while passing x=0. The fixture now permits zero so the interpreter's division-by-zero guard is actually exercised.
+- Failure 2 expected affine synthesis to reject x=11 despite the synthesized mechanism declaring no domain bound. Synthesis intentionally does not infer a domain from samples. The falsification fixture now checks rejection of an undeclared extra input instead of assuming an unsupported domain boundary.
+
+Corrective commits:
+- `0b4b908a17f960226f179b58904c92144e0586f2` — correct division-by-zero test bound.
+- `16889f204f9624408e984502669334e9b9456551` — use malformed-interface falsification case.
+
+A dedicated workflow was added at `.github/workflows/prometheus-math-first.yml` (commit `52d774a866abf0ee2d659e882ed0b6074d3b11ba`) to compile and test exact math, routing, persistent learning/API, runtime and worker fencing.
+
+**Verification status:** the corrective commits and new workflow do not yet have a confirmed Actions run. The GitHub integration returned no run/status for the latest commits. Do not mark the learning suite green until CI executes against the corrective head and the resulting logs are inspected.
+
+A draft integration PR was opened for review and CI visibility: [PR #28](https://github.com/m92523253-svg/AGI-x/pull/28). It remains unmerged and must not be treated as a release. No deployment, publication, public-site update, or immutable baseline modification was made.
