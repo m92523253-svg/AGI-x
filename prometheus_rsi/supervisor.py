@@ -82,9 +82,9 @@ def main() -> int:
         }
         try:
             branch = git(repo, "branch", "--show-current")
-            if branch != "rsi/prometheus-autonomy":
+            if branch != "research/prometheus-math-first":
                 raise RuntimeError(f"Refusing to operate on unexpected branch: {branch}")
-            git(repo, "fetch", "origin", "rsi/prometheus-autonomy")
+            git(repo, "fetch", "origin", "research/prometheus-math-first")
             git(repo, "reset", "--hard", "origin/rsi/prometheus-autonomy")
             base_sha = git(repo, "rev-parse", "HEAD")
             record["base_sha"] = base_sha
@@ -120,7 +120,7 @@ def main() -> int:
         atomic_json(state / "latest-cycle.json", record)
         print(json.dumps({"event": "cycle_finished", **record}, ensure_ascii=False), flush=True)
 
-        if consecutive_errors >= args.max_consecutive_errors:
+        if args.max_consecutive_errors > 0 and consecutive_errors >= args.max_consecutive_errors:
             final_reason = "repeated_baseline_or_execution_failure"
             break
         if index < args.max_cycles and not stop["requested"]:
