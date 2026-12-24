@@ -57,3 +57,21 @@ The included systemd unit is a template and has not been installed or started on
 9. Promote only after independent review and exact-commit CI.
 
 No merge, production deployment, release, public-site update, or immutable AGI-XAT baseline modification was made.
+
+
+## Continuous RSI integration — 2026-12-24
+
+The existing repository-level RSI supervisor and Ollama/Qwen coding engine were integrated into this math-first branch:
+
+- The supervisor now refuses to operate outside `research/prometheus-math-first`, fetches and resets to that exact remote branch each cycle, and records cycle artifacts.
+- The RSI candidate allowlist now covers the deterministic math kernel, rational CSG compiler/registry/synthesis, API router and loop/swarm source modules. It still cannot edit existing tests, workflow files, credentials, deployments or release branches; it may add isolated tests only under `prometheus_rsi/generated_tests/`.
+- Baseline and candidate Docker tests now include exact mathematics, symbolic checks, routing, persistent CSG learning, runtime worker fencing, durable loop and swarm tests. The obsolete legacy runtime fixture was excluded from this expanded test command.
+- A real pre-existing test defect was discovered in the old RSI suite: the test patched `run` on the instance although the implementation uses a module-level function. The test now patches the module-level function; its branch fixture was also aligned with the new candidate branch.
+- The default-branch GitHub Actions workflow now checks out this math-first branch, runs up to 1,000,000 cycles within each 19,800-second execution window, and uses `--max-consecutive-errors 0` to avoid terminating the campaign after a fixed number of transient failures. The schedule remains every six hours, with a 360-minute job ceiling. Error backoff grows up to 30 minutes.
+- This is restartable scheduled execution, not a claim of literally uninterrupted compute. GitHub may delay or cancel scheduled jobs; no independent host has been provisioned.
+
+Operational run:
+- [GitHub Actions run 51532665091](https://github.com/m92523253-svg/AGI-x/actions/runs/51532665091) was observed in progress after Ollama setup completed and the isolated Docker test image began building.
+- The final RSI cycle results and exact tested candidate SHA must be inspected before claiming the loop has passed its baseline gate or produced an accepted candidate.
+
+The RSI engine uses a local Ollama-hosted Qwen2.5-Coder 7B model on GitHub-hosted compute, then a separate adversarial critic call. The model is not an independent verifier. Accepted candidate commits are pushed only to this research branch; they are not merged or deployed.
