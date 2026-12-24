@@ -45,3 +45,5 @@ def test_provider_factory_keeps_ollama_as_default(monkeypatch):
     monkeypatch.delenv("RSI_PROVIDER",raising=False)
     client=create_client("qwen2.5-coder:7b","http://127.0.0.1:11434/api/chat")
     assert client.__class__.__name__=="OllamaClient"
+    assert client.url=="http://127.0.0.1:11434/api/chat"
+    assert client.model=="qwen2.5-coder:7b"
