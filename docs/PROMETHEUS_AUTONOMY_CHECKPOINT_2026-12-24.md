@@ -131,8 +131,8 @@ The adapter regression test was added to both the math-first and RSI sandbox sui
 The exact math-first verification run [51536222745](https://github.com/m92523253-svg/AGI-x/actions/runs/51536222745) completed **PASS — 199 tests**:
 - Exact mathematics and routing: 39 passed.
 - Learning API, CSG bridge and authenticated swarm API: 25 passed.
-- Runtime, worker fencing and RSI branch-guard tests: 23 passed.
-- Durable loop, property state machine, scheduler, self-hosted RSI adapter and 15-role RSI swarm: 15 passed.
+- Runtime, worker fencing, RSI branch-guard and provider-adapter tests: 27 passed.
+- Durable loop, property state machine, scheduler, self-hosted RSI adapter, 15-role RSI swarm and bounded report retention: 16 passed.
 - Full CSG suite: 97 passed.
 - Total: **199 passed**.
 
@@ -156,9 +156,29 @@ The math-first run [51538031116](https://github.com/m92523253-svg/AGI-x/actions/
 - Runtime/worker fencing/RSI tests: 23 passed.
 - Durable loop, property tests, executor and specialist swarm: 15 passed.
 - Integrated CSG suite: 97 passed.
-- Total: **203 passed**.
+- Total: **208 passed**.
 - TLC 1.7.4: 39 generated states, 20 distinct, depth 9, zero invariant violations.
 
 The Z3 verifier is in prometheus_learning.smt. It compares exact-rational mechanism ASTs over matching declared domains, rejects empty domains and mismatched semantics, and returns PROVED_EQUIVALENT / COUNTEREXAMPLE / INVALID / UNKNOWN with both mechanism digests and the solver version.
 
-Lean 4.24.0 + Mathlib 4.24.0 proof source was added. The first Lean CI job exposed a configuration issue: `lake build` selected zero default targets, so that run did not compile the theorem file. The Lake package now declares PrometheusFormal as a default target and CI explicitly runs `lake build PrometheusFormal`. Corrected Lean verification run [51538410751](https://github.com/m92523253-svg/AGI-x/actions/runs/51538410751) is in progress; do not mark the Lean lemmas verified until its build step is confirmed successful.
+Lean 4.24.0 + Mathlib 4.24.0 proof source was added. The first Lean CI job exposed a configuration issue: `lake build` selected zero default targets, so that run did not compile the theorem file. The Lake package now declares PrometheusFormal as a default target and CI explicitly runs `lake build PrometheusFormal`. Corrected Lean verification run [51540298270](https://github.com/m92523253-svg/AGI-x/actions/runs/51540298270) **PASSED**. It compiled the explicit PrometheusFormal target in 7,352 Lake jobs and passed the no-sorry/no-admit gate.
+
+
+## Provider portability and continuous-run repair — 2026-12-24
+
+The RSI provider interface now supports:
+- Ollama (the GitHub-hosted workflow explicitly selects this).
+- OpenAI-compatible local endpoints, including llama.cpp `/v1/chat/completions`, with JSON-mode fallback and optional Bearer API key.
+- Configurable request timeouts. The Ollama client now honours `RSI_OLLAMA_TIMEOUT`; the OpenAI-compatible client honours `RSI_API_TIMEOUT`.
+
+The Android Termux llama.cpp path is documented in `docs/PROMETHEUS_ANDROID_LLAMA_CPP.md`. It offers local CPU inference without NVIDIA or a paid GPU. The phone can host inference; the full RSI supervisor still requires a Linux/Docker sandbox host or GitHub Actions.
+
+The 15-role RSI swarm now sends a compact per-role summary covering all 15 roles to the proposer and critic, while persisting raw reports. Raw reports are bounded to 150,000 rows by default (about 10,000 complete swarm cycles); the full cycle outcome history remains. Configure `RSI_SWARM_REPORT_RETENTION` to change the cap.
+
+The continuous workflow run [51540333933](https://github.com/m92523253-svg/AGI-x/actions/runs/51540333933) is the current corrected run using the provider factory and bounded report retention. It is still running at this checkpoint; no candidate commit or successful autonomous improvement is claimed yet.
+
+Two integration defects were exposed by live runs and repaired:
+- The provider migration initially left one direct OllamaClient construction in RepositoryRSI and reversed the legacy constructor argument order. The engine now uses the provider factory, and tests assert endpoint/model/timeout propagation.
+- The first bounded-report-retention patch did not initialize max_swarm_rows in CycleMemory. The constructor now initializes the retention cap and SQLite WAL settings; the retention test passes in the 208-test CI run.
+
+The current verified math-first commit has 208 passing Python tests, finite TLC safety verification, Z3 mechanism equivalence tests and actual Lean kernel compilation. It remains a draft integration, not scientific proof of autonomous discovery or AGI.
