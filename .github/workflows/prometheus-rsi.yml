@@ -102,6 +102,7 @@ jobs:
           path: |
             .rsi-state/
             /tmp/ollama.log
+            /tmp/metamath-verification.log
           if-no-files-found: warn
           retention-days: 30
 
