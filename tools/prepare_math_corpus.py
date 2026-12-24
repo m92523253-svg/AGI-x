@@ -10,7 +10,7 @@ SOURCES = [
     ("proofnet", "https://github.com/zhangir-azerbayev/ProofNet.git", "master", "371 undergraduate formal mathematics examples; Lean 3 legacy"),
     ("formal_conjectures", "https://github.com/google-deepmind/formal-conjectures.git", "main", "research conjectures and solved statements; never assume conjectures are solved"),
     ("mathlib4", "https://github.com/leanprover-community/mathlib4.git", "master", "large machine-checked Lean mathematics library"),
-    ("metamath_setmm", "https://github.com/metamath/set.mm.git", "master", "large database of machine-verifiable proven theorems"),
+    ("metamath_setmm", "https://github.com/metamath/set.mm.git", "develop", "large database of machine-verifiable proven theorems"),
 ]
 DECL = re.compile(r"^\s*(?:theorem|lemma|example)\s+([A-Za-z0-9_'.-]+)", re.M)
 METAMATH = re.compile(r"^\s*([A-Za-z0-9_.-]+)\s+\$p\s+(.{1,1200}?)\$=", re.M | re.S)
@@ -27,7 +27,14 @@ def main():
     for name,url,ref,description in SOURCES:
         dest=root/name
         if not (dest/".git").exists():
-            subprocess.run(["git","clone","--depth","1","--filter=blob:none","--branch",ref,url,str(dest)],check=True)
+            if name in {"mathlib4","metamath_setmm","formal_conjectures"}:
+                subprocess.run(["git","clone","--depth","1","--filter=blob:none","--no-checkout","--branch",ref,url,str(dest)],check=True)
+                git("sparse-checkout","init","--cone",cwd=dest)
+                sparse={"mathlib4":["Mathlib"],"metamath_setmm":["set.mm"],"formal_conjectures":["FormalConjectures"]}[name]
+                git("sparse-checkout","set",*sparse,cwd=dest)
+                git("checkout",ref,cwd=dest)
+            else:
+                subprocess.run(["git","clone","--depth","1","--filter=blob:none","--branch",ref,url,str(dest)],check=True)
         sha=git("rev-parse","HEAD",cwd=dest)
         license_files=[]
         for candidate in ("LICENSE","LICENSE.md","LICENSE.txt","COPYING"):
