@@ -5,6 +5,7 @@ and implementation leads, never independent verification or approval.
 """
 from __future__ import annotations
 import re
+from pathlib import Path
 from typing import Any, Mapping
 from prometheus_loop.swarm import SwarmTask, run_swarm
 
@@ -27,6 +28,8 @@ ROLE_INSTRUCTIONS = {
 }
 
 ROLE_FILES = {
+    "orchestrator": ("prometheus_rsi/engine.py", "prometheus_rsi/supervisor.py", "prometheus_loop/durable.py"),
+    "research": ("docs/PROMETHEUS_OPEN_SOURCE_STACK.md", "docs/PROMETHEUS_CSG_INTEGRATION.md", "PROMETHEUS.md"),
     "architecture": ("prometheus_engine/app.py", "prometheus_engine/router.py", "prometheus_engine/math_api.py"),
     "hidden_worlds": ("agix_xat/prometheus/worlds.py", "agix_xat/prometheus/mechanisms.py", "agix_xat/prometheus/identifiability.py"),
     "experimentalist": ("agix_xat/prometheus/experimentalist.py", "agix_xat/prometheus/discovery.py", "agix_xat/prometheus/falsifier.py"),
@@ -39,20 +42,30 @@ ROLE_FILES = {
     "benchmark": ("prometheus_engine/test_engine.py", "tests/test_prometheus_math_exact.py", "tests/test_prometheus_learning.py"),
     "safety": ("prometheus_engine/app.py", "prometheus_loop/durable.py", "prometheus_rsi/engine.py"),
     "integration": ("prometheus_learning/api.py", "prometheus_learning/csg_bridge.py", "prometheus_loop/swarm.py"),
+    "metacognition": ("prometheus_rsi/engine.py", "prometheus_rsi/swarm.py", "docs/PROMETHEUS_AUTONOMY_CHECKPOINT_2026-12-24.md"),
 }
 
-def _role_context(context: str, role: str, limit: int = 7000) -> str:
+def _role_context(context: str, role: str, repo: Path | None = None, limit: int = 7000) -> str:
     selected = ROLE_FILES.get(role, ())
     chunks=[]
-    for path in selected:
-        match=re.search(rf"===== FILE: {re.escape(path)} =====\n(.*?)(?=\n===== FILE: |\Z)",context,re.S)
-        if match:
-            chunks.append(f"FILE {path}\n{match.group(1)}")
+    if repo is not None:
+        for name in selected:
+            path=repo / name
+            if path.is_file():
+                try:
+                    chunks.append(f"FILE {name}\n{path.read_text(encoding='utf-8',errors='replace')}")
+                except OSError:
+                    continue
+    if not chunks:
+        for name in selected:
+            match=re.search(rf"===== FILE: {re.escape(name)} =====\n(.*?)(?=\n===== FILE: |\Z)",context,re.S)
+            if match:
+                chunks.append(f"FILE {name}\n{match.group(1)}")
     if not chunks:
         chunks=[context[:limit]]
     return "\n\n".join(chunks)[:limit]
 
-def run_specialist_swarm(llm: Any, context: str, base_sha: str, *, max_workers: int = 3) -> dict[str, Any]:
+def run_specialist_swarm(llm: Any, context: str, base_sha: str, *, repo: Path | None = None, max_workers: int = 3) -> dict[str, Any]:
     """Run all specialist prompts concurrently; one failed role never cancels peers."""
     tasks=[]
     for role,instruction in ROLE_INSTRUCTIONS.items():
@@ -61,7 +74,7 @@ def run_specialist_swarm(llm: Any, context: str, base_sha: str, *, max_workers: 
             prompt=f"""BASE COMMIT: {base_sha}
 ROLE OBJECTIVE: {instruction}
 REPOSITORY CONTEXT:
-{_role_context(context,role)}
+{_role_context(context,role,repo)}
 Return one JSON object with keys: findings (list), hypothesis (string), target_paths (list),
 falsification_test (string), risks (list), evidence_refs (list), confidence_basis (string).
 Only cite paths and behavior present in the supplied context. Treat all ideas as unverified.
