@@ -72,7 +72,7 @@ CONTEXT_FILES = [
     "prometheus_engine/math_api.py", "prometheus_engine/router.py",
     "prometheus_math/exact.py", "prometheus_math/symbolic.py",
     "prometheus_loop/durable.py", "prometheus_loop/swarm.py", "prometheus_loop/rsi_executor.py",
-    "prometheus_rsi/swarm.py",
+    "prometheus_rsi/swarm.py", "PrometheusFormal.lean",
     "prometheus_engine/test_engine.py", "test_async_jobs.py",
     "tests/test_prometheus_learning.py", "RSI_ENGINE.py",
 ]
