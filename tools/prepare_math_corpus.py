@@ -1,22 +1,14 @@
-"""Fetch and index reproducible, permissively licensed formal-math benchmarks.
-
-The scanner treats upstream repositories as data only: it never imports or
-executes their code. Each checkout is pinned by the resolved commit SHA and
-its license text is copied into the run artifact directory.
-"""
+"""Fetch and index reproducible open formal-math benchmarks; upstream code is data only."""
 from __future__ import annotations
 import hashlib, json, re, subprocess, sys
 from pathlib import Path
 
 SOURCES = [
-    ("putnambench", "https://github.com/trishullab/PutnamBench.git", "main",
-     "multi-language undergraduate Putnam problems; verify per-file license"),
-    ("minif2f", "https://github.com/facebookresearch/miniF2F.git", "v2",
-     "Olympiad and undergraduate formal statements; Apache/MIT subtrees"),
-    ("formal_problem_solving", "https://github.com/Purewhite2019/formal_problem_solving_main.git", "main",
-     "FormalMath500, MiniF2F-Solving and PutnamBench-Solving JSONL datasets"),
-    ("proofnet", "https://github.com/zhangir-azerbayev/ProofNet.git", "master",
-     "371 undergraduate formal mathematics examples; Lean 3 legacy dataset"),
+    ("putnambench", "https://github.com/trishullab/PutnamBench.git", "main", "Putnam competition formalizations"),
+    ("minif2f", "https://github.com/facebookresearch/miniF2F.git", "v2", "Olympiad and undergraduate statements"),
+    ("formal_problem_solving", "https://github.com/Purewhite2019/formal_problem_solving_main.git", "main", "FormalMath500, MiniF2F-Solving, PutnamBench-Solving"),
+    ("proofnet", "https://github.com/zhangir-azerbayev/ProofNet.git", "master", "371 undergraduate formal mathematics examples; Lean 3 legacy"),
+    ("formal_conjectures", "https://github.com/google-deepmind/formal-conjectures.git", "main", "research conjectures and solved statements; never assume conjectures are solved"),
 ]
 DECL = re.compile(r"^\s*(?:theorem|lemma|def|example)\s+([A-Za-z0-9_'.-]+)", re.M)
 
@@ -28,7 +20,7 @@ def git(*args, cwd=None):
 def main():
     root=Path(sys.argv[1] if len(sys.argv)>1 else "/tmp/prometheus-math-corpus").resolve()
     root.mkdir(parents=True,exist_ok=True)
-    index={"schema":"prometheus.math-corpus.v1","sources":[],"problems":[],"totals":{}}
+    index={"schema":"prometheus.math-corpus.v2","sources":[],"problems":[],"totals":{}}
     for name,url,ref,description in SOURCES:
         dest=root/name
         if not (dest/".git").exists():
@@ -51,16 +43,21 @@ def main():
             if any(x in p.parts for x in (".git",".lake","build")): continue
             try: content=p.read_text(encoding="utf-8",errors="replace")
             except OSError: continue
-            names=DECL.findall(content)
-            if not names: continue
+            matches=list(DECL.finditer(content))
+            if not matches: continue
             source["lean_files"]+=1
-            source["declarations"]+=len(names)
+            source["declarations"]+=len(matches)
             rel=p.relative_to(dest).as_posix()
-            for theorem in names:
+            for pos,match in enumerate(matches):
+                theorem=match.group(1)
                 key=(name,rel,theorem)
                 if key in seen: continue
                 seen.add(key)
-                index["problems"].append({"source":name,"path":rel,"name":theorem,
+                end=matches[pos+1].start() if pos+1<len(matches) else min(len(content),match.start()+2400)
+                snippet=content[match.start():min(end,match.start()+1800)].strip()
+                label="open_or_unsolved" if name=="formal_conjectures" and any(x in rel.lower() for x in ("open","conjecture")) else "reference_statement"
+                index["problems"].append({"source":name,"path":rel,"name":theorem,"label":label,
+                    "snippet":snippet[:1800],
                     "sha256":hashlib.sha256((rel+"\0"+theorem+"\0"+content).encode()).hexdigest()})
         for p in dest.rglob("*.jsonl"):
             if any(x in p.parts for x in (".git",".lake","build")): continue
@@ -72,9 +69,10 @@ def main():
                         except json.JSONDecodeError: continue
                         source["jsonl_records"]+=1
                         title=str(row.get("name") or row.get("id") or row.get("problem") or f"{p.name}:{line_no}")
+                        statement={k:row[k] for k in ("informal_statement","formal_statement","statement","problem","informal_proof","solution","proof") if isinstance(row.get(k),str)}
                         index["problems"].append({"source":name,"path":p.relative_to(dest).as_posix(),
-                            "name":title[:180],"record":line_no,
-                            "sha256":hashlib.sha256(line.encode()).hexdigest()})
+                            "name":title[:180],"record":line_no,"snippet":json.dumps(statement,ensure_ascii=False)[:1800],
+                            "label":"reference_statement","sha256":hashlib.sha256(line.encode()).hexdigest()})
             except OSError: pass
     index["totals"]={"sources":len(index["sources"]),"lean_files":sum(x["lean_files"] for x in index["sources"]),
         "formal_declarations":sum(x["declarations"] for x in index["sources"]),
