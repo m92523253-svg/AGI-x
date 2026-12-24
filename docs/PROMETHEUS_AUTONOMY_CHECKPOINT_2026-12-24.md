@@ -115,3 +115,12 @@ The exact follow-up run [51534424479](https://github.com/m92523253-svg/AGI-x/act
 - Total: **193 passed** across the five test groups.
 
 The prior failure remains part of the evidence history. The fix was to correct test isolation, not suppress the Hypothesis health check.
+
+
+## Formal loop-model check and self-hosted RSI adapter
+
+The finite TLA+ model was bounded to two workers and three cycles, then checked with the official stable TLC 1.7.4 command-line distribution. Run [51535026216](https://github.com/m92523253-svg/AGI-x/actions/runs/51535026216) passed: 39 states generated, 20 distinct states, complete depth 9, zero invariant violations. Checked invariants: type correctness, single-owner state, monotonic fencing token, sequence consistency, lease consistency and no unowned RUNNING cycle. This is a finite safety abstraction; it does not prove unbounded liveness or host availability.
+
+A self-hosted adapter, prometheus_loop.rsi_executor:run_cycle, now connects the durable SQLite supervisor directly to RepositoryRSI.cycle. The hardened systemd template invokes this adapter, runs the worker from a writable persistent repository path, applies CPU/memory/task limits, and restarts on process failure. The Linux host path requires Docker, Ollama, the Qwen2.5-Coder 7B model, a repository-scoped Git credential and the sandbox image. The template is not installed or running on an actual host.
+
+The adapter regression test was added to both the math-first and RSI sandbox suites. The editable package now includes prometheus_rsi in package discovery. A fresh CI run is required on the latest adapter/package commit before marking those additions verified.
