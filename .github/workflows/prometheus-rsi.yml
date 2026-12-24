@@ -48,6 +48,16 @@ jobs:
           mkdir -p .rsi-state
           cp /tmp/prometheus-math-corpus/index.json .rsi-state/math-corpus-index.json
 
+      - name: Verify every proof in the Metamath set.mm database
+        shell: bash
+        run: |
+          git clone --depth 1 https://github.com/metamath/metamath-exe.git /tmp/metamath-exe
+          gcc /tmp/metamath-exe/src/m*.c -O2 -o /tmp/metamath
+          printf 'read "/tmp/prometheus-math-corpus/metamath_setmm/set.mm"\nverify proof *\nexit\n' | /tmp/metamath > /tmp/metamath-verification.log
+          grep -q "All proofs in the database were verified" /tmp/metamath-verification.log
+          tail -n 12 /tmp/metamath-verification.log
+
+
       - name: Cache local Ollama model
         uses: actions/cache@v4
         with:
