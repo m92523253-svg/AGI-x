@@ -108,3 +108,33 @@ def test_learning_api_retirement_is_append_only_and_disables_reuse(tmp_path, mon
     assert retired.status_code == 200
     assert retired.json()["status"] == "RETIRED"
     assert client.post("/learning/mechanisms/api_retire/execute", json={"inputs": {"x": "1"}}).status_code == 422
+
+
+def test_api_imports_verified_csg_as_candidate_without_trusting_it(tmp_path, monkeypatch):
+    import hashlib
+    from agix_xat.prometheus.genomes import SQLiteGenomeRegistry, VerificationReceipt, create_candidate_genome
+    from agix_xat.prometheus.mechanisms import Expression, MechanismProgram
+
+    client = client_for_learning(monkeypatch, tmp_path)
+    csg_path = tmp_path / "csg.sqlite3"
+    monkeypatch.setenv("PROMETHEUS_CSG_DB", str(csg_path))
+    source = SQLiteGenomeRegistry(csg_path)
+    program = MechanismProgram(
+        program_id="api_bridge",
+        inputs=("x",),
+        outputs={"y": Expression.binary("add", Expression.input("x"), Expression.constant(2))},
+    )
+    source.register(create_candidate_genome("api-bridge-genome", program, provenance={"source":"api-test"}))
+    source.verify("api-bridge-genome", VerificationReceipt(
+        verifier_id="independent-api-verifier",
+        evidence_digest=hashlib.sha256(b"independent-api-evidence").hexdigest(),
+        heldout_cases=4, passed_cases=4, falsification_cases=2,
+        passed=True, independent=True, verified_at="2026-12-24T00:00:00+00:00",
+    ))
+    source.close()
+
+    response = client.post("/learning/import-csg", json={"genome_id":"api-bridge-genome"})
+    assert response.status_code == 200
+    assert response.json()["target_status"] == "CANDIDATE"
+    assert response.json()["next_gate"].startswith("run independent exact-rational")
+    assert client.post("/learning/mechanisms/api_bridge/execute", json={"inputs":{"x":"1"}}).status_code == 422
