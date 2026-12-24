@@ -33,7 +33,7 @@ ROLE_FILES = {
     "architecture": ("prometheus_engine/app.py", "prometheus_engine/router.py", "prometheus_engine/math_api.py"),
     "hidden_worlds": ("agix_xat/prometheus/worlds.py", "agix_xat/prometheus/mechanisms.py", "agix_xat/prometheus/identifiability.py"),
     "experimentalist": ("agix_xat/prometheus/experimentalist.py", "agix_xat/prometheus/discovery.py", "agix_xat/prometheus/falsifier.py"),
-    "mechanism_compiler": ("prometheus_math/exact.py", "prometheus_learning/mechanisms.py", "prometheus_learning/compat.py", "prometheus_learning/smt.py"),
+    "mechanism_compiler": ("prometheus_math/exact.py", "prometheus_learning/mechanisms.py", "prometheus_learning/compat.py", "prometheus_learning/smt.py", "PrometheusFormal.lean"),
     "genome_manager": ("agix_xat/prometheus/genomes.py", "prometheus_learning/registry.py", "prometheus_learning/csg_bridge.py"),
     "falsifier": ("agix_xat/prometheus/adversarial.py", "agix_xat/prometheus/falsifier.py", "tests/test_prometheus_learning.py"),
     "recombination": ("agix_xat/prometheus/composition.py", "agix_xat/prometheus/recombination_experiment.py"),
