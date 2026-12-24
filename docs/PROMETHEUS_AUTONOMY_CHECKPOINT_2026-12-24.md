@@ -1,0 +1,59 @@
+# PROMETHEUS autonomy and swarm checkpoint — 2026-12-24
+
+## New engineering increment
+
+The math-first branch now contains:
+
+- prometheus_loop.durable: SQLite WAL/FULL-backed loop control, durable pause/resume, transactional cycle claims, lease heartbeat, monotonically increasing fencing tokens, stale-result rejection, append-only events, bounded exponential retry and crash replay.
+- prometheus_loop.swarm: bounded parallel specialist DAG scheduler, dependency-cycle rejection, deterministic scheduling waves and isolation of unrelated lanes when one specialist fails.
+- tests/test_prometheus_loop.py and tests/test_prometheus_swarm.py: state persistence, lease exclusivity, stale-worker fencing, retry, pause, append-only journal, dependency propagation and cycle rejection.
+- deploy/systemd/prometheus-loop.service: hardened Linux service template with restart policy and restricted filesystem access.
+- spec/PrometheusLoop.tla and spec/PrometheusLoop.cfg: transition-system specification for loop control invariants.
+- docs/PROMETHEUS_OPEN_SOURCE_STACK.md: evaluation of LangGraph, Temporal, LeanGuard, ganymede-flow, Smythe, Lean 4, Z3 and Hypothesis.
+- pyproject package discovery and prometheus-loop CLI entry point.
+
+## Exact current source head
+
+Branch: research/prometheus-math-first
+
+Latest known branch commit when this checkpoint was written: a79633966bfd493b1bbc253e7d9bf29933c5f57b
+
+Draft integration PR: https://github.com/m92523253-svg/AGI-x/pull/28
+
+The branch is 108 commits ahead and 0 behind research/prometheus-runtime-hardening according to the GitHub compare endpoint. PR #28 is draft and unmerged.
+
+## Verification evidence
+
+Previously observed evidence remains scoped to its original commits:
+- Runtime tests run 51308671232: PASS.
+- Deterministic math suite in the earlier math-first run: PASS.
+- Learning run 51308671392: FAIL, 18 passed / 2 failed. Two inconsistent fixtures were corrected in commits documented in the CSG checkpoint.
+
+For the new durable loop and swarm increment:
+- A dedicated CI workflow was expanded to install the editable project and run both new test modules.
+- The GitHub integration did not return any Actions run or commit status for the latest branch head when queried.
+- The latest source has not been executed locally in this session.
+- Therefore the new tests and editable-install packaging are **NOT YET VERIFIED**. Do not label them green.
+- The TLA+ specification has not been checked by TLC; it is a specification artifact only.
+
+## What the persistent loop does and does not mean
+
+The supervisor can run indefinitely by default, survive process restarts, resume durable enabled state, renew its lease while a task is running, reject stale worker results and retry transient failures. It stops on durable pause or process termination; systemd can restart it.
+
+It does not create compute or guarantee uninterrupted uptime. It does not itself invent research objectives, call a model, browse the web, execute arbitrary code or prove results. It requires a reviewed executor adapter under the prometheus_ namespace. The parallel scheduler coordinates actual registered specialist handlers; it does not fabricate model agents.
+
+The included systemd unit is a template and has not been installed or started on a host. No background process is running as a result of this repository commit.
+
+## Next acceptance gates
+
+1. Run the exact head through CI and inspect all test logs.
+2. Correct any implementation defects without weakening tests.
+3. Add the reviewed executor adapter for research intake, math formalization, CSG induction, falsification, transfer and experiment recording.
+4. Add isolated execution workers with CPU, memory, wall-clock, filesystem and network budgets.
+5. Integrate independent Lean/SMT verification with replayable proof artifacts.
+6. Run seeded transfer experiments with no-genome, sham-genome, verified-genome and independent-rediscovery controls.
+7. Run crash/restart and storage-corruption chaos tests.
+8. Deploy on a persistent host and verify physical Android client acceptance.
+9. Promote only after independent review and exact-commit CI.
+
+No merge, production deployment, release, public-site update, or immutable AGI-XAT baseline modification was made.
