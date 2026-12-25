@@ -686,3 +686,55 @@ def test_degree_limit_is_enforced_after_polynomial_simplification():
     assert _expression_to_polynomial("x**3 - x**3 + x**2") == (0, 0, 1)
     with pytest.raises(ValueError, match="degree exceeds"):
         _expression_to_polynomial("x**3 * (x + 1)")
+
+
+def test_independent_oracle_reconstructs_production_tasks_without_importing_them():
+    import json
+    from agix_xat.polynomial_replay_oracle import reconstruct_case
+
+    for seed in range(40):
+        production = build_randomized_polynomial_task(seed)
+        replay = reconstruct_case(seed)
+        assert replay.seed == production.seed
+        assert replay.prompt == production.prompt
+        assert replay.instance_hash == production.instance_hash
+        assert replay.training == tuple(production.evaluate("x", {})[1]["training_examples"])
+        assert replay.holdout == tuple(production.evaluate("x", {})[1]["holdout_examples_not_shown_to_model"])
+    source = Path("agix_xat/polynomial_replay_oracle.py").read_text(encoding="utf-8")
+    assert "experimental_tasks" not in source
+    assert "generalization import" not in source
+
+
+def test_independent_oracle_differentially_recomputes_scores_and_evidence():
+    from agix_xat.polynomial_replay_oracle import evaluate_candidate, reconstruct_case
+
+    candidates = [
+        '{"rule": "x"}',
+        '{"rule": "2*x**2 - 3*x + 1"}',
+        "x**3 - 2*x + 7",
+        "not a polynomial",
+        '{"rule": "x/0"}',
+    ]
+    for seed in range(50):
+        production = build_randomized_polynomial_task(seed)
+        replay = reconstruct_case(seed)
+        for output in candidates:
+            expected_score, expected_evidence = production.evaluate(output, {})
+            replay_score, replay_evidence = evaluate_candidate(replay, output)
+            assert replay_score == expected_score
+            assert replay_evidence == json.loads(json.dumps(expected_evidence))
+
+
+def test_independent_oracle_rejects_malformed_json_and_unsafe_ast():
+    from agix_xat.polynomial_replay_oracle import evaluate_candidate, reconstruct_case
+
+    case = reconstruct_case(101)
+    for output in (
+        '{"rule":', '{"rule": "x", "extra": 1}', '{"rule": 3}',
+        "__import__('os').system('id')", "x.__class__", "x**4",
+        "x/(x-x)", "True", "2.5*x",
+    ):
+        score, evidence = evaluate_candidate(case, output)
+        assert score == 0.0
+        assert evidence["passed"] is False
+        assert evidence["valid_expression"] is False
