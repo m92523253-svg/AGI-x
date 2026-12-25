@@ -710,10 +710,12 @@ def test_independent_oracle_differentially_recomputes_scores_and_evidence():
 
     candidates = [
         '{"rule": "x"}',
+        '{"rule": "x", "extra": 1}',
         '{"rule": "2*x**2 - 3*x + 1"}',
         "x**3 - 2*x + 7",
         "not a polynomial",
         '{"rule": "x/0"}',
+        "2**127*x",
     ]
     for seed in range(50):
         production = build_randomized_polynomial_task(seed)
