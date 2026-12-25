@@ -38,8 +38,10 @@ def _canonical(vector: list[Fraction]) -> tuple[Fraction, ...]:
     if len(vector) - 1 > MAX_DEGREE:
         raise ValueError("polynomial degree exceeds the supported maximum")
     for item in vector:
-        if item.numerator.bit_length() > MAX_BITS or item.denominator.bit_length() > MAX_BITS:
-            raise ValueError("coefficient exceeds the 128-bit limit")
+        if item.numerator.bit_length() > MAX_BITS:
+            raise ValueError("coefficient numerator exceeds the size limit")
+        if item.denominator.bit_length() > MAX_BITS:
+            raise ValueError("coefficient denominator exceeds the size limit")
     return tuple(vector)
 
 
@@ -110,7 +112,7 @@ def parse_polynomial(candidate: str) -> tuple[Fraction, ...]:
                 for _ in range(exponent):
                     result = _product_vectors(result, left)
                 return result
-        raise ValueError("unsupported expression syntax")
+        raise ValueError(f"unsupported syntax: {type(node).__name__}")
 
     return visit(tree.body)
 
@@ -164,8 +166,6 @@ def evaluate_candidate(case: ReplayCase, raw_output: str) -> tuple[float, dict]:
     if isinstance(decoded, dict):
         if set(decoded) == {"rule"} and isinstance(decoded["rule"], str):
             expression = decoded["rule"].strip()
-        else:
-            expression = ""
     if expression.startswith("```") and expression.endswith("```"):
         expression = expression[3:-3].strip()
         if expression.casefold().startswith("text"):
