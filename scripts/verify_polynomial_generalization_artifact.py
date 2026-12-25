@@ -27,8 +27,9 @@ def _strict_score(value: object) -> float | None:
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from agix_xat.experimental_tasks import build_experimental_task
-from agix_xat.generalization import EVALUATOR_ID, TASK_ID, TASK_VERSION
+from agix_xat.polynomial_replay_oracle import (
+    EVALUATOR_ID, TASK_ID, TASK_VERSION, evaluate_candidate, reconstruct_case,
+)
 
 
 def verify_artifact_payload(
@@ -127,7 +128,7 @@ def verify_artifact_payload(
             errors.append(f"{prefix}: unexpected repetition/seed key")
 
         try:
-            task = build_experimental_task(TASK_ID, seed)
+            task = reconstruct_case(seed)
         except (TypeError, ValueError, KeyError) as exc:
             errors.append(f"{prefix}: cannot reconstruct task: {type(exc).__name__}")
             continue
@@ -246,7 +247,7 @@ def verify_artifact_payload(
                 errors.append(f"{prefix}: raw output differs from recorded turn output")
             if turn.get("output_sha256") != hashlib.sha256(raw_output.encode()).hexdigest():
                 errors.append(f"{prefix}: output checksum mismatch")
-            replay_score, replay_evidence = task.evaluate(raw_output, {})
+            replay_score, replay_evidence = evaluate_candidate(task, raw_output)
             stored_score = _strict_score(attempt.get("score"))
             if stored_score is None:
                 errors.append(f"{prefix}: stored score must be a finite JSON number between 0 and 1")
