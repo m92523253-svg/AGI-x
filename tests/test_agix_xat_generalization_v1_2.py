@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import re
 import subprocess
 import sys
@@ -689,7 +691,6 @@ def test_degree_limit_is_enforced_after_polynomial_simplification():
 
 
 def test_independent_oracle_reconstructs_production_tasks_without_importing_them():
-    import json
     from agix_xat.polynomial_replay_oracle import reconstruct_case
 
     for seed in range(40):
