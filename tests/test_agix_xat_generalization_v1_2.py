@@ -741,3 +741,59 @@ def test_independent_oracle_rejects_malformed_json_and_unsafe_ast():
         assert score == 0.0
         assert evidence["passed"] is False
         assert evidence["valid_expression"] is False
+
+
+
+def test_four_distinct_training_points_identify_the_degree_three_polynomial():
+    """Exact Vandermonde/Lagrange check: four distinct x values identify degree <= 3."""
+    from fractions import Fraction
+
+    from agix_xat.polynomial_replay_oracle import reconstruct_case
+
+    def interpolate(points):
+        result = [Fraction(0) for _ in range(4)]
+        for index, (x_value, y_value) in enumerate(points):
+            basis = [Fraction(1)]
+            denominator = 1
+            for other_index, (other_x, _) in enumerate(points):
+                if other_index == index:
+                    continue
+                next_basis = [Fraction(0) for _ in range(len(basis) + 1)]
+                for power, coefficient in enumerate(basis):
+                    next_basis[power] -= coefficient * other_x
+                    next_basis[power + 1] += coefficient
+                basis = next_basis
+                denominator *= x_value - other_x
+            assert denominator != 0
+            scale = Fraction(y_value, denominator)
+            for power, coefficient in enumerate(basis):
+                result[power] += scale * coefficient
+        while len(result) > 1 and result[-1] == 0:
+            result.pop()
+        return tuple(result)
+
+    for seed in range(128):
+        case = reconstruct_case(seed)
+        training_x = [x_value for x_value, _ in case.training]
+        holdout_x = [x_value for x_value, _ in case.holdout]
+        assert len(set(training_x)) == 4
+        assert len(set(holdout_x)) == 2
+        assert set(training_x).isdisjoint(holdout_x)
+
+        recovered = interpolate(case.training)
+        expected = tuple(Fraction(value) for value in case.coefficients)
+        assert recovered == expected
+
+        # The nonzero Vandermonde determinant follows from pairwise-distinct x.
+        vandermonde_determinant = 1
+        for left in range(4):
+            for right in range(left + 1, 4):
+                vandermonde_determinant *= training_x[right] - training_x[left]
+        assert vandermonde_determinant != 0
+
+        for x_value, expected_y in case.holdout:
+            predicted = sum(
+                coefficient * (x_value ** power)
+                for power, coefficient in enumerate(recovered)
+            )
+            assert predicted == expected_y
