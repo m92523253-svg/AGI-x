@@ -86,3 +86,56 @@ These are methodological inputs, not evidence about AGI-XAT performance.
 5. Keep the model protocol and evaluation seeds frozen until a preregistered experiment is approved. No learning or transfer claims.
 
 No learning, transfer, or AGI capability claim is made.
+
+
+## 2026-12-29 execution update
+
+### Live repository state
+
+- Active branch head: `6bdfa4fc78e26f4b7d82e0532073104a738ad95f`.
+- This head is a documentation-only child of `dd2966e057bc71388c4fe95d06b0c278ce4e962b`.
+- Frozen baseline branch still points to `ed38a3884be5e6c3ec5b68f5ce6a80c371b64c74`; no writes were made to it.
+- PR #9 remains open and unmerged. PR #19 is closed as merged into the Stage 3 feature branch (not main); no PR state was changed in this run.
+- Latest active-branch Actions run inspected: [52311861280](https://github.com/m92523253-svg/AGI-x/actions/runs/52311861280), head `dd2966e057bc71388c4fe95d06b0c278ce4e962b).
+
+### CI verification
+
+Run 52311861280 completed successfully:
+- Test job: success.
+- Ruff static analysis: success.
+- AGI-XAT test suite: **324 passed, 33 warnings** in 15.32 seconds.
+- The newly added 128-seed exact identifiability test is included in this passing run.
+- Live polynomial baseline job: success; Ollama model pull, execution and artifact upload all completed.
+
+Historical run 49473224566 was separately inspected. Its deterministic test gate failed before Ollama startup because the workflow had not installed the local `agix` runtime package (`ModuleNotFoundError: No module named 'agix'`). This is an environment/setup failure, not a model reasoning failure. The later successful run 52311861280 installed the pinned runtime and completed the test gate. Run 49473224540's test job succeeded.
+
+### Fresh live baseline — run 52311861280
+
+- Artifact: [agix-xat-polynomial-v1.2-52311861280](https://github.com/m92523253-svg/AGI-x/actions/runs/52311861280/artifacts/18056738513)
+- Artifact ID: `18056738513`; size 21,505 bytes; expiry 2027-03-28.
+- GitHub artifact ZIP digest and locally downloaded ZIP SHA-256: `23bfbedf0665efbf289540584dc86032be5c407dc464069c9e7dcdc28a9b6c0c`.
+- Raw JSON SHA-256 (also matches the artifact sidecar): `fce5c902a450d7edf6bebbbf9c6848652ba7b7c75f1375f5aaabd2b28cd19660`.
+- Replay file: `polynomial-v1.2-independent-replay.json`; replay errors: 0.
+- Model: Ollama `qwen2.5:3b`; digest `357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b`.
+- Source commit: `dd2966e057bc71388c4fe95d06b0c278ce4e962b`; task version: 1.2.1; evaluator: `polynomial-exact-and-heldout-v1`.
+- Seeds: 101, 211, 307; two repetitions each; six raw attempts present.
+- All six attempts carry the expected provider/model/digest identity; memory reads are zero.
+- Recomputed replay: 6 expected, 6 observed, 6 replayed; mean score 0.10416666666666667; strict successes 0; repeat stability false; verifier passed true.
+- Raw attempt responses were preserved. The model returned syntactically valid polynomial expressions, but none passed the full training-plus-hidden-holdout evaluator. Several responses only matched a subset of observations.
+
+This is a clean no-memory baseline. It is not a learning experiment. The artifact replay is internally consistent, but the checksum is self-contained provenance, not an external signature or trust anchor.
+
+### Updated acceptance
+
+| Area | Status | Decision |
+|---|---|---|
+| Four-point polynomial identifiability | TESTED, NOT EXPERIMENTALLY VALIDATED | 128-seed test included in 324-pass CI |
+| Stage 0 evidence integrity | IN PROGRESS | Replay and checksum verified; independent external trust anchor and coordinated-tampering resistance still missing |
+| Stage 1 reasoning/generalization | TESTED, NOT EXPERIMENTALLY VALIDATED | Fresh baseline 0/6 strict successes; mean 0.1042; repeat stability false |
+| Persistent learning | NOT STARTED | No preregistered paired treatment/control |
+| Cross-model transfer | NOT STARTED | No qualifying receiving-model experiment |
+| Overall acceptance | NOT ACCEPTED | No promotion justified |
+
+### Next engineering task
+
+Implement a coordinated-tampering fault battery for the independent verifier. Mutate raw response plus recomputed response hash, stored attempt score, aggregate score, seed/task binding, model identity and duplicate/missing attempt records. The verifier must reject each tampered artifact for a specific reason while accepting the untouched fixture. Keep provenance trust-anchor work separate from checksum verification.
