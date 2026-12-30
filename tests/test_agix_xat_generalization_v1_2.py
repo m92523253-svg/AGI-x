@@ -797,3 +797,56 @@ def test_four_distinct_training_points_identify_the_degree_three_polynomial():
                 for power, coefficient in enumerate(recovered)
             )
             assert predicted == expected_y
+
+def test_independent_replay_rejects_coordinated_model_identity_rewrite_when_bound_externally():
+    artifact = _valid_replay_artifact()
+    forged = {"provider": "other-provider", "model": "other-model", "digest": "forged-digest"}
+    artifact["model_identity"] = forged.copy()
+    entry = artifact["attempts"][0]
+    entry["model_identity"] = forged.copy()
+    metadata = entry["attempt"]["evidence"]["agent_metadata"]
+    metadata["model_provider"] = forged["provider"]
+    metadata["model"] = forged["model"]
+    metadata["model_digest"] = forged["digest"]
+
+    result = verify_artifact_payload(
+        artifact,
+        expected_model_identity={
+            "provider": "ollama",
+            "model": "qwen2.5:3b",
+            "digest": "test-digest",
+        },
+    )
+    assert result["passed"] is False
+    assert any("differs from external runtime identity" in error for error in result["errors"])
+
+
+def test_independent_replay_rejects_source_commit_mismatch():
+    artifact = _valid_replay_artifact()
+    result = verify_artifact_payload(
+        artifact,
+        expected_source_commit="b" * 40,
+    )
+    assert result["passed"] is False
+    assert any("differs from the executing CI commit" in error for error in result["errors"])
+
+
+def test_replay_without_external_binding_is_consistency_not_authenticity():
+    # A fully coordinated rewrite of a self-contained JSON record can remain
+    # internally replay-consistent. This is expected: a checksum stored beside
+    # the artifact is not a signature. CI must supply its own commit/model
+    # expectations, and archival authenticity needs a separately protected
+    # signature or attestation.
+    artifact = _valid_replay_artifact()
+    forged = {"provider": "other-provider", "model": "other-model", "digest": "forged-digest"}
+    artifact["model_identity"] = forged.copy()
+    entry = artifact["attempts"][0]
+    entry["model_identity"] = forged.copy()
+    metadata = entry["attempt"]["evidence"]["agent_metadata"]
+    metadata["model_provider"] = forged["provider"]
+    metadata["model"] = forged["model"]
+    metadata["model_digest"] = forged["digest"]
+
+    result = verify_artifact_payload(artifact)
+    assert result["passed"] is True, result["errors"]
+
