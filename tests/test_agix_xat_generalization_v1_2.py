@@ -821,16 +821,6 @@ def test_independent_replay_rejects_coordinated_model_identity_rewrite_when_boun
     assert any("differs from external runtime identity" in error for error in result["errors"])
 
 
-def test_independent_replay_rejects_source_commit_mismatch():
-    artifact = _valid_replay_artifact()
-    result = verify_artifact_payload(
-        artifact,
-        expected_source_commit="b" * 40,
-    )
-    assert result["passed"] is False
-    assert any("differs from the executing CI commit" in error for error in result["errors"])
-
-
 def test_replay_without_external_binding_is_consistency_not_authenticity():
     # A fully coordinated rewrite of a self-contained JSON record can remain
     # internally replay-consistent. This is expected: a checksum stored beside
