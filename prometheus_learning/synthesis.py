@@ -40,12 +40,19 @@ def synthesize_affine_mechanism(
         raise SynthesisError("at least three observations are required to test affine consistency")
     if len(samples) > 256:
         raise SynthesisError("affine synthesis is limited to 256 observations")
+    if not isinstance(input_name, str) or not input_name or not isinstance(output_name, str) or not output_name:
+        raise SynthesisError("input_name and output_name must be non-empty strings")
+    if input_name == output_name:
+        raise SynthesisError("input_name and output_name must be distinct")
+
     normalized: list[tuple[Fraction, Fraction]] = []
     for index, sample in enumerate(samples):
-        if not isinstance(sample, Mapping) or set(sample) != {"x", "y"}:
-            raise SynthesisError(f"sample[{index}] must contain exactly x and y")
+        if not isinstance(sample, Mapping) or set(sample) != {input_name, output_name}:
+            raise SynthesisError(
+                f"sample[{index}] must contain exactly {input_name} and {output_name}"
+            )
         try:
-            normalized.append((_fraction(sample["x"]), _fraction(sample["y"])))
+            normalized.append((_fraction(sample[input_name]), _fraction(sample[output_name])))
         except (KeyError, TypeError, ValueError) as exc:
             raise SynthesisError(f"sample[{index}] is not an exact rational observation") from exc
     if len({x for x, _ in normalized}) != len(normalized):
@@ -62,7 +69,7 @@ def synthesize_affine_mechanism(
         raise SynthesisError(f"observations are not exactly affine; inconsistent sample indices: {mismatches}")
 
     canonical_samples = [
-        {"x": fraction_text(x), "y": fraction_text(y)}
+        {input_name: fraction_text(x), output_name: fraction_text(y)}
         for x, y in normalized
     ]
     sample_digest = hashlib.sha256(
@@ -84,9 +91,13 @@ def synthesize_affine_mechanism(
         mechanism_id=mechanism_id,
         inputs=(input_name,),
         outputs={output_name: expression},
-        assumptions=("observed input-output relation is affine over the declared domain",),
-        invariants=("all supplied discovery observations satisfy y = a*x + b exactly",),
-        failure_boundaries=("unseen inputs are not validated by discovery observations alone",),
+        assumptions=(f"observed {output_name}({input_name}) relation is affine over the declared domain",),
+        invariants=(
+            f"all supplied discovery observations satisfy {output_name} = a*{input_name} + b exactly",
+        ),
+        failure_boundaries=(
+            "unseen inputs are not validated by discovery observations alone",
+        ),
         provenance=source,
     )
     return AffineSynthesisResult(

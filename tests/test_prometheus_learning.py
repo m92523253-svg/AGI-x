@@ -266,3 +266,45 @@ def test_discovered_mechanism_survives_restart_and_reuses_in_fresh_registry(tmp_
     assert record["status"] == "VALIDATED"
     assert record["mechanism"]["provenance"]["discovery_method"] == "exact_affine_interpolation_v1"
     second.close()
+
+def test_affine_synthesis_honors_custom_input_and_output_names():
+    from prometheus_learning.synthesis import synthesize_affine_mechanism
+
+    result = synthesize_affine_mechanism(
+        "custom_ports",
+        [
+            {"temperature": "0", "kelvin": "273"},
+            {"temperature": "10", "kelvin": "283"},
+            {"temperature": "25", "kelvin": "298"},
+        ],
+        input_name="temperature",
+        output_name="kelvin",
+        provenance={"source": "custom-port-regression"},
+    )
+    assert result.slope == "1"
+    assert result.intercept == "273"
+    assert result.mechanism.inputs == ("temperature",)
+    assert set(result.mechanism.outputs) == {"kelvin"}
+    assert RationalMechanismCompiler().execute(
+        result.mechanism, {"temperature": "40"}
+    ) == {"kelvin": "313"}
+
+
+def test_affine_synthesis_rejects_duplicate_port_names_and_wrong_sample_keys():
+    from prometheus_learning.synthesis import SynthesisError, synthesize_affine_mechanism
+
+    with pytest.raises(SynthesisError, match="must be distinct"):
+        synthesize_affine_mechanism(
+            "same_ports",
+            [{"x": 0, "y": 1}, {"x": 1, "y": 2}, {"x": 2, "y": 3}],
+            input_name="x",
+            output_name="x",
+        )
+    with pytest.raises(SynthesisError, match="temperature and kelvin"):
+        synthesize_affine_mechanism(
+            "wrong_keys",
+            [{"x": 0, "y": 273}, {"x": 10, "y": 283}, {"x": 25, "y": 298}],
+            input_name="temperature",
+            output_name="kelvin",
+        )
+
