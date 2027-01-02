@@ -37,6 +37,7 @@ def verify_artifact_payload(
     *,
     expected_model_identity: dict | None = None,
     expected_source_commit: str | None = None,
+    expected_artifact_sha256: str | None = None,
 ) -> dict:
     errors: list[str] = []
     if not isinstance(payload, dict):
@@ -51,6 +52,18 @@ def verify_artifact_payload(
             "replayed_strict_successes": 0,
             "repeat_stability": None,
         }
+    if expected_artifact_sha256 is not None:
+        if re.fullmatch(r"[0-9a-f]{64}", expected_artifact_sha256) is None:
+            errors.append("external expected artifact SHA-256 is malformed")
+        else:
+            try:
+                canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+                actual_artifact_sha256 = hashlib.sha256(canonical).hexdigest()
+            except (TypeError, ValueError, RecursionError):
+                actual_artifact_sha256 = None
+            if actual_artifact_sha256 != expected_artifact_sha256:
+                errors.append("canonical artifact SHA-256 differs from external expected digest")
+
     if payload.get("schema") != "agix-xat-polynomial-generalization-live-v1":
         errors.append("unexpected artifact schema")
     if payload.get("task_id") != TASK_ID or payload.get("task_version") != TASK_VERSION:
@@ -379,6 +392,7 @@ def main() -> int:
             payload,
             expected_model_identity=expected_identity,
             expected_source_commit=os.getenv("GITHUB_SHA") or None,
+            expected_artifact_sha256=os.getenv("AGIX_XAT_EXPECTED_ARTIFACT_SHA256") or None,
         )
     serialized = json.dumps(result, sort_keys=True, indent=2) + "\n"
     if args.output:
