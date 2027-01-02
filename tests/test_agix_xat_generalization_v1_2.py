@@ -840,3 +840,54 @@ def test_replay_without_external_binding_is_consistency_not_authenticity():
     result = verify_artifact_payload(artifact)
     assert result["passed"] is True, result["errors"]
 
+
+
+def test_replay_rejects_coordinated_raw_output_rewrite_when_canonical_digest_is_pinned():
+    import copy
+    import hashlib
+
+    from agix_xat.polynomial_replay_oracle import evaluate_candidate, reconstruct_case
+
+    artifact = _valid_replay_artifact()
+    canonical = json.dumps(artifact, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    externally_pinned_digest = hashlib.sha256(canonical).hexdigest()
+
+    forged = copy.deepcopy(artifact)
+    entry = forged["attempts"][0]
+    attempt = entry["attempt"]
+    evidence = attempt["evidence"]
+    replacement = '{"rule": "0"}'
+    case = reconstruct_case(entry["seed"])
+    score, replay_evidence = evaluate_candidate(case, replacement)
+    attempt["agent_output"] = replacement
+    attempt["score"] = score
+    attempt["status"] = "success" if score == 1.0 else "partial" if score > 0 else "failure"
+    evidence.update(replay_evidence)
+    turn = evidence["turn_evidence"][0]
+    turn["output"] = replacement
+    turn["output_sha256"] = hashlib.sha256(replacement.encode("utf-8")).hexdigest()
+    forged["mean_score"] = score
+    forged["strict_successes"] = int(replay_evidence["passed"])
+
+    # The independent mathematical replay alone cannot establish who produced
+    # a response if an attacker rewrites every dependent field consistently.
+    unpinned = verify_artifact_payload(forged)
+    assert unpinned["passed"] is True, unpinned["errors"]
+
+    # A digest obtained and protected outside the artifact binds the exact
+    # canonical record and rejects the coordinated replacement.
+    pinned = verify_artifact_payload(
+        forged,
+        expected_artifact_sha256=externally_pinned_digest,
+    )
+    assert pinned["passed"] is False
+    assert any("canonical artifact SHA-256 differs from external expected digest" in error for error in pinned["errors"])
+
+
+def test_replay_rejects_malformed_external_artifact_digest():
+    result = verify_artifact_payload(
+        _valid_replay_artifact(),
+        expected_artifact_sha256="not-a-sha256",
+    )
+    assert result["passed"] is False
+    assert "external expected artifact SHA-256 is malformed" in result["errors"]
