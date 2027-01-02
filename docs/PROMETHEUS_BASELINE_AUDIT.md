@@ -99,3 +99,75 @@ This is evidence for that tested commit and focused command, not evidence that a
 This audit does not modify `main`, the immutable AGI-XAT baseline, the existing CSG research branch, public website content, deployments, or release artifacts. No pull request was merged. Historical experimental evidence was not rewritten.
 
 **Audit status:** repository and branch metadata inspected; existing implementations located; prior focused CI evidence verified; full-repository test suite not run.
+
+
+---
+
+## 8. Superseding audit addendum — 2027-01-02
+
+This addendum supersedes statements above where they conflict with the later inspection. The original 2026-12-23 audit is retained as historical evidence and has not been silently rewritten.
+
+### 8.1 Later branch state inspected
+
+- Branch: `research/prometheus-math-first`
+- Observed HEAD before this addendum: `01d96063eede1a995b7c7fa1efd91c16364d4219`
+- This addendum and the VEDI-001 protocol were subsequently committed as separate documentation changes.
+- This is a remote source inspection. No local checkout, full repository test run, or source-code modification was performed as part of this audit update.
+
+### 8.2 Components found in the later branch
+
+The following paths were fetched and inspected on the branch:
+
+| Component | Inspected paths | Updated status |
+|---|---|---|
+| Exact mathematical primitives | `prometheus_math/exact.py` | IMPLEMENTED_UNVERIFIED |
+| Symbolic mathematics | `prometheus_math/symbolic.py` | IMPLEMENTED_UNVERIFIED |
+| Rational linear algebra | `prometheus_math/linear_algebra.py` | IMPLEMENTED_UNVERIFIED |
+| Mathematical API and routing | `prometheus_engine/math_api.py`, `prometheus_engine/router.py` | IMPLEMENTED_UNVERIFIED |
+| CSG mechanism representation | `agix_xat/prometheus/mechanisms.py` | IMPLEMENTED_UNVERIFIED |
+| CSG composition | `agix_xat/prometheus/composition.py` | EXPERIMENTAL |
+| Identifiability experiments | `agix_xat/prometheus/identifiability.py` | EXPERIMENTAL |
+| Genome persistence and lifecycle | `agix_xat/prometheus/genomes.py` | IMPLEMENTED_UNVERIFIED |
+| Learning API and registry | `prometheus_learning/api.py`, `registry.py` | IMPLEMENTED_UNVERIFIED |
+| Mechanism synthesis | `prometheus_learning/synthesis.py` | EXPERIMENTAL |
+| RSI orchestration | `prometheus_rsi/engine.py` | IMPLEMENTED_UNVERIFIED |
+| Math-first CI workflow | `.github/workflows/prometheus-math-first.yml` | IMPLEMENTED_UNVERIFIED |
+
+The earlier statement that no `prometheus_math/` package existed is obsolete for this branch state. The package and associated engine/learning modules were found in the later branch inspection. The earlier audit's description of other branches and their historical relationship remains a record of the 2026-12-23 observation, not a current branch inventory.
+
+### 8.3 CI evidence inspected
+
+The following GitHub Actions runs were inspected:
+
+- [Run 51573717379](https://github.com/m92523253-svg/AGI-x/actions/runs/51573717379): mathematical/formal verification workflow reported success.
+- [Run 51573717408](https://github.com/m92523253-svg/AGI-x/actions/runs/51573717408): runtime verification workflow reported success.
+- [Run 51573717439](https://github.com/m92523253-svg/AGI-x/actions/runs/51573717439): three-cycle campaign jobs reported success.
+- [Run 51573725357](https://github.com/m92523253-svg/AGI-x/actions/runs/51573725357): documentation-quality workflow failed on Markdown formatting checks.
+
+These results apply only to the commits, jobs, and commands recorded by those workflow runs. They do not establish that every test in the repository passes. Three successful CI campaign jobs are not evidence of three recursive self-improvement events. No VEDI-001 learning effect is established by these runs.
+
+### 8.4 Updated scientific gap
+
+The principal unresolved research claim remains experience-driven transfer. The branch contains mathematical, CSG, learning, and RSI components, but the inspected evidence does not establish that a mechanism learned from task A produces a repeatable, independently verified improvement on structurally unfamiliar task B.
+
+In particular, software tests using a fake or direct-execution transfer adapter must be reported as interface/software validation, not as evidence that a receiving solver interpreted and adapted a learned mechanism.
+
+### 8.5 Immediate next dependency
+
+A VEDI-001 protocol has been added at `docs/PROMETHEUS_VEDI001_PROTOCOL.md`. It defines:
+- task-family-held-out evaluation;
+- no-memory, verified-genome, sham-genome, independent-rediscovery, and fresh-session conditions;
+- independent verification;
+- leakage controls;
+- primary and secondary outcomes;
+- statistical pre-registration;
+- immutable experiment manifests; and
+- explicit acceptance criteria.
+
+The protocol is a specification only. The experiment runner, task-family suite, receiving-solver adapter, and independent evaluation path still require implementation and tests.
+
+### 8.6 Corrected overall assessment
+
+PROMETHEUS has a more substantial mathematical and learning implementation on this branch than the original audit documented. The correct next step is not to create another parallel architecture. It is to map the existing implementations to the VEDI-001 protocol, identify the smallest missing interface, and implement the controlled evaluator while preserving the existing baseline.
+
+**Audit status:** historical audit preserved; later branch components and CI records inspected; VEDI-001 protocol committed; full test suite and VEDI-001 experiment not run.
