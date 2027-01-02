@@ -16,6 +16,10 @@ from starlette.requests import Request as StarletteRequest
 from starlette.responses import JSONResponse
 from pydantic import BaseModel, Field, ConfigDict
 
+from .math_api import MATH_CAPABILITIES, MATH_ROUTER
+from .router import RouteStatus
+from prometheus_learning.api import router as learning_router
+
 DB = Path(os.getenv("PROMETHEUS_DB", "prometheus.sqlite3"))
 MODEL_ENDPOINT = os.getenv("PROMETHEUS_MODEL_ENDPOINT", "").strip()
 MODEL_NAME = os.getenv("PROMETHEUS_MODEL", "").strip()
@@ -31,6 +35,7 @@ app = FastAPI(
     version="2.0.0",
     description="Independent, evidence-aware research API. Model-generated claims are not self-verified.",
 )
+app.include_router(learning_router)
 
 
 @app.middleware("http")
@@ -125,6 +130,12 @@ class EvidenceCreate(BaseModel):
 class ResearchRequest(BaseModel):
     prompt: str = Field(min_length=1, max_length=MAX_PROMPT_CHARS)
     session_id: str | None = None
+
+
+class MathComputeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    task_type: str = Field(min_length=1, max_length=100)
+    payload: dict[str, Any] = Field(default_factory=dict)
 
 
 class CSGVerification(BaseModel):
@@ -287,6 +298,34 @@ def get_messages(sid: str) -> list[dict[str, Any]]:
             "SELECT id,role,content,model,created_at FROM messages WHERE session_id=? ORDER BY created_at",
             (sid,),
         )]
+
+
+
+@app.get("/compute/capabilities")
+def math_capabilities() -> dict[str, Any]:
+    return {"engine": "deterministic", "model_required": False, "capabilities": list(MATH_CAPABILITIES)}
+
+
+@app.post("/compute")
+def compute_math(x: MathComputeRequest) -> dict[str, Any]:
+    mode = os.getenv("PROMETHEUS_MODEL_MODE", "disabled")
+    try:
+        result = MATH_ROUTER.route(x.task_type, x.payload, model_mode=mode)
+    except (TypeError, ValueError, ZeroDivisionError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if result.status is RouteStatus.UNSUPPORTED:
+        raise HTTPException(status_code=422, detail=result.reason)
+    if result.status is not RouteStatus.COMPLETED:
+        raise HTTPException(status_code=503, detail=result.reason)
+    return {
+        "status": result.status.value,
+        "engine": result.engine,
+        "task_type": x.task_type,
+        "value": result.value,
+        "evidence": result.evidence.value,
+        "provider_used": result.provider_used,
+        "elapsed_seconds": result.elapsed_seconds,
+    }
 
 
 @app.post("/ask")

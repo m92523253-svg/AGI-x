@@ -167,10 +167,11 @@ class CheckpointManager:
 # ==============================================================================
 
 class OllamaClient:
-    def __init__(self, url: str, model: str, temperature: float = 0.2):
+    def __init__(self, url: str, model: str, temperature: float = 0.2, timeout: float = 180):
         self.url = url
         self.model = model
         self.temperature = temperature
+        self.timeout = timeout
 
     def generate_json(self, system_prompt: str, user_prompt: str, retries: int = 3) -> Dict[str, Any]:
         payload = {
@@ -190,7 +191,7 @@ class OllamaClient:
                 req = urllib.request.Request(
                     self.url, data=data, headers={"Content-Type": "application/json"}
                 )
-                with urllib.request.urlopen(req, timeout=180) as resp:
+                with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                     body = json.loads(resp.read().decode("utf-8"))
                     content = body["message"]["content"]
                     return self._extract_json(content)
