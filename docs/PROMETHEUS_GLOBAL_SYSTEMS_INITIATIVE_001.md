@@ -1,4 +1,4 @@
-# PROMETHEUS Global Systems Initiative (PGSI-001)
+# PROJECT WORLD ENGINE (WORLD-ENGINE-001)
 
 **Status:** Architecture baseline / implementation specification  
 **Branch:** `research/prometheus-math-first`  
@@ -131,22 +131,22 @@ Acceptance requires all mandatory tests to pass, no unauthorized network egress,
 
 ## 9. Phase plan
 
-### PGSI-001A — Baseline and policy kernel
+### WORLD-ENGINE-001A — Baseline and policy kernel
 Add typed asset, scope-grant, action-request and decision records; implement deterministic deny-by-default authorization checks; test expiry, revocation, target mismatch and operation mismatch.
 
-### PGSI-001B — Read-only adapters
+### WORLD-ENGINE-001B — Read-only adapters
 Implement a mock adapter first, then one operator-authorized read-only integration. Add explicit egress allowlists and response-size/time limits.
 
-### PGSI-001C — Isolated security lab
+### WORLD-ENGINE-001C — Isolated security lab
 Create deterministic vulnerable fixtures and defensive regression tests. No scanning of third-party or unspecified public targets.
 
-### PGSI-001D — Distributed research workers
+### WORLD-ENGINE-001D — Distributed research workers
 Add task capabilities, bounded queues, per-worker budgets, provenance and independent result verification.
 
-### PGSI-001E — Approved operations
+### WORLD-ENGINE-001E — Approved operations
 Introduce reversible allowlisted changes with dry-run, approval, idempotency, rollback and post-change verification. Consequential production changes remain approval-gated.
 
-### PGSI-001F — Evaluation and controlled expansion
+### WORLD-ENGINE-001F — Evaluation and controlled expansion
 Measure task success, false-positive/negative rates, policy violations, reproducibility, recovery, resource cost and cross-worker agreement. Expand scope only after review.
 
 ## 10. Initial measurable acceptance criteria
